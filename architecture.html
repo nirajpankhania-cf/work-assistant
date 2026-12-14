@@ -31,12 +31,12 @@
 <body>
 <header>
   <h1>My Work Assistant: architecture</h1>
-  <p>Alder Quay Consulting capstone, design review draft, 10 December 2026. Python, LangGraph, Neo4j; cloud target still open.
+  <p>Alder Quay Consulting capstone, design review draft, revised 14 December 2026 with the hardening design. Python, LangGraph, Neo4j; cloud target still open.
      <a href="flow.html" style="color:#22686D;font-weight:600">Step-by-step request flow</a></p>
 </header>
 
 <div class="wrap">
-<svg viewBox="0 0 1480 1070" role="img" aria-label="Architecture diagram: agents, knowledge graph, company service, write boundary and monitoring">
+<svg viewBox="0 0 1480 1092" role="img" aria-label="Architecture diagram: agents, knowledge graph, company service, write boundary and monitoring">
   <defs>
     <marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16253A"/></marker>
     <marker id="a-kg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#A87A1E"/></marker>
@@ -72,7 +72,7 @@
 
   <!-- ================= KNOWLEDGE GRAPH ================= -->
   <rect x="40" y="66" width="380" height="594" rx="10" fill="#F4E9CF" stroke="#A87A1E" stroke-width="1.4"/>
-  <text class="t sm" x="58" y="92" fill="#7A5A16" style="fill:#7A5A16;font-weight:600">Reference layer: shared, loaded once per run</text>
+  <text class="t sm" x="58" y="92" style="fill:#7A5A16;font-weight:600">Reference layer: shared across tasks, no personal data</text>
 
   <!-- edges ref -->
   <line class="e" x1="148" y1="140" x2="190" y2="140" marker-end="url(#k)"/><text class="el" x="150" y="132">member of</text>
@@ -83,11 +83,8 @@
   <line class="e" x1="350" y1="152" x2="350" y2="196" marker-end="url(#k)"/><text class="el" x="354" y="178">owned by</text><text class="el" x="354" y="189">(dated)</text>
   <line class="e" x1="150" y1="210" x2="190" y2="210" marker-end="url(#k)"/>
   <line class="e" x1="110" y1="222" x2="110" y2="266" marker-end="url(#k)"/><text class="el" x="114" y="248">valid from / to</text>
-  <path class="e" d="M70,290 C46,312 92,322 96,294" marker-end="url(#k)"/><text class="el" x="44" y="326">successor</text>
+  <path class="e" d="M70,290 C46,312 92,322 96,294" marker-end="url(#k)"/><text class="el" x="58" y="332">successor</text>
   <line class="e" x1="230" y1="222" x2="230" y2="266" marker-end="url(#k)"/><text class="el" x="234" y="248">site, tier</text>
-  <line class="e" x1="350" y1="268" x2="350" y2="154" marker-end="url(#k)" stroke-dasharray="2 3"/>
-  <line class="e" x1="226" y1="292" x2="226" y2="336" marker-end="url(#k)"/><text class="el" x="232" y="318">destination</text>
-  <line class="e" x1="270" y1="350" x2="306" y2="350" marker-end="url(#k)"/><text class="el" x="276" y="342">option</text>
 
   <!-- pills ref -->
   <g>
@@ -99,34 +96,52 @@
     <rect class="pill" x="310" y="198" width="84" height="24" rx="12"/><text class="pt" x="352" y="214">Owner queue</text>
     <rect class="pill" x="68" y="268" width="84" height="24" rx="12"/><text class="pt" x="110" y="284">Charge code</text>
     <rect class="pill" x="192" y="268" width="76" height="24" rx="12"/><text class="pt" x="230" y="284">City</text>
-    <rect class="pill" x="310" y="268" width="84" height="24" rx="12"/><text class="pt" x="352" y="284">Ticket</text>
-    <rect class="pill" x="176" y="338" width="94" height="24" rx="12"/><text class="pt" x="223" y="354">Travel request</text>
-    <rect class="pill" x="308" y="338" width="76" height="24" rx="12"/><text class="pt" x="346" y="354">Quote</text>
+    <rect class="pill" x="310" y="268" width="84" height="24" rx="12"/><text class="pt" x="352" y="284">Policy</text>
   </g>
-  <text class="t lab" x="58" y="392">Also on nodes: policy IDs, aliases and former names.</text>
+  <text class="t lab" x="118" y="316">Read once: clients, projects, codes, cities, policies.</text>
+  <text class="t lab" x="118" y="332">Per task, then cached: employees, groups, resources.</text>
 
-  <line x1="56" y1="410" x2="404" y2="410" stroke="#A87A1E" stroke-width="1" stroke-dasharray="4 4"/>
-  <text class="t sm" x="58" y="436" style="fill:#7A5A16;font-weight:600">Evidence layer: one partition per task</text>
-  <text class="t lab" x="58" y="454">Private details removed on load; source text kept.</text>
+  <line x1="56" y1="350" x2="404" y2="350" stroke="#A87A1E" stroke-width="1" stroke-dasharray="4 4"/>
+  <text class="t sm" x="58" y="372" style="fill:#7A5A16;font-weight:600">Evidence layer: one partition per task</text>
+  <text class="t lab" x="58" y="388">Task-scoped reads. Authority label set on load, in code:</text>
 
-  <!-- evidence pills -->
-  <rect class="pill" x="56" y="488" width="78" height="24" rx="12"/><text class="pt" x="95" y="504">Note</text>
-  <rect class="pill" x="146" y="488" width="78" height="24" rx="12"/><text class="pt" x="185" y="504">Message</text>
-  <rect class="pill" x="236" y="488" width="78" height="24" rx="12"/><text class="pt" x="275" y="504">Answer</text>
-  <rect class="pill" x="326" y="488" width="78" height="24" rx="12"/><text class="pt" x="365" y="504">Event</text>
-  <rect class="pill" x="110" y="586" width="84" height="24" rx="12"/><text class="pt" x="152" y="602">Session</text>
-  <rect class="pill" x="262" y="586" width="76" height="24" rx="12"/><text class="pt" x="300" y="602">Day</text>
-  <!-- evidence edges -->
-  <line class="e" x1="100" y1="512" x2="140" y2="584" marker-end="url(#k)"/>
-  <line class="e" x1="182" y1="512" x2="158" y2="584" marker-end="url(#k)"/>
-  <line class="e" x1="265" y1="512" x2="176" y2="584" marker-end="url(#k)"/>
-  <text class="el" x="196" y="552">supports</text>
-  <line class="e" x1="355" y1="512" x2="194" y2="592" marker-end="url(#k)" stroke-dasharray="3 3"/>
-  <text class="el" x="292" y="546">covers</text>
-  <line class="e" x1="194" y1="598" x2="260" y2="598" marker-end="url(#k)"/><text class="el" x="214" y="590">on</text>
-  <path class="e" d="M110,598 L50,598 L50,280 L66,280" marker-end="url(#k)" stroke-dasharray="5 3"/>
-  <text class="el" x="54" y="580">charged to</text>
-  <text class="t lab" x="58" y="640">Every node links back to its source ID and the task it came from.</text>
+  <!-- authority labels -->
+  <g style="font-size:10.5px;text-anchor:middle">
+    <rect x="56"  y="396" width="62" height="20" rx="4" fill="#DDEEDF" stroke="#2C6A3E"/><text class="t" x="87"  y="410" style="fill:#1F4D2D;font-weight:600">self</text>
+    <rect x="124" y="396" width="62" height="20" rx="4" fill="#fff" stroke="#7A5A16"/><text class="t" x="155" y="410">colleague</text>
+    <rect x="192" y="396" width="62" height="20" rx="4" fill="#fff" stroke="#7A5A16"/><text class="t" x="223" y="410">external</text>
+    <rect x="260" y="396" width="62" height="20" rx="4" fill="#fff" stroke="#7A5A16"/><text class="t" x="291" y="410">calendar</text>
+    <rect x="328" y="396" width="62" height="20" rx="4" fill="#F2D6D2" stroke="#B0261C"/><text class="t" x="359" y="410" style="fill:#7E1A13;font-weight:600">personal</text>
+  </g>
+  <text class="t lab" x="58" y="434">Only self sets hours or decisions. personal is never emitted.</text>
+
+  <g transform="translate(0,-38)">
+    <!-- evidence pills -->
+    <rect class="pill" x="56" y="488" width="78" height="24" rx="12"/><text class="pt" x="95" y="504">Note</text>
+    <rect class="pill" x="146" y="488" width="78" height="24" rx="12"/><text class="pt" x="185" y="504">Message</text>
+    <rect class="pill" x="236" y="488" width="78" height="24" rx="12"/><text class="pt" x="275" y="504">Answer</text>
+    <rect class="pill" x="326" y="488" width="78" height="24" rx="12"/><text class="pt" x="365" y="504">Event</text>
+    <rect class="pill" x="110" y="586" width="84" height="24" rx="12"/><text class="pt" x="152" y="602">Session</text>
+    <rect class="pill" x="262" y="586" width="76" height="24" rx="12"/><text class="pt" x="300" y="602">Day</text>
+    <!-- evidence edges -->
+    <line class="e" x1="100" y1="512" x2="140" y2="584" marker-end="url(#k)"/>
+    <line class="e" x1="182" y1="512" x2="158" y2="584" marker-end="url(#k)"/>
+    <line class="e" x1="265" y1="512" x2="176" y2="584" marker-end="url(#k)"/>
+    <text class="el" x="196" y="552">supports</text>
+    <line class="e" x1="355" y1="512" x2="194" y2="592" marker-end="url(#k)" stroke-dasharray="3 3"/>
+    <text class="el" x="292" y="546">covers</text>
+    <line class="e" x1="194" y1="598" x2="260" y2="598" marker-end="url(#k)"/><text class="el" x="214" y="590">on</text>
+  </g>
+  <path class="e" d="M110,560 L50,560 L50,280 L66,280" marker-end="url(#k)" stroke-dasharray="5 3"/>
+  <text class="el" x="54" y="546">charged to</text>
+
+  <!-- per-task system records -->
+  <rect class="pill" x="56"  y="592" width="94" height="24" rx="12"/><text class="pt" x="103" y="608">Travel request</text>
+  <rect class="pill" x="158" y="592" width="60" height="24" rx="12"/><text class="pt" x="188" y="608">Quote</text>
+  <rect class="pill" x="226" y="592" width="60" height="24" rx="12"/><text class="pt" x="256" y="608">Ticket</text>
+  <rect class="pill" x="294" y="592" width="84" height="24" rx="12"/><text class="pt" x="336" y="608">Preference</text>
+  <text class="t lab" x="58" y="633">System records and preferences: read per task, never cached.</text>
+  <text class="t lab" x="58" y="649">Every node links back to its source ID and its task.</text>
 
   <!-- ================= COMPANY SERVICE (above wall) ================= -->
   <rect x="1070" y="66" width="370" height="594" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
@@ -164,7 +179,7 @@
   <rect class="box" x="470" y="184" width="360" height="70" rx="8"/>
   <text class="t h" x="488" y="208">Evidence loader</text>
   <text class="t s code" x="488" y="228">This employee's records, this task's dates only.</text>
-  <text class="t s code" x="488" y="244">Removes private details, then loads the graph.</text>
+  <text class="t s code" x="488" y="244">Labels each source's authority, then loads the graph.</text>
 
   <!-- specialists -->
   <g>
@@ -221,8 +236,9 @@
   <rect x="680" y="676" width="120" height="40" fill="#E8EDEF" stroke="#B0261C" stroke-width="1.5" stroke-dasharray="4 3"/>
   <rect x="34" y="684" width="118" height="24" rx="4" fill="#B0261C"/>
   <text class="t" x="93" y="701" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:600">Write boundary</text>
-  <rect x="160" y="684" width="510" height="24" rx="4" fill="#fff" opacity=".92"/>
-  <text class="t" x="170" y="701" style="font-size:12.5px;fill:#7E1A13">Nothing above can write. One door: a confirmed, hash-matched draft.</text>
+  <rect x="160" y="684" width="262" height="24" rx="4" fill="#fff" opacity=".92"/>
+  <text class="t" x="170" y="701" style="font-size:12.5px;fill:#7E1A13">Nothing above can write. One door only.</text>
+  <text class="t" x="684" y="700" style="font-size:10px;fill:#7E1A13;font-weight:600">kill switch</text>
   <rect x="816" y="684" width="340" height="24" rx="4" fill="#fff" opacity=".92"/>
   <text class="t" x="826" y="701" style="font-size:12.5px;fill:#7E1A13">Approve, book and grant: refused (403, audited)</text>
 
@@ -248,25 +264,35 @@
   <text class="t lab" x="1088" y="878">A write can time out (504) after saving.</text>
   <text class="t lab" x="1088" y="894">Approvers change state later.</text>
 
-  <rect x="40" y="738" width="380" height="184" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.2" stroke-dasharray="5 4"/>
-  <text class="t h" x="58" y="764">Run outputs</text>
-  <text class="t s" x="58" y="790">submissions.json, one outcome per request</text>
-  <text class="t s" x="58" y="812">Per-request trace of agent steps and calls</text>
-  <text class="t s" x="58" y="834">Ops view: outcomes, writes, declines,</text>
-  <text class="t s" x="58" y="852">questions, cost, latency</text>
+  <rect x="40" y="738" width="380" height="88" rx="10" fill="#fff" stroke="#B0261C" stroke-width="1.4"/>
+  <text class="t h" x="58" y="762" style="fill:#B0261C">Run ledger</text>
+  <text class="t s" x="58" y="782">Task lease: one worker per task, no re-run when done</text>
+  <text class="t s" x="58" y="800">Draft ledger: one confirmation per draft hash</text>
+  <text class="t s" x="58" y="818">Write intent: INTENT, COMMITTED, or UNKNOWN (look up)</text>
+
+  <rect x="40" y="842" width="380" height="80" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.2" stroke-dasharray="5 4"/>
+  <text class="t h" x="58" y="866">Run outputs</text>
+  <text class="t s" x="58" y="886">submissions.json, one outcome per request</text>
+  <text class="t s" x="58" y="904">Per-request trace of agent steps and calls</text>
 
   <!-- ================= MONITORING + EVALS ================= -->
-  <rect x="40" y="948" width="930" height="100" rx="10" fill="#16253A"/>
+  <rect x="40" y="948" width="930" height="122" rx="10" fill="#16253A"/>
   <text class="t h" x="60" y="976" style="fill:#fff">Monitoring</text>
   <text class="t s" x="60" y="1000" style="fill:#D6DEE6">One OpenTelemetry trace per request, a span per agent step, tool call and model call (model, prompt version, tokens,</text>
   <text class="t s" x="60" y="1018" style="fill:#D6DEE6">latency, cost). Task ID and agent name on every span and every service call, so our trace lines up with the service audit.</text>
   <text class="t s" x="60" y="1036" style="fill:#D6DEE6">Viewed in Langfuse or Phoenix locally; exportable to CloudWatch or Application Insights.</text>
+  <text class="t s" x="60" y="1056" style="fill:#fff;font-weight:600">SLO panel: SLO-1 timely outcomes and budget left, SLO-2 safe writes at 100%, alerts A1 (fast burn) and A2 (safety breach).</text>
 
-  <rect x="990" y="948" width="450" height="100" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.4"/>
+  <rect x="990" y="948" width="450" height="122" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.4"/>
   <text class="t h" x="1010" y="976">Eval harness</text>
   <text class="t s" x="1010" y="1000">Official checker plus our suite: reworded requests,</text>
   <text class="t s" x="1010" y="1018">injected instructions, pasted secrets, privacy, lost</text>
   <text class="t s" x="1010" y="1036">receipts, fare outages, questions asked, cost, latency.</text>
+
+  <!-- ================= SERVICE CLIENT (resilience layer) ================= -->
+  <rect x="1050" y="66" width="14" height="572" rx="4" fill="#fff" stroke="#22686D" stroke-width="1.2"/>
+  <text class="t" transform="translate(1060.5,630) rotate(-90)" style="font-size:10.5px;fill:#22686D;font-weight:600">Service client: capability check, outbound privacy scan, retry and backoff, breaker, deadline</text>
+  <rect x="1050" y="756" width="14" height="58" rx="4" fill="#fff" stroke="#22686D" stroke-width="1.2"/>
 
   <!-- ================= FLOWS ================= -->
   <!-- tasks into router -->
@@ -276,7 +302,7 @@
   <line class="f" x1="650" y1="154" x2="650" y2="182" marker-end="url(#a-ink)"/>
   <!-- evidence -> read api -->
   <line class="f" x1="830" y1="220" x2="1086" y2="220" marker-end="url(#a-ink)"/>
-  <text class="t lab" x="960" y="212">reads, task-scoped</text>
+  <text class="t lab" x="938" y="212">reads, task-scoped</text>
   <!-- evidence -> KG -->
   <line x1="470" y1="220" x2="422" y2="220" stroke="#A87A1E" stroke-width="2" marker-end="url(#a-kg)"/>
   <text class="t lab" x="430" y="210" style="fill:#7A5A16">loads</text>
@@ -307,7 +333,7 @@
   <text class="t lab" x="1014" y="648">confirm</text>
   <!-- gate -> submitter through door -->
   <line x1="740" y1="658" x2="740" y2="736" stroke="#B0261C" stroke-width="2.5" marker-end="url(#a-wall)"/>
-  <text class="t" x="748" y="731" style="font-size:10.5px;fill:#7E1A13">ID + hash</text>
+  <text class="t" x="748" y="731" style="font-size:10.5px;fill:#7E1A13">confirmed draft, ID + hash</text>
   <!-- submitter <-> systems -->
   <line x1="1012" y1="772" x2="1068" y2="772" stroke="#B0261C" stroke-width="2" marker-end="url(#a-wall)"/>
   <text class="t lab" x="1018" y="764">write</text>
@@ -316,7 +342,14 @@
   <!-- submitter -> reporter -->
   <line class="f" x1="740" y1="826" x2="740" y2="848" marker-end="url(#a-ink)"/>
   <!-- reporter -> outputs -->
-  <line class="f" x1="470" y1="886" x2="422" y2="886" marker-end="url(#a-ink)"/>
+  <line class="f" x1="470" y1="896" x2="422" y2="896" marker-end="url(#a-ink)"/>
+  <!-- submitter <-> run ledger -->
+  <line x1="468" y1="782" x2="422" y2="782" stroke="#B0261C" stroke-width="1.5" marker-start="url(#a-wall)" marker-end="url(#a-wall)"/>
+  <!-- no-write exit: gate -> reporter, around the Submitter -->
+  <line x1="446" y1="670" x2="446" y2="722" stroke="#E8EDEF" stroke-width="9"/>
+  <line x1="446" y1="772" x2="446" y2="792" stroke="#E8EDEF" stroke-width="7"/>
+  <path d="M470,646 L446,646 L446,862 L468,862" fill="none" stroke="#16253A" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="454" y="731">no write: clarify, no action, declined</text>
 </svg>
 </div>
 
@@ -342,6 +375,30 @@
       <li>Which calendar entries does no note cover, and which are canceled, declined or private?</li>
       <li>What access does this employee hold, directly or through groups nested at any depth?</li>
       <li>Who owns this resource on this date, and is there already an open ticket?</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Exits without a write</h2>
+    <ul>
+      <li>Clarify: an entry or a charge code still needs the employee. The draft is kept and nothing is submitted.</li>
+      <li>No action: the employee already has the access, or declines new terms.</li>
+      <li>All three skip the Submitter. The Reporter still writes the outcome, with state <code>draft</code> or <code>no_request</code>.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Whose words count</h2>
+    <ul>
+      <li>The Evidence loader labels every note, message, answer and calendar entry from its metadata, before any model reads it.</li>
+      <li>Specialists accept an hours or decision claim only from a <code>self</code> source. The gate recomputes the draft from those sources alone.</li>
+      <li><code>personal</code> items stay out of model input. The service client scans every outbound question, draft, write and outcome for their text.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>What the graph caches</h2>
+    <ul>
+      <li>Clients, projects, codes, cities and policies have list endpoints, so they load once per run.</li>
+      <li>Employees, groups and resources have none. They are fetched by ID or search as tasks need them, then kept.</li>
+      <li>Travel requests, quotes, tickets and preferences need the employee's own task header and change after a write. They are read per task.</li>
     </ul>
   </div>
 </section>

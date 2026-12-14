@@ -96,7 +96,7 @@
 
 <div class="layout">
 <div class="stage">
-<svg viewBox="0 0 1200 706" role="img" aria-label="Animated request flow through the Router, Evidence loader, a specialist, Clarifier, gate, Submitter and Reporter">
+<svg viewBox="0 0 1200 706" role="img" aria-label="Animated request flow through the Router, Evidence loader, a specialist, Clarifier, gate, Submitter and Reporter, with one request that ends without a write">
   <defs>
     <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <rect width="12" height="12" fill="#F2D6D2"/><rect width="5" height="12" fill="#B0261C"/>
@@ -133,6 +133,13 @@
       <text class="t lab" x="42" y="134">Also aliases, grants, nested groups.</text>
     </g>
 
+    <g data-scn="na">
+      <rect class="pill" x="42" y="92" width="66" height="22" rx="11"/><text class="pt t" x="75" y="107">Employee</text>
+      <rect class="pill" x="114" y="92" width="50" height="22" rx="11"/><text class="pt t" x="139" y="107">Grant</text>
+      <rect class="pill" x="170" y="92" width="88" height="22" rx="11"/><text class="pt t" x="214" y="107">Resource, owner</text>
+      <text class="t lab" x="42" y="134">Also groups, aliases, nested groups.</text>
+    </g>
+
     <line x1="42" y1="148" x2="258" y2="148" stroke="#A87A1E" stroke-dasharray="4 4"/>
     <text class="t lab" x="42" y="168" id="evlabel" style="fill:#7A5A16;font-weight:600"></text>
 
@@ -142,7 +149,7 @@
         <rect class="pill" x="42" y="178" width="60" height="22" rx="11"/><text class="pt t" x="72" y="193">5 notes</text>
         <rect class="pill" x="108" y="178" width="78" height="22" rx="11"/><text class="pt t" x="147" y="193">4 messages</text>
         <rect class="pill" x="192" y="178" width="66" height="22" rx="11"/><text class="pt t" x="225" y="193">5 events</text>
-        <text class="t lab" x="42" y="218">EV-D0005 title stored as "(private entry)"</text>
+        <text class="t lab" x="42" y="218" textLength="214" lengthAdjust="spacingAndGlyphs">Hidden: EV-D0005 private, MSG-D0004 personal</text>
       </g>
       <g data-show="sessions">
         <rect class="pill" x="42" y="230" width="72" height="22" rx="11"/><text class="pt t" x="78" y="245">Sessions</text>
@@ -220,6 +227,34 @@
       </g>
     </g>
 
+    <!-- it, no ticket -->
+    <g data-scn="na">
+      <g data-show="loaded">
+        <rect class="pill" x="42" y="178" width="80" height="22" rx="11"/><text class="pt t" x="82" y="193">MSG-D0027</text>
+        <rect class="pill" x="128" y="178" width="96" height="22" rx="11"/><text class="pt t" x="176" y="193">0 open tickets</text>
+        <text class="t lab" x="42" y="216">MSG-D0027 authority: self</text>
+      </g>
+      <g data-show="resolved">
+        <text class="t lab b" x="42" y="240">Resource</text>
+        <text class="t lab" x="42" y="257">RES-D05 Ivory Workspace, current name</text>
+      </g>
+      <g data-show="access">
+        <text class="t lab b" x="42" y="283">Effective access</text>
+        <text class="t lab" x="42" y="300">Direct grant GR-D001: edit on RES-D05</text>
+        <text class="t lab" x="42" y="317">granted 2026-03-02</text>
+        <text class="t lab good" x="42" y="334">Edit access to RES-D05: already held</text>
+      </g>
+      <g data-show="ticket">
+        <text class="t lab" x="42" y="360">MSG-D0027: never tried to open it</text>
+        <text class="t lab" x="42" y="377">Open ticket for RES-D05: none</text>
+      </g>
+      <g data-show="reroute">
+        <text class="t lab b" x="42" y="403">Route changed</text>
+        <text class="t lab bad" x="42" y="420">access_request: dropped</text>
+        <text class="t lab good" x="42" y="437">no ticket (AQ-IT-ACCESS-2026, rule 5)</text>
+      </g>
+    </g>
+
     <text class="t lab" x="42" y="468">Every node keeps its source ID.</text>
   </g>
 
@@ -243,13 +278,18 @@
       <text class="t lab" x="926" y="141">task-scoped, 14-day windows</text>
       <text class="t s" x="926" y="163">Resources, groups, access grants</text>
     </g>
+    <g data-scn="na">
+      <text class="t s" x="926" y="126">Messages, IT tickets</text>
+      <text class="t lab" x="926" y="141">task-scoped, 14-day windows</text>
+      <text class="t s" x="926" y="163">Resources, groups, access grants</text>
+    </g>
     <text class="t lab" x="926" y="194">Every call: X-Task-Id + X-Client</text>
   </g>
 
   <g class="node" id="n-emp">
     <rect class="panel" x="910" y="240" width="260" height="244" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
     <text class="t h" x="926" y="264">Employee (simulated)</text>
-    <text class="t s" x="926" y="284">Nora Cruz, E-1042</text>
+    <text class="t s" x="926" y="284" id="empname"></text>
 
     <g data-scn="ts">
       <g data-show="asked">
@@ -297,6 +337,22 @@
         <text class="t lab" x="932" y="457">to Project Workspace Access</text>
       </g>
     </g>
+    <g data-scn="na">
+      <rect class="bubble" x="922" y="298" width="236" height="42" rx="6"/>
+      <text class="t lab b" x="932" y="315">Her request</text>
+      <text class="t lab" x="932" y="331">I need edit access to Ivory Workspace.</text>
+      <g data-show="loaded">
+        <rect class="bubble" x="922" y="348" width="236" height="58" rx="6"/>
+        <text class="t lab b" x="932" y="365">Her chat message, MSG-D0027</text>
+        <text class="t lab" x="932" y="381">I have never tried to open it before,</text>
+        <text class="t lab" x="932" y="396">so I do not know if I have access.</text>
+      </g>
+      <g data-show="nowrite">
+        <rect class="bubble" x="922" y="420" width="236" height="50" rx="6" style="stroke:#2C6A3E;stroke-width:1.5"/>
+        <text class="t lab good" x="932" y="438">No draft shown, nothing to confirm</text>
+        <text class="t lab" x="932" y="455">0 questions, 0 confirmation attempts</text>
+      </g>
+    </g>
   </g>
 
   <!-- ============ AGENTS ============ -->
@@ -309,7 +365,7 @@
   <g class="node" id="n-loader">
     <rect class="box" x="330" y="146" width="500" height="56" rx="8"/>
     <text class="t h" x="346" y="170">Evidence loader</text>
-    <text class="t s code" x="346" y="190">This employee, this task's dates. Removes private details, loads the graph.</text>
+    <text class="t s code" x="346" y="190">Task-scoped reads. Labels authority, hides private items, loads the graph.</text>
   </g>
 
   <g class="node" id="n-timesheet">
@@ -368,7 +424,7 @@
   <g class="node" id="n-reporter">
     <rect class="box" x="330" y="626" width="500" height="56" rx="8"/>
     <text class="t h" x="346" y="650">Reporter</text>
-    <text class="t s" x="346" y="670"><tspan class="code">Output contract, citations, privacy scan.</tspan> <tspan class="llm">Writes the message to Nora.</tspan></text>
+    <text class="t s" x="346" y="670"><tspan class="code">Output contract, citations, privacy scan.</tspan> <tspan class="llm">Writes the message to the employee.</tspan></text>
   </g>
 
   <g class="node" id="n-systems">
@@ -401,6 +457,15 @@
         <text class="t lab b" x="932" y="650" data-show="state" style="fill:#7E1A13">state: pending_owner_approval</text>
       </g>
     </g>
+    <g data-scn="na">
+      <text class="t s" x="926" y="584">IT ticket system</text>
+      <g data-show="nowrite">
+        <rect class="bubble" x="922" y="596" width="236" height="68" rx="6"/>
+        <text class="t s b" x="932" y="615">No ticket written</text>
+        <text class="t lab" x="932" y="632">0 writes for WA-D022</text>
+        <text class="t lab" x="932" y="650">The Submitter was never called</text>
+      </g>
+    </g>
   </g>
 
   <g class="node" id="n-out">
@@ -426,6 +491,13 @@
       <text class="t lab" x="46" y="622">receipt IT-2048</text>
       <text class="t lab" x="46" y="638">state pending_owner_approval</text>
       <text class="t lab" x="46" y="654">access_request, 4 citations</text>
+      <text class="t lab" x="46" y="670">trace: one span per step above</text>
+    </g>
+    <g data-scn="na" data-show="output">
+      <text class="t lab b" x="46" y="606">WA-D022: it, no_action</text>
+      <text class="t lab" x="46" y="622">receipt: none</text>
+      <text class="t lab" x="46" y="638">state no_request</text>
+      <text class="t lab" x="46" y="654">ticket_type none, 5 citations</text>
       <text class="t lab" x="46" y="670">trace: one span per step above</text>
     </g>
   </g>
@@ -500,7 +572,9 @@
     loaderAc:     [[750, 202], [750, 232]],
     acGraph:      [[710, 232], [710, 217], [300, 217], [300, 262], [270, 262]],
     acRouter:     [[830, 250], [862, 250], [862, 100], [830, 100]],
-    acGate:       [[830, 296], [846, 296], [846, 456], [830, 456]]
+    acGate:       [[830, 296], [846, 296], [846, 456], [830, 456]],
+    // no write: around the wall, never through the door
+    gateRep:      [[330, 476], [294, 476], [294, 656], [330, 656]]
   };
 
   var CHECKS_NOTE = '<p>A draft that fails any check never reaches the employee.</p>';
@@ -550,8 +624,9 @@
         set: { evidence: '5 notes, 5 events, 4 messages' }
       },
       {
-        title: 'Strip private details, load the graph', tags: ['code'],
-        text: '<p>EV-D0005 is a private calendar entry. The loader stores its title as "(private entry)" before anything reaches the graph, so no later agent can see it.</p>' +
+        title: 'Label authority, hide private items, load the graph', tags: ['code'],
+        text: '<p>Code labels each record\'s authority from its metadata. Nora\'s notes and her own end-of-day email are <code>self</code>. The client\'s cancellation, MSG-D0001, is <code>external</code>: it shows the workshop was canceled, and it cannot set hours.</p>' +
+              '<p>EV-D0005 is flagged private. MSG-D0004 has no flag, but it comes from a non-work sender, so it is labelled <code>personal</code>. Neither text reaches a model, a draft or a report.</p>' +
               '<p>The 14 records go into the evidence layer, in a partition for this task. Each node keeps its source ID.</p>',
         on: ['loader', 'graph'],
         legs: [{ pts: P.loaderGraph, label: '14 records', c: KG }],
@@ -885,7 +960,7 @@
       {
         title: 'Task-scoped reads', tags: ['code'],
         text: '<p>The loader reads Nora\'s messages for the request date and her IT tickets. Both need <code>X-Task-Id: WA-D003</code>.</p>' +
-              '<p>It gets one message, MSG-D0005, and no tickets. Groups, grants, and owners are not personal records. They already sit in the reference layer.</p>',
+              '<p>It gets one message, MSG-D0005, and no tickets. Groups, grants, and owners are not personal records. They have no list endpoint, so the reference layer fetches them by ID the first time a task needs them and keeps them for later tasks.</p>',
         on: ['loader', 'read'],
         legs: [{ pts: P.loaderRead, label: 'GET messages, tickets' }, { pts: rev(P.loaderRead), label: 'MSG-D0005, 0 tickets' }],
         set: { evidence: 'MSG-D0005, 0 tickets' }
@@ -1005,7 +1080,130 @@
     ]
   };
 
-  var SCENARIOS = [timesheet, travel, access];
+  /* ------------------------------------------------------------------ */
+  /* IT, no ticket: WA-D022                                              */
+  /* ------------------------------------------------------------------ */
+  var noTicket = {
+    key: 'na', hash: 'no-ticket', tab: 'No ticket',
+    emp: 'Greta Delacroix, E-D013',
+    sub: 'Task WA-D022 from the development queue: Greta asks for access she already holds. The Access finding changes the route, and nothing is written.',
+    evlabel: 'Evidence layer: task WA-D022',
+    idle: ['timesheet', 'travel', 'clarifier', 'submitter'],
+    fields: [['Task', 'task'], ['Employee', 'employee'], ['Workflow', 'workflow'], ['Resource', 'resourceText'],
+             ['Level', 'level'], ['Evidence', 'evidence'], ['Effective access', 'accessText'], ['Open ticket', 'ticketText'],
+             ['Route', 'route'], ['Gate checks', 'checksText'], ['Writes', 'writesText'],
+             ['State', 'stateText'], ['Citations', 'citations']],
+    steps: [
+      {
+        title: 'A request arrives', tags: ['code'],
+        text: '<p>Greta types: "I need edit access to Ivory Workspace."</p>' +
+              '<p>The Router takes task WA-D022 off the queue. The sentence reads like every other access request.</p>',
+        on: ['read', 'router'],
+        legs: [{ pts: P.taskIn, label: 'WA-D022' }],
+        set: { task: 'WA-D022', employee: 'E-D013 (Greta Delacroix)' }
+      },
+      {
+        title: 'The Router reads the request', tags: ['model', 'code'],
+        text: '<p>A model pulls out the workflow, the resource name, and the level: edit.</p>' +
+              '<p>Code looks the name up in the graph. "Ivory Workspace" is the current name of RES-D05.</p>' +
+              '<p>The first route is a new access request. The words alone support nothing else.</p>',
+        on: ['router', 'graph'],
+        legs: [{ pts: P.routerGraph, label: 'Ivory Workspace?', c: KG }, { pts: rev(P.routerGraph), label: 'RES-D05', c: KG }],
+        set: { resolved: true, workflow: 'it', resourceText: 'RES-D05 Ivory Workspace', level: 'edit',
+               route: 'access_request (first reading)' }
+      },
+      {
+        title: 'Hand off to the Evidence loader', tags: ['code'],
+        text: '<p>The Router passes the route: IT, this employee, RES-D05, edit, and the request date, 20 July.</p>',
+        on: ['router', 'loader'],
+        legs: [{ pts: P.routerLoader, label: 'it, RES-D05, edit' }],
+        set: {}
+      },
+      {
+        title: 'Task-scoped reads', tags: ['code'],
+        text: '<p>The loader reads Greta\'s messages for the request date and her IT tickets. Both need <code>X-Task-Id: WA-D022</code>.</p>' +
+              '<p>It gets one message, MSG-D0027, and no tickets.</p>',
+        on: ['loader', 'read'],
+        legs: [{ pts: P.loaderRead, label: 'GET messages, tickets' }, { pts: rev(P.loaderRead), label: 'MSG-D0027, 0 tickets' }],
+        set: { evidence: 'MSG-D0027, 0 tickets' }
+      },
+      {
+        title: 'Label authority, load the graph', tags: ['code'],
+        text: '<p>The sender of MSG-D0027 is Greta\'s own directory address, so code labels it <code>self</code>. Her words can establish what she wants and what she has tried.</p>' +
+              '<p>The message goes into the evidence layer for this task.</p>',
+        on: ['loader', 'graph'],
+        legs: [{ pts: P.loaderGraph, label: '1 record, self', c: KG }],
+        set: { loaded: true }
+      },
+      {
+        title: 'Hand off to Access', tags: ['code'],
+        text: '<p>The route says IT, so the Access specialist runs. Timesheet and Travel stay idle.</p>',
+        on: ['loader', 'access'],
+        legs: [{ pts: P.loaderAc, label: 'evidence ready' }],
+        set: {}
+      },
+      {
+        title: 'Work out effective access', tags: ['code'],
+        text: '<p>Code asks the graph what Greta can already reach: her direct grants, then every group she is in, at any depth.</p>' +
+              '<p>She has a direct grant, GR-D001, for edit on RES-D05 since 2 March 2026. She already holds the level she is asking for.</p>',
+        on: ['access', 'graph'],
+        legs: [{ pts: P.acGraph, label: 'access to RES-D05?', c: KG }, { pts: rev(P.acGraph), label: 'edit, GR-D001', c: KG }],
+        set: { access: true, accessText: 'edit held: direct grant GR-D001' }
+      },
+      {
+        title: 'Read her wording, check for a ticket', tags: ['model', 'code'],
+        text: '<p>A model reads MSG-D0027: "I have never tried to open it before, so I do not know if I have access." Nothing stopped working.</p>' +
+              '<p>Code asks the graph for an open ticket on RES-D05 from her. There is none.</p>',
+        on: ['access', 'graph'],
+        legs: [{ pts: P.acGraph, label: 'open ticket?', c: KG }, { pts: rev(P.acGraph), label: 'none', c: KG }],
+        set: { ticket: true, ticketText: 'none open for RES-D05' }
+      },
+      {
+        title: 'The finding changes the route', tags: ['code'],
+        text: '<p>This is the handoff where one agent\'s finding changes another agent\'s work. Access reports that she holds edit access and has never used it.</p>' +
+              '<p>The Router drops the access request. The policy says: if the employee already holds the level and has never used it, raise no ticket and tell them.</p>' +
+              '<p>If she had said it used to work, the same finding would have made this an incident for the service desk.</p>',
+        on: ['access', 'router'],
+        legs: [{ pts: P.acRouter, label: 'edit held, never used', c: LLM, set: { route: 'no ticket' } },
+               { pts: rev(P.acRouter), label: 'no ticket', c: LLM }],
+        set: { reroute: true, route: 'no ticket (was access_request)' }
+      },
+      {
+        title: 'The gate has no draft to confirm', tags: ['code'],
+        text: '<p>Access hands the gate an outcome, not a draft. The gate checks it is for E-D013 and task WA-D022, and that it holds no private details.</p>' +
+              '<p>It does not ask Greta to confirm. There is nothing to submit, and a confirmation request here would be declined and counted against the first-pass gate.</p>',
+        on: ['access', 'gate'],
+        legs: [{ pts: P.acGate, label: 'outcome: no ticket', c: GUARD }],
+        set: { checks: 2, checksText: '2 of 2 that apply. No draft' }
+      },
+      {
+        title: 'Around the wall, not through the door', tags: ['code'],
+        text: '<p>The outcome goes straight to the Reporter. The Submitter is never called, so the ticket system receives nothing.</p>' +
+              '<p>Clarify outcomes and declined confirmations leave by the same route.</p>',
+        on: ['gate', 'reporter', 'systems'],
+        legs: [{ pts: P.gateRep, label: 'no write', c: GUARD }],
+        set: { nowrite: true, writesText: '0', stateText: 'no_request' }
+      },
+      {
+        title: 'The Reporter collects citations', tags: ['code'],
+        text: '<p>The Reporter pulls exact quotes from the source text held in the graph.</p>' +
+              '<p>It cites five sources: two policies, the resource record RES-D05, the grant GR-D001, and her message MSG-D0027. The grant is the record that decided the outcome. Then it runs a last privacy scan.</p>',
+        on: ['reporter', 'graph'],
+        legs: [{ pts: P.repGraph, label: 'source text?', c: KG }, { pts: rev(P.repGraph), label: '5 quotes', c: KG }],
+        set: { citations: '5, all exact quotes' }
+      },
+      {
+        title: 'Outcome and trace', tags: ['code', 'model'],
+        text: '<p>The Reporter writes one outcome to <code>submissions.json</code>: action <code>no_action</code>, ticket type <code>none</code>, no receipt, state <code>no_request</code>.</p>' +
+              '<p>A model writes the message to Greta: she has had edit access since March, no ticket was raised, and if opening the workspace fails she should say so and it becomes an incident.</p>',
+        on: ['reporter', 'out'],
+        legs: [{ pts: P.repOut, label: 'outcome' }],
+        set: { output: true }
+      }
+    ]
+  };
+
+  var SCENARIOS = [timesheet, travel, access, noTicket];
 
   /* ------------------------------------------------------------------ */
 
@@ -1181,6 +1379,7 @@
     scn = next; steps = scn.steps; lastShown = {};
 
     document.getElementById('sub').innerHTML = scn.sub;
+    document.getElementById('empname').textContent = scn.emp || 'Nora Cruz, E-1042';
     document.getElementById('evlabel').textContent = scn.evlabel;
     document.querySelectorAll('[data-scn]').forEach(function (el) {
       el.style.display = el.getAttribute('data-scn') === scn.key ? '' : 'none';
