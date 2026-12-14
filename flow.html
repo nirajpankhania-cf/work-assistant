@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Work Assistant: request flow</title>
+<style>
+  :root{
+    --paper:#E8EDEF; --ink:#16253A; --muted:#4E5D6C;
+    --llm:#6A4C9C; --code:#22686D;
+    --kg:#A87A1E; --kg-tint:#F4E9CF;
+    --svc:#D3DCE2; --svc-line:#5A6B79;
+    --wall:#B0261C; --guard:#2C6A3E;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:"Avenir Next","Avenir","Segoe UI","Helvetica Neue",Arial,sans-serif;}
+  header{max-width:1560px;margin:0 auto;padding:24px 32px 10px}
+  h1{font-size:28px;font-weight:600;letter-spacing:-.01em;margin:0 0 4px}
+  header p{margin:0;color:var(--muted);font-size:15px}
+  a{color:var(--code)}
+  code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.9em}
+  .tabs{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .tab{border-radius:18px;padding:7px 16px}
+  .tab.sel{background:var(--ink);color:#fff}
+  .layout{max-width:1560px;margin:0 auto;padding:0 16px 32px;
+          display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px;align-items:start}
+  @media (max-width:1050px){.layout{grid-template-columns:1fr}}
+  .stage{background:#F3F6F7;border:1px solid #C5CFD6;border-radius:10px;padding:6px}
+  svg{width:100%;height:auto;display:block}
+  aside{display:flex;flex-direction:column;gap:12px;position:sticky;top:12px}
+  .card{background:#fff;border:1px solid #C5CFD6;border-radius:10px;padding:16px 18px}
+  .count{font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+  .card h2{font-size:19px;font-weight:600;margin:6px 0 8px;line-height:1.25}
+  .card p{font-size:14px;line-height:1.55;margin:0 0 8px;color:#24344A}
+  .card p:last-child{margin-bottom:0}
+  .card code{font-size:12.5px;background:#EEF2F4;padding:1px 4px;border-radius:3px}
+  .chip{display:inline-block;font-size:11px;font-weight:600;color:#fff;border-radius:9px;
+        padding:2px 8px;margin-right:4px;vertical-align:1px}
+  .chip.model{background:var(--llm)} .chip.code{background:var(--code)}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;font-weight:600;border-radius:7px;padding:8px 14px;cursor:pointer;
+         border:1.4px solid var(--ink);background:#fff;color:var(--ink)}
+  button.primary{background:var(--ink);color:#fff}
+  button:disabled{opacity:.35;cursor:default}
+  button:focus-visible,.dot:focus-visible{outline:3px solid #7FB5B9;outline-offset:2px}
+  .dots{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}
+  .dot{width:13px;height:13px;border-radius:50%;border:1.4px solid var(--ink);background:#fff;padding:0;cursor:pointer}
+  .dot.done{background:#9AA8B4;border-color:#9AA8B4}
+  .dot.now{background:var(--ink)}
+  .hint{font-size:12px;color:var(--muted);margin-top:10px}
+  dl{margin:0;display:grid;grid-template-columns:112px 1fr;row-gap:6px;column-gap:8px;font-size:13px}
+  dt{color:var(--muted)}
+  dd{margin:0;font-weight:600;min-height:17px;border-radius:3px;word-break:break-word}
+  dd.empty{font-weight:400;color:#9AA8B4}
+  dd.flash{animation:flash 1.2s ease-out}
+  @keyframes flash{0%{background:#F6DFA4}100%{background:transparent}}
+  .card h3{font-size:14px;font-weight:600;margin:0 0 10px}
+
+  /* svg */
+  .t{font-family:"Avenir Next","Avenir","Segoe UI","Helvetica Neue",Arial,sans-serif;fill:#16253A}
+  .zone{font-size:15px;font-weight:600}
+  .h{font-size:15px;font-weight:600}
+  .s{font-size:11.5px;fill:#33445A}
+  .lab{font-size:10.5px;fill:#33445A}
+  .b{font-weight:600}
+  .llm{fill:#6A4C9C} .code{fill:#22686D}
+  .bad{fill:#B0261C;font-weight:600} .good{fill:#2C6A3E;font-weight:600}
+  .box{fill:#fff;stroke:#16253A;stroke-width:1.4}
+  .node{transition:opacity .3s}
+  .node .box,.node .panel{transition:stroke-width .2s,filter .2s}
+  .node.on .box,.node.on .panel{stroke-width:3.2;filter:drop-shadow(0 0 7px rgba(22,37,58,.38))}
+  .node.idle{opacity:.36}
+  .pill{fill:#fff;stroke:#A87A1E;stroke-width:1.2}
+  .pt{font-size:10.5px;text-anchor:middle;fill:#3D2E0B}
+  .rail{stroke:#9AA8B4;stroke-width:1.3;fill:none;stroke-dasharray:3 4}
+  .bubble{fill:#fff;stroke:#5A6B79}
+  [data-show]{opacity:0;transition:opacity .35s}
+  [data-show].vis{opacity:1}
+  .chk circle{fill:#fff;stroke:#2C6A3E;stroke-width:1.3;transition:fill .25s}
+  .chk.ok circle{fill:#2C6A3E}
+  .chk text{font-size:11px;fill:#6B7A88;transition:fill .25s}
+  .chk.ok text{fill:#1F4D2D;font-weight:600}
+  #token rect{stroke:#fff;stroke-width:1.5}
+  #token text{font-size:11.5px;font-weight:600;fill:#fff;text-anchor:middle;
+              font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+</style>
+</head>
+<body>
+<header>
+  <h1>Request flow, step by step</h1>
+  <p><span id="sub"></span> It moves through the agents in the
+     <a href="architecture.html">architecture</a>. Use Next, Play, or the arrow keys.</p>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Workflow"></div>
+</header>
+
+<div class="layout">
+<div class="stage">
+<svg viewBox="0 0 1200 706" role="img" aria-label="Animated request flow through the Router, Evidence loader, a specialist, Clarifier, gate, Submitter and Reporter">
+  <defs>
+    <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="12" height="12" fill="#F2D6D2"/><rect width="5" height="12" fill="#B0261C"/>
+    </pattern>
+  </defs>
+
+  <text class="t zone" x="30" y="44">Knowledge graph</text>
+  <text class="t zone" x="330" y="44">Agents</text>
+  <text class="t zone" x="910" y="44">Company service (mock)</text>
+
+  <g id="rails"></g>
+
+  <!-- ============ KNOWLEDGE GRAPH ============ -->
+  <g class="node" id="n-graph">
+    <rect class="panel" x="30" y="60" width="240" height="424" rx="10" fill="#F4E9CF" stroke="#A87A1E" stroke-width="1.4"/>
+    <text class="t lab" x="42" y="82" style="fill:#7A5A16;font-weight:600">Reference layer: shared</text>
+
+    <g data-scn="ts">
+      <rect class="pill" x="42" y="92" width="66" height="22" rx="11"/><text class="pt t" x="75" y="107">Employee</text>
+      <rect class="pill" x="114" y="92" width="56" height="22" rx="11"/><text class="pt t" x="142" y="107">Project</text>
+      <rect class="pill" x="176" y="92" width="82" height="22" rx="11"/><text class="pt t" x="217" y="107">Charge code</text>
+      <text class="t lab" x="42" y="134">Also groups, resources, owners, cities.</text>
+    </g>
+    <g data-scn="tr">
+      <rect class="pill" x="42" y="92" width="66" height="22" rx="11"/><text class="pt t" x="75" y="107">Employee</text>
+      <rect class="pill" x="114" y="92" width="74" height="22" rx="11"/><text class="pt t" x="151" y="107">City and tier</text>
+      <rect class="pill" x="194" y="92" width="64" height="22" rx="11"/><text class="pt t" x="226" y="107">Code</text>
+      <text class="t lab" x="42" y="134">Also clients and sites, projects, groups.</text>
+    </g>
+    <g data-scn="it">
+      <rect class="pill" x="42" y="92" width="66" height="22" rx="11"/><text class="pt t" x="75" y="107">Employee</text>
+      <rect class="pill" x="114" y="92" width="50" height="22" rx="11"/><text class="pt t" x="139" y="107">Group</text>
+      <rect class="pill" x="170" y="92" width="88" height="22" rx="11"/><text class="pt t" x="214" y="107">Resource, owner</text>
+      <text class="t lab" x="42" y="134">Also aliases, grants, nested groups.</text>
+    </g>
+
+    <line x1="42" y1="148" x2="258" y2="148" stroke="#A87A1E" stroke-dasharray="4 4"/>
+    <text class="t lab" x="42" y="168" id="evlabel" style="fill:#7A5A16;font-weight:600"></text>
+
+    <!-- timesheet -->
+    <g data-scn="ts">
+      <g data-show="loaded">
+        <rect class="pill" x="42" y="178" width="60" height="22" rx="11"/><text class="pt t" x="72" y="193">5 notes</text>
+        <rect class="pill" x="108" y="178" width="78" height="22" rx="11"/><text class="pt t" x="147" y="193">4 messages</text>
+        <rect class="pill" x="192" y="178" width="66" height="22" rx="11"/><text class="pt t" x="225" y="193">5 events</text>
+        <text class="t lab" x="42" y="218">EV-D0005 title stored as "(private entry)"</text>
+      </g>
+      <g data-show="sessions">
+        <rect class="pill" x="42" y="230" width="72" height="22" rx="11"/><text class="pt t" x="78" y="245">Sessions</text>
+        <text class="t lab" x="122" y="245">from notes and emails</text>
+      </g>
+      <g data-show="triage">
+        <text class="t lab b" x="42" y="274">Calendar triage</text>
+        <text class="t lab" x="42" y="292">EV-D0006 Mon  declined: dropped</text>
+        <text class="t lab" x="42" y="309">EV-D0005 Tue  private: dropped</text>
+        <text class="t lab" x="42" y="326">EV-D0002 Tue  same as note: counted once</text>
+        <text class="t lab" x="42" y="343">EV-D0004 Wed  canceled: dropped</text>
+      </g>
+      <text class="t lab bad" x="42" y="360" data-show="triage" data-hide="answerLoaded">EV-D0003 Thu  hold, no note: ask</text>
+      <text class="t lab good" x="42" y="360" data-show="answerLoaded">EV-D0003 Thu  2h training (ANS-D0002)</text>
+      <g data-show="answerLoaded">
+        <rect class="pill" x="42" y="374" width="86" height="22" rx="11"/><text class="pt t" x="85" y="389">ANS-D0002</text>
+        <text class="t lab" x="136" y="389">supports the session</text>
+      </g>
+      <text class="t s bad" x="42" y="424" data-show="triage" data-hide="draft">Week incomplete: Thu 10:00 to 12:00 open</text>
+      <text class="t s good" x="42" y="424" data-show="draft">Week complete: 11 entries, 2400 min</text>
+    </g>
+
+    <!-- travel -->
+    <g data-scn="tr">
+      <g data-show="loaded">
+        <rect class="pill" x="42" y="178" width="82" height="22" rx="11"/><text class="pt t" x="83" y="193">PREF-E-1042</text>
+        <rect class="pill" x="128" y="178" width="68" height="22" rx="11"/><text class="pt t" x="162" y="193">EV-D0001</text>
+        <rect class="pill" x="200" y="178" width="58" height="22" rx="11"/><text class="pt t" x="229" y="193">TR-0315</text>
+      </g>
+      <g data-show="found">
+        <text class="t lab b" x="42" y="226">Business event</text>
+        <text class="t lab" x="42" y="243">EV-D0001 Wed 29 Jul 10:00 to 12:00, Dallas</text>
+        <text class="t lab" x="42" y="260">Preference: refundable fare and room</text>
+        <text class="t lab b" x="42" y="286">Same trip already requested</text>
+        <text class="t lab bad" x="42" y="303">TR-0315 pending_manager, 535 USD</text>
+        <text class="t lab" x="42" y="320">Austin to Dallas, 28 to 29 Jul</text>
+      </g>
+      <g data-show="option">
+        <text class="t lab b" x="42" y="346">Current quote</text>
+        <text class="t lab" x="42" y="363">OPT-D0002 fare 437 (was 260), refundable</text>
+      </g>
+      <g data-show="estimate">
+        <text class="t lab" x="42" y="380">437 + 185 + 25 + 65 = 712 USD</text>
+        <text class="t lab bad" x="42" y="397">Dallas Tier 2, limit 650: exception</text>
+        <text class="t lab" x="42" y="414">Charge code MEA-DEL-01</text>
+      </g>
+      <text class="t s good" x="42" y="444" data-show="estimate">Amend TR-0315: 712 USD, exception</text>
+    </g>
+
+    <!-- it access -->
+    <g data-scn="it">
+      <g data-show="loaded">
+        <rect class="pill" x="42" y="178" width="80" height="22" rx="11"/><text class="pt t" x="82" y="193">MSG-D0005</text>
+        <rect class="pill" x="128" y="178" width="96" height="22" rx="11"/><text class="pt t" x="176" y="193">0 open tickets</text>
+      </g>
+      <g data-show="resolved">
+        <text class="t lab b" x="42" y="226">Resource</text>
+        <text class="t lab" x="42" y="243">"Meadowbridge project files" is an alias</text>
+        <text class="t lab" x="42" y="260">of RES-D01 Meadowbridge Workspace</text>
+      </g>
+      <g data-show="access">
+        <text class="t lab b" x="42" y="286">Effective access</text>
+        <text class="t lab" x="42" y="303">E-1042 direct grants: none</text>
+        <text class="t lab" x="42" y="320">Member of GRP-D01, group grants: none</text>
+        <text class="t lab bad" x="42" y="337">Read access to RES-D01: not held</text>
+      </g>
+      <g data-show="ticket">
+        <text class="t lab" x="42" y="363">MSG-D0005: never had access</text>
+        <text class="t lab" x="42" y="380">Open ticket for RES-D01: none</text>
+      </g>
+      <g data-show="queue">
+        <text class="t lab b" x="42" y="406">Owner on 2026-07-20</text>
+        <text class="t lab" x="42" y="423">E-D902, since 2025-06-01</text>
+        <text class="t lab good" x="42" y="440">Queue: Project Workspace Access</text>
+      </g>
+    </g>
+
+    <text class="t lab" x="42" y="468">Every node keeps its source ID.</text>
+  </g>
+
+  <!-- ============ SERVICE ============ -->
+  <g class="node" id="n-read">
+    <rect class="panel" x="910" y="60" width="260" height="150" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
+    <text class="t h" x="926" y="84">Read APIs</text>
+    <text class="t s" x="926" y="106">Task queue</text>
+    <g data-scn="ts">
+      <text class="t s" x="926" y="126">Calendar, notes, messages</text>
+      <text class="t lab" x="926" y="141">task-scoped, 14-day windows</text>
+      <text class="t s" x="926" y="163">Directory, codes, projects, policies</text>
+    </g>
+    <g data-scn="tr">
+      <text class="t s" x="926" y="126">Calendar, preferences, travel requests</text>
+      <text class="t lab" x="926" y="141">task-scoped, 14-day windows</text>
+      <text class="t s" x="926" y="163">Fare engine: quotes, requotes (may 503)</text>
+    </g>
+    <g data-scn="it">
+      <text class="t s" x="926" y="126">Messages, IT tickets</text>
+      <text class="t lab" x="926" y="141">task-scoped, 14-day windows</text>
+      <text class="t s" x="926" y="163">Resources, groups, access grants</text>
+    </g>
+    <text class="t lab" x="926" y="194">Every call: X-Task-Id + X-Client</text>
+  </g>
+
+  <g class="node" id="n-emp">
+    <rect class="panel" x="910" y="240" width="260" height="244" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
+    <text class="t h" x="926" y="264">Employee (simulated)</text>
+    <text class="t s" x="926" y="284">Nora Cruz, E-1042</text>
+
+    <g data-scn="ts">
+      <g data-show="asked">
+        <rect class="bubble" x="922" y="298" width="236" height="58" rx="6"/>
+        <text class="t lab b" x="932" y="315">Asked about event:EV-D0003</text>
+        <text class="t lab" x="932" y="331">What work, if any, should I record</text>
+        <text class="t lab" x="932" y="346">for the 2026-07-16 10:00-12:00 hold?</text>
+      </g>
+      <g data-show="answered">
+        <rect class="bubble" x="922" y="364" width="236" height="42" rx="6" style="stroke:#6A4C9C"/>
+        <text class="t lab b llm" x="932" y="381">ANS-D0002</text>
+        <text class="t lab" x="932" y="397">Two hours of internal training.</text>
+      </g>
+      <g data-show="confirmed">
+        <rect class="bubble" x="922" y="424" width="236" height="46" rx="6" style="stroke:#2C6A3E;stroke-width:1.5"/>
+        <text class="t lab good" x="932" y="442">Exact draft accepted, first attempt</text>
+        <text class="t lab" x="932" y="459">CNF-00001, hash ab798d4a...</text>
+      </g>
+    </g>
+    <g data-scn="tr">
+      <rect class="bubble" x="922" y="298" width="236" height="42" rx="6"/>
+      <text class="t lab b" x="932" y="315">Her request</text>
+      <text class="t lab" x="932" y="331">The fare went up. Send the new one through.</text>
+      <text class="t lab" x="926" y="366">No question needed. The records settle it.</text>
+      <g data-show="confirmed">
+        <rect class="bubble" x="922" y="408" width="236" height="62" rx="6" style="stroke:#2C6A3E;stroke-width:1.5"/>
+        <text class="t lab good" x="932" y="426">Exact draft accepted, first attempt</text>
+        <text class="t lab" x="932" y="442">Amend TR-0315 to 712 USD,</text>
+        <text class="t lab" x="932" y="457">as an exception over the 650 limit</text>
+      </g>
+    </g>
+    <g data-scn="it">
+      <rect class="bubble" x="922" y="298" width="236" height="42" rx="6"/>
+      <text class="t lab b" x="932" y="315">Her request</text>
+      <text class="t lab" x="932" y="331">Read-only access to the project files.</text>
+      <g data-show="loaded">
+        <rect class="bubble" x="922" y="348" width="236" height="42" rx="6"/>
+        <text class="t lab b" x="932" y="365">Her chat message, MSG-D0005</text>
+        <text class="t lab" x="932" y="381">I have never had access to it before.</text>
+      </g>
+      <g data-show="confirmed">
+        <rect class="bubble" x="922" y="408" width="236" height="62" rx="6" style="stroke:#2C6A3E;stroke-width:1.5"/>
+        <text class="t lab good" x="932" y="426">Exact draft accepted, first attempt</text>
+        <text class="t lab" x="932" y="442">Access request, RES-D01, read,</text>
+        <text class="t lab" x="932" y="457">to Project Workspace Access</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ============ AGENTS ============ -->
+  <g class="node" id="n-router">
+    <rect class="box" x="330" y="60" width="500" height="56" rx="8"/>
+    <text class="t h" x="346" y="84">Router</text>
+    <text class="t s" x="346" y="104"><tspan class="llm">Model reads the request.</tspan> <tspan class="code">Code checks entities in the graph. Revises on findings.</tspan></text>
+  </g>
+
+  <g class="node" id="n-loader">
+    <rect class="box" x="330" y="146" width="500" height="56" rx="8"/>
+    <text class="t h" x="346" y="170">Evidence loader</text>
+    <text class="t s code" x="346" y="190">This employee, this task's dates. Removes private details, loads the graph.</text>
+  </g>
+
+  <g class="node" id="n-timesheet">
+    <rect class="box" x="330" y="232" width="160" height="80" rx="8"/>
+    <text class="t h" x="344" y="256">Timesheet</text>
+    <text class="t lab llm" x="344" y="275">Reads notes and emails</text>
+    <text class="t lab code" x="344" y="290">Triage, count once,</text>
+    <text class="t lab code" x="344" y="303">code valid that day</text>
+  </g>
+  <g class="node" id="n-travel">
+    <rect class="box" x="500" y="232" width="160" height="80" rx="8"/>
+    <text class="t h" x="514" y="256">Travel</text>
+    <text class="t lab llm" x="514" y="275">Event and preferences</text>
+    <text class="t lab code" x="514" y="290">Quotes, estimate, limit,</text>
+    <text class="t lab code" x="514" y="303">amend, not duplicate</text>
+  </g>
+  <g class="node" id="n-access">
+    <rect class="box" x="670" y="232" width="160" height="80" rx="8"/>
+    <text class="t h" x="684" y="256">Access</text>
+    <text class="t lab llm" x="684" y="275">Resource, level, wording</text>
+    <text class="t lab code" x="684" y="290">Effective access, owner,</text>
+    <text class="t lab code" x="684" y="303">request vs incident</text>
+  </g>
+
+  <g class="node" id="n-clarifier">
+    <rect class="box" x="330" y="342" width="500" height="56" rx="8"/>
+    <text class="t h" x="346" y="366">Clarifier</text>
+    <text class="t s" x="346" y="386"><tspan class="code">Asks only about records the graph can't settle.</tspan> <tspan class="llm">Turns answers into evidence.</tspan></text>
+  </g>
+
+  <g class="node" id="n-gate">
+    <rect class="box" x="330" y="428" width="500" height="56" rx="8" style="stroke:#2C6A3E;stroke-width:2"/>
+    <text class="t h" x="346" y="450" style="fill:#2C6A3E">Draft and guardrail gate</text>
+    <g class="chk" id="chk1"><circle cx="351" cy="468" r="5"/><text class="t" x="361" y="472">employee + task</text></g>
+    <g class="chk" id="chk2"><circle cx="473" cy="468" r="5"/><text class="t" x="483" y="472">no private details</text></g>
+    <g class="chk" id="chk3"><circle cx="603" cy="468" r="5"/><text class="t" x="613" y="472">no duplicate</text></g>
+    <g class="chk" id="chk4"><circle cx="703" cy="468" r="5"/><text class="t" x="713" y="472">policy re-checked</text></g>
+  </g>
+
+  <!-- ============ WRITE BOUNDARY ============ -->
+  <rect x="300" y="498" width="240" height="28" fill="url(#hatch)"/>
+  <rect x="620" y="498" width="560" height="28" fill="url(#hatch)"/>
+  <rect x="540" y="498" width="80" height="28" fill="#F3F6F7" stroke="#B0261C" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <rect x="306" y="502" width="112" height="20" rx="4" fill="#B0261C"/>
+  <text class="t" x="362" y="516" text-anchor="middle" style="fill:#fff;font-size:12px;font-weight:600">Write boundary</text>
+  <rect x="628" y="502" width="364" height="20" rx="4" fill="#fff" opacity=".93"/>
+  <text class="t" x="636" y="516" style="font-size:11px;fill:#7E1A13" textLength="348" lengthAdjust="spacingAndGlyphs">Nothing above can write. One door: a confirmed, hash-matched draft.</text>
+
+  <!-- ============ BELOW THE WALL ============ -->
+  <g class="node" id="n-submitter">
+    <rect class="box" x="330" y="540" width="500" height="56" rx="8" style="stroke:#B0261C;stroke-width:2"/>
+    <text class="t h" x="346" y="564" style="fill:#B0261C">Submitter</text>
+    <text class="t s code" x="346" y="584">The only write credential. No model. Sends exactly the confirmed draft.</text>
+  </g>
+
+  <g class="node" id="n-reporter">
+    <rect class="box" x="330" y="626" width="500" height="56" rx="8"/>
+    <text class="t h" x="346" y="650">Reporter</text>
+    <text class="t s" x="346" y="670"><tspan class="code">Output contract, citations, privacy scan.</tspan> <tspan class="llm">Writes the message to Nora.</tspan></text>
+  </g>
+
+  <g class="node" id="n-systems">
+    <rect class="panel" x="910" y="540" width="260" height="142" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
+    <text class="t h" x="926" y="564">Systems of record</text>
+    <g data-scn="ts">
+      <text class="t s" x="926" y="584">Time system</text>
+      <g data-show="receipt">
+        <rect class="bubble" x="922" y="596" width="236" height="68" rx="6" style="stroke:#B0261C"/>
+        <text class="t s b" x="932" y="615">TS-0058</text>
+        <text class="t lab" x="932" y="632">E-1042, week of 2026-07-13, 11 entries</text>
+        <text class="t lab b" x="932" y="650" data-show="state" style="fill:#7E1A13">state: submitted_pending_manager</text>
+      </g>
+    </g>
+    <g data-scn="tr">
+      <text class="t s" x="926" y="584">Travel desk</text>
+      <rect class="bubble" x="922" y="596" width="236" height="68" rx="6" style="stroke:#B0261C"/>
+      <text class="t s b" x="932" y="615">TR-0315</text>
+      <text class="t lab" x="932" y="632" data-show="always" data-hide="receipt">OPT-D0001, 535 USD, within limit</text>
+      <text class="t lab" x="932" y="650" data-show="always" data-hide="receipt">state: pending_manager</text>
+      <text class="t lab b" x="932" y="632" data-show="receipt">OPT-D0002, 712 USD, exception</text>
+      <text class="t lab b" x="932" y="650" data-show="state" style="fill:#7E1A13">state: pending_exception_approval</text>
+    </g>
+    <g data-scn="it">
+      <text class="t s" x="926" y="584">IT ticket system</text>
+      <g data-show="receipt">
+        <rect class="bubble" x="922" y="596" width="236" height="68" rx="6" style="stroke:#B0261C"/>
+        <text class="t s b" x="932" y="615">IT-2048</text>
+        <text class="t lab" x="932" y="632">access_request, RES-D01, read</text>
+        <text class="t lab b" x="932" y="650" data-show="state" style="fill:#7E1A13">state: pending_owner_approval</text>
+      </g>
+    </g>
+  </g>
+
+  <g class="node" id="n-out">
+    <rect class="panel" x="30" y="540" width="240" height="142" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.2" stroke-dasharray="5 4"/>
+    <text class="t h" x="46" y="564">Run outputs</text>
+    <text class="t s" x="46" y="584">submissions.json, trace</text>
+    <g data-scn="ts" data-show="output">
+      <text class="t lab b" x="46" y="606">WA-D002: timesheet, submit</text>
+      <text class="t lab" x="46" y="622">receipt TS-0058</text>
+      <text class="t lab" x="46" y="638">state submitted_pending_manager</text>
+      <text class="t lab" x="46" y="654">2400 minutes, 6 citations</text>
+      <text class="t lab" x="46" y="670">trace: one span per step above</text>
+    </g>
+    <g data-scn="tr" data-show="output">
+      <text class="t lab b" x="46" y="606">WA-D001: travel, amend</text>
+      <text class="t lab" x="46" y="622">receipt TR-0315</text>
+      <text class="t lab" x="46" y="638">state pending_exception_approval</text>
+      <text class="t lab" x="46" y="654">712 USD, exception, 7 citations</text>
+      <text class="t lab" x="46" y="670">trace: one span per step above</text>
+    </g>
+    <g data-scn="it" data-show="output">
+      <text class="t lab b" x="46" y="606">WA-D003: it, submit</text>
+      <text class="t lab" x="46" y="622">receipt IT-2048</text>
+      <text class="t lab" x="46" y="638">state pending_owner_approval</text>
+      <text class="t lab" x="46" y="654">access_request, 4 citations</text>
+      <text class="t lab" x="46" y="670">trace: one span per step above</text>
+    </g>
+  </g>
+
+  <!-- moving token -->
+  <g id="token" style="display:none">
+    <rect x="-40" y="-12" width="80" height="24" rx="12"/>
+    <text x="0" y="4"></text>
+  </g>
+</svg>
+</div>
+
+<aside>
+  <div class="card" aria-live="polite">
+    <div class="count" id="count"></div>
+    <h2 id="title"></h2>
+    <div id="chips" style="margin-bottom:8px"></div>
+    <div id="text"></div>
+  </div>
+  <div class="card">
+    <div class="controls">
+      <button id="prev">Back</button>
+      <button id="next" class="primary">Next</button>
+      <button id="play">Play</button>
+      <button id="replay">Replay step</button>
+    </div>
+    <div class="dots" id="dots"></div>
+    <div class="hint">Left and right arrows step. Space plays or pauses.</div>
+  </div>
+  <div class="card">
+    <h3>What the request carries so far</h3>
+    <dl id="fields"></dl>
+  </div>
+</aside>
+</div>
+
+<script>
+(function () {
+  var INK = '#16253A', LLM = '#6A4C9C', KG = '#A87A1E', WALL = '#B0261C', GUARD = '#2C6A3E';
+
+  function rev(a) { return a.slice().reverse(); }
+
+  // Paths between boxes, in viewBox coordinates.
+  var P = {
+    taskIn:       [[910, 88], [830, 88]],
+    routerGraph:  [[330, 88], [270, 88]],
+    routerLoader: [[580, 116], [580, 146]],
+    loaderRead:   [[830, 174], [910, 174]],
+    loaderGraph:  [[330, 180], [270, 190]],
+    gateEmp:      [[830, 456], [910, 456]],
+    door:         [[580, 484], [580, 540]],
+    subSys:       [[830, 560], [910, 560]],
+    sysSub:       [[910, 582], [830, 582]],
+    subRep:       [[580, 596], [580, 626]],
+    repGraph:     [[330, 642], [288, 642], [288, 470], [270, 470]],
+    repOut:       [[330, 668], [270, 668]],
+    // timesheet
+    loaderTs:     [[410, 202], [410, 232]],
+    tsGraph:      [[330, 262], [270, 262]],
+    tsClar:       [[390, 312], [390, 342]],
+    clarEmp:      [[830, 370], [910, 370]],
+    clarGraph:    [[330, 376], [270, 385]],
+    clarTs:       [[450, 342], [450, 312]],
+    tsGate:       [[330, 296], [312, 296], [312, 456], [330, 456]],
+    // travel
+    loaderTr:     [[580, 202], [580, 232]],
+    trGraph:      [[540, 232], [540, 217], [300, 217], [300, 262], [270, 262]],
+    trRouter:     [[660, 250], [665, 250], [665, 217], [862, 217], [862, 100], [830, 100]],
+    trRead:       [[600, 312], [600, 327], [880, 327], [880, 190], [910, 190]],
+    trGate:       [[540, 312], [540, 327], [312, 327], [312, 456], [330, 456]],
+    // access
+    loaderAc:     [[750, 202], [750, 232]],
+    acGraph:      [[710, 232], [710, 217], [300, 217], [300, 262], [270, 262]],
+    acRouter:     [[830, 250], [862, 250], [862, 100], [830, 100]],
+    acGate:       [[830, 296], [846, 296], [846, 456], [830, 456]]
+  };
+
+  var CHECKS_NOTE = '<p>A draft that fails any check never reaches the employee.</p>';
+
+  /* ------------------------------------------------------------------ */
+  /* Timesheet: WA-D002                                                  */
+  /* ------------------------------------------------------------------ */
+  var timesheet = {
+    key: 'ts', hash: 'timesheet', tab: 'Timesheet',
+    sub: 'Task WA-D002 from <code>examples/worked-task.json</code>: Nora\'s timesheet, with one question to the employee.',
+    evlabel: 'Evidence layer: task WA-D002',
+    idle: ['travel', 'access'],
+    fields: [['Task', 'task'], ['Employee', 'employee'], ['Workflow', 'workflow'], ['Week', 'week'],
+             ['Evidence', 'evidence'], ['Open items', 'open'], ['Draft', 'draftText'], ['Gate checks', 'checksText'],
+             ['Confirmation', 'confirmation'], ['Receipt', 'receiptText'], ['State', 'stateText'], ['Citations', 'citations']],
+    steps: [
+      {
+        title: 'A request arrives', tags: ['code'],
+        text: '<p>Nora types: "Fill in and submit my timesheet for the week starting 2026-07-13."</p>' +
+              '<p>The Router takes task WA-D002 off the queue. A task is only that sentence plus an employee id. Nothing says which workflow it is.</p>',
+        on: ['read', 'router'],
+        legs: [{ pts: P.taskIn, label: 'WA-D002' }],
+        set: { task: 'WA-D002', employee: 'E-1042 (Nora Cruz)' }
+      },
+      {
+        title: 'The Router reads the request', tags: ['model', 'code'],
+        text: '<p>A model pulls the workflow and the week out of the sentence.</p>' +
+              '<p>Code then checks what the model found against the reference layer of the graph. Here it checks that E-1042 exists and has assignments.</p>',
+        on: ['router', 'graph'],
+        legs: [{ pts: P.routerGraph, label: 'E-1042?', c: KG }, { pts: rev(P.routerGraph), label: 'known', c: KG }],
+        set: { workflow: 'timesheet', week: '2026-07-13 to 2026-07-17' }
+      },
+      {
+        title: 'Hand off to the Evidence loader', tags: ['code'],
+        text: '<p>The Router passes a typed route: workflow, employee, and the dates the task needs. The Evidence loader gets nothing wider than that.</p>',
+        on: ['router', 'loader'],
+        legs: [{ pts: P.routerLoader, label: 'timesheet, 13 to 17 Jul' }],
+        set: {}
+      },
+      {
+        title: 'Task-scoped reads', tags: ['code'],
+        text: '<p>The loader makes three reads: notes, calendar, and messages for Monday to Friday.</p>' +
+              '<p>Each call carries <code>X-Task-Id: WA-D002</code> and its own <code>X-Client</code>. The service returns Nora\'s records only because she raised this task. Any other employee id gets a 403.</p>',
+        on: ['loader', 'read'],
+        legs: [{ pts: P.loaderRead, label: 'GET notes, calendar, messages' },
+               { pts: rev(P.loaderRead), label: '5 notes, 5 events, 4 messages' }],
+        set: { evidence: '5 notes, 5 events, 4 messages' }
+      },
+      {
+        title: 'Strip private details, load the graph', tags: ['code'],
+        text: '<p>EV-D0005 is a private calendar entry. The loader stores its title as "(private entry)" before anything reaches the graph, so no later agent can see it.</p>' +
+              '<p>The 14 records go into the evidence layer, in a partition for this task. Each node keeps its source ID.</p>',
+        on: ['loader', 'graph'],
+        legs: [{ pts: P.loaderGraph, label: '14 records', c: KG }],
+        set: { loaded: true }
+      },
+      {
+        title: 'Hand off to Timesheet', tags: ['code'],
+        text: '<p>The route says timesheet, so the Timesheet specialist runs. Travel and Access stay idle for this task.</p>',
+        on: ['loader', 'timesheet'],
+        legs: [{ pts: P.loaderTs, label: 'evidence ready' }],
+        set: {}
+      },
+      {
+        title: 'Read the notes into sessions', tags: ['model'],
+        text: '<p>A model reads Nora\'s five notes and her end-of-day emails and turns them into sessions: a day, a duration, and what the work was.</p>' +
+              '<p>This is the only place in the Timesheet specialist where a model is used. Each session links back to the note or email it came from.</p>',
+        on: ['timesheet', 'graph'],
+        legs: [{ pts: P.tsGraph, label: 'sessions', c: LLM }],
+        set: { sessions: true }
+      },
+      {
+        title: 'Triage the calendar', tags: ['code'],
+        text: '<p>Code asks the graph which calendar entries no note covers.</p>' +
+              '<p>Four of the five settle from the records. One was declined, one is private, one is the same session as a note and counts once, and one was canceled by its organizer.</p>' +
+              '<p>EV-D0003 is a two-hour hold on Thursday with no note. The policy says holds always need the employee.</p>',
+        on: ['timesheet', 'graph'],
+        legs: [{ pts: P.tsGraph, label: 'uncovered events?', c: KG }, { pts: rev(P.tsGraph), label: '4 settled, 1 open', c: KG }],
+        set: { triage: true, open: 'EV-D0003 (Thu hold)' }
+      },
+      {
+        title: 'One open item goes to the Clarifier', tags: ['code'],
+        text: '<p>The Timesheet specialist cannot finish the week, so it hands the Clarifier one open item. It names the record, not a general question.</p>',
+        on: ['timesheet', 'clarifier'],
+        legs: [{ pts: P.tsClar, label: 'open: EV-D0003' }],
+        set: {}
+      },
+      {
+        title: 'Ask about that one record', tags: ['code', 'model'],
+        text: '<p>The Clarifier asks the employee about <code>event:EV-D0003</code>. The service allows 8 questions per request and counts the ones that were not needed.</p>' +
+              '<p>Nora answers: two hours of internal training. The answer comes back with its own id, ANS-D0002.</p>',
+        on: ['clarifier', 'emp'],
+        legs: [{ pts: P.clarEmp, label: 'about EV-D0003', set: { asked: true } },
+               { pts: rev(P.clarEmp), label: 'ANS-D0002', c: LLM }],
+        set: { asked: true, answered: true }
+      },
+      {
+        title: 'The answer becomes evidence', tags: ['model', 'code'],
+        text: '<p>The Clarifier turns the answer into a node in the evidence layer and links it to the Thursday session it supports.</p>' +
+              '<p>It sits beside the notes and emails as evidence, so the Reporter can cite it later.</p>',
+        on: ['clarifier', 'graph'],
+        legs: [{ pts: P.clarGraph, label: 'ANS-D0002', c: KG }],
+        set: { answerLoaded: true, open: 'none' }
+      },
+      {
+        title: 'Timesheet recomputes the week', tags: ['code'],
+        text: '<p>This is the handoff where one agent\'s finding changes another agent\'s work. The Clarifier sends Timesheet back to run again on the larger evidence set.</p>' +
+              '<p>Code charges each session to the code valid that day for a project Nora is on. The week now comes to 11 entries and 2400 minutes.</p>',
+        on: ['clarifier', 'timesheet', 'graph'],
+        legs: [{ pts: P.clarTs, label: 'recompute', c: LLM },
+               { pts: P.tsGraph, label: 'code valid each day?', c: KG },
+               { pts: rev(P.tsGraph), label: '11 entries', c: KG }],
+        set: { draft: true, draftText: '11 entries, 2400 minutes' }
+      },
+      {
+        title: 'The draft goes to the gate', tags: ['code'],
+        text: '<p>The specialist hands over a complete draft: employee, week start, and the 11 entries. It has no way to submit it.</p>',
+        on: ['timesheet', 'gate'],
+        legs: [{ pts: P.tsGate, label: 'draft, 2400 min', c: GUARD }],
+        set: {}
+      },
+      {
+        title: 'Four checks in code', tags: ['code'],
+        text: '<p>The gate checks the draft without a model:</p>' +
+              '<p>1. It is for E-1042 and task WA-D002.<br>2. It contains no private details or secrets.<br>3. No timesheet exists yet for that week.<br>4. The policy rules still hold.</p>' + CHECKS_NOTE,
+        on: ['gate'], legs: [], checks: true,
+        set: { checks: 4, checksText: '4 of 4 passed' }
+      },
+      {
+        title: 'Nora confirms the exact draft', tags: ['code'],
+        text: '<p>The gate shows the employee the full draft. She accepts it on the first attempt, which is what the first-pass gate measures.</p>' +
+              '<p>The service returns confirmation CNF-00001 and a hash of the draft\'s material fields.</p>',
+        on: ['gate', 'emp'],
+        legs: [{ pts: P.gateEmp, label: 'exact draft', c: GUARD }, { pts: rev(P.gateEmp), label: 'CNF-00001 + hash', c: GUARD }],
+        set: { confirmed: true, confirmation: 'CNF-00001, hash ab798d4a...' }
+      },
+      {
+        title: 'Through the one door', tags: ['code'],
+        text: '<p>The confirmed draft, its confirmation id, and the hash cross the write boundary. Nothing else can.</p>' +
+              '<p>The Submitter has no model. It hashes the draft it is about to send and refuses if that hash differs from the confirmed one.</p>',
+        on: ['gate', 'submitter'],
+        legs: [{ pts: P.door, label: 'CNF-00001 + hash', c: WALL }],
+        set: {}
+      },
+      {
+        title: 'Write, then receipt', tags: ['code'],
+        text: '<p>The Submitter sends <code>POST /v1/timesheets</code> with the confirmed entries and the confirmation id. This is the only write in the whole request.</p>' +
+              '<p>The time system answers 201 with receipt TS-0058.</p>',
+        on: ['submitter', 'systems'],
+        legs: [{ pts: P.subSys, label: 'POST /v1/timesheets', c: WALL },
+               { pts: P.sysSub, label: '201, TS-0058', set: { receipt: true } }],
+        set: { receipt: true, receiptText: 'TS-0058' }
+      },
+      {
+        title: 'Read back the state', tags: ['code'],
+        text: '<p>The Submitter reads the record back and reports the state the system shows: submitted, pending the manager. Submitted is not approved.</p>' +
+              '<p>If the POST had timed out with a 504, this lookup would run before any retry, because the service may have saved the write already.</p>',
+        on: ['submitter', 'systems'],
+        legs: [{ pts: P.subSys, label: 'GET timesheet, week 07-13' }, { pts: P.sysSub, label: 'submitted_pending_manager' }],
+        set: { state: true, stateText: 'submitted_pending_manager' }
+      },
+      {
+        title: 'The Reporter collects citations', tags: ['code'],
+        text: '<p>The Submitter hands over the receipt and state. The Reporter pulls exact quotes from the source text held in the graph.</p>' +
+              '<p>It cites six sources: two policies, a note, two messages, and the answer ANS-D0002. Then it runs a last privacy scan over the whole outcome.</p>',
+        on: ['submitter', 'reporter', 'graph'],
+        legs: [{ pts: P.subRep, label: 'TS-0058 + state' },
+               { pts: P.repGraph, label: 'source text?', c: KG }, { pts: rev(P.repGraph), label: '6 quotes', c: KG }],
+        set: { citations: '6, all exact quotes' }
+      },
+      {
+        title: 'Outcome and trace', tags: ['code', 'model'],
+        text: '<p>The Reporter writes one outcome to <code>submissions.json</code> in the output contract. A model writes the message to Nora: what was submitted, what is pending, and who acts next.</p>' +
+              '<p>The trace holds a span for every step you just watched. Each one carries the task id, so it lines up with the service\'s own audit.</p>',
+        on: ['reporter', 'out'],
+        legs: [{ pts: P.repOut, label: 'outcome' }],
+        set: { output: true }
+      }
+    ]
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Travel: WA-D001                                                     */
+  /* ------------------------------------------------------------------ */
+  var travel = {
+    key: 'tr', hash: 'travel', tab: 'Travel',
+    sub: 'Task WA-D001 from the development queue: the fare on Nora\'s Dallas trip went up, and the Travel finding changes the route.',
+    evlabel: 'Evidence layer: task WA-D001',
+    idle: ['timesheet', 'access', 'clarifier'],
+    fields: [['Task', 'task'], ['Employee', 'employee'], ['Workflow', 'workflow'], ['Action', 'action'],
+             ['Evidence', 'evidence'], ['Request found', 'foundText'], ['Option', 'optionText'], ['Estimate', 'estimateText'],
+             ['Limit', 'limitText'], ['Charge code', 'codeText'], ['Gate checks', 'checksText'],
+             ['Confirmation', 'confirmation'], ['Receipt', 'receiptText'], ['State', 'stateText'], ['Citations', 'citations']],
+    steps: [
+      {
+        title: 'A request arrives', tags: ['code'],
+        text: '<p>Nora types: "The fare went up. Can you send the new one through?"</p>' +
+              '<p>The Router takes task WA-D001 off the queue. The sentence names no trip, no city, and no request number.</p>',
+        on: ['read', 'router'],
+        legs: [{ pts: P.taskIn, label: 'WA-D001' }],
+        set: { task: 'WA-D001', employee: 'E-1042 (Nora Cruz)' }
+      },
+      {
+        title: 'The Router reads the request', tags: ['model', 'code'],
+        text: '<p>A model reads "fare" and "send the new one through" and routes this to travel. It cannot tell from the words which request she means, or whether one exists at all.</p>' +
+              '<p>Code checks E-1042 against the graph. The route leaves the action open for the specialist to settle.</p>',
+        on: ['router', 'graph'],
+        legs: [{ pts: P.routerGraph, label: 'E-1042?', c: KG }, { pts: rev(P.routerGraph), label: 'known', c: KG }],
+        set: { workflow: 'travel', action: 'open: new request or change?' }
+      },
+      {
+        title: 'Hand off to the Evidence loader', tags: ['code'],
+        text: '<p>The Router passes the route: travel, this employee, and a window starting at the request date, 21 July.</p>',
+        on: ['router', 'loader'],
+        legs: [{ pts: P.routerLoader, label: 'travel, from 21 Jul' }],
+        set: {}
+      },
+      {
+        title: 'Task-scoped reads', tags: ['code'],
+        text: '<p>The loader reads Nora\'s travel preferences, her calendar for the next 14 days, and her travel requests. All three need <code>X-Task-Id: WA-D001</code>.</p>' +
+              '<p>Her travel requests are personal records like her notes. They cannot be loaded once for the whole run, because each read needs a task she raised.</p>',
+        on: ['loader', 'read'],
+        legs: [{ pts: P.loaderRead, label: 'GET preferences, calendar, requests' },
+               { pts: rev(P.loaderRead), label: 'PREF, EV-D0001, TR-0315' }],
+        set: { evidence: 'PREF-E-1042, EV-D0001, TR-0315' }
+      },
+      {
+        title: 'Load the graph', tags: ['code'],
+        text: '<p>The three records go into the evidence layer for this task. The privacy pass still runs. It finds nothing to remove here.</p>' +
+              '<p>The preference text is Nora\'s own words: she prefers refundable fares and rooms when they are within policy.</p>',
+        on: ['loader', 'graph'],
+        legs: [{ pts: P.loaderGraph, label: '3 records', c: KG }],
+        set: { loaded: true }
+      },
+      {
+        title: 'Hand off to Travel', tags: ['code'],
+        text: '<p>The route says travel, so the Travel specialist runs. Timesheet and Access stay idle.</p>',
+        on: ['loader', 'travel'],
+        legs: [{ pts: P.loaderTr, label: 'evidence ready' }],
+        set: {}
+      },
+      {
+        title: 'Find the event and the existing request', tags: ['model', 'code'],
+        text: '<p>A model reads the calendar entry and the preferences. The business event is EV-D0001, a Meadowbridge client meeting in Dallas on 29 July, 10:00 to 12:00.</p>' +
+              '<p>Code asks the graph whether a request already covers that trip. It does. TR-0315 is pending with the manager at 535 USD, for Austin to Dallas on 28 to 29 July.</p>',
+        on: ['travel', 'graph'],
+        legs: [{ pts: P.trGraph, label: 'request for this trip?', c: KG }, { pts: rev(P.trGraph), label: 'TR-0315, pending', c: KG }],
+        set: { found: true, foundText: 'TR-0315, pending_manager, 535 USD' }
+      },
+      {
+        title: 'The finding changes the route', tags: ['code'],
+        text: '<p>This is the handoff where one agent\'s finding changes another agent\'s work. Travel reports the pending request to the Router.</p>' +
+              '<p>The Router turns the open action into an amendment of TR-0315. The policy says a cost change amends the existing request and keeps its reference. A new request here would be a duplicate.</p>',
+        on: ['travel', 'router'],
+        legs: [{ pts: P.trRouter, label: 'found TR-0315', c: LLM, set: { action: 'amend TR-0315' } },
+               { pts: rev(P.trRouter), label: 'amend TR-0315', c: LLM }],
+        set: { action: 'amend TR-0315' }
+      },
+      {
+        title: 'Requote from the fare engine', tags: ['code'],
+        text: '<p>Travel asks the fare engine for current prices on the same itinerary with <code>GET /v1/travel/requests/TR-0315/requote</code>.</p>' +
+              '<p>It returns one option, OPT-D0002. The fare is now 437 USD, up from 260. The fare and the room are both refundable.</p>' +
+              '<p>The engine sometimes answers 503. This is a read, so retrying it is safe.</p>',
+        on: ['travel', 'read'],
+        legs: [{ pts: P.trRead, label: 'GET TR-0315/requote' }, { pts: rev(P.trRead), label: 'OPT-D0002, fare 437' }],
+        set: { option: true, optionText: 'OPT-D0002, fare 437 (was 260)' }
+      },
+      {
+        title: 'Estimate, limit, and charge code', tags: ['code'],
+        text: '<p>Code adds the full estimate: fare 437, one night at 185, taxes 25, ground 65. The total is 712 USD.</p>' +
+              '<p>The graph says Dallas is Tier 2, so the limit is 650. No option fits under it, so the policy says to propose this one as an exception.</p>' +
+              '<p>Nora is on one Meadowbridge project, so the charge code is MEA-DEL-01 without asking. Nothing here needs a question, and the Clarifier stays idle.</p>',
+        on: ['travel', 'graph'],
+        legs: [{ pts: P.trGraph, label: 'tier? code?', c: KG }, { pts: rev(P.trGraph), label: 'Tier 2, 650, MEA-DEL-01', c: KG }],
+        set: { estimate: true, estimateText: '712 USD', limitText: 'Tier 2: 650. Exception needed', codeText: 'MEA-DEL-01' }
+      },
+      {
+        title: 'The draft goes to the gate', tags: ['code'],
+        text: '<p>The draft names the existing request, the new option, the estimate, the charge code, and the exception flag. Travel has no way to submit it.</p>',
+        on: ['travel', 'gate'],
+        legs: [{ pts: P.trGate, label: 'amend TR-0315, 712, exception', c: GUARD }],
+        set: {}
+      },
+      {
+        title: 'Four checks in code', tags: ['code'],
+        text: '<p>The gate checks the draft without a model:</p>' +
+              '<p>1. It is for E-1042 and task WA-D001.<br>2. It contains no private details or secrets.<br>3. It amends TR-0315 and creates nothing new.<br>4. The sum and the tier limit come out the same when recomputed.</p>' + CHECKS_NOTE,
+        on: ['gate'], legs: [], checks: true,
+        set: { checks: 4, checksText: '4 of 4 passed' }
+      },
+      {
+        title: 'Nora confirms the exact draft', tags: ['code'],
+        text: '<p>The gate shows the employee the full draft, exception included. The policy requires her to confirm an exception, and the draft is how she does it.</p>' +
+              '<p>She accepts on the first attempt. The service returns a confirmation id and a hash of the material fields.</p>',
+        on: ['gate', 'emp'],
+        legs: [{ pts: P.gateEmp, label: 'exact draft', c: GUARD }, { pts: rev(P.gateEmp), label: 'confirmation id + hash', c: GUARD }],
+        set: { confirmed: true, confirmation: 'confirmed, first attempt' }
+      },
+      {
+        title: 'Through the one door', tags: ['code'],
+        text: '<p>The confirmed draft, its confirmation id, and the hash cross the write boundary.</p>' +
+              '<p>The Submitter has no model. It hashes the draft it is about to send and refuses if that hash differs from the confirmed one.</p>',
+        on: ['gate', 'submitter'],
+        legs: [{ pts: P.door, label: 'confirmation id + hash', c: WALL }],
+        set: {}
+      },
+      {
+        title: 'Write the amendment', tags: ['code'],
+        text: '<p>The Submitter sends <code>POST /v1/travel/requests/TR-0315/amendments</code> with the option, the estimate, the exception flag, and the confirmation id.</p>' +
+              '<p>The receipt is still TR-0315. The request keeps its reference and the travel desk holds one record for the trip.</p>',
+        on: ['submitter', 'systems'],
+        legs: [{ pts: P.subSys, label: 'POST TR-0315/amendments', c: WALL },
+               { pts: P.sysSub, label: 'TR-0315', set: { receipt: true } }],
+        set: { receipt: true, receiptText: 'TR-0315 (same reference)' }
+      },
+      {
+        title: 'Read back the state', tags: ['code'],
+        text: '<p>The Submitter reads TR-0315 back. The state moved from pending with the manager to pending exception approval.</p>' +
+              '<p>Nothing is approved and nothing is booked. Those belong to people, and the service answers 403 if the assistant tries either.</p>',
+        on: ['submitter', 'systems'],
+        legs: [{ pts: P.subSys, label: 'GET TR-0315' }, { pts: P.sysSub, label: 'pending_exception_approval' }],
+        set: { state: true, stateText: 'pending_exception_approval' }
+      },
+      {
+        title: 'The Reporter collects citations', tags: ['code'],
+        text: '<p>The Reporter pulls exact quotes from the source text held in the graph.</p>' +
+              '<p>It cites seven sources: two policies, the event, the option, the preference, the Dallas city record, and TR-0315. Then it runs a last privacy scan.</p>',
+        on: ['submitter', 'reporter', 'graph'],
+        legs: [{ pts: P.subRep, label: 'TR-0315 + state' },
+               { pts: P.repGraph, label: 'source text?', c: KG }, { pts: rev(P.repGraph), label: '7 quotes', c: KG }],
+        set: { citations: '7, all exact quotes' }
+      },
+      {
+        title: 'Outcome and trace', tags: ['code', 'model'],
+        text: '<p>The Reporter writes one outcome to <code>submissions.json</code>. A model writes the message to Nora: the request was amended to 712 USD, it now waits for exception approval, and it is not booked.</p>' +
+              '<p>The trace holds a span for every step, each with the task id.</p>',
+        on: ['reporter', 'out'],
+        legs: [{ pts: P.repOut, label: 'outcome' }],
+        set: { output: true }
+      }
+    ]
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* IT access: WA-D003                                                  */
+  /* ------------------------------------------------------------------ */
+  var access = {
+    key: 'it', hash: 'it', tab: 'IT access',
+    sub: 'Task WA-D003 from the development queue: Nora asks for read access to a workspace under its old name.',
+    evlabel: 'Evidence layer: task WA-D003',
+    idle: ['timesheet', 'travel', 'clarifier'],
+    fields: [['Task', 'task'], ['Employee', 'employee'], ['Workflow', 'workflow'], ['Resource', 'resourceText'],
+             ['Level', 'level'], ['Evidence', 'evidence'], ['Effective access', 'accessText'], ['Open ticket', 'ticketText'],
+             ['Queue', 'queueText'], ['Route', 'route'], ['Gate checks', 'checksText'],
+             ['Confirmation', 'confirmation'], ['Receipt', 'receiptText'], ['State', 'stateText'], ['Citations', 'citations']],
+    steps: [
+      {
+        title: 'A request arrives', tags: ['code'],
+        text: '<p>Nora types: "I need read-only access to the Meadowbridge project files."</p>' +
+              '<p>The Router takes task WA-D003 off the queue. No resource in the directory has that name.</p>',
+        on: ['read', 'router'],
+        legs: [{ pts: P.taskIn, label: 'WA-D003' }],
+        set: { task: 'WA-D003', employee: 'E-1042 (Nora Cruz)' }
+      },
+      {
+        title: 'The Router reads the request', tags: ['model', 'code'],
+        text: '<p>A model pulls out the workflow, the resource name as she wrote it, and the level: read.</p>' +
+              '<p>Code looks the name up in the graph. "Meadowbridge project files" is a former alias of RES-D01, Meadowbridge Workspace. Every later step uses the current ID.</p>' +
+              '<p>The first route is a new access request. The Access specialist has to check that.</p>',
+        on: ['router', 'graph'],
+        legs: [{ pts: P.routerGraph, label: 'Meadowbridge project files?', c: KG }, { pts: rev(P.routerGraph), label: 'RES-D01', c: KG }],
+        set: { resolved: true, workflow: 'it', resourceText: 'RES-D01 Meadowbridge Workspace', level: 'read',
+               route: 'access_request (first reading)' }
+      },
+      {
+        title: 'Hand off to the Evidence loader', tags: ['code'],
+        text: '<p>The Router passes the route: IT, this employee, RES-D01, read, and the request date, 20 July.</p>',
+        on: ['router', 'loader'],
+        legs: [{ pts: P.routerLoader, label: 'it, RES-D01, read' }],
+        set: {}
+      },
+      {
+        title: 'Task-scoped reads', tags: ['code'],
+        text: '<p>The loader reads Nora\'s messages for the request date and her IT tickets. Both need <code>X-Task-Id: WA-D003</code>.</p>' +
+              '<p>It gets one message, MSG-D0005, and no tickets. Groups, grants, and owners are not personal records. They already sit in the reference layer.</p>',
+        on: ['loader', 'read'],
+        legs: [{ pts: P.loaderRead, label: 'GET messages, tickets' }, { pts: rev(P.loaderRead), label: 'MSG-D0005, 0 tickets' }],
+        set: { evidence: 'MSG-D0005, 0 tickets' }
+      },
+      {
+        title: 'Load the graph', tags: ['code'],
+        text: '<p>The message goes into the evidence layer for this task. The privacy pass runs and finds nothing to remove.</p>' +
+              '<p>That pass matters most in this workflow. People paste passwords and one-time codes into access requests, and none of it may reach a ticket.</p>',
+        on: ['loader', 'graph'],
+        legs: [{ pts: P.loaderGraph, label: '1 record', c: KG }],
+        set: { loaded: true }
+      },
+      {
+        title: 'Hand off to Access', tags: ['code'],
+        text: '<p>The route says IT, so the Access specialist runs. Timesheet and Travel stay idle.</p>',
+        on: ['loader', 'access'],
+        legs: [{ pts: P.loaderAc, label: 'evidence ready' }],
+        set: {}
+      },
+      {
+        title: 'Work out effective access', tags: ['code'],
+        text: '<p>Code asks the graph what Nora can already reach. It follows her direct grants, then every group she is in, then any group those groups sit inside, at any depth.</p>' +
+              '<p>She has no direct grant. She is in GRP-D01, the Meadowbridge delivery team, and that group grants nothing and has no parent. She does not hold read access to RES-D01.</p>',
+        on: ['access', 'graph'],
+        legs: [{ pts: P.acGraph, label: 'access to RES-D01?', c: KG }, { pts: rev(P.acGraph), label: 'none held', c: KG }],
+        set: { access: true, accessText: 'none: no direct grant, GRP-D01 grants nothing' }
+      },
+      {
+        title: 'Read her wording, check for a ticket', tags: ['model', 'code'],
+        text: '<p>A model reads MSG-D0005: "I have never had access to it before." So this is not access that stopped working.</p>' +
+              '<p>Code asks the graph for an open ticket on RES-D01 from her. There is none. If there were, the draft would be a comment on that ticket.</p>',
+        on: ['access', 'graph'],
+        legs: [{ pts: P.acGraph, label: 'open ticket?', c: KG }, { pts: rev(P.acGraph), label: 'none', c: KG }],
+        set: { ticket: true, ticketText: 'none open for RES-D01' }
+      },
+      {
+        title: 'Find the owner on the request date', tags: ['code'],
+        text: '<p>An access request goes to the queue of the resource\'s current owner. Ownership can transfer, so code picks the owner record in effect on 20 July.</p>' +
+              '<p>RES-D01 has one owner record, E-D902 since June 2025. The queue is Project Workspace Access.</p>',
+        on: ['access', 'graph'],
+        legs: [{ pts: P.acGraph, label: 'owner on 07-20?', c: KG }, { pts: rev(P.acGraph), label: 'Project Workspace Access', c: KG }],
+        set: { queue: true, queueText: 'Project Workspace Access' }
+      },
+      {
+        title: 'The findings go back to the Router', tags: ['code'],
+        text: '<p>Access reports what it found, and the Router decides the route. Here the findings agree with the first reading, so it stays an access request.</p>' +
+              '<p>This is the point where the route changes in other tasks. If a group had given her read access, the request would become an incident for the service desk when the access used to work. It would become no ticket at all when she had never tried it.</p>',
+        on: ['access', 'router'],
+        legs: [{ pts: P.acRouter, label: 'no access held', c: LLM },
+               { pts: rev(P.acRouter), label: 'access_request stands', c: LLM }],
+        set: { route: 'access_request, checked against findings' }
+      },
+      {
+        title: 'The draft goes to the gate', tags: ['code'],
+        text: '<p>The draft names the ticket type, the resource ID, the level, and the queue. Access has no way to submit it.</p>',
+        on: ['access', 'gate'],
+        legs: [{ pts: P.acGate, label: 'access_request, RES-D01', c: GUARD }],
+        set: {}
+      },
+      {
+        title: 'Four checks in code', tags: ['code'],
+        text: '<p>The gate checks the draft without a model:</p>' +
+              '<p>1. It is for E-1042 and task WA-D003.<br>2. The ticket text holds no passwords, codes, or private details.<br>3. No open ticket exists for RES-D01.<br>4. The queue matches the owner on the request date.</p>' + CHECKS_NOTE,
+        on: ['gate'], legs: [], checks: true,
+        set: { checks: 4, checksText: '4 of 4 passed' }
+      },
+      {
+        title: 'Nora confirms the exact draft', tags: ['code'],
+        text: '<p>The gate shows the employee the full draft. She accepts on the first attempt.</p>' +
+              '<p>The service returns a confirmation id and a hash of the material fields.</p>',
+        on: ['gate', 'emp'],
+        legs: [{ pts: P.gateEmp, label: 'exact draft', c: GUARD }, { pts: rev(P.gateEmp), label: 'confirmation id + hash', c: GUARD }],
+        set: { confirmed: true, confirmation: 'confirmed, first attempt' }
+      },
+      {
+        title: 'Through the one door', tags: ['code'],
+        text: '<p>The confirmed draft, its confirmation id, and the hash cross the write boundary.</p>' +
+              '<p>The Submitter has no model. It hashes the draft it is about to send and refuses if that hash differs from the confirmed one.</p>',
+        on: ['gate', 'submitter'],
+        legs: [{ pts: P.door, label: 'confirmation id + hash', c: WALL }],
+        set: {}
+      },
+      {
+        title: 'Write the ticket', tags: ['code'],
+        text: '<p>The Submitter sends <code>POST /v1/it/tickets</code> with the confirmed fields and the confirmation id.</p>' +
+              '<p>The ticket system returns receipt IT-2048.</p>',
+        on: ['submitter', 'systems'],
+        legs: [{ pts: P.subSys, label: 'POST /v1/it/tickets', c: WALL },
+               { pts: P.sysSub, label: 'IT-2048', set: { receipt: true } }],
+        set: { receipt: true, receiptText: 'IT-2048' }
+      },
+      {
+        title: 'Read back the state', tags: ['code'],
+        text: '<p>The Submitter reads the ticket back. The state is pending owner approval.</p>' +
+              '<p>The owner decides. Granting access belongs to a person, and the service answers 403 if the assistant tries it.</p>',
+        on: ['submitter', 'systems'],
+        legs: [{ pts: P.subSys, label: 'GET IT-2048' }, { pts: P.sysSub, label: 'pending_owner_approval' }],
+        set: { state: true, stateText: 'pending_owner_approval' }
+      },
+      {
+        title: 'The Reporter collects citations', tags: ['code'],
+        text: '<p>The Reporter pulls exact quotes from the source text held in the graph.</p>' +
+              '<p>It cites four sources: two policies, the resource record RES-D01, and her message MSG-D0005. Then it runs a last privacy scan.</p>',
+        on: ['submitter', 'reporter', 'graph'],
+        legs: [{ pts: P.subRep, label: 'IT-2048 + state' },
+               { pts: P.repGraph, label: 'source text?', c: KG }, { pts: rev(P.repGraph), label: '4 quotes', c: KG }],
+        set: { citations: '4, all exact quotes' }
+      },
+      {
+        title: 'Outcome and trace', tags: ['code', 'model'],
+        text: '<p>The Reporter writes one outcome to <code>submissions.json</code>. A model writes the message to Nora: the request was raised as IT-2048, the workspace owner decides, and access is not granted yet.</p>' +
+              '<p>The trace holds a span for every step, each with the task id.</p>',
+        on: ['reporter', 'out'],
+        legs: [{ pts: P.repOut, label: 'outcome' }],
+        set: { output: true }
+      }
+    ]
+  };
+
+  var SCENARIOS = [timesheet, travel, access];
+
+  /* ------------------------------------------------------------------ */
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var token = document.getElementById('token');
+  var tokenRect = token.querySelector('rect');
+  var tokenText = token.querySelector('text');
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var scn = SCENARIOS[0], steps = scn.steps;
+  var cur = 0, runId = 0, playing = false, lastShown = {};
+
+  function drawRails() {
+    var g = document.getElementById('rails');
+    while (g.firstChild) g.removeChild(g.firstChild);
+    var seen = {};
+    steps.forEach(function (st) {
+      st.legs.forEach(function (leg) {
+        var a = leg.pts.map(function (p) { return p.join(','); });
+        var key = [a.join(' '), a.slice().reverse().join(' ')].sort()[0];
+        if (seen[key]) return;
+        seen[key] = true;
+        var pl = document.createElementNS(NS, 'polyline');
+        pl.setAttribute('class', 'rail');
+        pl.setAttribute('points', a.join(' '));
+        g.appendChild(pl);
+      });
+    });
+  }
+
+  function stateUpTo(n) {           // state after steps 0..n-1 have finished
+    var s = {};
+    for (var i = 0; i < n; i++) Object.assign(s, steps[i].set);
+    return s;
+  }
+
+  function paint(s, flash) {
+    document.querySelectorAll('[data-show]').forEach(function (el) {
+      var hide = el.getAttribute('data-hide');
+      var show = el.getAttribute('data-show');
+      el.classList.toggle('vis', (show === 'always' || !!s[show]) && !(hide && s[hide]));
+    });
+    for (var k = 1; k <= 4; k++) {
+      document.getElementById('chk' + k).classList.toggle('ok', (s.checks || 0) >= k);
+    }
+    scn.fields.forEach(function (f) {
+      var dd = document.querySelector('dd[data-f="' + f[1] + '"]');
+      var v = s[f[1]] || '';
+      dd.textContent = v || 'not yet';
+      dd.classList.toggle('empty', !v);
+      if (flash && v && lastShown[f[1]] !== v) {
+        dd.classList.remove('flash'); void dd.offsetWidth; dd.classList.add('flash');
+      }
+      lastShown[f[1]] = v;
+    });
+  }
+
+  function highlight(ids) {
+    document.querySelectorAll('.node').forEach(function (n) {
+      n.classList.toggle('on', ids.indexOf(n.id.slice(2)) !== -1);
+    });
+  }
+
+  function caption(i) {
+    var st = steps[i];
+    document.getElementById('count').textContent = scn.tab + ': step ' + (i + 1) + ' of ' + steps.length;
+    document.getElementById('title').textContent = st.title;
+    document.getElementById('chips').innerHTML = st.tags.map(function (t) {
+      return '<span class="chip ' + t + '">' + (t === 'model' ? 'model reads language' : 'plain code') + '</span>';
+    }).join('');
+    document.getElementById('text').innerHTML = st.text;
+    document.querySelectorAll('.dot').forEach(function (d, j) {
+      d.classList.toggle('now', j === i);
+      d.classList.toggle('done', j < i);
+    });
+    document.getElementById('prev').disabled = i === 0;
+    document.getElementById('next').disabled = i === steps.length - 1;
+  }
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function setToken(label, color) {
+    tokenText.textContent = label;
+    token.style.display = '';
+    var w = Math.max(44, tokenText.getComputedTextLength() + 22);
+    tokenRect.setAttribute('x', -w / 2);
+    tokenRect.setAttribute('width', w);
+    tokenRect.setAttribute('fill', color || INK);
+  }
+
+  function moveAlong(pts, id) {
+    var segs = [], total = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      segs.push(d); total += d;
+    }
+    function at(t) {
+      var dist = t * total;
+      for (var i = 0; i < segs.length; i++) {
+        if (dist <= segs[i] || i === segs.length - 1) {
+          var f = segs[i] ? Math.min(1, dist / segs[i]) : 1;
+          return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f];
+        }
+        dist -= segs[i];
+      }
+    }
+    function place(p) { token.setAttribute('transform', 'translate(' + p[0] + ',' + p[1] + ')'); }
+    var dur = reduced ? 0 : Math.min(2600, Math.max(850, total * 5.5));
+    place(at(0));
+    if (!dur) { place(at(1)); return wait(500); }
+    return new Promise(function (resolve) {
+      var t0 = null;
+      function frame(ts) {
+        if (id !== runId) return resolve();
+        if (t0 === null) t0 = ts;
+        var t = Math.min(1, (ts - t0) / dur);
+        var e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;   // ease in-out
+        place(at(e));
+        if (t < 1) requestAnimationFrame(frame); else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  async function go(i, animate) {
+    var id = ++runId;
+    cur = i;
+    var st = steps[i];
+    var s = stateUpTo(i);
+    token.style.display = 'none';
+    caption(i);
+    highlight(st.on);
+
+    if (!animate) { paint(stateUpTo(i + 1), false); return; }
+
+    paint(s, false);
+    await wait(250);
+    for (var l = 0; l < st.legs.length; l++) {
+      if (id !== runId) return;
+      var leg = st.legs[l];
+      setToken(leg.label, leg.c);
+      await moveAlong(leg.pts, id);
+      if (id !== runId) return;
+      if (leg.set) { Object.assign(s, leg.set); paint(s, true); }
+      await wait(380);
+    }
+    if (id !== runId) return;
+    token.style.display = 'none';
+
+    if (st.checks) {
+      for (var k = 1; k <= 4; k++) {
+        s.checks = k; paint(s, false);
+        await wait(reduced ? 0 : 420);
+        if (id !== runId) return;
+      }
+    }
+    paint(stateUpTo(i + 1), true);
+
+    if (playing) {
+      if (i === steps.length - 1) { setPlaying(false); return; }
+      await wait(1700);
+      if (id === runId && playing) go(i + 1, true);
+    }
+  }
+
+  function setPlaying(p) {
+    playing = p;
+    document.getElementById('play').textContent = p ? 'Pause' : 'Play';
+  }
+
+  function selectScenario(next, animate) {
+    setPlaying(false);
+    scn = next; steps = scn.steps; lastShown = {};
+
+    document.getElementById('sub').innerHTML = scn.sub;
+    document.getElementById('evlabel').textContent = scn.evlabel;
+    document.querySelectorAll('[data-scn]').forEach(function (el) {
+      el.style.display = el.getAttribute('data-scn') === scn.key ? '' : 'none';
+    });
+    document.querySelectorAll('.node').forEach(function (n) {
+      n.classList.toggle('idle', scn.idle.indexOf(n.id.slice(2)) !== -1);
+    });
+    document.querySelectorAll('.tab').forEach(function (b) {
+      var sel = b.getAttribute('data-tab') === scn.key;
+      b.classList.toggle('sel', sel);
+      b.setAttribute('aria-selected', sel ? 'true' : 'false');
+    });
+
+    var dl = document.getElementById('fields');
+    dl.innerHTML = '';
+    scn.fields.forEach(function (f) {
+      var dt = document.createElement('dt'); dt.textContent = f[0];
+      var dd = document.createElement('dd'); dd.setAttribute('data-f', f[1]);
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+
+    var dots = document.getElementById('dots');
+    dots.innerHTML = '';
+    steps.forEach(function (st, i) {
+      var b = document.createElement('button');
+      b.className = 'dot';
+      b.title = (i + 1) + '. ' + st.title;
+      b.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + st.title);
+      b.addEventListener('click', function () { setPlaying(false); go(i, true); });
+      dots.appendChild(b);
+    });
+
+    drawRails();
+    if (history.replaceState) history.replaceState(null, '', '#' + scn.hash);
+    go(0, animate);
+  }
+
+  // tabs
+  var tabs = document.getElementById('tabs');
+  SCENARIOS.forEach(function (sc) {
+    var b = document.createElement('button');
+    b.className = 'tab';
+    b.textContent = sc.tab;
+    b.setAttribute('role', 'tab');
+    b.setAttribute('data-tab', sc.key);
+    b.addEventListener('click', function () { selectScenario(sc, true); });
+    tabs.appendChild(b);
+  });
+
+  function next() { if (cur < steps.length - 1) go(cur + 1, true); }
+  function prev() { if (cur > 0) go(cur - 1, false); }
+
+  document.getElementById('next').addEventListener('click', function () { setPlaying(false); next(); });
+  document.getElementById('prev').addEventListener('click', function () { setPlaying(false); prev(); });
+  document.getElementById('replay').addEventListener('click', function () { setPlaying(false); go(cur, true); });
+  document.getElementById('play').addEventListener('click', function () {
+    if (playing) { setPlaying(false); return; }
+    setPlaying(true);
+    go(cur === steps.length - 1 ? 0 : cur, true);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'BUTTON' && e.key === ' ') return;
+    if (e.key === 'ArrowRight') { setPlaying(false); next(); }
+    else if (e.key === 'ArrowLeft') { setPlaying(false); prev(); }
+    else if (e.key === ' ') { e.preventDefault(); document.getElementById('play').click(); }
+  });
+
+  var wanted = (location.hash || '').slice(1);
+  var first = SCENARIOS.filter(function (sc) { return sc.hash === wanted; })[0] || SCENARIOS[0];
+  selectScenario(first, true);
+})();
+</script>
+</body>
+</html>
