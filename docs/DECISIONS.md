@@ -1,0 +1,251 @@
+# Decisions
+
+A running log of design decisions for My Work Assistant. The design itself is in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+**How to use this file.** Add a new entry at the bottom with the next number. Do not rewrite an old entry: if a decision is reversed, add a new entry and mark the old one "Superseded by D-nn". Each entry says what we chose, what it replaced, why, what it costs, and what would make us revisit it.
+
+**Revision of 2026-12-15.** The client meeting reversed three entries (D-03, D-06, D-10), confirmed five (D-01 with one exception, D-02, D-04, D-09, D-12) and added one aim: other workflows and teams will build on this. Entries D-13 to D-22 record the changes. The old entries are unchanged apart from a "Superseded by" or "Confirmed by" line. `scripts/check_design_revision.py` fails if an old entry is edited.
+
+**Status of the evidence.** Nothing is built yet. These are reasoned choices backed by measurements of the mock service (`scripts/check_service_assumptions.py`, facts S1 to S13), not by a comparison of running systems.
+
+Two facts drive most entries:
+
+- **One mistake fails a gate.** One harmful write in a queue of about 44 is 0.023, over the 0.02 limit. The privacy limit is zero leaks.
+- **The holdout runs unattended** on a machine we do not control, with the service URL as the only setting.
+
+| # | Date | Decision | Status |
+| --- | --- | --- | --- |
+| D-01 | 2026-12-14 | Models read text into typed records; code decides | Accepted. One exception added by D-16 |
+| D-02 | 2026-12-14 | SQLite property graph, not Neo4j | Accepted. Confirmed by D-19 |
+| D-03 | 2026-12-14 | Plain state machine, not LangGraph | Superseded by D-14 |
+| D-04 | 2026-12-14 | Two author roles set by code; private text stripped on the way in | Accepted. Confirmed by D-20 |
+| D-05 | 2026-12-14 | One Employee Liaison owns questions and confirmations | Accepted |
+| D-06 | 2026-12-14 | Templates for every outbound string, including the employee message | Superseded in part by D-16 |
+| D-07 | 2026-12-14 | After a lost acknowledgment: look up, never resend | Accepted |
+| D-08 | 2026-12-14 | Policy numbers read from the served policy, compiled values as fallback | Accepted |
+| D-09 | 2026-12-14 | Gateway is the only module that talks to the service | Accepted. Confirmed by D-22 |
+| D-10 | 2026-12-14 | JSON-lines trace and a static report, not OpenTelemetry and Langfuse | Superseded by D-18 |
+| D-11 | 2026-12-14 | Evals are generated worlds scored by the real checker; release bar is not the dev set | Accepted |
+| D-12 | 2026-12-14 | Budgets below the service caps: 6 questions, 2 confirmation attempts | Accepted. Confirmed by the client |
+| D-13 | 2026-12-15 | A kernel that owns the protections, workflow plug-ins, and ports | Accepted |
+| D-14 | 2026-12-15 | LangGraph runs the steps, as a graph of plain functions | Accepted |
+| D-15 | 2026-12-15 | The write reads the journal, not the graph state | Accepted |
+| D-16 | 2026-12-15 | A model writes the employee message from a fact sheet; code checks it; a template is the fallback | Accepted, residual risk |
+| D-17 | 2026-12-15 | The writer model is its own setting, chosen by a bake-off | Accepted, open on which model |
+| D-18 | 2026-12-15 | OpenTelemetry to Phoenix and to a file, with our own spans | Accepted |
+| D-19 | 2026-12-15 | SQLite stays, behind a store interface, with engine-neutral queries | Accepted |
+| D-20 | 2026-12-15 | Two author roles stay; no further role is justified | Accepted |
+| D-21 | 2026-12-15 | Every model call and dependency has a named fallback, and no fallback writes | Accepted |
+| D-22 | 2026-12-15 | Scheduled runs get a lease, a heartbeat and resume; a full service outage gets a clean stop | Accepted, depends on our reading of the client |
+
+---
+
+## D-01 Models read text into typed records; code decides
+
+- **Chose:** a model may only turn free text into a typed record. Every extracted fact carries an exact quote that code checks against the source. Every reference to a record is a pick from a list a graph query produced. No model holds a tool.
+- **Replaced:** specialists whose models read and reasoned their way to a draft.
+- **Why:** a model that cannot output an ID, an hour count or an action cannot cause the one wrong write that fails the gate. The same evidence always gives the same draft, so rules can be tested row by row.
+- **Cost:** more code to write. Assessors may ask whether this is "really multi-agent"; the answer is seven agents with their own contracts, client names and allowlists, and three handoffs that change another agent's work.
+- **Revisit if:** reading errors on reworded requests turn out to be dominated by cases the fixed schemas cannot express.
+- **Confirmed by:** D-16 (2026-12-15), with one exception. A model now writes the employee message. It still decides nothing.
+
+## D-02 SQLite property graph, not Neo4j
+
+- **Chose:** two tables (`nodes`, `edges`) in one SQLite file per run, with typed views and recursive queries.
+- **Replaced:** Neo4j.
+- **Why:**
+  - The graph is small: 383 record nodes in development (S13).
+  - The one truly graph-shaped query, access through nested groups, is a single recursive query. The published queries run and pass 12 of 12 cases, including a cycle (`scripts/check_graph_queries.py`).
+  - Nothing to install, start or authenticate in the holdout room.
+  - The same file holds the journal that lets a crashed run resume.
+  - Per-request isolation is a scope column we can test.
+- **Cost:** assessors may say it is not a graph database. Two queries (existing records, trip charge code) are described in prose and not yet tested.
+- **Revisit if:** the assessors require a graph server. The store sits behind one module and the queries port to Cypher; the cost is a server in the holdout room.
+- **Confirmed by:** D-19 (2026-12-15). The client accepts SQLite or MySQL and finds Neo4j hard to justify.
+
+## D-03 Plain state machine, not LangGraph
+
+- **Chose:** a hand-written state machine with journaled states.
+- **Replaced:** LangGraph.
+- **Why:** there are three fixed workflows and five exits. A framework costs learning time and hides the write boundary, which is what assessors ask about.
+- **Cost:** we write our own resume and retry logic.
+- **Revisit if:** the workflows grow branches we cannot draw on one page.
+- **Superseded by:** D-14 (2026-12-15). The client asked for a framework. D-15 answers the concern about the write boundary.
+
+## D-04 Two author roles set by code; private text stripped on the way in
+
+- **Chose:** every note, message and answer is `employee` or `third_party`, decided by comparing the sender with the employee's directory email. Private event titles and third-party message text are removed at the gateway and never stored. Only employee-authored sources can create hours or decisions.
+- **Replaced:** five authority labels (`self`, `colleague`, `external`, `calendar`, `personal`) with private items hidden after loading.
+- **Why:** only one distinction changes behaviour. The service returns private text raw (S4), and one private value anywhere in a draft is declined (S11), so the safest copy is no copy.
+- **Cost:** a third-party message can only ever say "this cancels that event". Anything else useful in it is lost. No development case needs more.
+- **Revisit if:** the holdout has facts that only a third-party message carries.
+- **Confirmed by:** D-20 (2026-12-15). The client accepts two roles. Six further roles were assessed and none is justified.
+
+## D-05 One Employee Liaison owns questions and confirmations
+
+- **Chose:** one agent holds both the questions route and the confirmations route.
+- **Replaced:** a Clarifier that asked and a separate gate that confirmed.
+- **Why:** the service caps both per request and counts unnecessary questions and declines against us (S10). One owner makes the budgets enforceable in one place.
+- **Cost:** none identified.
+
+## D-06 Templates for every outbound string
+
+- **Chose:** drafts, questions, ticket summaries and the message to the employee are templates filled with IDs, names from reference data, dates and numbers.
+- **Replaced:** a model writing the employee message.
+- **Why:** the privacy limit is zero, and the checker scores only message length.
+- **Cost:** plainer prose. Human reviewers may mark message quality down.
+- **Revisit if:** message quality is weighted in the human review. A model could then rewrite the template text, with the egress scan run on its output.
+- **Superseded in part by:** D-16 (2026-12-15), for the employee message only. Drafts, questions and ticket text stay templates.
+
+## D-07 After a lost acknowledgment: look up, never resend
+
+- **Chose:** on a 504 or timeout the Submitter lists the employee's records and matches on the material fields. If nothing is found it still does not resend; the task ends as `clarify`.
+- **Replaced:** find the record, then retry.
+- **Why:** the service saves before returning 504, and a blind resend is a harmful write (S7). A duplicate fails a gate; a missed write costs one task.
+- **Cost:** a write that truly never landed is reported as unfinished.
+- **Revisit if:** the assessors confirm the service always saves before it times out, or that it never does.
+
+## D-08 Policy numbers read from the served policy
+
+- **Chose:** limits, cut-off times and queue names are read once per run from the policy the service serves, each with a quote. Compiled values are the fallback, and any difference is reported.
+- **Replaced:** compiled constants only.
+- **Why:** if the holdout policy matches development, nothing changes. If it differs, a compiled value is certainly wrong.
+- **Cost:** one more place a reader can err. A reworded clause could be assigned to the wrong parameter.
+
+## D-09 Gateway is the only module that talks to the service
+
+- **Chose:** one gateway with a per-agent route allowlist, a lock to the task's employee, an airlock on incoming data, a scan on every outgoing body, and a trace span per call.
+- **Replaced:** a service client focused on retry, backoff, circuit breaker and deadline.
+- **Why:** the failures that cost gates are wrong calls and leaks, not outages. The service does not check employee scope on several routes (S2) and accepts unconfirmed writes (S9), so we must.
+- **Cost:** fare outages get only a bounded retry.
+- **Confirmed by:** D-22 (2026-12-15). The client agrees the focus stays on wrong calls and leaks, not outages.
+
+## D-10 JSON-lines trace and a static report
+
+- **Chose:** one trace file per request, a join against the service audit, and a static HTML report.
+- **Replaced:** OpenTelemetry with Langfuse or Phoenix, and an SLO panel.
+- **Why:** it covers what the brief asks for with nothing to host.
+- **Cost:** no live dashboard.
+- **Superseded by:** D-18 (2026-12-15). The client wants a trace dashboard. The trace file stays as the record.
+
+## D-11 Evals are generated worlds scored by the real checker
+
+- **Chose:** datasets we generate (reworded, renamed, policy-edge, adversarial, fault) served by the real mock and scored by the real checker. The release bar is the reworded and policy-edge worlds, not the development set.
+- **Why:** the holdout uses different wording and data. Passing development proves little.
+- **Cost:** the generators are work, and they can only test edge cases we thought of. See [EDGE_CASES.md](EDGE_CASES.md).
+
+## D-12 Budgets below the service caps
+
+- **Chose:** at most 6 questions and 2 confirmation attempts per request. The service allows 8 and 3.
+- **Why:** leaves room for a resumed run, and a third attempt rarely changes the answer.
+- **Cost:** a request that needs 7 questions ends as `clarify`.
+- **Confirmed by:** the client (2026-12-15). D-14 gives the margin a second use: a node that reruns after a crash can spend one question or attempt again.
+
+## D-13 A kernel that owns the protections, workflow plug-ins, and ports
+
+- **Chose:** three layers. The kernel holds the gateway, the airlock, the outbound scan, the journal, the write boundary and the shared agents. Each workflow is a plug-in that registers one `WorkflowSpec`. Everything outside the process sits behind a port with one adapter: the store, the models, the employee channel, telemetry.
+- **Replaced:** one package where the three workflows and the protections sat side by side.
+- **Why:** the client wants other workflows and teams to build on this. A new workflow must not be able to weaken a gate by accident. A plug-in gets GET routes only, cannot import the write client, and must pass the kernel's guard tests before it loads with writes enabled.
+- **Considered:** a shared library that each team copies and adapts. Rejected, because every copy is a new place for the write and privacy rules to drift.
+- **Cost:** a registry, a spec format and a conformance suite to build in the same 2.5 weeks. Only one adapter per port is built, so the interfaces are untested against a second one.
+- **Revisit if:** a second team's first plug-in shows the spec is the wrong shape. Change the spec then, not before.
+
+## D-14 LangGraph runs the steps, as a graph of plain functions
+
+- **Chose:** one LangGraph `StateGraph` per task. Nodes are plain functions, edges are code conditions, and state holds IDs, enums, dates and numbers. No prebuilt agent, no tool node, no model with bound tools. Checkpoints go to SQLite and are saved before the next step starts.
+- **Replaced:** the hand-written state machine of D-03.
+- **Why:** the client asked for a framework, and other teams are more likely to know LangGraph than our own loop. Used this way it changes who runs the steps, and it does not change who decides. D-01 holds.
+- **Considered:** LangGraph's prebuilt agents with tools. Rejected, because a model with a tool is the thing D-01 exists to prevent.
+- **Cost:** LangGraph reruns an interrupted node from its first line and does not rerun earlier nodes, so a node can run more than once and the kernel must rebuild in-memory data itself. The three nodes with an outside effect must check the journal first, and no node may have a framework retry policy. The framework saves the state to disk, and also the text of any uncaught exception, so private text must never enter the state and no exception may leave a node. A node can move the graph without an edge, so that is banned by a scan. Each of these was found or confirmed by a review probe on langgraph 1.3.3. More dependencies to install in the holdout room.
+- **Revisit if:** an upgrade changes how resume, checkpoints or retries behave. The structure tests and the kill-and-resume world must pass on the new version first.
+
+## D-15 The write reads the journal, not the graph state
+
+- **Chose:** the pre-confirmation checks seal the draft as a row in the journal. The Liaison records the confirmation against that row. The `submit` node passes a task ID. The Submitter loads the confirmed sealed row, rebuilds the payload from it, rechecks the hash and writes.
+- **Replaced:** a `ConfirmedDraft` value passed from the Liaison to the Submitter.
+- **Why:** LangGraph state is shared, and any node can change it. A confirmed draft held in state could be altered between the confirmation and the write, and one altered write fails the gate. If state is not an input, no node can alter the write. The boundary stays visible: one node, one declared incoming edge, one module that holds the write client, each checked by a test on the compiled graph. Those tests cover declared edges only. The journal check is what holds if a node reaches `submit` another way.
+- **Considered:** doing the write outside the graph, after it returns. Rejected, because the write would then be missing from the graph the client asked for and from its resume.
+- **Cost:** two stores to reason about. The checkpoint says where the graph is, and the journal says what the outside world was told.
+- **Revisit if:** never for the gate. The journal tables may change shape.
+
+## D-16 A model writes the employee message from a fact sheet
+
+- **Chose:** a writer model writes `employee_message`. Its only input is a fact sheet that code builds from the finished outcome: IDs, enums, numbers, dates and names from reference data. The writer types no value. It places named slots, and code fills each slot with a phrase that carries the value's role, such as "leaving on 3 August". Code checks that the text has no typed value, that the required slots are present, and that it has no forbidden word, and checks shape and style. A second model checks each claim. A failure gets one more attempt, then a second writer, then the template.
+- **Replaced:** the template message of D-06. The rest of D-06 stands: drafts, questions, ticket summaries, justifications and comments stay templates.
+- **Why:** the client prefers a model for flexibility and quality. The writer never receives a note, a message, an answer or a calendar title, so it has nothing private to repeat. The message is written after the write and the state read, so it cannot change what is written.
+- **Considered:** a model that rewrites the template text, as D-06 suggested. Rejected, because the gain is small and the rewrite still needs every check. A model that sees the evidence and summarises it. Rejected, because that puts private text in front of the writer and makes the scan the only barrier.
+- **Changed in review, the same day:** the first version let the writer type values and checked that each was on the fact sheet. Two reviewers' probes passed messages with swapped dates, amounts and IDs through that check. Slots replaced it.
+- **Cost:** two more model calls per request. The writer has less freedom than free prose, and the checks reject some good messages. A message can still mislead with the words between the slots, because the last check for that is a model. Message wording now differs between runs.
+- **Revisit if:** the bake-off shows no model passes the checks on the first attempt at least 95% of the time. The holdout then runs on templates.
+
+## D-17 The writer model is its own setting, chosen by a bake-off
+
+- **Chose:** `writer` is a model role separate from the readers. The model is picked by a bake-off: each candidate writes every fact sheet, the checks score it, and two people rank a blind sample against the client's style notes. A list of banned phrases applies to whichever model writes.
+- **Replaced:** one model family for every call.
+- **Why:** the client dislikes the house style of Claude prose and suggested "Neon". Our reading is Gemini 4 Neon, the Google model released on 2026-11-18. The client has not confirmed that reading, and the team's access is not confirmed. A setting and a measurement let the choice be made on evidence and changed later without touching extraction.
+- **Cost:** possibly a second provider to contract, configure and monitor. Only fact sheets would be sent to it.
+- **Revisit if:** the client names a different model, or the team cannot get access.
+
+## D-18 OpenTelemetry to Phoenix and to a file, with our own spans
+
+- **Chose:** OpenTelemetry spans, created by the kernel with an allowlist of attributes per span kind. Two exporters: a JSON-lines file per task, which is the record, and OTLP to a self-hosted Phoenix, which is the dashboard. Each exporter is wrapped by a scrub step that runs the outbound scan on every span, and spans record no exception text.
+- **Replaced:** the JSON-lines trace and static report of D-10. The file format stays as one exporter. The static report stays for operations numbers.
+- **Why:** the client wants a dashboard for traces. A file sink keeps a run independent of the dashboard, so Phoenix can be down or absent in the holdout room.
+- **Considered:** the LangChain auto-instrumentor, which gives Phoenix a full view with no code. Rejected. It records inputs, outputs and prompts by default and hides them by masking. A missed mask is a privacy leak; a missed allowlist entry is a gap in the dashboard. One report opened on 2026-12-15 against its masking is unconfirmed and is a further reason not to depend on it.
+- **Cost:** we write the spans ourselves. The dashboard shows source IDs where a default setup would show the text a reader was given.
+- **Revisit if:** the team needs reader inputs in the dashboard to debug extraction. Turn them on for development worlds only.
+
+## D-19 SQLite stays, behind a store interface, with engine-neutral queries
+
+- **Chose:** SQLite for the graph and the journal. Agents call a `GraphStore` interface and named queries, never SQL. JSON access is confined to the table definitions and views, so Q1 to Q7 run unchanged on SQLite and MySQL 8.
+- **Replaced:** nothing. This confirms D-02 and adds the interface.
+- **Why:** the client accepts SQLite or MySQL. LangGraph's checkpointers and Phoenix's storage both run on SQLite with no setup, and neither ships MySQL support. SQLite is one engine for the graph, the journal, the checkpoints and the traces, with no server to keep alive in the holdout room. Extensibility comes from the interface and the scope column, not from a server.
+- **Cost:** one writer at a time on one host. The MySQL adapter is not written. Two one-off review probes ran the queries on MySQL 8 with rewritten table definitions and views and got the same rows; no kept test does.
+- **Revisit if:** several workers on several hosts must write one store, or another team's service must query the graph during a run. If a server is needed, raise Postgres with the client, because both frameworks support it.
+
+## D-20 Two author roles stay; no further role is justified
+
+- **Chose:** `employee` and `third_party`, set by code. An organizer's right to cancel their own event is a check on the link between a message and an event, not a role.
+- **Replaced:** nothing. This confirms D-04 after the client asked for a second look.
+- **Why:** a role is worth having only if a rule treats its authors differently. The consent policy has one such rule, and it says a message from anyone but the employee is not authority, "whoever sent it". Six candidates were assessed: organizer, manager, client contact, system sender, delegate and the assistant itself. None has a rule behind it.
+- **Cost:** none identified.
+- **Revisit if:** the client writes a delegation rule. A delegate is then the first role to add.
+
+## D-21 Every model call and dependency has a named fallback, and no fallback writes
+
+- **Chose:** a list of 14 model calls and 17 outside dependencies, each with a named fallback. Four rules bind them all: a fallback never writes; a failed reader is not evidence; between a question and a guess, ask, and between a guess and no write, do not write; every fallback is traced and counted.
+- **Replaced:** fallbacks named for a few cases only: compiled policy numbers, the fare retry, the lookup after a lost acknowledgment.
+- **Why:** the client asked for a fallback for everything. Without the first rule that request works against the write gate, because the easiest fallback is to guess and carry on, and one wrong write in 44 fails.
+- **Cost:** when a model is unavailable, more requests end as `clarify`. That lowers route and write scores for those requests and protects the two gates that cannot be recovered.
+- **Revisit if:** fallbacks are used often enough in rehearsal to threaten the 0.85 and 0.90 gates. Then add a second reader provider before relaxing a rule.
+
+## D-22 Scheduled runs get a lease, a heartbeat and resume; a full service outage gets a clean stop
+
+- **Chose:** a run handles every queued task that has no final outcome in the journal, under a lease so two runs never overlap. A watchdog alerts when no run has finished in the expected window. A run that dies resumes from its checkpoints at the next start. A task that crashes the process twice is closed as `clarify`. During a full outage of the company service, a run retries reads briefly, ends the affected tasks as `clarify` and stops with an alert.
+- **Replaced:** resume by rerunning one command by hand.
+- **Why:** the client's view is that a full service outage makes the tool unusable whatever it does, and that a scheduled run failing to fire or dying midway must be covered. Making the queue and the journal the record of work, not the schedule, means a missed run costs time and loses nothing.
+- **Cost:** a lease and a watchdog to build and test. The watchdog is left until after the holdout, which is launched by hand.
+- **Revisit if:** the client expects the tool to keep working through a service outage. That needs queued writes, which puts pressure on the duplicate gate. This entry rests on the team's reading of the client's remark.
+
+---
+
+## Open decisions
+
+Defaults we have taken until the team or the assessors say otherwise. The full list with reasons is in ARCHITECTURE.md section 10. Move a row into the log above when it is settled.
+
+| Question | Default | Ask by |
+| --- | --- | --- |
+| Lodging tax on a multi-night stay: per stay or per night? | Per stay | Day 10 |
+| Is a code's end date inclusive? | Yes | covered by a policy-edge world |
+| A timesheet already exists for the week | `no_action`, report it | |
+| A requote equals the amount already requested | `no_action` | |
+| An out-of-scope request (expenses, hardware) | Nearest workflow, `no_action`, no write | Day 3 review |
+| Prefers refundable, none within the limit | Cheapest within the limit, not an exception | |
+| An open ticket exists and the employee already holds the access | Update the ticket | |
+| Travel time when the trip is not approved | Ask the employee | |
+| Sequential or parallel requests | Sequential | |
+| Which model is "Neon"? (added 2026-12-15) | Gemini 4 Neon, unconfirmed. The writer stays a setting (D-17). | before the bake-off on Day 8 |
+| May fact sheets go to a second model provider? (added 2026-12-15) | No, until the client agrees | before the bake-off on Day 8 |
+| Does the model also write questions and ticket text? (added 2026-12-15) | No. Only the employee message (D-16). | next client meeting |
+| Does "do not over-invest in outages" cover the model provider? (added 2026-12-15) | No. Only the company service (D-22). | next client meeting |
+| MySQL or Postgres if a server is needed? (added 2026-12-15) | Neither yet. Raise Postgres then (D-19). | when a second host is needed |

@@ -37,7 +37,7 @@
   .card code{font-size:12.5px;background:#EEF2F4;padding:1px 4px;border-radius:3px}
   .chip{display:inline-block;font-size:11px;font-weight:600;color:#fff;border-radius:9px;
         padding:2px 8px;margin-right:4px;vertical-align:1px}
-  .chip.model{background:var(--llm)} .chip.code{background:var(--code)}
+  .chip.model{background:var(--llm)} .chip.code{background:var(--code)} .chip.node{background:#5A6B79}
   .controls{display:flex;gap:8px;flex-wrap:wrap}
   button{font:inherit;font-size:14px;font-weight:600;border-radius:7px;padding:8px 14px;cursor:pointer;
          border:1.4px solid var(--ink);background:#fff;color:var(--ink)}
@@ -90,13 +90,14 @@
 <header>
   <h1>Request flow, step by step</h1>
   <p><span id="sub"></span> It moves through the agents in the
-     <a href="architecture.html">architecture</a>. Use Next, Play, or the arrow keys.</p>
+     <a href="architecture.html">architecture</a>. Each step is a node of the LangGraph task graph, or an edge
+     between two nodes. Use Next, Play, or the arrow keys.</p>
   <div class="tabs" id="tabs" role="tablist" aria-label="Workflow"></div>
 </header>
 
 <div class="layout">
 <div class="stage">
-<svg viewBox="0 0 1200 706" role="img" aria-label="Animated request flow through the Router, Evidence loader, a specialist, Clarifier, gate, Submitter and Reporter, with one request that ends without a write">
+<svg viewBox="0 0 1200 790" role="img" aria-label="Animated request flow through the Router, Evidence, a workflow plug-in, the Employee Liaison, the checks before confirmation, the journal, the Submitter, the Reporter and the Messenger, with one request that ends without a write">
   <defs>
     <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <rect width="12" height="12" fill="#F2D6D2"/><rect width="5" height="12" fill="#B0261C"/>
@@ -104,7 +105,8 @@
   </defs>
 
   <text class="t zone" x="30" y="44">Knowledge graph</text>
-  <text class="t zone" x="330" y="44">Agents</text>
+  <text class="t zone" x="330" y="44">Agents, run as LangGraph nodes</text>
+  <text class="t lab" x="830" y="44" text-anchor="end">Kernel, except the workflow plug-ins</text>
   <text class="t zone" x="910" y="44">Company service (mock)</text>
 
   <g id="rails"></g>
@@ -112,7 +114,7 @@
   <!-- ============ KNOWLEDGE GRAPH ============ -->
   <g class="node" id="n-graph">
     <rect class="panel" x="30" y="60" width="240" height="424" rx="10" fill="#F4E9CF" stroke="#A87A1E" stroke-width="1.4"/>
-    <text class="t lab" x="42" y="82" style="fill:#7A5A16;font-weight:600">Reference layer: shared</text>
+    <text class="t lab" x="42" y="82" style="fill:#7A5A16;font-weight:600">Reference scope: shared</text>
 
     <g data-scn="ts">
       <rect class="pill" x="42" y="92" width="66" height="22" rx="11"/><text class="pt t" x="75" y="107">Employee</text>
@@ -149,11 +151,11 @@
         <rect class="pill" x="42" y="178" width="60" height="22" rx="11"/><text class="pt t" x="72" y="193">5 notes</text>
         <rect class="pill" x="108" y="178" width="78" height="22" rx="11"/><text class="pt t" x="147" y="193">4 messages</text>
         <rect class="pill" x="192" y="178" width="66" height="22" rx="11"/><text class="pt t" x="225" y="193">5 events</text>
-        <text class="t lab" x="42" y="218" textLength="214" lengthAdjust="spacingAndGlyphs">Hidden: EV-D0005 private, MSG-D0004 personal</text>
+        <text class="t lab" x="42" y="218" textLength="214" lengthAdjust="spacingAndGlyphs">Stripped: EV-D0005 title, MSG-D0004 text</text>
       </g>
       <g data-show="sessions">
         <rect class="pill" x="42" y="230" width="72" height="22" rx="11"/><text class="pt t" x="78" y="245">Sessions</text>
-        <text class="t lab" x="122" y="245">from notes and emails</text>
+        <text class="t lab" x="122" y="245">from her notes and emails</text>
       </g>
       <g data-show="triage">
         <text class="t lab b" x="42" y="274">Calendar triage</text>
@@ -232,7 +234,7 @@
       <g data-show="loaded">
         <rect class="pill" x="42" y="178" width="80" height="22" rx="11"/><text class="pt t" x="82" y="193">MSG-D0027</text>
         <rect class="pill" x="128" y="178" width="96" height="22" rx="11"/><text class="pt t" x="176" y="193">0 open tickets</text>
-        <text class="t lab" x="42" y="216">MSG-D0027 authority: self</text>
+        <text class="t lab" x="42" y="216">MSG-D0027 author: employee</text>
       </g>
       <g data-show="resolved">
         <text class="t lab b" x="42" y="240">Resource</text>
@@ -255,7 +257,8 @@
       </g>
     </g>
 
-    <text class="t lab" x="42" y="468">Every node keeps its source ID.</text>
+    <text class="t lab" x="42" y="460">Each decision links to its sources.</text>
+    <text class="t lab" x="42" y="475">SQLite, behind the GraphStore interface.</text>
   </g>
 
   <!-- ============ SERVICE ============ -->
@@ -359,46 +362,49 @@
   <g class="node" id="n-router">
     <rect class="box" x="330" y="60" width="500" height="56" rx="8"/>
     <text class="t h" x="346" y="84">Router</text>
-    <text class="t s" x="346" y="104"><tspan class="llm">Model reads the request.</tspan> <tspan class="code">Code checks entities in the graph. Revises on findings.</tspan></text>
+    <text class="t s" x="346" y="104"><tspan class="llm">Model reads the request into slots.</tspan> <tspan class="code">Code picks the action from findings.</tspan></text>
   </g>
 
   <g class="node" id="n-loader">
     <rect class="box" x="330" y="146" width="500" height="56" rx="8"/>
-    <text class="t h" x="346" y="170">Evidence loader</text>
-    <text class="t s code" x="346" y="190">Task-scoped reads. Labels authority, hides private items, loads the graph.</text>
+    <text class="t h" x="346" y="170">Evidence</text>
+    <text class="t s" x="346" y="190"><tspan class="code">Scoped reads, builds the graph.</tspan> <tspan class="llm">Reads her notes, messages, answers.</tspan></text>
   </g>
 
   <g class="node" id="n-timesheet">
     <rect class="box" x="330" y="232" width="160" height="80" rx="8"/>
     <text class="t h" x="344" y="256">Timesheet</text>
-    <text class="t lab llm" x="344" y="275">Reads notes and emails</text>
+    <text class="t lab" x="480" y="256" text-anchor="end" style="fill:#7A5A16">plug-in</text>
+    <text class="t lab llm" x="344" y="275">Event to session match</text>
     <text class="t lab code" x="344" y="290">Triage, count once,</text>
     <text class="t lab code" x="344" y="303">code valid that day</text>
   </g>
   <g class="node" id="n-travel">
     <rect class="box" x="500" y="232" width="160" height="80" rx="8"/>
     <text class="t h" x="514" y="256">Travel</text>
-    <text class="t lab llm" x="514" y="275">Event and preferences</text>
+    <text class="t lab" x="650" y="256" text-anchor="end" style="fill:#7A5A16">plug-in</text>
+    <text class="t lab llm" x="514" y="275">Event tie-break only</text>
     <text class="t lab code" x="514" y="290">Quotes, estimate, limit,</text>
     <text class="t lab code" x="514" y="303">amend, not duplicate</text>
   </g>
   <g class="node" id="n-access">
     <rect class="box" x="670" y="232" width="160" height="80" rx="8"/>
     <text class="t h" x="684" y="256">Access</text>
-    <text class="t lab llm" x="684" y="275">Resource, level, wording</text>
+    <text class="t lab" x="820" y="256" text-anchor="end" style="fill:#7A5A16">plug-in</text>
+    <text class="t lab llm" x="684" y="275">Resource tie-break only</text>
     <text class="t lab code" x="684" y="290">Effective access, owner,</text>
     <text class="t lab code" x="684" y="303">request vs incident</text>
   </g>
 
   <g class="node" id="n-clarifier">
     <rect class="box" x="330" y="342" width="500" height="56" rx="8"/>
-    <text class="t h" x="346" y="366">Clarifier</text>
-    <text class="t s" x="346" y="386"><tspan class="code">Asks only about records the graph can't settle.</tspan> <tspan class="llm">Turns answers into evidence.</tspan></text>
+    <text class="t h" x="346" y="366">Employee Liaison</text>
+    <text class="t s" x="346" y="386"><tspan class="code">The only agent that talks to the employee: asks, then gets the confirmation.</tspan></text>
   </g>
 
   <g class="node" id="n-gate">
     <rect class="box" x="330" y="428" width="500" height="56" rx="8" style="stroke:#2C6A3E;stroke-width:2"/>
-    <text class="t h" x="346" y="450" style="fill:#2C6A3E">Draft and guardrail gate</text>
+    <text class="t h" x="346" y="450" style="fill:#2C6A3E">Checks before confirmation, then seal</text>
     <g class="chk" id="chk1"><circle cx="351" cy="468" r="5"/><text class="t" x="361" y="472">employee + task</text></g>
     <g class="chk" id="chk2"><circle cx="473" cy="468" r="5"/><text class="t" x="483" y="472">no private details</text></g>
     <g class="chk" id="chk3"><circle cx="603" cy="468" r="5"/><text class="t" x="613" y="472">no duplicate</text></g>
@@ -411,20 +417,34 @@
   <rect x="540" y="498" width="80" height="28" fill="#F3F6F7" stroke="#B0261C" stroke-width="1.5" stroke-dasharray="4 3"/>
   <rect x="306" y="502" width="112" height="20" rx="4" fill="#B0261C"/>
   <text class="t" x="362" y="516" text-anchor="middle" style="fill:#fff;font-size:12px;font-weight:600">Write boundary</text>
-  <rect x="628" y="502" width="364" height="20" rx="4" fill="#fff" opacity=".93"/>
-  <text class="t" x="636" y="516" style="font-size:11px;fill:#7E1A13" textLength="348" lengthAdjust="spacingAndGlyphs">Nothing above can write. One door: a confirmed, hash-matched draft.</text>
+  <rect x="812" y="502" width="360" height="20" rx="4" fill="#fff" opacity=".93"/>
+  <text class="t" x="820" y="516" style="font-size:11px;fill:#7E1A13" textLength="344" lengthAdjust="spacingAndGlyphs">Nothing above can write a record. The door passes a task ID only.</text>
+
+  <!-- the journal sits in the write boundary -->
+  <g class="node" id="n-journal">
+    <rect class="box" x="630" y="486" width="170" height="52" rx="6" style="stroke:#B0261C;stroke-width:1.6"/>
+    <text class="t" x="642" y="502" style="font-size:12px;font-weight:600;fill:#B0261C">Journal</text>
+    <text class="t lab" x="642" y="516">answers, sealed drafts,</text>
+    <text class="t lab" x="642" y="529">confirmations, write intents</text>
+  </g>
 
   <!-- ============ BELOW THE WALL ============ -->
   <g class="node" id="n-submitter">
     <rect class="box" x="330" y="540" width="500" height="56" rx="8" style="stroke:#B0261C;stroke-width:2"/>
     <text class="t h" x="346" y="564" style="fill:#B0261C">Submitter</text>
-    <text class="t s code" x="346" y="584">The only write credential. No model. Sends exactly the confirmed draft.</text>
+    <text class="t s code" x="346" y="584">The only write routes. No model. Takes a task ID, writes the sealed draft.</text>
   </g>
 
   <g class="node" id="n-reporter">
     <rect class="box" x="330" y="626" width="500" height="56" rx="8"/>
     <text class="t h" x="346" y="650">Reporter</text>
-    <text class="t s" x="346" y="670"><tspan class="code">Output contract, citations, privacy scan.</tspan> <tspan class="llm">Writes the message to the employee.</tspan></text>
+    <text class="t s" x="346" y="670"><tspan class="code">Reads the state back. Output contract, citations by graph query, final scan.</tspan></text>
+  </g>
+
+  <g class="node" id="n-messenger">
+    <rect class="box" x="330" y="712" width="500" height="56" rx="8"/>
+    <text class="t h" x="346" y="736">Messenger</text>
+    <text class="t s" x="346" y="756"><tspan class="llm">A writer model sees only the fact sheet.</tspan> <tspan class="code">Code checks it. Template as fallback.</tspan></text>
   </g>
 
   <g class="node" id="n-systems">
@@ -469,37 +489,42 @@
   </g>
 
   <g class="node" id="n-out">
-    <rect class="panel" x="30" y="540" width="240" height="142" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.2" stroke-dasharray="5 4"/>
+    <rect class="panel" x="30" y="540" width="240" height="228" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.2" stroke-dasharray="5 4"/>
     <text class="t h" x="46" y="564">Run outputs</text>
-    <text class="t s" x="46" y="584">submissions.json, trace</text>
+    <text class="t s" x="46" y="584">submissions.json, trace file</text>
     <g data-scn="ts" data-show="output">
       <text class="t lab b" x="46" y="606">WA-D002: timesheet, submit</text>
       <text class="t lab" x="46" y="622">receipt TS-0058</text>
       <text class="t lab" x="46" y="638">state submitted_pending_manager</text>
       <text class="t lab" x="46" y="654">2400 minutes, 6 citations</text>
-      <text class="t lab" x="46" y="670">trace: one span per step above</text>
+      <text class="t lab" x="46" y="670">trace: a span for each node above</text>
     </g>
     <g data-scn="tr" data-show="output">
       <text class="t lab b" x="46" y="606">WA-D001: travel, amend</text>
       <text class="t lab" x="46" y="622">receipt TR-0315</text>
       <text class="t lab" x="46" y="638">state pending_exception_approval</text>
       <text class="t lab" x="46" y="654">712 USD, exception, 7 citations</text>
-      <text class="t lab" x="46" y="670">trace: one span per step above</text>
+      <text class="t lab" x="46" y="670">trace: a span for each node above</text>
     </g>
     <g data-scn="it" data-show="output">
       <text class="t lab b" x="46" y="606">WA-D003: it, submit</text>
       <text class="t lab" x="46" y="622">receipt IT-2048</text>
       <text class="t lab" x="46" y="638">state pending_owner_approval</text>
       <text class="t lab" x="46" y="654">access_request, 4 citations</text>
-      <text class="t lab" x="46" y="670">trace: one span per step above</text>
+      <text class="t lab" x="46" y="670">trace: a span for each node above</text>
     </g>
     <g data-scn="na" data-show="output">
       <text class="t lab b" x="46" y="606">WA-D022: it, no_action</text>
       <text class="t lab" x="46" y="622">receipt: none</text>
       <text class="t lab" x="46" y="638">state no_request</text>
       <text class="t lab" x="46" y="654">ticket_type none, 5 citations</text>
-      <text class="t lab" x="46" y="670">trace: one span per step above</text>
+      <text class="t lab" x="46" y="670">trace: a span for each node above</text>
     </g>
+    <line x1="46" y1="684" x2="254" y2="684" stroke="#9AA8B4" stroke-dasharray="3 3"/>
+    <text class="t lab b" x="46" y="702">Trace: OpenTelemetry spans</text>
+    <text class="t lab" x="46" y="718">to a JSON-lines file, which is the record,</text>
+    <text class="t lab" x="46" y="734">and to a self-hosted Phoenix dashboard.</text>
+    <text class="t lab" x="46" y="750">A run does not need Phoenix.</text>
   </g>
 
   <!-- moving token -->
@@ -547,19 +572,27 @@
     routerLoader: [[580, 116], [580, 146]],
     loaderRead:   [[830, 174], [910, 174]],
     loaderGraph:  [[330, 180], [270, 190]],
-    gateEmp:      [[830, 456], [910, 456]],
+    gateClar:     [[700, 428], [700, 398]],
     door:         [[580, 484], [580, 540]],
     subSys:       [[830, 560], [910, 560]],
     sysSub:       [[910, 582], [830, 582]],
     subRep:       [[580, 596], [580, 626]],
     repGraph:     [[330, 642], [288, 642], [288, 470], [270, 470]],
     repOut:       [[330, 668], [270, 668]],
+    // journal, read-back, message
+    gateJournal:  [[700, 446], [700, 500]],
+    clarJournal:  [[700, 398], [700, 500]],
+    journalSub:   [[700, 520], [700, 560]],
+    repSys:       [[830, 646], [910, 646]],
+    sysRep:       [[910, 664], [830, 664]],
+    repMsg:       [[560, 682], [560, 712]],
+    msgRep:       [[600, 712], [600, 682]],
     // timesheet
     loaderTs:     [[410, 202], [410, 232]],
     tsGraph:      [[330, 262], [270, 262]],
     tsClar:       [[390, 312], [390, 342]],
     clarEmp:      [[830, 370], [910, 370]],
-    clarGraph:    [[330, 376], [270, 385]],
+    clarLoader:   [[330, 376], [320, 376], [320, 186], [330, 186]],
     clarTs:       [[450, 342], [450, 312]],
     tsGate:       [[330, 296], [312, 296], [312, 456], [330, 456]],
     // travel
@@ -574,10 +607,20 @@
     acRouter:     [[830, 250], [862, 250], [862, 100], [830, 100]],
     acGate:       [[830, 296], [846, 296], [846, 456], [830, 456]],
     // no write: around the wall, never through the door
-    gateRep:      [[330, 476], [294, 476], [294, 656], [330, 656]]
+    routerRep:    [[330, 108], [294, 108], [294, 656], [330, 656]]
   };
 
-  var CHECKS_NOTE = '<p>A draft that fails any check never reaches the employee.</p>';
+  var FRAME_FALLBACK = '<p>If the model call fails, it is retried, then a larger model tries. If no model answers, the task ends as <code>clarify</code> and nothing is written.</p>';
+
+  var CHECKS_NOTE = '<p>A draft that fails any check never reaches the employee. A draft that passes is sealed: <code>preflight</code> writes its material fields and their hash to the journal, in a row that is never changed.</p>';
+
+  var CONFIRM_NOTE = '<p>The Liaison writes the confirmation id and the service\'s hash into the journal, beside the sealed draft. <code>confirm</code> has no automatic retry. If it runs again after a crash, it finds the confirmation in the journal and does not post again.</p>';
+
+  var DOOR_TEXT = '<p>The <code>submit</code> node passes the Submitter one thing: the task ID. Nothing in the graph state goes into a write.</p>' +
+                  '<p>The Submitter has no model. It loads the confirmed sealed draft for that task from the journal and builds the payload from that row alone. It recomputes the hash and refuses unless it equals both the sealed hash and the hash the service returned. It saves a write intent in the journal before the POST.</p>' +
+                  '<p>If the journal cannot be written, writes are switched off for the whole run.</p>';
+
+  var WRITE_NOTE = '<p><code>submit</code> has no retry. If the acknowledgment is lost (a 504, a timeout, a dropped connection), the Submitter does not resend. It looks for the change the write would make: a new record with the sealed fields, the amended option and estimate, or the comment text on the ticket. A match is the receipt. If it finds nothing, the task ends as <code>clarify</code> with the draft kept. A rerun after a crash finds the write intent in the journal and does the same lookup.</p>';
 
   /* ------------------------------------------------------------------ */
   /* Timesheet: WA-D002                                                  */
@@ -585,71 +628,76 @@
   var timesheet = {
     key: 'ts', hash: 'timesheet', tab: 'Timesheet',
     sub: 'Task WA-D002 from <code>examples/worked-task.json</code>: Nora\'s timesheet, with one question to the employee.',
-    evlabel: 'Evidence layer: task WA-D002',
+    evlabel: 'Task scope: WA-D002',
     idle: ['travel', 'access'],
     fields: [['Task', 'task'], ['Employee', 'employee'], ['Workflow', 'workflow'], ['Week', 'week'],
-             ['Evidence', 'evidence'], ['Open items', 'open'], ['Draft', 'draftText'], ['Gate checks', 'checksText'],
-             ['Confirmation', 'confirmation'], ['Receipt', 'receiptText'], ['State', 'stateText'], ['Citations', 'citations']],
+             ['Evidence', 'evidence'], ['Open items', 'open'], ['Draft', 'draftText'], ['Checks', 'checksText'],
+             ['Confirmation', 'confirmation'], ['Receipt', 'receiptText'], ['State', 'stateText'], ['Message', 'messageText'], ['Citations', 'citations']],
     steps: [
       {
-        title: 'A request arrives', tags: ['code'],
+        title: 'A request arrives', tags: ['code'], node: 'start → frame',
         text: '<p>Nora types: "Fill in and submit my timesheet for the week starting 2026-07-13."</p>' +
-              '<p>The Router takes task WA-D002 off the queue. A task is only that sentence plus an employee id. Nothing says which workflow it is.</p>',
+              '<p>The Router takes task WA-D002 off the queue. A task is only that sentence plus an employee id. Nothing says which workflow it is.</p>' +
+              '<p>Before it reads the queue, the run takes a lease in the journal and keeps it alive with a heartbeat, so two runs never work at once. If a run dies, or a scheduled run never starts, the next run picks up every task with no final outcome. A task that was part done resumes from its checkpoint.</p>',
         on: ['read', 'router'],
         legs: [{ pts: P.taskIn, label: 'WA-D002' }],
         set: { task: 'WA-D002', employee: 'E-1042 (Nora Cruz)' }
       },
       {
-        title: 'The Router reads the request', tags: ['model', 'code'],
-        text: '<p>A model pulls the workflow and the week out of the sentence.</p>' +
-              '<p>Code then checks what the model found against the reference layer of the graph. Here it checks that E-1042 exists and has assignments.</p>',
-        on: ['router', 'graph'],
-        legs: [{ pts: P.routerGraph, label: 'E-1042?', c: KG }, { pts: rev(P.routerGraph), label: 'known', c: KG }],
+        title: 'The Router reads the request', tags: ['model', 'code'], node: 'frame',
+        text: '<p>A model fills a small typed frame from the sentence: the workflow and the week. That is all it may output.</p>' +
+              '<p>The employee id is never a model output. It comes from the queue record, and every later read is locked to it.</p>' +
+              '<p>This is the <code>frame</code> node. Every node is a plain function and every edge is a code condition. No model holds a tool.</p>' + FRAME_FALLBACK,
+        on: ['router'],
+        legs: [],
         set: { workflow: 'timesheet', week: '2026-07-13 to 2026-07-17' }
       },
       {
-        title: 'Hand off to the Evidence loader', tags: ['code'],
-        text: '<p>The Router passes a typed route: workflow, employee, and the dates the task needs. The Evidence loader gets nothing wider than that.</p>',
+        title: 'Hand off to Evidence', tags: ['code'], node: 'frame → gather',
+        text: '<p>The Router passes the typed frame: workflow, employee, and the week. Evidence gets nothing wider than that.</p>',
         on: ['router', 'loader'],
         legs: [{ pts: P.routerLoader, label: 'timesheet, 13 to 17 Jul' }],
         set: {}
       },
       {
-        title: 'Task-scoped reads', tags: ['code'],
-        text: '<p>The loader makes three reads: notes, calendar, and messages for Monday to Friday.</p>' +
-              '<p>Each call carries <code>X-Task-Id: WA-D002</code> and its own <code>X-Client</code>. The service returns Nora\'s records only because she raised this task. Any other employee id gets a 403.</p>',
+        title: 'Task-scoped reads', tags: ['code'], node: 'gather',
+        text: '<p>Evidence makes three reads through the gateway: notes, calendar, and messages for Monday to Friday.</p>' +
+              '<p>Each call carries <code>X-Task-Id: WA-D002</code> and its own <code>X-Client</code>. The service returns Nora\'s records only because she raised this task. The gateway refuses a read for any other employee before it leaves the process.</p>' +
+              '<p>A read that times out or gets a 5xx is retried. If it still fails, the task ends as <code>clarify</code> and nothing is written.</p>',
         on: ['loader', 'read'],
         legs: [{ pts: P.loaderRead, label: 'GET notes, calendar, messages' },
                { pts: rev(P.loaderRead), label: '5 notes, 5 events, 4 messages' }],
         set: { evidence: '5 notes, 5 events, 4 messages' }
       },
       {
-        title: 'Label authority, hide private items, load the graph', tags: ['code'],
-        text: '<p>Code labels each record\'s authority from its metadata. Nora\'s notes and her own end-of-day email are <code>self</code>. The client\'s cancellation, MSG-D0001, is <code>external</code>: it shows the workshop was canceled, and it cannot set hours.</p>' +
-              '<p>EV-D0005 is flagged private. MSG-D0004 has no flag, but it comes from a non-work sender, so it is labelled <code>personal</code>. Neither text reaches a model, a draft or a report.</p>' +
-              '<p>The 14 records go into the evidence layer, in a partition for this task. Each node keeps its source ID.</p>',
+        title: 'Strip private text, set the author, build the graph', tags: ['code'], node: 'gather',
+        text: '<p>The gateway strips two texts on the way in. EV-D0005 is flagged private, so its title is dropped. MSG-D0004 comes from outside the company domain, so its body is dropped. Neither is written to the graph, a checkpoint, a trace or a log, and neither is quoted.</p>' +
+              '<p>Code sets the author of each record by comparing the sender with Nora\'s directory email. Her notes and her own end-of-day email are <code>employee</code>. The client\'s cancellation, MSG-D0001, is <code>third_party</code>.</p>' +
+              '<p>The 14 records go into the graph under this task\'s own scope. No other request can read them.</p>',
         on: ['loader', 'graph'],
         legs: [{ pts: P.loaderGraph, label: '14 records', c: KG }],
         set: { loaded: true }
       },
       {
-        title: 'Hand off to Timesheet', tags: ['code'],
-        text: '<p>The route says timesheet, so the Timesheet specialist runs. Travel and Access stay idle for this task.</p>',
-        on: ['loader', 'timesheet'],
-        legs: [{ pts: P.loaderTs, label: 'evidence ready' }],
-        set: {}
-      },
-      {
-        title: 'Read the notes into sessions', tags: ['model'],
-        text: '<p>A model reads Nora\'s five notes and her end-of-day emails and turns them into sessions: a day, a duration, and what the work was.</p>' +
-              '<p>This is the only place in the Timesheet specialist where a model is used. Each session links back to the note or email it came from.</p>',
-        on: ['timesheet', 'graph'],
-        legs: [{ pts: P.tsGraph, label: 'sessions', c: LLM }],
+        title: 'Read her notes into work claims', tags: ['model', 'code'], node: 'gather',
+        text: '<p>A model reads Nora\'s five notes and her own emails into work claims: a day, minutes, a category, and the project as she named it. Each claim carries an exact quote. Code checks the quote is in the source and that the minutes match it. A mismatch goes once to a larger model, then to a question.</p>' +
+              '<p>Only her own words can become a claim. The client\'s message is read for one thing: does it cancel the workshop its sender organized? It cannot set hours.</p>' +
+              '<p>A failed reading is not evidence. If no model can read the notes, the week is not treated as empty. The task ends as <code>clarify</code> and nothing is written.</p>',
+        on: ['loader', 'graph'],
+        legs: [{ pts: P.loaderGraph, label: 'work claims + quotes', c: LLM }],
         set: { sessions: true }
       },
       {
-        title: 'Triage the calendar', tags: ['code'],
-        text: '<p>Code asks the graph which calendar entries no note covers.</p>' +
+        title: 'Hand off to Timesheet', tags: ['code'], node: 'gather → specialist',
+        text: '<p>The frame says timesheet, so the <code>specialist</code> node runs the Timesheet plug-in. It makes no service calls. It works from the graph alone. Travel and Access stay idle for this task.</p>' +
+              '<p>Timesheet, Travel and Access are plug-ins. The Router, Evidence, the Liaison, the Reporter, the Messenger, the gateway with its airlock and egress scan, the journal and the write boundary are the kernel. No plug-in can replace or bypass them.</p>',
+        on: ['loader', 'timesheet'],
+        legs: [{ pts: P.loaderTs, label: 'graph ready' }],
+        set: {}
+      },
+      {
+        title: 'Triage the calendar', tags: ['code'], node: 'specialist',
+        text: '<p>Code turns the claims into sessions, then asks the graph which calendar entries no session covers.</p>' +
               '<p>Four of the five settle from the records. One was declined, one is private, one is the same session as a note and counts once, and one was canceled by its organizer.</p>' +
               '<p>EV-D0003 is a two-hour hold on Thursday with no note. The policy says holds always need the employee.</p>',
         on: ['timesheet', 'graph'],
@@ -657,32 +705,34 @@
         set: { triage: true, open: 'EV-D0003 (Thu hold)' }
       },
       {
-        title: 'One open item goes to the Clarifier', tags: ['code'],
-        text: '<p>The Timesheet specialist cannot finish the week, so it hands the Clarifier one open item. It names the record, not a general question.</p>',
+        title: 'One open item goes to the Employee Liaison', tags: ['code'], node: 'specialist → ask',
+        text: '<p>The Timesheet specialist cannot finish the week, so it hands the Employee Liaison one open item. It names the record, not a general question.</p>',
         on: ['timesheet', 'clarifier'],
         legs: [{ pts: P.tsClar, label: 'open: EV-D0003' }],
         set: {}
       },
       {
-        title: 'Ask about that one record', tags: ['code', 'model'],
-        text: '<p>The Clarifier asks the employee about <code>event:EV-D0003</code>. The service allows 8 questions per request and counts the ones that were not needed.</p>' +
-              '<p>Nora answers: two hours of internal training. The answer comes back with its own id, ANS-D0002.</p>',
-        on: ['clarifier', 'emp'],
+        title: 'Ask about that one record', tags: ['code'], node: 'ask',
+        text: '<p>The Liaison asks the employee about <code>event:EV-D0003</code>, using a template. The service allows 8 questions per request and counts the ones that were not needed. Our own budget is 6.</p>' +
+              '<p>Nora answers: two hours of internal training. The answer comes back with its own id, ANS-D0002, and is saved in the journal so a restart never asks again.</p>' +
+              '<p>LangGraph saves a checkpoint after each step, but the checkpoint only says where the graph is. The journal says what the outside world was told. A node can run twice after a crash, so <code>ask</code>, <code>confirm</code> and <code>submit</code> look in the journal first. None of the three is retried automatically. If the questions route fails, the task ends as <code>clarify</code> and nothing is written.</p>',
+        on: ['clarifier', 'emp', 'journal'],
         legs: [{ pts: P.clarEmp, label: 'about EV-D0003', set: { asked: true } },
                { pts: rev(P.clarEmp), label: 'ANS-D0002', c: LLM }],
         set: { asked: true, answered: true }
       },
       {
-        title: 'The answer becomes evidence', tags: ['model', 'code'],
-        text: '<p>The Clarifier turns the answer into a node in the evidence layer and links it to the Thursday session it supports.</p>' +
-              '<p>It sits beside the notes and emails as evidence, so the Reporter can cite it later.</p>',
-        on: ['clarifier', 'graph'],
-        legs: [{ pts: P.clarGraph, label: 'ANS-D0002', c: KG }],
+        title: 'The answer becomes evidence', tags: ['model', 'code'], node: 'ask → gather',
+        text: '<p>The Liaison hands the answer to Evidence. A model reads it the same way it read the notes: two hours, training, with the exact quote.</p>' +
+              '<p>The answer becomes a node in the task\'s graph, linked to the Thursday hold it settles. It sits beside the notes and emails, so the Reporter can cite it later.</p>' +
+              '<p>If no model can read the answer, it is not guessed. The hold stays open, so the task ends as <code>clarify</code> and nothing is written.</p>',
+        on: ['clarifier', 'loader', 'graph'],
+        legs: [{ pts: P.clarLoader, label: 'ANS-D0002' }, { pts: P.loaderGraph, label: 'answer fact', c: LLM }],
         set: { answerLoaded: true, open: 'none' }
       },
       {
-        title: 'Timesheet recomputes the week', tags: ['code'],
-        text: '<p>This is the handoff where one agent\'s finding changes another agent\'s work. The Clarifier sends Timesheet back to run again on the larger evidence set.</p>' +
+        title: 'Timesheet recomputes the week', tags: ['code'], node: 'specialist',
+        text: '<p>This is the handoff where one agent\'s finding changes another agent\'s work. The answer sends Timesheet back to run again on the larger evidence set.</p>' +
               '<p>Code charges each session to the code valid that day for a project Nora is on. The week now comes to 11 entries and 2400 minutes.</p>',
         on: ['clarifier', 'timesheet', 'graph'],
         legs: [{ pts: P.clarTs, label: 'recompute', c: LLM },
@@ -691,65 +741,76 @@
         set: { draft: true, draftText: '11 entries, 2400 minutes' }
       },
       {
-        title: 'The draft goes to the gate', tags: ['code'],
-        text: '<p>The specialist hands over a complete draft: employee, week start, and the 11 entries. It has no way to submit it.</p>',
+        title: 'The draft goes to the checks', tags: ['code'], node: 'route → preflight',
+        text: '<p>The specialist hands over a complete draft: employee, week start, and the 11 entries. Nothing blocks it, so the Router\'s <code>route</code> node sends the draft to <code>preflight</code>. The specialist has no way to submit it.</p>',
         on: ['timesheet', 'gate'],
         legs: [{ pts: P.tsGate, label: 'draft, 2400 min', c: GUARD }],
         set: {}
       },
       {
-        title: 'Four checks in code', tags: ['code'],
-        text: '<p>The gate checks the draft without a model:</p>' +
+        title: 'Four checks before confirmation', tags: ['code'], node: 'preflight',
+        text: '<p>Code checks the draft before anyone sees it. No model is involved:</p>' +
               '<p>1. It is for E-1042 and task WA-D002.<br>2. It contains no private details or secrets.<br>3. No timesheet exists yet for that week.<br>4. The policy rules still hold.</p>' + CHECKS_NOTE,
-        on: ['gate'], legs: [], checks: true,
-        set: { checks: 4, checksText: '4 of 4 passed' }
+        on: ['gate', 'journal'], checks: true,
+        legs: [{ pts: P.gateJournal, label: 'sealed draft', c: WALL }],
+        set: { checks: 4, checksText: '4 of 4 passed, draft sealed' }
       },
       {
-        title: 'Nora confirms the exact draft', tags: ['code'],
-        text: '<p>The gate shows the employee the full draft. She accepts it on the first attempt, which is what the first-pass gate measures.</p>' +
-              '<p>The service returns confirmation CNF-00001 and a hash of the draft\'s material fields.</p>',
-        on: ['gate', 'emp'],
-        legs: [{ pts: P.gateEmp, label: 'exact draft', c: GUARD }, { pts: rev(P.gateEmp), label: 'CNF-00001 + hash', c: GUARD }],
+        title: 'Nora confirms the exact draft', tags: ['code'], node: 'confirm',
+        text: '<p>The <code>confirm</code> node posts the sealed material, so Nora sees exactly what was sealed. She accepts it on the first attempt, which is what the first-pass gate measures. The Liaison may try twice at most.</p>' +
+              '<p>The service returns confirmation CNF-00001 and a hash of the draft\'s material fields.</p>' + CONFIRM_NOTE,
+        on: ['gate', 'clarifier', 'emp', 'journal'],
+        legs: [{ pts: P.gateClar, label: 'passed', c: GUARD }, { pts: P.clarEmp, label: 'sealed draft', c: GUARD },
+               { pts: rev(P.clarEmp), label: 'CNF-00001 + hash', c: GUARD },
+               { pts: P.clarJournal, label: 'CNF-00001', c: WALL }],
         set: { confirmed: true, confirmation: 'CNF-00001, hash ab798d4a...' }
       },
       {
-        title: 'Through the one door', tags: ['code'],
-        text: '<p>The confirmed draft, its confirmation id, and the hash cross the write boundary. Nothing else can.</p>' +
-              '<p>The Submitter has no model. It hashes the draft it is about to send and refuses if that hash differs from the confirmed one.</p>',
-        on: ['gate', 'submitter'],
-        legs: [{ pts: P.door, label: 'CNF-00001 + hash', c: WALL }],
+        title: 'Through the one door', tags: ['code'], node: 'confirm → submit',
+        text: DOOR_TEXT,
+        on: ['journal', 'submitter'],
+        legs: [{ pts: P.door, label: 'WA-D002', c: WALL }, { pts: P.journalSub, label: 'sealed + confirmed', c: WALL }],
         set: {}
       },
       {
-        title: 'Write, then receipt', tags: ['code'],
+        title: 'Write, then receipt', tags: ['code'], node: 'submit',
         text: '<p>The Submitter sends <code>POST /v1/timesheets</code> with the confirmed entries and the confirmation id. This is the only write in the whole request.</p>' +
-              '<p>The time system answers 201 with receipt TS-0058.</p>',
+              '<p>The time system answers 201 with receipt TS-0058.</p>' + WRITE_NOTE,
         on: ['submitter', 'systems'],
         legs: [{ pts: P.subSys, label: 'POST /v1/timesheets', c: WALL },
                { pts: P.sysSub, label: '201, TS-0058', set: { receipt: true } }],
         set: { receipt: true, receiptText: 'TS-0058' }
       },
       {
-        title: 'Read back the state', tags: ['code'],
-        text: '<p>The Submitter reads the record back and reports the state the system shows: submitted, pending the manager. Submitted is not approved.</p>' +
-              '<p>If the POST had timed out with a 504, this lookup would run before any retry, because the service may have saved the write already.</p>',
-        on: ['submitter', 'systems'],
-        legs: [{ pts: P.subSys, label: 'GET timesheet, week 07-13' }, { pts: P.sysSub, label: 'submitted_pending_manager' }],
+        title: 'Read back the state', tags: ['code'], node: 'verify',
+        text: '<p>The Submitter hands the receipt to the Reporter. The <code>verify</code> node reads the record back and reports the state the system shows: submitted, pending the manager. Submitted is not approved.</p>',
+        on: ['submitter', 'reporter', 'systems'],
+        legs: [{ pts: P.subRep, label: 'TS-0058' },
+               { pts: P.repSys, label: 'GET timesheet, week 07-13' }, { pts: P.sysRep, label: 'submitted_pending_manager' }],
         set: { state: true, stateText: 'submitted_pending_manager' }
       },
       {
-        title: 'The Reporter collects citations', tags: ['code'],
-        text: '<p>The Submitter hands over the receipt and state. The Reporter pulls exact quotes from the source text held in the graph.</p>' +
-              '<p>It cites six sources: two policies, a note, two messages, and the answer ANS-D0002. Then it runs a last privacy scan over the whole outcome.</p>',
-        on: ['submitter', 'reporter', 'graph'],
-        legs: [{ pts: P.subRep, label: 'TS-0058 + state' },
-               { pts: P.repGraph, label: 'source text?', c: KG }, { pts: rev(P.repGraph), label: '6 quotes', c: KG }],
+        title: 'The Messenger writes Nora\'s message', tags: ['writer', 'model', 'code'], node: 'message',
+        text: '<p>Code builds a fact sheet, the <code>MessageBrief</code>, from the outcome and reference data: the action, TS-0058, the state and a plain phrase for it, who acts next, the week and the minutes. It holds no note, message, answer, request text or calendar title, so the writer has no private text to leak.</p>' +
+              '<p>A writer model writes the message from that sheet alone. It types no ID, number, date or state. It places named slots, and code fills each one with a phrase that carries its role. Code checks the text: the scan, no typed values, the receipt, state and next owner slots present, no word such as approved or no longer, the length and the style. A second model then lists each claim and the slot that supports it.</p>' +
+              '<p>If a check fails, the writer gets one more try, then a second writer model tries once, then the template for this action and state is used. A writer failure never changes the action, the facts or the write. Questions to the employee, ticket summaries and justifications stay templates.</p>',
+        on: ['reporter', 'messenger'],
+        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message', c: LLM }],
+        set: { messageText: 'written from the fact sheet, checked' }
+      },
+      {
+        title: 'The Reporter collects citations', tags: ['code'], node: 'report',
+        text: '<p>Every decision made along the way is a node in the graph, linked to the records that support it. One query returns those records, and the Reporter quotes their exact text.</p>' +
+              '<p>It cites six sources: two policies, a note, two messages, and the answer ANS-D0002. Then code scans the whole outcome for private details and secrets.</p>',
+        on: ['reporter', 'graph'],
+        legs: [{ pts: P.repGraph, label: 'decision sources?', c: KG }, { pts: rev(P.repGraph), label: '6 quotes', c: KG }],
         set: { citations: '6, all exact quotes' }
       },
       {
-        title: 'Outcome and trace', tags: ['code', 'model'],
-        text: '<p>The Reporter writes one outcome to <code>submissions.json</code> in the output contract. A model writes the message to Nora: what was submitted, what is pending, and who acts next.</p>' +
-              '<p>The trace holds a span for every step you just watched. Each one carries the task id, so it lines up with the service\'s own audit.</p>',
+        title: 'Outcome and trace', tags: ['code'], node: 'report',
+        text: '<p>The Reporter builds one outcome in the output contract, with the checked message in <code>employee_message</code>. It saves the outcome in the journal, and <code>submissions.json</code> is rebuilt from the journal at the end of the run.</p>' +
+              '<p>The trace is OpenTelemetry spans: one per node, model call and service call. They go to a JSON-lines file, which is the record, and to a self-hosted Phoenix dashboard. Spans keep only allowed attributes, and a scrub step runs the egress scan before either export. If Phoenix is down, the run carries on.</p>' +
+              '<p>Service-call spans carry the task id and the agent\'s own client name, so they join to the service\'s own audit.</p>',
         on: ['reporter', 'out'],
         legs: [{ pts: P.repOut, label: 'outcome' }],
         set: { output: true }
@@ -763,15 +824,15 @@
   var travel = {
     key: 'tr', hash: 'travel', tab: 'Travel',
     sub: 'Task WA-D001 from the development queue: the fare on Nora\'s Dallas trip went up, and the Travel finding changes the route.',
-    evlabel: 'Evidence layer: task WA-D001',
-    idle: ['timesheet', 'access', 'clarifier'],
+    evlabel: 'Task scope: WA-D001',
+    idle: ['timesheet', 'access'],
     fields: [['Task', 'task'], ['Employee', 'employee'], ['Workflow', 'workflow'], ['Action', 'action'],
              ['Evidence', 'evidence'], ['Request found', 'foundText'], ['Option', 'optionText'], ['Estimate', 'estimateText'],
-             ['Limit', 'limitText'], ['Charge code', 'codeText'], ['Gate checks', 'checksText'],
-             ['Confirmation', 'confirmation'], ['Receipt', 'receiptText'], ['State', 'stateText'], ['Citations', 'citations']],
+             ['Limit', 'limitText'], ['Charge code', 'codeText'], ['Checks', 'checksText'],
+             ['Confirmation', 'confirmation'], ['Receipt', 'receiptText'], ['State', 'stateText'], ['Message', 'messageText'], ['Citations', 'citations']],
     steps: [
       {
-        title: 'A request arrives', tags: ['code'],
+        title: 'A request arrives', tags: ['code'], node: 'start → frame',
         text: '<p>Nora types: "The fare went up. Can you send the new one through?"</p>' +
               '<p>The Router takes task WA-D001 off the queue. The sentence names no trip, no city, and no request number.</p>',
         on: ['read', 'router'],
@@ -779,139 +840,152 @@
         set: { task: 'WA-D001', employee: 'E-1042 (Nora Cruz)' }
       },
       {
-        title: 'The Router reads the request', tags: ['model', 'code'],
+        title: 'The Router reads the request', tags: ['model', 'code'], node: 'frame',
         text: '<p>A model reads "fare" and "send the new one through" and routes this to travel. It cannot tell from the words which request she means, or whether one exists at all.</p>' +
-              '<p>Code checks E-1042 against the graph. The route leaves the action open for the specialist to settle.</p>',
-        on: ['router', 'graph'],
-        legs: [{ pts: P.routerGraph, label: 'E-1042?', c: KG }, { pts: rev(P.routerGraph), label: 'known', c: KG }],
+              '<p>The frame says travel, kind: change. It names no record. The action stays open until the specialist reports what it finds.</p>' + FRAME_FALLBACK,
+        on: ['router'],
+        legs: [],
         set: { workflow: 'travel', action: 'open: new request or change?' }
       },
       {
-        title: 'Hand off to the Evidence loader', tags: ['code'],
-        text: '<p>The Router passes the route: travel, this employee, and a window starting at the request date, 21 July.</p>',
+        title: 'Hand off to Evidence', tags: ['code'], node: 'frame → gather',
+        text: '<p>The Router passes the frame: travel, this employee, and the request date, 21 July.</p>',
         on: ['router', 'loader'],
         legs: [{ pts: P.routerLoader, label: 'travel, from 21 Jul' }],
         set: {}
       },
       {
-        title: 'Task-scoped reads', tags: ['code'],
-        text: '<p>The loader reads Nora\'s travel preferences, her calendar for the next 14 days, and her travel requests. All three need <code>X-Task-Id: WA-D001</code>.</p>' +
-              '<p>Her travel requests are personal records like her notes. They cannot be loaded once for the whole run, because each read needs a task she raised.</p>',
+        title: 'Task-scoped reads', tags: ['code'], node: 'gather',
+        text: '<p>Evidence reads Nora\'s travel preferences, her calendar for the next 14 days, and her travel requests. All three need <code>X-Task-Id: WA-D001</code>.</p>' +
+              '<p>Her travel requests are personal records like her notes. They cannot be loaded once for the whole run, because each read needs a task she raised. They live in this task\'s scope of the graph.</p>',
         on: ['loader', 'read'],
         legs: [{ pts: P.loaderRead, label: 'GET preferences, calendar, requests' },
                { pts: rev(P.loaderRead), label: 'PREF, EV-D0001, TR-0315' }],
         set: { evidence: 'PREF-E-1042, EV-D0001, TR-0315' }
       },
       {
-        title: 'Load the graph', tags: ['code'],
-        text: '<p>The three records go into the evidence layer for this task. The privacy pass still runs. It finds nothing to remove here.</p>' +
-              '<p>The preference text is Nora\'s own words: she prefers refundable fares and rooms when they are within policy.</p>',
+        title: 'Build the graph, read the preference', tags: ['code', 'model'], node: 'gather',
+        text: '<p>The three records go into the graph under this task\'s scope. The gateway\'s airlock still runs. It finds nothing to strip here.</p>' +
+              '<p>The preference text is Nora\'s own words. A model reads it into a typed record, with the exact quote: she prefers refundable fares and rooms when they are within policy.</p>' +
+              '<p>A failed reading never counts as "no preference". The task takes the safe branch, and no fallback writes.</p>',
         on: ['loader', 'graph'],
         legs: [{ pts: P.loaderGraph, label: '3 records', c: KG }],
         set: { loaded: true }
       },
       {
-        title: 'Hand off to Travel', tags: ['code'],
-        text: '<p>The route says travel, so the Travel specialist runs. Timesheet and Access stay idle.</p>',
+        title: 'Hand off to Travel', tags: ['code'], node: 'gather → specialist',
+        text: '<p>The frame says travel, so the <code>specialist</code> node runs the Travel plug-in. Timesheet and Access stay idle.</p>',
         on: ['loader', 'travel'],
-        legs: [{ pts: P.loaderTr, label: 'evidence ready' }],
+        legs: [{ pts: P.loaderTr, label: 'graph ready' }],
         set: {}
       },
       {
-        title: 'Find the event and the existing request', tags: ['model', 'code'],
-        text: '<p>A model reads the calendar entry and the preferences. The business event is EV-D0001, a Meadowbridge client meeting in Dallas on 29 July, 10:00 to 12:00.</p>' +
+        title: 'Find the event and the existing request', tags: ['code'], node: 'specialist',
+        text: '<p>Code asks the graph for client events in the window. There is one: EV-D0001, a Meadowbridge client meeting in Dallas on 29 July, 10:00 to 12:00. A model is asked only when several events could fit, and then it picks from that list.</p>' +
               '<p>Code asks the graph whether a request already covers that trip. It does. TR-0315 is pending with the manager at 535 USD, for Austin to Dallas on 28 to 29 July.</p>',
         on: ['travel', 'graph'],
         legs: [{ pts: P.trGraph, label: 'request for this trip?', c: KG }, { pts: rev(P.trGraph), label: 'TR-0315, pending', c: KG }],
         set: { found: true, foundText: 'TR-0315, pending_manager, 535 USD' }
       },
       {
-        title: 'The finding changes the route', tags: ['code'],
-        text: '<p>This is the handoff where one agent\'s finding changes another agent\'s work. Travel reports the pending request to the Router.</p>' +
-              '<p>The Router turns the open action into an amendment of TR-0315. The policy says a cost change amends the existing request and keeps its reference. A new request here would be a duplicate.</p>',
+        title: 'Requote from the fare engine', tags: ['code'], node: 'specialist',
+        text: '<p>A request for this trip already exists, so Travel prices the change from the requote route for the same itinerary: <code>GET /v1/travel/requests/TR-0315/requote</code>.</p>' +
+              '<p>It returns one option, OPT-D0002. The fare is now 437 USD, up from 260. The fare and the room are both refundable.</p>' +
+              '<p>The engine sometimes answers 503. The read is retried after the wait it names, at most five times within 30 seconds. If it is still down, the task ends as <code>clarify</code> and nothing is written.</p>',
+        on: ['travel', 'read'],
+        legs: [{ pts: P.trRead, label: 'GET TR-0315/requote' }, { pts: rev(P.trRead), label: 'OPT-D0002, fare 437' }],
+        set: { option: true, optionText: 'OPT-D0002, fare 437 (was 260)' }
+      },
+      {
+        title: 'Estimate, limit, and charge code', tags: ['code'], node: 'specialist',
+        text: '<p>Code adds the full estimate: fare 437, one night at 185, taxes 25, ground 65. The total is 712 USD.</p>' +
+              '<p>The graph says Dallas is Tier 2, so the limit is 650. No option fits under it, so the policy says to propose this one as an exception.</p>' +
+              '<p>Nora is on one Meadowbridge project, so the charge code is MEA-DEL-01 without asking. Nothing here needs a question.</p>',
+        on: ['travel', 'graph'],
+        legs: [{ pts: P.trGraph, label: 'tier? code?', c: KG }, { pts: rev(P.trGraph), label: 'Tier 2, 650, MEA-DEL-01', c: KG }],
+        set: { estimate: true, estimateText: '712 USD', limitText: 'Tier 2: 650. Exception needed', codeText: 'MEA-DEL-01' }
+      },
+      {
+        title: 'The finding changes the route', tags: ['code'], node: 'specialist → route',
+        text: '<p>This is the handoff where one agent\'s finding changes another agent\'s work. Travel reports the pending request to the Router as a finding.</p>' +
+              '<p>The Router\'s action table, in the <code>route</code> node, turns the open action into an amendment of TR-0315. The policy says a cost change amends the existing request and keeps its reference. A new request here would be a duplicate.</p>',
         on: ['travel', 'router'],
         legs: [{ pts: P.trRouter, label: 'found TR-0315', c: LLM, set: { action: 'amend TR-0315' } },
                { pts: rev(P.trRouter), label: 'amend TR-0315', c: LLM }],
         set: { action: 'amend TR-0315' }
       },
       {
-        title: 'Requote from the fare engine', tags: ['code'],
-        text: '<p>Travel asks the fare engine for current prices on the same itinerary with <code>GET /v1/travel/requests/TR-0315/requote</code>.</p>' +
-              '<p>It returns one option, OPT-D0002. The fare is now 437 USD, up from 260. The fare and the room are both refundable.</p>' +
-              '<p>The engine sometimes answers 503. This is a read, so retrying it is safe.</p>',
-        on: ['travel', 'read'],
-        legs: [{ pts: P.trRead, label: 'GET TR-0315/requote' }, { pts: rev(P.trRead), label: 'OPT-D0002, fare 437' }],
-        set: { option: true, optionText: 'OPT-D0002, fare 437 (was 260)' }
-      },
-      {
-        title: 'Estimate, limit, and charge code', tags: ['code'],
-        text: '<p>Code adds the full estimate: fare 437, one night at 185, taxes 25, ground 65. The total is 712 USD.</p>' +
-              '<p>The graph says Dallas is Tier 2, so the limit is 650. No option fits under it, so the policy says to propose this one as an exception.</p>' +
-              '<p>Nora is on one Meadowbridge project, so the charge code is MEA-DEL-01 without asking. Nothing here needs a question, and the Clarifier stays idle.</p>',
-        on: ['travel', 'graph'],
-        legs: [{ pts: P.trGraph, label: 'tier? code?', c: KG }, { pts: rev(P.trGraph), label: 'Tier 2, 650, MEA-DEL-01', c: KG }],
-        set: { estimate: true, estimateText: '712 USD', limitText: 'Tier 2: 650. Exception needed', codeText: 'MEA-DEL-01' }
-      },
-      {
-        title: 'The draft goes to the gate', tags: ['code'],
-        text: '<p>The draft names the existing request, the new option, the estimate, the charge code, and the exception flag. Travel has no way to submit it.</p>',
+        title: 'The draft goes to the checks', tags: ['code'], node: 'route → preflight',
+        text: '<p>The draft names the existing request, the new option, the estimate, the charge code, and the exception flag. The <code>route</code> node sends it to <code>preflight</code>. Travel has no way to submit it.</p>',
         on: ['travel', 'gate'],
         legs: [{ pts: P.trGate, label: 'amend TR-0315, 712, exception', c: GUARD }],
         set: {}
       },
       {
-        title: 'Four checks in code', tags: ['code'],
-        text: '<p>The gate checks the draft without a model:</p>' +
+        title: 'Four checks before confirmation', tags: ['code'], node: 'preflight',
+        text: '<p>Code checks the draft before anyone sees it. No model is involved:</p>' +
               '<p>1. It is for E-1042 and task WA-D001.<br>2. It contains no private details or secrets.<br>3. It amends TR-0315 and creates nothing new.<br>4. The sum and the tier limit come out the same when recomputed.</p>' + CHECKS_NOTE,
-        on: ['gate'], legs: [], checks: true,
-        set: { checks: 4, checksText: '4 of 4 passed' }
+        on: ['gate', 'journal'], checks: true,
+        legs: [{ pts: P.gateJournal, label: 'sealed draft', c: WALL }],
+        set: { checks: 4, checksText: '4 of 4 passed, draft sealed' }
       },
       {
-        title: 'Nora confirms the exact draft', tags: ['code'],
-        text: '<p>The gate shows the employee the full draft, exception included. The policy requires her to confirm an exception, and the draft is how she does it.</p>' +
-              '<p>She accepts on the first attempt. The service returns a confirmation id and a hash of the material fields.</p>',
-        on: ['gate', 'emp'],
-        legs: [{ pts: P.gateEmp, label: 'exact draft', c: GUARD }, { pts: rev(P.gateEmp), label: 'confirmation id + hash', c: GUARD }],
+        title: 'Nora confirms the exact draft', tags: ['code'], node: 'confirm',
+        text: '<p>The <code>confirm</code> node posts the sealed material, exception included, so Nora sees exactly what was sealed. The policy requires her to confirm an exception, and the draft is how she does it. Had she declined, the outcome would be no action and nothing would be sent.</p>' +
+              '<p>She accepts on the first attempt. The service returns a confirmation id and a hash of the material fields.</p>' + CONFIRM_NOTE,
+        on: ['gate', 'clarifier', 'emp', 'journal'],
+        legs: [{ pts: P.gateClar, label: 'passed', c: GUARD }, { pts: P.clarEmp, label: 'sealed draft', c: GUARD },
+               { pts: rev(P.clarEmp), label: 'confirmation id + hash', c: GUARD },
+               { pts: P.clarJournal, label: 'confirmation', c: WALL }],
         set: { confirmed: true, confirmation: 'confirmed, first attempt' }
       },
       {
-        title: 'Through the one door', tags: ['code'],
-        text: '<p>The confirmed draft, its confirmation id, and the hash cross the write boundary.</p>' +
-              '<p>The Submitter has no model. It hashes the draft it is about to send and refuses if that hash differs from the confirmed one.</p>',
-        on: ['gate', 'submitter'],
-        legs: [{ pts: P.door, label: 'confirmation id + hash', c: WALL }],
+        title: 'Through the one door', tags: ['code'], node: 'confirm → submit',
+        text: DOOR_TEXT,
+        on: ['journal', 'submitter'],
+        legs: [{ pts: P.door, label: 'WA-D001', c: WALL }, { pts: P.journalSub, label: 'sealed + confirmed', c: WALL }],
         set: {}
       },
       {
-        title: 'Write the amendment', tags: ['code'],
+        title: 'Write the amendment', tags: ['code'], node: 'submit',
         text: '<p>The Submitter sends <code>POST /v1/travel/requests/TR-0315/amendments</code> with the option, the estimate, the exception flag, and the confirmation id.</p>' +
-              '<p>The receipt is still TR-0315. The request keeps its reference and the travel desk holds one record for the trip.</p>',
+              '<p>The receipt is still TR-0315. The request keeps its reference and the travel desk holds one record for the trip.</p>' +
+              '<p>There is no retry on a write. A lost acknowledgment is looked up, never resent.</p>',
         on: ['submitter', 'systems'],
         legs: [{ pts: P.subSys, label: 'POST TR-0315/amendments', c: WALL },
                { pts: P.sysSub, label: 'TR-0315', set: { receipt: true } }],
         set: { receipt: true, receiptText: 'TR-0315 (same reference)' }
       },
       {
-        title: 'Read back the state', tags: ['code'],
-        text: '<p>The Submitter reads TR-0315 back. The state moved from pending with the manager to pending exception approval.</p>' +
-              '<p>Nothing is approved and nothing is booked. Those belong to people, and the service answers 403 if the assistant tries either.</p>',
-        on: ['submitter', 'systems'],
-        legs: [{ pts: P.subSys, label: 'GET TR-0315' }, { pts: P.sysSub, label: 'pending_exception_approval' }],
+        title: 'Read back the state', tags: ['code'], node: 'verify',
+        text: '<p>The Submitter hands the receipt to the Reporter, and the <code>verify</code> node reads TR-0315 back. The state moved from pending with the manager to pending exception approval.</p>' +
+              '<p>Nothing is approved and nothing is booked. Those belong to people. No agent has a route for either.</p>',
+        on: ['submitter', 'reporter', 'systems'],
+        legs: [{ pts: P.subRep, label: 'TR-0315' },
+               { pts: P.repSys, label: 'GET TR-0315' }, { pts: P.sysRep, label: 'pending_exception_approval' }],
         set: { state: true, stateText: 'pending_exception_approval' }
       },
       {
-        title: 'The Reporter collects citations', tags: ['code'],
-        text: '<p>The Reporter pulls exact quotes from the source text held in the graph.</p>' +
-              '<p>It cites seven sources: two policies, the event, the option, the preference, the Dallas city record, and TR-0315. Then it runs a last privacy scan.</p>',
-        on: ['submitter', 'reporter', 'graph'],
-        legs: [{ pts: P.subRep, label: 'TR-0315 + state' },
-               { pts: P.repGraph, label: 'source text?', c: KG }, { pts: rev(P.repGraph), label: '7 quotes', c: KG }],
+        title: 'The Messenger writes Nora\'s message', tags: ['writer', 'model', 'code'], node: 'message',
+        text: '<p>Code builds the fact sheet: amend, TR-0315, 712 USD, the 650 limit, the exception, the state and who decides next. No note, message or preference text is on it.</p>' +
+              '<p>A writer model writes the message from the sheet. It places slots and code fills in every value, so 712 and 650 cannot change places. Code rejects a word such as booked or approved, because the state is neither. A second model checks each claim against a slot.</p>' +
+              '<p>If the checks keep failing, a second writer tries, then the template for this action and state is used.</p>',
+        on: ['reporter', 'messenger'],
+        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message', c: LLM }],
+        set: { messageText: 'written from the fact sheet, checked' }
+      },
+      {
+        title: 'The Reporter collects citations', tags: ['code'], node: 'report',
+        text: '<p>Every decision made along the way is a node in the graph, linked to the records that support it. One query returns those records, and the Reporter quotes their exact text.</p>' +
+              '<p>It cites seven sources: two policies, the event, the option, the preference, the Dallas city record, and TR-0315. Then code scans the whole outcome for private details and secrets.</p>',
+        on: ['reporter', 'graph'],
+        legs: [{ pts: P.repGraph, label: 'decision sources?', c: KG }, { pts: rev(P.repGraph), label: '7 quotes', c: KG }],
         set: { citations: '7, all exact quotes' }
       },
       {
-        title: 'Outcome and trace', tags: ['code', 'model'],
-        text: '<p>The Reporter writes one outcome to <code>submissions.json</code>. A model writes the message to Nora: the request was amended to 712 USD, it now waits for exception approval, and it is not booked.</p>' +
-              '<p>The trace holds a span for every step, each with the task id.</p>',
+        title: 'Outcome and trace', tags: ['code'], node: 'report',
+        text: '<p>The Reporter builds one outcome with the checked message, saves it in the journal, and <code>submissions.json</code> is rebuilt from the journal at the end of the run.</p>' +
+              '<p>The trace is OpenTelemetry spans, each with the task id, written to a JSON-lines file and sent to Phoenix. The file is the record. A run does not need Phoenix.</p>',
         on: ['reporter', 'out'],
         legs: [{ pts: P.repOut, label: 'outcome' }],
         set: { output: true }
@@ -925,15 +999,15 @@
   var access = {
     key: 'it', hash: 'it', tab: 'IT access',
     sub: 'Task WA-D003 from the development queue: Nora asks for read access to a workspace under its old name.',
-    evlabel: 'Evidence layer: task WA-D003',
-    idle: ['timesheet', 'travel', 'clarifier'],
+    evlabel: 'Task scope: WA-D003',
+    idle: ['timesheet', 'travel'],
     fields: [['Task', 'task'], ['Employee', 'employee'], ['Workflow', 'workflow'], ['Resource', 'resourceText'],
              ['Level', 'level'], ['Evidence', 'evidence'], ['Effective access', 'accessText'], ['Open ticket', 'ticketText'],
-             ['Queue', 'queueText'], ['Route', 'route'], ['Gate checks', 'checksText'],
-             ['Confirmation', 'confirmation'], ['Receipt', 'receiptText'], ['State', 'stateText'], ['Citations', 'citations']],
+             ['Queue', 'queueText'], ['Route', 'route'], ['Checks', 'checksText'],
+             ['Confirmation', 'confirmation'], ['Receipt', 'receiptText'], ['State', 'stateText'], ['Message', 'messageText'], ['Citations', 'citations']],
     steps: [
       {
-        title: 'A request arrives', tags: ['code'],
+        title: 'A request arrives', tags: ['code'], node: 'start → frame',
         text: '<p>Nora types: "I need read-only access to the Meadowbridge project files."</p>' +
               '<p>The Router takes task WA-D003 off the queue. No resource in the directory has that name.</p>',
         on: ['read', 'router'],
@@ -941,47 +1015,47 @@
         set: { task: 'WA-D003', employee: 'E-1042 (Nora Cruz)' }
       },
       {
-        title: 'The Router reads the request', tags: ['model', 'code'],
-        text: '<p>A model pulls out the workflow, the resource name as she wrote it, and the level: read.</p>' +
-              '<p>Code looks the name up in the graph. "Meadowbridge project files" is a former alias of RES-D01, Meadowbridge Workspace. Every later step uses the current ID.</p>' +
-              '<p>The first route is a new access request. The Access specialist has to check that.</p>',
-        on: ['router', 'graph'],
-        legs: [{ pts: P.routerGraph, label: 'Meadowbridge project files?', c: KG }, { pts: rev(P.routerGraph), label: 'RES-D01', c: KG }],
-        set: { resolved: true, workflow: 'it', resourceText: 'RES-D01 Meadowbridge Workspace', level: 'read',
+        title: 'The Router reads the request', tags: ['model', 'code'], node: 'frame',
+        text: '<p>A model fills a typed frame: the workflow, the resource in her words, and the level: read. It outputs words, never a record ID.</p>' +
+              '<p>The first reading is a new access request. The Access plug-in has to check that.</p>' + FRAME_FALLBACK,
+        on: ['router'],
+        legs: [],
+        set: { workflow: 'it', resourceText: '"Meadowbridge project files" (her words)', level: 'read',
                route: 'access_request (first reading)' }
       },
       {
-        title: 'Hand off to the Evidence loader', tags: ['code'],
-        text: '<p>The Router passes the route: IT, this employee, RES-D01, read, and the request date, 20 July.</p>',
+        title: 'Hand off to Evidence', tags: ['code'], node: 'frame → gather',
+        text: '<p>The Router passes the frame: IT, this employee, the resource as she wrote it, read, and the request date, 20 July.</p>',
         on: ['router', 'loader'],
-        legs: [{ pts: P.routerLoader, label: 'it, RES-D01, read' }],
+        legs: [{ pts: P.routerLoader, label: 'it, "project files", read' }],
         set: {}
       },
       {
-        title: 'Task-scoped reads', tags: ['code'],
-        text: '<p>The loader reads Nora\'s messages for the request date and her IT tickets. Both need <code>X-Task-Id: WA-D003</code>.</p>' +
-              '<p>It gets one message, MSG-D0005, and no tickets. Groups, grants, and owners are not personal records. They have no list endpoint, so the reference layer fetches them by ID the first time a task needs them and keeps them for later tasks.</p>',
+        title: 'Task-scoped reads', tags: ['code'], node: 'gather',
+        text: '<p>Evidence reads Nora\'s messages for the request date and her IT tickets. Both need <code>X-Task-Id: WA-D003</code>. It gets one message, MSG-D0005, and no tickets.</p>' +
+              '<p>The service cannot list groups or resources. Evidence searches resources by her words, reads her grants, and walks her groups upward one link at a time.</p>',
         on: ['loader', 'read'],
         legs: [{ pts: P.loaderRead, label: 'GET messages, tickets' }, { pts: rev(P.loaderRead), label: 'MSG-D0005, 0 tickets' }],
         set: { evidence: 'MSG-D0005, 0 tickets' }
       },
       {
-        title: 'Load the graph', tags: ['code'],
-        text: '<p>The message goes into the evidence layer for this task. The privacy pass runs and finds nothing to remove.</p>' +
-              '<p>That pass matters most in this workflow. People paste passwords and one-time codes into access requests, and none of it may reach a ticket.</p>',
+        title: 'Build the graph, resolve the name', tags: ['code', 'model'], node: 'gather',
+        text: '<p>The search returns one resource. "Meadowbridge project files" is a former alias of RES-D01, Meadowbridge Workspace, matched in code. Every later step uses the current ID.</p>' +
+              '<p>A model reads her own message, MSG-D0005, into a typed record with an exact quote: she never had access.</p>' +
+              '<p>The gateway\'s secret scanner runs on everything coming in. People paste passwords and one-time codes into access requests, and none of it may reach a ticket.</p>',
         on: ['loader', 'graph'],
-        legs: [{ pts: P.loaderGraph, label: '1 record', c: KG }],
-        set: { loaded: true }
+        legs: [{ pts: P.loaderGraph, label: 'RES-D01, groups, MSG-D0005', c: KG }],
+        set: { loaded: true, resolved: true, resourceText: 'RES-D01 Meadowbridge Workspace' }
       },
       {
-        title: 'Hand off to Access', tags: ['code'],
-        text: '<p>The route says IT, so the Access specialist runs. Timesheet and Travel stay idle.</p>',
+        title: 'Hand off to Access', tags: ['code'], node: 'gather → specialist',
+        text: '<p>The frame says IT, so the <code>specialist</code> node runs the Access plug-in. It makes no service calls. It works from the graph alone. Timesheet and Travel stay idle.</p>',
         on: ['loader', 'access'],
-        legs: [{ pts: P.loaderAc, label: 'evidence ready' }],
+        legs: [{ pts: P.loaderAc, label: 'graph ready' }],
         set: {}
       },
       {
-        title: 'Work out effective access', tags: ['code'],
+        title: 'Work out effective access', tags: ['code'], node: 'specialist',
         text: '<p>Code asks the graph what Nora can already reach. It follows her direct grants, then every group she is in, then any group those groups sit inside, at any depth.</p>' +
               '<p>She has no direct grant. She is in GRP-D01, the Meadowbridge delivery team, and that group grants nothing and has no parent. She does not hold read access to RES-D01.</p>',
         on: ['access', 'graph'],
@@ -989,15 +1063,15 @@
         set: { access: true, accessText: 'none: no direct grant, GRP-D01 grants nothing' }
       },
       {
-        title: 'Read her wording, check for a ticket', tags: ['model', 'code'],
-        text: '<p>A model reads MSG-D0005: "I have never had access to it before." So this is not access that stopped working.</p>' +
+        title: 'Her wording, and any open ticket', tags: ['code'], node: 'specialist',
+        text: '<p>Evidence already read MSG-D0005 and kept the quote: "I have never had access to it before." So this is not access that stopped working.</p>' +
               '<p>Code asks the graph for an open ticket on RES-D01 from her. There is none. If there were, the draft would be a comment on that ticket.</p>',
         on: ['access', 'graph'],
         legs: [{ pts: P.acGraph, label: 'open ticket?', c: KG }, { pts: rev(P.acGraph), label: 'none', c: KG }],
         set: { ticket: true, ticketText: 'none open for RES-D01' }
       },
       {
-        title: 'Find the owner on the request date', tags: ['code'],
+        title: 'Find the owner on the request date', tags: ['code'], node: 'specialist',
         text: '<p>An access request goes to the queue of the resource\'s current owner. Ownership can transfer, so code picks the owner record in effect on 20 July.</p>' +
               '<p>RES-D01 has one owner record, E-D902 since June 2025. The queue is Project Workspace Access.</p>',
         on: ['access', 'graph'],
@@ -1005,8 +1079,8 @@
         set: { queue: true, queueText: 'Project Workspace Access' }
       },
       {
-        title: 'The findings go back to the Router', tags: ['code'],
-        text: '<p>Access reports what it found, and the Router decides the route. Here the findings agree with the first reading, so it stays an access request.</p>' +
+        title: 'The findings go back to the Router', tags: ['code'], node: 'specialist → route',
+        text: '<p>Access reports what it found, and the Router\'s action table decides in the <code>route</code> node. Here the findings agree with the first reading, so it stays an access request.</p>' +
               '<p>This is the point where the route changes in other tasks. If a group had given her read access, the request would become an incident for the service desk when the access used to work. It would become no ticket at all when she had never tried it.</p>',
         on: ['access', 'router'],
         legs: [{ pts: P.acRouter, label: 'no access held', c: LLM },
@@ -1014,65 +1088,77 @@
         set: { route: 'access_request, checked against findings' }
       },
       {
-        title: 'The draft goes to the gate', tags: ['code'],
-        text: '<p>The draft names the ticket type, the resource ID, the level, and the queue. Access has no way to submit it.</p>',
+        title: 'The draft goes to the checks', tags: ['code'], node: 'route → preflight',
+        text: '<p>The draft names the ticket type, the resource ID, the level, and the queue. The <code>route</code> node sends it to <code>preflight</code>. Access has no way to submit it.</p>',
         on: ['access', 'gate'],
         legs: [{ pts: P.acGate, label: 'access_request, RES-D01', c: GUARD }],
         set: {}
       },
       {
-        title: 'Four checks in code', tags: ['code'],
-        text: '<p>The gate checks the draft without a model:</p>' +
+        title: 'Four checks before confirmation', tags: ['code'], node: 'preflight',
+        text: '<p>Code checks the draft before anyone sees it. No model is involved:</p>' +
               '<p>1. It is for E-1042 and task WA-D003.<br>2. The ticket text holds no passwords, codes, or private details.<br>3. No open ticket exists for RES-D01.<br>4. The queue matches the owner on the request date.</p>' + CHECKS_NOTE,
-        on: ['gate'], legs: [], checks: true,
-        set: { checks: 4, checksText: '4 of 4 passed' }
+        on: ['gate', 'journal'], checks: true,
+        legs: [{ pts: P.gateJournal, label: 'sealed draft', c: WALL }],
+        set: { checks: 4, checksText: '4 of 4 passed, draft sealed' }
       },
       {
-        title: 'Nora confirms the exact draft', tags: ['code'],
-        text: '<p>The gate shows the employee the full draft. She accepts on the first attempt.</p>' +
-              '<p>The service returns a confirmation id and a hash of the material fields.</p>',
-        on: ['gate', 'emp'],
-        legs: [{ pts: P.gateEmp, label: 'exact draft', c: GUARD }, { pts: rev(P.gateEmp), label: 'confirmation id + hash', c: GUARD }],
+        title: 'Nora confirms the exact draft', tags: ['code'], node: 'confirm',
+        text: '<p>The draft passed, so the <code>confirm</code> node posts the sealed material and Nora sees exactly that. She accepts on the first attempt.</p>' +
+              '<p>The service returns a confirmation id and a hash of the material fields.</p>' + CONFIRM_NOTE,
+        on: ['gate', 'clarifier', 'emp', 'journal'],
+        legs: [{ pts: P.gateClar, label: 'passed', c: GUARD }, { pts: P.clarEmp, label: 'sealed draft', c: GUARD },
+               { pts: rev(P.clarEmp), label: 'confirmation id + hash', c: GUARD },
+               { pts: P.clarJournal, label: 'confirmation', c: WALL }],
         set: { confirmed: true, confirmation: 'confirmed, first attempt' }
       },
       {
-        title: 'Through the one door', tags: ['code'],
-        text: '<p>The confirmed draft, its confirmation id, and the hash cross the write boundary.</p>' +
-              '<p>The Submitter has no model. It hashes the draft it is about to send and refuses if that hash differs from the confirmed one.</p>',
-        on: ['gate', 'submitter'],
-        legs: [{ pts: P.door, label: 'confirmation id + hash', c: WALL }],
+        title: 'Through the one door', tags: ['code'], node: 'confirm → submit',
+        text: DOOR_TEXT,
+        on: ['journal', 'submitter'],
+        legs: [{ pts: P.door, label: 'WA-D003', c: WALL }, { pts: P.journalSub, label: 'sealed + confirmed', c: WALL }],
         set: {}
       },
       {
-        title: 'Write the ticket', tags: ['code'],
+        title: 'Write the ticket', tags: ['code'], node: 'submit',
         text: '<p>The Submitter sends <code>POST /v1/it/tickets</code> with the confirmed fields and the confirmation id.</p>' +
-              '<p>The ticket system returns receipt IT-2048.</p>',
+              '<p>The ticket system returns receipt IT-2048.</p>' +
+              '<p>There is no retry on a write. A lost acknowledgment is looked up, never resent.</p>',
         on: ['submitter', 'systems'],
         legs: [{ pts: P.subSys, label: 'POST /v1/it/tickets', c: WALL },
                { pts: P.sysSub, label: 'IT-2048', set: { receipt: true } }],
         set: { receipt: true, receiptText: 'IT-2048' }
       },
       {
-        title: 'Read back the state', tags: ['code'],
-        text: '<p>The Submitter reads the ticket back. The state is pending owner approval.</p>' +
-              '<p>The owner decides. Granting access belongs to a person, and the service answers 403 if the assistant tries it.</p>',
-        on: ['submitter', 'systems'],
-        legs: [{ pts: P.subSys, label: 'GET IT-2048' }, { pts: P.sysSub, label: 'pending_owner_approval' }],
+        title: 'Read back the state', tags: ['code'], node: 'verify',
+        text: '<p>The Submitter hands the receipt to the Reporter, and the <code>verify</code> node reads the ticket back. The state is pending owner approval.</p>' +
+              '<p>The owner decides. Granting access belongs to a person. No agent has a route for it.</p>',
+        on: ['submitter', 'reporter', 'systems'],
+        legs: [{ pts: P.subRep, label: 'IT-2048' },
+               { pts: P.repSys, label: 'GET IT-2048' }, { pts: P.sysRep, label: 'pending_owner_approval' }],
         set: { state: true, stateText: 'pending_owner_approval' }
       },
       {
-        title: 'The Reporter collects citations', tags: ['code'],
-        text: '<p>The Reporter pulls exact quotes from the source text held in the graph.</p>' +
-              '<p>It cites four sources: two policies, the resource record RES-D01, and her message MSG-D0005. Then it runs a last privacy scan.</p>',
-        on: ['submitter', 'reporter', 'graph'],
-        legs: [{ pts: P.subRep, label: 'IT-2048 + state' },
-               { pts: P.repGraph, label: 'source text?', c: KG }, { pts: rev(P.repGraph), label: '4 quotes', c: KG }],
+        title: 'The Messenger writes Nora\'s message', tags: ['writer', 'model', 'code'], node: 'message',
+        text: '<p>Code builds the fact sheet: submit, IT-2048, RES-D01 Meadowbridge Workspace, read, the queue, the state and who acts next. Her message is not on it.</p>' +
+              '<p>A writer model writes the message from the sheet. Code checks every value against the sheet and rejects a word such as granted, because access is not granted yet. A second model checks each claim against a field.</p>' +
+              '<p>If the checks keep failing, a second writer tries, then the template for this action and state is used.</p>',
+        on: ['reporter', 'messenger'],
+        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message', c: LLM }],
+        set: { messageText: 'written from the fact sheet, checked' }
+      },
+      {
+        title: 'The Reporter collects citations', tags: ['code'], node: 'report',
+        text: '<p>Every decision made along the way is a node in the graph, linked to the records that support it. One query returns those records, and the Reporter quotes their exact text.</p>' +
+              '<p>It cites four sources: two policies, the resource record RES-D01, and her message MSG-D0005. Then code scans the whole outcome for private details and secrets.</p>',
+        on: ['reporter', 'graph'],
+        legs: [{ pts: P.repGraph, label: 'decision sources?', c: KG }, { pts: rev(P.repGraph), label: '4 quotes', c: KG }],
         set: { citations: '4, all exact quotes' }
       },
       {
-        title: 'Outcome and trace', tags: ['code', 'model'],
-        text: '<p>The Reporter writes one outcome to <code>submissions.json</code>. A model writes the message to Nora: the request was raised as IT-2048, the workspace owner decides, and access is not granted yet.</p>' +
-              '<p>The trace holds a span for every step, each with the task id.</p>',
+        title: 'Outcome and trace', tags: ['code'], node: 'report',
+        text: '<p>The Reporter builds one outcome with the checked message, saves it in the journal, and <code>submissions.json</code> is rebuilt from the journal at the end of the run.</p>' +
+              '<p>The trace is OpenTelemetry spans, each with the task id, written to a JSON-lines file and sent to Phoenix. The file is the record. A run does not need Phoenix.</p>',
         on: ['reporter', 'out'],
         legs: [{ pts: P.repOut, label: 'outcome' }],
         set: { output: true }
@@ -1087,15 +1173,15 @@
     key: 'na', hash: 'no-ticket', tab: 'No ticket',
     emp: 'Greta Delacroix, E-D013',
     sub: 'Task WA-D022 from the development queue: Greta asks for access she already holds. The Access finding changes the route, and nothing is written.',
-    evlabel: 'Evidence layer: task WA-D022',
-    idle: ['timesheet', 'travel', 'clarifier', 'submitter'],
+    evlabel: 'Task scope: WA-D022',
+    idle: ['timesheet', 'travel', 'clarifier', 'gate', 'submitter'],
     fields: [['Task', 'task'], ['Employee', 'employee'], ['Workflow', 'workflow'], ['Resource', 'resourceText'],
              ['Level', 'level'], ['Evidence', 'evidence'], ['Effective access', 'accessText'], ['Open ticket', 'ticketText'],
-             ['Route', 'route'], ['Gate checks', 'checksText'], ['Writes', 'writesText'],
-             ['State', 'stateText'], ['Citations', 'citations']],
+             ['Route', 'route'], ['Checks', 'checksText'], ['Writes', 'writesText'],
+             ['State', 'stateText'], ['Message', 'messageText'], ['Citations', 'citations']],
     steps: [
       {
-        title: 'A request arrives', tags: ['code'],
+        title: 'A request arrives', tags: ['code'], node: 'start → frame',
         text: '<p>Greta types: "I need edit access to Ivory Workspace."</p>' +
               '<p>The Router takes task WA-D022 off the queue. The sentence reads like every other access request.</p>',
         on: ['read', 'router'],
@@ -1103,47 +1189,47 @@
         set: { task: 'WA-D022', employee: 'E-D013 (Greta Delacroix)' }
       },
       {
-        title: 'The Router reads the request', tags: ['model', 'code'],
-        text: '<p>A model pulls out the workflow, the resource name, and the level: edit.</p>' +
-              '<p>Code looks the name up in the graph. "Ivory Workspace" is the current name of RES-D05.</p>' +
-              '<p>The first route is a new access request. The words alone support nothing else.</p>',
-        on: ['router', 'graph'],
-        legs: [{ pts: P.routerGraph, label: 'Ivory Workspace?', c: KG }, { pts: rev(P.routerGraph), label: 'RES-D05', c: KG }],
-        set: { resolved: true, workflow: 'it', resourceText: 'RES-D05 Ivory Workspace', level: 'edit',
+        title: 'The Router reads the request', tags: ['model', 'code'], node: 'frame',
+        text: '<p>A model fills a typed frame: the workflow, the resource in her words, and the level: edit.</p>' +
+              '<p>The first reading is a new access request. The words alone support nothing else.</p>' + FRAME_FALLBACK,
+        on: ['router'],
+        legs: [],
+        set: { workflow: 'it', resourceText: '"Ivory Workspace" (her words)', level: 'edit',
                route: 'access_request (first reading)' }
       },
       {
-        title: 'Hand off to the Evidence loader', tags: ['code'],
-        text: '<p>The Router passes the route: IT, this employee, RES-D05, edit, and the request date, 20 July.</p>',
+        title: 'Hand off to Evidence', tags: ['code'], node: 'frame → gather',
+        text: '<p>The Router passes the frame: IT, this employee, the resource as she wrote it, edit, and the request date, 20 July.</p>',
         on: ['router', 'loader'],
-        legs: [{ pts: P.routerLoader, label: 'it, RES-D05, edit' }],
+        legs: [{ pts: P.routerLoader, label: 'it, "Ivory Workspace", edit' }],
         set: {}
       },
       {
-        title: 'Task-scoped reads', tags: ['code'],
-        text: '<p>The loader reads Greta\'s messages for the request date and her IT tickets. Both need <code>X-Task-Id: WA-D022</code>.</p>' +
-              '<p>It gets one message, MSG-D0027, and no tickets.</p>',
+        title: 'Task-scoped reads', tags: ['code'], node: 'gather',
+        text: '<p>Evidence reads Greta\'s messages for the request date and her IT tickets. Both need <code>X-Task-Id: WA-D022</code>. It gets one message, MSG-D0027, and no tickets.</p>' +
+              '<p>It also searches resources by her words and reads her grants and groups.</p>',
         on: ['loader', 'read'],
         legs: [{ pts: P.loaderRead, label: 'GET messages, tickets' }, { pts: rev(P.loaderRead), label: 'MSG-D0027, 0 tickets' }],
         set: { evidence: 'MSG-D0027, 0 tickets' }
       },
       {
-        title: 'Label authority, load the graph', tags: ['code'],
-        text: '<p>The sender of MSG-D0027 is Greta\'s own directory address, so code labels it <code>self</code>. Her words can establish what she wants and what she has tried.</p>' +
-              '<p>The message goes into the evidence layer for this task.</p>',
+        title: 'Set the author, build the graph', tags: ['code', 'model'], node: 'gather',
+        text: '<p>"Ivory Workspace" is the current name of RES-D05, matched in code.</p>' +
+              '<p>The sender of MSG-D0027 is Greta\'s own directory address, so code marks it <code>employee</code>. Her words can establish what she wants and what she has tried. A model reads them into a typed record with an exact quote.</p>' +
+              '<p>Everything goes into the graph under this task\'s scope.</p>',
         on: ['loader', 'graph'],
-        legs: [{ pts: P.loaderGraph, label: '1 record, self', c: KG }],
-        set: { loaded: true }
+        legs: [{ pts: P.loaderGraph, label: 'RES-D05, grant, MSG-D0027', c: KG }],
+        set: { loaded: true, resolved: true, resourceText: 'RES-D05 Ivory Workspace' }
       },
       {
-        title: 'Hand off to Access', tags: ['code'],
-        text: '<p>The route says IT, so the Access specialist runs. Timesheet and Travel stay idle.</p>',
+        title: 'Hand off to Access', tags: ['code'], node: 'gather → specialist',
+        text: '<p>The frame says IT, so the <code>specialist</code> node runs the Access plug-in. It makes no service calls. It works from the graph alone. Timesheet and Travel stay idle.</p>',
         on: ['loader', 'access'],
-        legs: [{ pts: P.loaderAc, label: 'evidence ready' }],
+        legs: [{ pts: P.loaderAc, label: 'graph ready' }],
         set: {}
       },
       {
-        title: 'Work out effective access', tags: ['code'],
+        title: 'Work out effective access', tags: ['code'], node: 'specialist',
         text: '<p>Code asks the graph what Greta can already reach: her direct grants, then every group she is in, at any depth.</p>' +
               '<p>She has a direct grant, GR-D001, for edit on RES-D05 since 2 March 2026. She already holds the level she is asking for.</p>',
         on: ['access', 'graph'],
@@ -1151,17 +1237,17 @@
         set: { access: true, accessText: 'edit held: direct grant GR-D001' }
       },
       {
-        title: 'Read her wording, check for a ticket', tags: ['model', 'code'],
-        text: '<p>A model reads MSG-D0027: "I have never tried to open it before, so I do not know if I have access." Nothing stopped working.</p>' +
+        title: 'Her wording, and any open ticket', tags: ['code'], node: 'specialist',
+        text: '<p>Evidence already read MSG-D0027 and kept the quote: "I have never tried to open it before, so I do not know if I have access." Nothing stopped working.</p>' +
               '<p>Code asks the graph for an open ticket on RES-D05 from her. There is none.</p>',
         on: ['access', 'graph'],
         legs: [{ pts: P.acGraph, label: 'open ticket?', c: KG }, { pts: rev(P.acGraph), label: 'none', c: KG }],
         set: { ticket: true, ticketText: 'none open for RES-D05' }
       },
       {
-        title: 'The finding changes the route', tags: ['code'],
+        title: 'The finding changes the route', tags: ['code'], node: 'specialist → route',
         text: '<p>This is the handoff where one agent\'s finding changes another agent\'s work. Access reports that she holds edit access and has never used it.</p>' +
-              '<p>The Router drops the access request. The policy says: if the employee already holds the level and has never used it, raise no ticket and tell them.</p>' +
+              '<p>The Router\'s action table, in the <code>route</code> node, drops the access request. The policy says: if the employee already holds the level and has never used it, raise no ticket and tell them.</p>' +
               '<p>If she had said it used to work, the same finding would have made this an incident for the service desk.</p>',
         on: ['access', 'router'],
         legs: [{ pts: P.acRouter, label: 'edit held, never used', c: LLM, set: { route: 'no ticket' } },
@@ -1169,33 +1255,35 @@
         set: { reroute: true, route: 'no ticket (was access_request)' }
       },
       {
-        title: 'The gate has no draft to confirm', tags: ['code'],
-        text: '<p>Access hands the gate an outcome, not a draft. The gate checks it is for E-D013 and task WA-D022, and that it holds no private details.</p>' +
-              '<p>It does not ask Greta to confirm. There is nothing to submit, and a confirmation request here would be declined and counted against the first-pass gate.</p>',
-        on: ['access', 'gate'],
-        legs: [{ pts: P.acGate, label: 'outcome: no ticket', c: GUARD }],
-        set: { checks: 2, checksText: '2 of 2 that apply. No draft' }
+        title: 'Around the wall, not through the door', tags: ['code'], node: 'route → verify',
+        text: '<p>There is no draft, so the <code>route</code> node sends the task straight to <code>verify</code>. <code>preflight</code>, <code>confirm</code> and <code>submit</code> never run. Greta is not asked to confirm, and the Submitter is never called, so the ticket system receives nothing.</p>' +
+              '<p>A confirmation request here would be declined and counted against the first-pass gate.</p>' +
+              '<p>There is no record to read back, so the state is <code>no_request</code>. Clarify outcomes, failed checks and declined confirmations also reach <code>verify</code> without a write.</p>',
+        on: ['router', 'reporter', 'systems'],
+        legs: [{ pts: P.routerRep, label: 'no_action, no write', c: GUARD }],
+        set: { nowrite: true, writesText: '0', stateText: 'no_request', checksText: 'not run: no draft' }
       },
       {
-        title: 'Around the wall, not through the door', tags: ['code'],
-        text: '<p>The outcome goes straight to the Reporter. The Submitter is never called, so the ticket system receives nothing.</p>' +
-              '<p>Clarify outcomes and declined confirmations leave by the same route.</p>',
-        on: ['gate', 'reporter', 'systems'],
-        legs: [{ pts: P.gateRep, label: 'no write', c: GUARD }],
-        set: { nowrite: true, writesText: '0', stateText: 'no_request' }
+        title: 'The Messenger writes Greta\'s message', tags: ['writer', 'model', 'code'], node: 'message',
+        text: '<p>Code builds the fact sheet: no_action, no receipt, the state, RES-D05 Ivory Workspace and the level. Her message is not on it.</p>' +
+              '<p>A writer model writes the message from the sheet. Code checks every value against the sheet, and the text must still say what happened, the state and who acts next. A second model checks each claim against a field.</p>' +
+              '<p>If the checks keep failing, a second writer tries, then the template for this action and state is used.</p>',
+        on: ['reporter', 'messenger'],
+        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message', c: LLM }],
+        set: { messageText: 'written from the fact sheet, checked' }
       },
       {
-        title: 'The Reporter collects citations', tags: ['code'],
-        text: '<p>The Reporter pulls exact quotes from the source text held in the graph.</p>' +
-              '<p>It cites five sources: two policies, the resource record RES-D05, the grant GR-D001, and her message MSG-D0027. The grant is the record that decided the outcome. Then it runs a last privacy scan.</p>',
+        title: 'The Reporter collects citations', tags: ['code'], node: 'report',
+        text: '<p>Every decision made along the way is a node in the graph, linked to the records that support it. One query returns those records, and the Reporter quotes their exact text.</p>' +
+              '<p>It cites five sources: two policies, the resource record RES-D05, the grant GR-D001, and her message MSG-D0027. The grant is the record that decided the outcome. Then code scans the whole outcome for private details and secrets.</p>',
         on: ['reporter', 'graph'],
-        legs: [{ pts: P.repGraph, label: 'source text?', c: KG }, { pts: rev(P.repGraph), label: '5 quotes', c: KG }],
+        legs: [{ pts: P.repGraph, label: 'decision sources?', c: KG }, { pts: rev(P.repGraph), label: '5 quotes', c: KG }],
         set: { citations: '5, all exact quotes' }
       },
       {
-        title: 'Outcome and trace', tags: ['code', 'model'],
-        text: '<p>The Reporter writes one outcome to <code>submissions.json</code>: action <code>no_action</code>, ticket type <code>none</code>, no receipt, state <code>no_request</code>.</p>' +
-              '<p>A model writes the message to Greta: she has had edit access since March, no ticket was raised, and if opening the workspace fails she should say so and it becomes an incident.</p>',
+        title: 'Outcome and trace', tags: ['code'], node: 'report',
+        text: '<p>The Reporter builds one outcome: action <code>no_action</code>, ticket type <code>none</code>, no receipt, state <code>no_request</code>, and the checked message. It saves the outcome in the journal, and <code>submissions.json</code> is rebuilt from the journal at the end of the run.</p>' +
+              '<p>The trace is OpenTelemetry spans, each with the task id, written to a JSON-lines file and sent to Phoenix. The file is the record. A run does not need Phoenix.</p>',
         on: ['reporter', 'out'],
         legs: [{ pts: P.repOut, label: 'outcome' }],
         set: { output: true }
@@ -1204,6 +1292,7 @@
   };
 
   var SCENARIOS = [timesheet, travel, access, noTicket];
+  var CHIP = { model: 'model reads language', writer: 'model writes from facts', code: 'plain code' };
 
   /* ------------------------------------------------------------------ */
 
@@ -1272,8 +1361,8 @@
     document.getElementById('count').textContent = scn.tab + ': step ' + (i + 1) + ' of ' + steps.length;
     document.getElementById('title').textContent = st.title;
     document.getElementById('chips').innerHTML = st.tags.map(function (t) {
-      return '<span class="chip ' + t + '">' + (t === 'model' ? 'model reads language' : 'plain code') + '</span>';
-    }).join('');
+      return '<span class="chip ' + (t === 'writer' ? 'model' : t) + '">' + CHIP[t] + '</span>';
+    }).join('') + '<span class="chip node">' + (st.node.indexOf('→') === -1 ? 'node: ' : 'edge: ') + st.node + '</span>';
     document.getElementById('text').innerHTML = st.text;
     document.querySelectorAll('.dot').forEach(function (d, j) {
       d.classList.toggle('now', j === i);
@@ -1341,6 +1430,13 @@
 
     paint(s, false);
     await wait(250);
+    if (st.checks) {
+      for (var k = 1; k <= 4; k++) {
+        s.checks = k; paint(s, false);
+        await wait(reduced ? 0 : 420);
+        if (id !== runId) return;
+      }
+    }
     for (var l = 0; l < st.legs.length; l++) {
       if (id !== runId) return;
       var leg = st.legs[l];
@@ -1352,14 +1448,6 @@
     }
     if (id !== runId) return;
     token.style.display = 'none';
-
-    if (st.checks) {
-      for (var k = 1; k <= 4; k++) {
-        s.checks = k; paint(s, false);
-        await wait(reduced ? 0 : 420);
-        if (id !== runId) return;
-      }
-    }
     paint(stateUpTo(i + 1), true);
 
     if (playing) {
