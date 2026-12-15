@@ -31,12 +31,12 @@
 <body>
 <header>
   <h1>My Work Assistant: architecture</h1>
-  <p>Alder Quay Consulting capstone, design review draft, revised 14 December 2026 with the hardening design. Python, LangGraph, Neo4j; cloud target still open.
+  <p>Alder Quay Consulting capstone, design review draft, revised 15 December 2026 to match <a href="docs/ARCHITECTURE.md" style="color:#22686D;font-weight:600">docs/ARCHITECTURE.md</a>. Nothing here is built yet. Python, a LangGraph graph of plain-function nodes, a SQLite property graph behind a store interface. Models read text and code decides. One model writes the employee message from a fact sheet. Only code writes to a system of record.
      <a href="flow.html" style="color:#22686D;font-weight:600">Step-by-step request flow</a></p>
 </header>
 
 <div class="wrap">
-<svg viewBox="0 0 1480 1092" role="img" aria-label="Architecture diagram: agents, knowledge graph, company service, write boundary and monitoring">
+<svg viewBox="0 0 1480 1460" role="img" aria-label="Architecture diagram: kernel agents and workflow plug-ins in one LangGraph graph, the knowledge graph behind the GraphStore port, the company service, the write boundary of journal and Submitter, the Messenger and its model ports, and telemetry">
   <defs>
     <marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16253A"/></marker>
     <marker id="a-kg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#A87A1E"/></marker>
@@ -58,6 +58,7 @@
     .code{fill:#22686D}
     .lab{font-size:11px;fill:#33445A}
     .box{fill:#fff;stroke:#16253A;stroke-width:1.4}
+    .port{fill:#fff;stroke:#16253A;stroke-width:1.3;stroke-dasharray:2 3}
     .pill{fill:#fff;stroke:#A87A1E;stroke-width:1.2}
     .pt{font-size:11.5px;text-anchor:middle;fill:#3D2E0B}
     .e{stroke:#7A5A16;stroke-width:1.1;fill:none}
@@ -66,13 +67,13 @@
   </style>
 
   <!-- zone titles -->
-  <text class="t zone" x="40" y="50">Knowledge graph (Neo4j)</text>
-  <text class="t zone" x="470" y="50">Agents (LangGraph, typed contracts)</text>
+  <text class="t zone" x="40" y="50">Knowledge graph (GraphStore port, SQLite)</text>
+  <text class="t zone" x="470" y="50">Kernel and plug-ins (LangGraph, code edges)</text>
   <text class="t zone" x="1070" y="50">Company service (mock, URL from config)</text>
 
   <!-- ================= KNOWLEDGE GRAPH ================= -->
-  <rect x="40" y="66" width="380" height="594" rx="10" fill="#F4E9CF" stroke="#A87A1E" stroke-width="1.4"/>
-  <text class="t sm" x="58" y="92" style="fill:#7A5A16;font-weight:600">Reference layer: shared across tasks, no personal data</text>
+  <rect x="40" y="66" width="380" height="634" rx="10" fill="#F4E9CF" stroke="#A87A1E" stroke-width="1.4"/>
+  <text class="t sm" x="58" y="92" style="fill:#7A5A16;font-weight:600">Reference scope: shared across the run, no personal data</text>
 
   <!-- edges ref -->
   <line class="e" x1="148" y1="140" x2="190" y2="140" marker-end="url(#k)"/><text class="el" x="150" y="132">member of</text>
@@ -99,21 +100,19 @@
     <rect class="pill" x="310" y="268" width="84" height="24" rx="12"/><text class="pt" x="352" y="284">Policy</text>
   </g>
   <text class="t lab" x="118" y="316">Read once: clients, projects, codes, cities, policies.</text>
-  <text class="t lab" x="118" y="332">Per task, then cached: employees, groups, resources.</text>
+  <text class="t lab" x="118" y="332">Found by search or by walking links: groups, resources.</text>
 
   <line x1="56" y1="350" x2="404" y2="350" stroke="#A87A1E" stroke-width="1" stroke-dasharray="4 4"/>
-  <text class="t sm" x="58" y="372" style="fill:#7A5A16;font-weight:600">Evidence layer: one partition per task</text>
-  <text class="t lab" x="58" y="388">Task-scoped reads. Authority label set on load, in code:</text>
+  <text class="t sm" x="58" y="372" style="fill:#7A5A16;font-weight:600">Task scope: one per request, never shared</text>
+  <text class="t lab" x="58" y="388">Built by traversal from the employee. Author set in code:</text>
 
-  <!-- authority labels -->
+  <!-- authorship -->
   <g style="font-size:10.5px;text-anchor:middle">
-    <rect x="56"  y="396" width="62" height="20" rx="4" fill="#DDEEDF" stroke="#2C6A3E"/><text class="t" x="87"  y="410" style="fill:#1F4D2D;font-weight:600">self</text>
-    <rect x="124" y="396" width="62" height="20" rx="4" fill="#fff" stroke="#7A5A16"/><text class="t" x="155" y="410">colleague</text>
-    <rect x="192" y="396" width="62" height="20" rx="4" fill="#fff" stroke="#7A5A16"/><text class="t" x="223" y="410">external</text>
-    <rect x="260" y="396" width="62" height="20" rx="4" fill="#fff" stroke="#7A5A16"/><text class="t" x="291" y="410">calendar</text>
-    <rect x="328" y="396" width="62" height="20" rx="4" fill="#F2D6D2" stroke="#B0261C"/><text class="t" x="359" y="410" style="fill:#7E1A13;font-weight:600">personal</text>
+    <rect x="56"  y="396" width="96" height="20" rx="4" fill="#DDEEDF" stroke="#2C6A3E"/><text class="t" x="104" y="410" style="fill:#1F4D2D;font-weight:600">employee</text>
+    <rect x="160" y="396" width="96" height="20" rx="4" fill="#fff" stroke="#7A5A16"/><text class="t" x="208" y="410">third party</text>
+    <rect x="264" y="396" width="126" height="20" rx="4" fill="#F2D6D2" stroke="#B0261C"/><text class="t" x="327" y="410" style="fill:#7E1A13;font-weight:600">private: stripped</text>
   </g>
-  <text class="t lab" x="58" y="434">Only self sets hours or decisions. personal is never emitted.</text>
+  <text class="t lab" x="58" y="434">Only employee-authored sources set hours or decisions.</text>
 
   <g transform="translate(0,-38)">
     <!-- evidence pills -->
@@ -122,29 +121,35 @@
     <rect class="pill" x="236" y="488" width="78" height="24" rx="12"/><text class="pt" x="275" y="504">Answer</text>
     <rect class="pill" x="326" y="488" width="78" height="24" rx="12"/><text class="pt" x="365" y="504">Event</text>
     <rect class="pill" x="110" y="586" width="84" height="24" rx="12"/><text class="pt" x="152" y="602">Session</text>
-    <rect class="pill" x="262" y="586" width="76" height="24" rx="12"/><text class="pt" x="300" y="602">Day</text>
+    <rect class="pill" x="252" y="586" width="60" height="24" rx="12"/><text class="pt" x="282" y="602">Day</text>
+    <rect class="pill" x="326" y="586" width="78" height="24" rx="12" style="stroke:#2C6A3E;stroke-width:1.6"/><text class="pt" x="365" y="602" style="fill:#1F4D2D;font-weight:600">Decision</text>
     <!-- evidence edges -->
     <line class="e" x1="100" y1="512" x2="140" y2="584" marker-end="url(#k)"/>
     <line class="e" x1="182" y1="512" x2="158" y2="584" marker-end="url(#k)"/>
     <line class="e" x1="265" y1="512" x2="176" y2="584" marker-end="url(#k)"/>
     <text class="el" x="196" y="552">supports</text>
     <line class="e" x1="355" y1="512" x2="194" y2="592" marker-end="url(#k)" stroke-dasharray="3 3"/>
-    <text class="el" x="292" y="546">covers</text>
-    <line class="e" x1="194" y1="598" x2="260" y2="598" marker-end="url(#k)"/><text class="el" x="214" y="590">on</text>
+    <text class="el" x="268" y="546">corroborates</text>
+    <line class="e" x1="194" y1="598" x2="250" y2="598" marker-end="url(#k)"/><text class="el" x="214" y="590">on</text>
   </g>
   <path class="e" d="M110,560 L50,560 L50,280 L66,280" marker-end="url(#k)" stroke-dasharray="5 3"/>
   <text class="el" x="54" y="546">charged to</text>
 
   <!-- per-task system records -->
   <rect class="pill" x="56"  y="592" width="94" height="24" rx="12"/><text class="pt" x="103" y="608">Travel request</text>
-  <rect class="pill" x="158" y="592" width="60" height="24" rx="12"/><text class="pt" x="188" y="608">Quote</text>
+  <rect class="pill" x="158" y="592" width="60" height="24" rx="12"/><text class="pt" x="188" y="608">Option</text>
   <rect class="pill" x="226" y="592" width="60" height="24" rx="12"/><text class="pt" x="256" y="608">Ticket</text>
   <rect class="pill" x="294" y="592" width="84" height="24" rx="12"/><text class="pt" x="336" y="608">Preference</text>
-  <text class="t lab" x="58" y="633">System records and preferences: read per task, never cached.</text>
-  <text class="t lab" x="58" y="649">Every node links back to its source ID and its task.</text>
+  <text class="t lab" x="58" y="633">System records: re-read live before any write.</text>
+  <text class="t lab" x="58" y="649">Decisions link to their sources, so citations are a query.</text>
+
+  <!-- the store interface -->
+  <line x1="56" y1="660" x2="404" y2="660" stroke="#A87A1E" stroke-width="1" stroke-dasharray="4 4"/>
+  <text class="t sm" x="58" y="678" style="fill:#7A5A16;font-weight:600">GraphStore: named queries Q1 to Q7, no ad hoc SQL</text>
+  <text class="t lab" x="58" y="693">One adapter today, SQLite. Queries use no engine-only syntax.</text>
 
   <!-- ================= COMPANY SERVICE (above wall) ================= -->
-  <rect x="1070" y="66" width="370" height="594" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
+  <rect x="1070" y="66" width="370" height="634" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
   <rect x="1088" y="84" width="334" height="270" rx="8" fill="#fff" stroke="#5A6B79"/>
   <text class="t h" x="1104" y="110">Read APIs</text>
   <text class="t s" x="1104" y="134">Task queue</text>
@@ -156,143 +161,207 @@
   <text class="t s" x="1104" y="262">Fare engine quotes (may return 503)</text>
   <text class="t s" x="1104" y="284">Travel requests, tickets, timesheets</text>
   <text class="t s" x="1104" y="306">Policy library</text>
-  <text class="t lab" x="1104" y="334">Every call: X-Task-Id + X-Client per agent</text>
+  <text class="t lab" x="1104" y="328">Every call: X-Client per agent, and X-Task-Id on</text>
+  <text class="t lab" x="1104" y="343">all but the one queue read per run</text>
 
-  <rect x="1088" y="378" width="334" height="264" rx="8" fill="#fff" stroke="#5A6B79"/>
-  <text class="t h" x="1104" y="404">Employee (simulated)</text>
-  <text class="t s" x="1104" y="430">Answers questions about a named</text>
-  <text class="t s" x="1104" y="448">record (up to 8 per request)</text>
-  <text class="t s" x="1104" y="476">Accepts or declines an exact draft</text>
-  <text class="t s" x="1104" y="494">(up to 3 attempts per request)</text>
-  <text class="t lab" x="1104" y="524">Declines drafts that contain</text>
-  <text class="t lab" x="1104" y="539">private details. Unneeded questions</text>
-  <text class="t lab" x="1104" y="554">are counted against us.</text>
+  <rect x="1088" y="418" width="334" height="264" rx="8" fill="#fff" stroke="#5A6B79"/>
+  <text class="t h" x="1104" y="444">Employee (simulated)</text>
+  <text class="t s" x="1104" y="470">Answers questions about a named</text>
+  <text class="t s" x="1104" y="488">record (up to 8 per request)</text>
+  <text class="t s" x="1104" y="516">Accepts or declines an exact draft</text>
+  <text class="t s" x="1104" y="534">(up to 3 attempts per request)</text>
+  <text class="t lab" x="1104" y="564">Declines drafts that contain</text>
+  <text class="t lab" x="1104" y="579">private details. Unneeded questions</text>
+  <text class="t lab" x="1104" y="594">are counted against us.</text>
 
-  <!-- ================= AGENTS ================= -->
+  <!-- ================= KERNEL AGENTS AND PLUG-INS ================= -->
   <!-- Router -->
   <rect class="box" x="470" y="70" width="540" height="84" rx="8"/>
   <text class="t h" x="488" y="96">Router</text>
   <text class="t s llm" x="488" y="118">Reads the request: workflow, new or change, place, client, resource, level, week.</text>
-  <text class="t s code" x="488" y="138">Checks every entity against the graph. Revises the route on specialist findings.</text>
+  <text class="t s code" x="488" y="138">Decides the action from one table over the plug-ins' findings.</text>
 
   <!-- Evidence -->
   <rect class="box" x="470" y="184" width="360" height="70" rx="8"/>
-  <text class="t h" x="488" y="208">Evidence loader</text>
-  <text class="t s code" x="488" y="228">This employee's records, this task's dates only.</text>
-  <text class="t s code" x="488" y="244">Labels each source's authority, then loads the graph.</text>
+  <text class="t h" x="488" y="208">Evidence</text>
+  <text class="t s code" x="488" y="228">This employee's records only. Builds the graph by traversal.</text>
+  <text class="t s llm" x="488" y="244">Reads notes, own messages, answers into quoted records.</text>
+
+  <!-- plug-in frame -->
+  <rect x="465" y="264" width="550" height="220" rx="10" fill="none" stroke="#4E5D6C" stroke-width="1.3" stroke-dasharray="6 4"/>
+  <text class="t lab" x="476" y="288" style="fill:#4E5D6C;font-weight:600">Plug-ins, GET routes only</text>
+  <rect x="668" y="274" width="180" height="22" rx="4" fill="#fff" stroke="#4E5D6C" stroke-dasharray="3 3"/>
+  <text class="t lab" x="758" y="289" text-anchor="middle" style="fill:#4E5D6C">+ a new workflow, same kernel</text>
 
   <!-- specialists -->
   <g>
-    <rect class="box" x="470" y="284" width="170" height="152" rx="8"/>
-    <text class="t h" x="484" y="308">Timesheet</text>
-    <text class="t sm llm" x="484" y="330">Reads notes, end-of-day</text>
-    <text class="t sm llm" x="484" y="345">emails and answers</text>
-    <text class="t sm code" x="484" y="367">Counts sessions once,</text>
-    <text class="t sm code" x="484" y="382">triages the calendar,</text>
-    <text class="t sm code" x="484" y="397">picks the code valid</text>
-    <text class="t sm code" x="484" y="412">that day, travel time</text>
-    <text class="t sm code" x="484" y="427">to the trip's code</text>
+    <rect class="box" x="470" y="324" width="170" height="152" rx="8"/>
+    <text class="t h" x="484" y="348">Timesheet</text>
+    <text class="t sm llm" x="484" y="370">Matches events to</text>
+    <text class="t sm llm" x="484" y="385">sessions, closed list</text>
+    <text class="t sm code" x="484" y="407">Counts sessions once,</text>
+    <text class="t sm code" x="484" y="422">triages the calendar,</text>
+    <text class="t sm code" x="484" y="437">picks the code valid</text>
+    <text class="t sm code" x="484" y="452">that day, travel time</text>
+    <text class="t sm code" x="484" y="467">to the trip's code</text>
 
-    <rect class="box" x="655" y="284" width="170" height="152" rx="8"/>
-    <text class="t h" x="669" y="308">Travel</text>
-    <text class="t sm llm" x="669" y="330">Finds the event, reads</text>
-    <text class="t sm llm" x="669" y="345">preferences, constraints</text>
-    <text class="t sm code" x="669" y="367">Itinerary rule, quotes</text>
-    <text class="t sm code" x="669" y="382">with retry, full estimate,</text>
-    <text class="t sm code" x="669" y="397">tier limit, exception,</text>
-    <text class="t sm code" x="669" y="412">amend not duplicate,</text>
-    <text class="t sm code" x="669" y="427">charge code</text>
+    <rect class="box" x="655" y="324" width="170" height="152" rx="8"/>
+    <text class="t h" x="669" y="348">Travel</text>
+    <text class="t sm llm" x="669" y="370">Tie-breaks candidate</text>
+    <text class="t sm llm" x="669" y="385">events, closed list</text>
+    <text class="t sm code" x="669" y="407">Itinerary rule, quotes</text>
+    <text class="t sm code" x="669" y="422">with retry, full estimate,</text>
+    <text class="t sm code" x="669" y="437">tier limit, exception,</text>
+    <text class="t sm code" x="669" y="452">amend not duplicate,</text>
+    <text class="t sm code" x="669" y="467">charge code</text>
 
-    <rect class="box" x="840" y="284" width="170" height="152" rx="8"/>
-    <text class="t h" x="854" y="308">Access</text>
-    <text class="t sm llm" x="854" y="330">Reads resource name,</text>
-    <text class="t sm llm" x="854" y="345">level, "stopped working"</text>
-    <text class="t sm code" x="854" y="367">Aliases, nested groups,</text>
-    <text class="t sm code" x="854" y="382">effective access, owner</text>
-    <text class="t sm code" x="854" y="397">on the date, open ticket,</text>
-    <text class="t sm code" x="854" y="412">request vs incident</text>
-    <text class="t sm code" x="854" y="427">vs no ticket</text>
+    <rect class="box" x="840" y="324" width="170" height="152" rx="8"/>
+    <text class="t h" x="854" y="348">Access</text>
+    <text class="t sm llm" x="854" y="370">Tie-breaks candidate</text>
+    <text class="t sm llm" x="854" y="385">resources, closed list</text>
+    <text class="t sm code" x="854" y="407">Aliases, nested groups,</text>
+    <text class="t sm code" x="854" y="422">effective access, owner</text>
+    <text class="t sm code" x="854" y="437">on the date, open ticket,</text>
+    <text class="t sm code" x="854" y="452">request vs incident</text>
+    <text class="t sm code" x="854" y="467">vs no ticket</text>
   </g>
 
-  <!-- Clarifier -->
-  <rect class="box" x="470" y="470" width="540" height="70" rx="8"/>
-  <text class="t h" x="488" y="494">Clarifier</text>
-  <text class="t s llm" x="584" y="494">The only agent that talks to the employee.</text>
-  <text class="t s code" x="488" y="516">Asks only about named records the graph can't settle.</text>
-  <text class="t s llm" x="488" y="532">Turns the answer into evidence the specialist can use.</text>
+  <!-- Employee Liaison -->
+  <rect class="box" x="470" y="510" width="540" height="70" rx="8"/>
+  <text class="t h" x="488" y="534">Employee Liaison</text>
+  <text class="t s code" x="634" y="534">The only agent that asks or confirms with the employee.</text>
+  <text class="t s code" x="488" y="556">Asks only about named records the graph can't settle. Budget: 6 questions.</text>
+  <text class="t s code" x="488" y="572">Hands each answer to Evidence. Journals it, so a restart reuses it.</text>
 
   <!-- Gate -->
-  <rect x="470" y="566" width="540" height="92" rx="8" fill="#fff" stroke="#2C6A3E" stroke-width="2"/>
-  <text class="t h" x="488" y="590" style="fill:#2C6A3E">Draft and guardrail gate</text>
-  <text class="t s code" x="488" y="612">Right employee, right task</text>
-  <text class="t s code" x="488" y="630">No private details or secrets</text>
-  <text class="t s code" x="740" y="612">No duplicate: existing record checked</text>
-  <text class="t s code" x="740" y="630">Policy rules re-checked in code</text>
-  <text class="t s" x="488" y="650" style="font-weight:600">Then the employee confirms the exact draft.</text>
+  <rect x="470" y="606" width="540" height="92" rx="8" fill="#fff" stroke="#2C6A3E" stroke-width="2"/>
+  <text class="t h" x="488" y="630" style="fill:#2C6A3E">Liaison: checks, seal, then confirmation</text>
+  <text class="t s code" x="488" y="652">Schema, codes, week and days checked</text>
+  <text class="t s code" x="488" y="670">No private details or secrets</text>
+  <text class="t s code" x="740" y="652">Option and estimate re-checked in code</text>
+  <text class="t s code" x="740" y="670">Draft sealed in the journal, never updated</text>
+  <text class="t s" x="488" y="690" style="font-weight:600">Then the employee confirms the sealed draft. Budget: 2 attempts.</text>
 
   <!-- ================= WRITE BOUNDARY ================= -->
-  <rect x="20" y="676" width="660" height="40" fill="url(#hatch)"/>
-  <rect x="800" y="676" width="660" height="40" fill="url(#hatch)"/>
-  <rect x="680" y="676" width="120" height="40" fill="#E8EDEF" stroke="#B0261C" stroke-width="1.5" stroke-dasharray="4 3"/>
-  <rect x="34" y="684" width="118" height="24" rx="4" fill="#B0261C"/>
-  <text class="t" x="93" y="701" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:600">Write boundary</text>
-  <rect x="160" y="684" width="262" height="24" rx="4" fill="#fff" opacity=".92"/>
-  <text class="t" x="170" y="701" style="font-size:12.5px;fill:#7E1A13">Nothing above can write. One door only.</text>
-  <text class="t" x="684" y="700" style="font-size:10px;fill:#7E1A13;font-weight:600">kill switch</text>
-  <rect x="816" y="684" width="340" height="24" rx="4" fill="#fff" opacity=".92"/>
-  <text class="t" x="826" y="701" style="font-size:12.5px;fill:#7E1A13">Approve, book and grant: refused (403, audited)</text>
+  <rect x="20" y="716" width="660" height="40" fill="url(#hatch)"/>
+  <rect x="800" y="716" width="660" height="40" fill="url(#hatch)"/>
+  <rect x="680" y="716" width="120" height="40" fill="#E8EDEF" stroke="#B0261C" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <rect x="34" y="724" width="118" height="24" rx="4" fill="#B0261C"/>
+  <text class="t" x="93" y="741" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:600">Write boundary</text>
+  <rect x="160" y="724" width="276" height="24" rx="4" fill="#fff" opacity=".92"/>
+  <text class="t" x="170" y="741" style="font-size:12.5px;fill:#7E1A13">Nothing above can write. One door only.</text>
+  <rect x="816" y="724" width="340" height="24" rx="4" fill="#fff" opacity=".92"/>
+  <text class="t" x="826" y="741" style="font-size:12.5px;fill:#7E1A13">Approve, book, grant: no route in any allowlist</text>
 
   <!-- ================= BELOW THE WALL ================= -->
-  <rect x="470" y="738" width="540" height="88" rx="8" fill="#fff" stroke="#B0261C" stroke-width="2"/>
-  <text class="t h" x="488" y="762" style="fill:#B0261C">Submitter</text>
-  <text class="t s code" x="590" y="762">The only write credential. No LLM.</text>
-  <text class="t s code" x="488" y="784">Sends exactly the confirmed draft with its confirmation ID.</text>
-  <text class="t s code" x="488" y="802">After a timeout, finds the record before retrying. Reads back the state.</text>
-  <text class="t s code" x="488" y="818">Allowlist: timesheet, travel request, amendment, ticket, comment.</text>
+  <!-- Journal: first half of the write boundary -->
+  <rect x="470" y="778" width="540" height="80" rx="8" fill="#fff" stroke="#B0261C" stroke-width="1.6"/>
+  <text class="t h" x="488" y="802" style="fill:#B0261C">Journal</text>
+  <text class="t s" x="560" y="802">What the outside world was told. One SQLite file.</text>
+  <text class="t s" x="488" y="824">Sealed drafts: written once, never updated</text>
+  <text class="t s" x="488" y="842">Confirmations: written by the Liaison only</text>
+  <text class="t s" x="780" y="824">Answers: reused after a restart</text>
+  <text class="t s" x="780" y="842">One write intent per task, the lease</text>
 
-  <rect class="box" x="470" y="850" width="540" height="72" rx="8"/>
-  <text class="t h" x="488" y="874">Reporter</text>
-  <text class="t s code" x="488" y="894">Output contract, citations from graph source text, privacy scan.</text>
-  <text class="t s llm" x="488" y="912">Tells the employee what happened, what is pending, who acts next.</text>
+  <!-- Submitter: second half of the write boundary -->
+  <rect x="470" y="882" width="540" height="112" rx="8" fill="#fff" stroke="#B0261C" stroke-width="2"/>
+  <text class="t h" x="488" y="906" style="fill:#B0261C">Submitter</text>
+  <text class="t s code" x="590" y="906">The only write routes. No model.</text>
+  <text class="t s code" x="488" y="928">Input: a task ID. Loads its confirmed sealed draft from the journal.</text>
+  <text class="t s code" x="488" y="946">Graph state is never an input. The hash must match the seal and the service.</text>
+  <text class="t s code" x="488" y="964">On a timeout: looks the record up, never resends. Has a kill switch.</text>
+  <text class="t s code" x="488" y="982">Allowlist: timesheet, travel request, amendment, ticket, comment.</text>
 
-  <rect x="1070" y="738" width="370" height="184" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
-  <text class="t h" x="1088" y="764">Systems of record</text>
-  <text class="t s" x="1088" y="790">Time system: TS- receipts</text>
-  <text class="t s" x="1088" y="812">Travel desk: TR- receipts, amendments</text>
-  <text class="t s" x="1088" y="834">IT tickets: IT- receipts, comments</text>
-  <text class="t lab" x="1088" y="862">Each write returns a receipt and a state.</text>
-  <text class="t lab" x="1088" y="878">A write can time out (504) after saving.</text>
-  <text class="t lab" x="1088" y="894">Approvers change state later.</text>
+  <!-- Reporter -->
+  <rect class="box" x="470" y="1018" width="540" height="92" rx="8"/>
+  <text class="t h" x="488" y="1042">Reporter</text>
+  <text class="t s code" x="572" y="1042">Code, no model.</text>
+  <text class="t s code" x="488" y="1062">Reads the record's state back. Output contract, citations by graph query.</text>
+  <text class="t s code" x="488" y="1080">Builds the MessageBrief, a fact sheet, from the outcome and reference data.</text>
+  <text class="t s code" x="488" y="1098">Re-reads every receipt just before the file is written.</text>
 
-  <rect x="40" y="738" width="380" height="88" rx="10" fill="#fff" stroke="#B0261C" stroke-width="1.4"/>
-  <text class="t h" x="58" y="762" style="fill:#B0261C">Run ledger</text>
-  <text class="t s" x="58" y="782">Task lease: one worker per task, no re-run when done</text>
-  <text class="t s" x="58" y="800">Draft ledger: one confirmation per draft hash</text>
-  <text class="t s" x="58" y="818">Write intent: INTENT, COMMITTED, or UNKNOWN (look up)</text>
+  <!-- Messenger -->
+  <rect class="box" x="470" y="1138" width="540" height="128" rx="8"/>
+  <text class="t h" x="488" y="1162">Messenger</text>
+  <text class="t s code" x="580" y="1162">Writes the employee message and nothing else.</text>
+  <text class="t s llm" x="488" y="1184">A writer model sees only the MessageBrief. No note, message or title.</text>
+  <text class="t s code" x="488" y="1202">It places slots and code fills in every value. Code checks C1 to C6:</text>
+  <text class="t s code" x="488" y="1218">scan, no typed values, required slots, forbidden words, shape, style.</text>
+  <text class="t s llm" x="488" y="1236">C7: a second model checks that each claim has a supporting fact.</text>
+  <text class="t s code" x="488" y="1254">On a failure: one retry, the next writer, then the template.</text>
 
-  <rect x="40" y="842" width="380" height="80" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.2" stroke-dasharray="5 4"/>
-  <text class="t h" x="58" y="866">Run outputs</text>
-  <text class="t s" x="58" y="886">submissions.json, one outcome per request</text>
-  <text class="t s" x="58" y="904">Per-request trace of agent steps and calls</text>
+  <!-- Checkpointer port -->
+  <rect class="port" x="40" y="778" width="380" height="80" rx="10"/>
+  <text class="t h" x="58" y="802">Checkpointer</text>
+  <text class="t lab" x="168" y="802">port, SQLite. Where the graph is.</text>
+  <text class="t s" x="58" y="824">LangGraph saves the task state after every step.</text>
+  <text class="t s" x="58" y="842">IDs, enums, dates, numbers. Not an input to a write.</text>
 
-  <!-- ================= MONITORING + EVALS ================= -->
-  <rect x="40" y="948" width="930" height="122" rx="10" fill="#16253A"/>
-  <text class="t h" x="60" y="976" style="fill:#fff">Monitoring</text>
-  <text class="t s" x="60" y="1000" style="fill:#D6DEE6">One OpenTelemetry trace per request, a span per agent step, tool call and model call (model, prompt version, tokens,</text>
-  <text class="t s" x="60" y="1018" style="fill:#D6DEE6">latency, cost). Task ID and agent name on every span and every service call, so our trace lines up with the service audit.</text>
-  <text class="t s" x="60" y="1036" style="fill:#D6DEE6">Viewed in Langfuse or Phoenix locally; exportable to CloudWatch or Application Insights.</text>
-  <text class="t s" x="60" y="1056" style="fill:#fff;font-weight:600">SLO panel: SLO-1 timely outcomes and budget left, SLO-2 safe writes at 100%, alerts A1 (fast burn) and A2 (safety breach).</text>
+  <!-- Fallbacks and scheduled runs -->
+  <rect class="box" x="40" y="882" width="380" height="112" rx="10" style="stroke-width:1.2"/>
+  <text class="t h" x="58" y="906">Fallbacks and scheduled runs</text>
+  <text class="t s" x="58" y="928">Every model call and dependency has a named fallback.</text>
+  <text class="t s" x="58" y="946">None writes. Before a write intent it ends in clarify,</text>
+  <text class="t s" x="58" y="964">after one in a lookup and an honest report.</text>
+  <text class="t s" x="58" y="982">Scheduled runs: lease, heartbeat, resume, catch-up.</text>
 
-  <rect x="990" y="948" width="450" height="122" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.4"/>
-  <text class="t h" x="1010" y="976">Eval harness</text>
-  <text class="t s" x="1010" y="1000">Official checker plus our suite: reworded requests,</text>
-  <text class="t s" x="1010" y="1018">injected instructions, pasted secrets, privacy, lost</text>
-  <text class="t s" x="1010" y="1036">receipts, fare outages, questions asked, cost, latency.</text>
+  <!-- Run outputs -->
+  <rect x="40" y="1018" width="380" height="92" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.2" stroke-dasharray="5 4"/>
+  <text class="t h" x="58" y="1042">Run outputs</text>
+  <text class="t s" x="58" y="1062">submissions.json, one outcome per request</text>
+  <text class="t s" x="58" y="1080">A JSON-lines trace file per task</text>
+  <text class="t s" x="58" y="1098">The static ops page from wa report</text>
 
-  <!-- ================= SERVICE CLIENT (resilience layer) ================= -->
-  <rect x="1050" y="66" width="14" height="572" rx="4" fill="#fff" stroke="#22686D" stroke-width="1.2"/>
-  <text class="t" transform="translate(1060.5,630) rotate(-90)" style="font-size:10.5px;fill:#22686D;font-weight:600">Service client: capability check, outbound privacy scan, retry and backoff, breaker, deadline</text>
-  <rect x="1050" y="756" width="14" height="58" rx="4" fill="#fff" stroke="#22686D" stroke-width="1.2"/>
+  <!-- Writer model port -->
+  <rect class="port" x="40" y="1138" width="380" height="128" rx="10"/>
+  <text class="t h" x="58" y="1162">Writer model</text>
+  <text class="t lab" x="164" y="1162">port: ModelPort, writer role</text>
+  <text class="t s llm" x="58" y="1184">Receives the brief and the style rules, nothing else.</text>
+  <text class="t s" x="58" y="1202">Its own setting, chosen by the message bake-off.</text>
+  <text class="t s" x="58" y="1220">No tools. Its text leaves only after C1 to C7 pass.</text>
+  <text class="t s" x="58" y="1238">A second writer is configured as its fallback.</text>
+
+  <!-- Systems of record -->
+  <rect x="1070" y="778" width="370" height="300" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
+  <text class="t h" x="1088" y="804">Systems of record</text>
+  <text class="t s" x="1088" y="830">Time system: TS- receipts</text>
+  <text class="t s" x="1088" y="852">Travel desk: TR- receipts, amendments</text>
+  <text class="t s" x="1088" y="874">IT tickets: IT- receipts, comments</text>
+  <text class="t lab" x="1088" y="902">Each write returns a receipt and a state.</text>
+  <text class="t lab" x="1088" y="918">A write can time out (504) after saving.</text>
+  <text class="t lab" x="1088" y="934">Approvers change state later.</text>
+
+  <!-- Reader and checker model port -->
+  <rect class="port" x="1070" y="1138" width="370" height="128" rx="10"/>
+  <text class="t h" x="1088" y="1162">Reader and checker models</text>
+  <text class="t lab" x="1088" y="1180">port: ModelPort, reader and checker roles</text>
+  <text class="t s llm" x="1088" y="1200">Readers small, mid, large: text in, typed</text>
+  <text class="t s llm" x="1088" y="1218">JSON out, no tools. Purple text above the wall calls them.</text>
+  <text class="t s llm" x="1088" y="1236">Checker: a different model from the writer.</text>
+  <text class="t s" x="1088" y="1254">Each role is a setting with a named fallback.</text>
+
+  <!-- ================= TELEMETRY + EVALS ================= -->
+  <rect x="40" y="1290" width="930" height="150" rx="10" fill="#16253A"/>
+  <text class="t h" x="60" y="1318" style="fill:#fff">Telemetry and monitoring</text>
+  <text class="t lab" x="262" y="1318" style="fill:#AEBBC8">port: OpenTelemetry, with our own spans</text>
+  <text class="t s" x="60" y="1342" style="fill:#D6DEE6">One trace per task: a span per graph node, service call, model call (call ID, role, model, prompt version, tokens, cost),</text>
+  <text class="t s" x="60" y="1360" style="fill:#D6DEE6">guard decision and fallback. Each span kind has an attribute allowlist, and a scrub step runs the egress scan before export.</text>
+  <text class="t s" x="60" y="1378" style="fill:#D6DEE6">Two exporters: a JSON-lines file per task, which is the record, and a self-hosted Phoenix dashboard. A run does not need Phoenix.</text>
+  <text class="t s" x="60" y="1396" style="fill:#D6DEE6">wa report writes a static ops page from the trace files, the journal and the service audit: outcomes, writes, fallbacks, cost.</text>
+  <text class="t s" x="60" y="1424" style="fill:#fff;font-weight:600">Alerts: a write without a matching confirmation, a second write, an egress block, a forbidden or scope event, a missed run.</text>
+
+  <rect x="990" y="1290" width="450" height="150" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.4"/>
+  <text class="t h" x="1010" y="1318">Eval harness</text>
+  <text class="t s" x="1010" y="1342">The real checker scores worlds we generate: reworded,</text>
+  <text class="t s" x="1010" y="1360">renamed, policy-edge, adversarial, fault and message.</text>
+  <text class="t s" x="1010" y="1378">Plus rule tests, graph query and structure tests,</text>
+  <text class="t s" x="1010" y="1396">reader goldens, message checks and conformance.</text>
+  <text class="t s" x="1010" y="1424" style="font-weight:600">Release bar: reworded and policy-edge, not dev.</text>
+
+  <!-- ================= GATEWAY ================= -->
+  <rect x="1050" y="66" width="14" height="612" rx="4" fill="#fff" stroke="#22686D" stroke-width="1.2"/>
+  <text class="t" transform="translate(1060.5,670) rotate(-90)" style="font-size:10.5px;fill:#22686D;font-weight:600">Gateway: route allowlist, scope lock, airlock on the way in, egress scan on the way out, trace</text>
+  <rect x="1050" y="896" width="14" height="168" rx="4" fill="#fff" stroke="#22686D" stroke-width="1.2"/>
 
   <!-- ================= FLOWS ================= -->
   <!-- tasks into router -->
@@ -306,65 +375,97 @@
   <!-- evidence -> KG -->
   <line x1="470" y1="220" x2="422" y2="220" stroke="#A87A1E" stroke-width="2" marker-end="url(#a-kg)"/>
   <text class="t lab" x="430" y="210" style="fill:#7A5A16">loads</text>
-  <!-- evidence -> specialists -->
-  <line class="f" x1="650" y1="254" x2="650" y2="282" marker-end="url(#a-ink)"/>
-  <!-- specialists <-> KG -->
-  <line x1="468" y1="360" x2="422" y2="360" stroke="#A87A1E" stroke-width="2" marker-start="url(#a-kg)" marker-end="url(#a-kg)"/>
-  <text class="t lab" x="426" y="350" style="fill:#7A5A16">queries</text>
+  <!-- evidence -> plug-ins -->
+  <line class="f" x1="650" y1="254" x2="650" y2="322" marker-end="url(#a-ink)"/>
+  <!-- plug-ins <-> KG -->
+  <line x1="468" y1="400" x2="422" y2="400" stroke="#A87A1E" stroke-width="2" marker-start="url(#a-kg)" marker-end="url(#a-kg)"/>
+  <text class="t lab" x="422" y="390" style="fill:#7A5A16">queries</text>
   <!-- re-route: access -> router (with halo over the evidence read line) -->
-  <line x1="925" y1="284" x2="925" y2="158" stroke="#E8EDEF" stroke-width="7"/>
-  <line x1="925" y1="284" x2="925" y2="157" stroke="#6A4C9C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a-llm)"/>
+  <line x1="925" y1="324" x2="925" y2="158" stroke="#E8EDEF" stroke-width="7"/>
+  <line x1="925" y1="324" x2="925" y2="157" stroke="#6A4C9C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a-llm)"/>
   <text class="t lab" x="934" y="176" style="fill:#6A4C9C;font-weight:600">findings</text>
   <text class="t lab" x="934" y="190" style="fill:#6A4C9C;font-weight:600">re-route</text>
-  <text class="t lab" x="934" y="270" style="fill:#6A4C9C">handoff</text>
-  <!-- specialists -> clarifier / back -->
-  <line class="f" x1="700" y1="436" x2="700" y2="468" marker-end="url(#a-ink)"/>
-  <text class="t lab" x="706" y="457">open items</text>
-  <line x1="560" y1="470" x2="560" y2="438" stroke="#6A4C9C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a-llm)"/>
-  <text class="t lab" x="566" y="457" style="fill:#6A4C9C;font-weight:600">answers, recompute</text>
-  <!-- clarifier <-> employee -->
-  <line class="f" x1="1012" y1="500" x2="1086" y2="500" marker-start="url(#a-ink)" marker-end="url(#a-ink)"/>
-  <text class="t lab" x="1018" y="492">ask</text>
-  <!-- specialists -> gate (side rail) -->
-  <path class="f" d="M1000,436 L1000,452 L1040,452 L1040,600 L1012,600" marker-end="url(#a-ink)" stroke-dasharray="2 0"/>
-  <text class="t lab" x="1018" y="446">draft</text>
+  <text class="t lab" x="934" y="312" style="fill:#6A4C9C">handoff</text>
+  <!-- plug-ins -> liaison / back -->
+  <line class="f" x1="700" y1="476" x2="700" y2="508" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="706" y="499">open items</text>
+  <line x1="560" y1="510" x2="560" y2="478" stroke="#6A4C9C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a-llm)"/>
+  <text class="t lab" x="566" y="499" style="fill:#6A4C9C;font-weight:600">answers, recompute</text>
+  <!-- liaison <-> employee -->
+  <line class="f" x1="1012" y1="540" x2="1086" y2="540" marker-start="url(#a-ink)" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="1018" y="532">ask</text>
+  <!-- plug-ins -> gate (side rail) -->
+  <path class="f" d="M1000,476 L1000,492 L1040,492 L1040,640 L1012,640" marker-end="url(#a-ink)" stroke-dasharray="2 0"/>
+  <text class="t lab" x="1018" y="486">draft</text>
   <!-- gate <-> employee -->
-  <line class="f" x1="1012" y1="628" x2="1086" y2="628" marker-start="url(#a-ink)" marker-end="url(#a-ink)"/>
-  <text class="t lab" x="1014" y="648">confirm</text>
-  <!-- gate -> submitter through door -->
-  <line x1="740" y1="658" x2="740" y2="736" stroke="#B0261C" stroke-width="2.5" marker-end="url(#a-wall)"/>
-  <text class="t" x="748" y="731" style="font-size:10.5px;fill:#7E1A13">confirmed draft, ID + hash</text>
+  <line class="f" x1="1012" y1="668" x2="1086" y2="668" marker-start="url(#a-ink)" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="1014" y="688">confirm</text>
+  <!-- gate -> journal through the door -->
+  <line x1="740" y1="698" x2="740" y2="776" stroke="#B0261C" stroke-width="2.5" marker-end="url(#a-wall)"/>
+  <text class="t" x="748" y="771" style="font-size:10.5px;fill:#7E1A13">sealed draft, then confirmation</text>
+  <!-- journal -> submitter -->
+  <line x1="740" y1="858" x2="740" y2="880" stroke="#B0261C" stroke-width="2.5" marker-end="url(#a-wall)"/>
+  <text class="t" x="748" y="874" style="font-size:10.5px;fill:#7E1A13">confirmed sealed draft, loaded by task ID</text>
   <!-- submitter <-> systems -->
-  <line x1="1012" y1="772" x2="1068" y2="772" stroke="#B0261C" stroke-width="2" marker-end="url(#a-wall)"/>
-  <text class="t lab" x="1018" y="764">write</text>
-  <line class="f" x1="1068" y1="806" x2="1012" y2="806" marker-end="url(#a-ink)"/>
-  <text class="t lab" x="1016" y="822">receipt</text>
+  <line x1="1012" y1="912" x2="1068" y2="912" stroke="#B0261C" stroke-width="2" marker-end="url(#a-wall)"/>
+  <text class="t lab" x="1018" y="904">write</text>
+  <line class="f" x1="1068" y1="950" x2="1012" y2="950" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="1016" y="966">receipt</text>
   <!-- submitter -> reporter -->
-  <line class="f" x1="740" y1="826" x2="740" y2="848" marker-end="url(#a-ink)"/>
+  <line class="f" x1="740" y1="994" x2="740" y2="1016" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="748" y="1010">write result</text>
+  <!-- systems -> reporter: state read back -->
+  <line class="f" x1="1068" y1="1056" x2="1012" y2="1056" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="1016" y="1048">state</text>
   <!-- reporter -> outputs -->
-  <line class="f" x1="470" y1="896" x2="422" y2="896" marker-end="url(#a-ink)"/>
-  <!-- submitter <-> run ledger -->
-  <line x1="468" y1="782" x2="422" y2="782" stroke="#B0261C" stroke-width="1.5" marker-start="url(#a-wall)" marker-end="url(#a-wall)"/>
-  <!-- no-write exit: gate -> reporter, around the Submitter -->
-  <line x1="446" y1="670" x2="446" y2="722" stroke="#E8EDEF" stroke-width="9"/>
-  <line x1="446" y1="772" x2="446" y2="792" stroke="#E8EDEF" stroke-width="7"/>
-  <path d="M470,646 L446,646 L446,862 L468,862" fill="none" stroke="#16253A" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a-ink)"/>
-  <text class="t lab" x="454" y="731">no write: clarify, no action, declined</text>
+  <line class="f" x1="470" y1="1084" x2="422" y2="1084" marker-end="url(#a-ink)"/>
+  <!-- reporter <-> messenger -->
+  <line class="f" x1="600" y1="1110" x2="600" y2="1136" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="608" y="1128">MessageBrief</text>
+  <line class="f" x1="880" y1="1138" x2="880" y2="1112" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="888" y="1128">checked message, or the template</text>
+  <!-- messenger -> writer model -->
+  <line x1="470" y1="1190" x2="422" y2="1190" stroke="#6A4C9C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a-llm)"/>
+  <text class="t lab" x="425" y="1180" style="fill:#6A4C9C;font-weight:600">facts</text>
+  <!-- messenger -> checker model -->
+  <line x1="1010" y1="1236" x2="1068" y2="1236" stroke="#6A4C9C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a-llm)"/>
+  <text class="t lab" x="1016" y="1228" style="fill:#6A4C9C;font-weight:600">claims</text>
+  <!-- no-write exit: gate -> reporter, around the write boundary -->
+  <line x1="446" y1="710" x2="446" y2="762" stroke="#E8EDEF" stroke-width="9"/>
+  <path d="M470,686 L446,686 L446,1036 L468,1036" fill="none" stroke="#16253A" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a-ink)"/>
+  <text class="t lab" x="454" y="771">no write: clarify, no action, declined</text>
 </svg>
 </div>
 
 <section class="notes">
   <div>
     <h2>How to read it</h2>
-    <p><span class="key" style="background:#6A4C9C"></span>Purple text is where a model reads messy language.
+    <p><span class="key" style="background:#6A4C9C"></span>Purple text is where a model works. A reader turns messy language into a typed record, always with an exact quote or a choice from a closed list. In the Messenger, one writer model turns a fact sheet into the employee message.
        <span class="key" style="background:#22686D;margin-left:6px"></span>Teal text is plain code applying policy, so the same evidence always gives the same draft.
-       Only the Submitter sits below the write boundary, and it holds no model.</p>
+       The write boundary is the journal and the Submitter, under the red wall. The Submitter holds no model and is the only part that can write to a system of record. No model anywhere holds a tool.</p>
+  </div>
+  <div>
+    <h2>Kernel, plug-ins and ports</h2>
+    <ul>
+      <li>The kernel owns every protection: the gateway, the airlock, the egress scan, the journal, the write boundary, and the Router, Evidence, Liaison, Messenger and Reporter. No plug-in can replace or bypass it.</li>
+      <li>Timesheet, Travel and Access are plug-ins, inside the dashed frame. A new workflow is one more plug-in and inherits the protections. A plug-in may name GET routes only.</li>
+      <li>A port is an interface with one adapter today. The checkpointer and the two model boxes have dotted borders. The graph store and telemetry are ports too, named in their titles.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>The task graph</h2>
+    <ul>
+      <li>One LangGraph graph runs each task. Every node is a plain function and every edge is a code condition. There is no prebuilt agent and no tool node.</li>
+      <li>The checkpointer says where the graph is. The journal says what the outside world was told. A rerun of ask, confirm or submit looks in the journal first, and a write intent is reconciled by lookup, never repeated.</li>
+      <li>The write node takes only a task ID. Its only declared way in is from the confirmation, after a 201 is journaled, and no node has an automatic retry. The write boundary refuses any task without a confirmed sealed draft in the journal, however the node was reached.</li>
+      <li>The kernel wraps every node, so no exception text reaches the checkpoint file or a span, and it rebuilds the private-text register after a restart.</li>
+    </ul>
   </div>
   <div>
     <h2>Handoffs we will demo</h2>
     <ul>
       <li>Access finds read access inherited through a nested group, so the Router turns a new access request into an incident or no ticket.</li>
-      <li>Timesheet finds an uncovered hold, the Clarifier asks about that one entry, and Timesheet recomputes the week from the answer.</li>
+      <li>Timesheet finds an uncovered hold, the Liaison asks about that one entry, and Timesheet recomputes the week from the answer.</li>
       <li>Travel finds a pending request for the same trip, so the Router turns a new request into an amendment.</li>
     </ul>
   </div>
@@ -375,30 +476,50 @@
       <li>Which calendar entries does no note cover, and which are canceled, declined or private?</li>
       <li>What access does this employee hold, directly or through groups nested at any depth?</li>
       <li>Who owns this resource on this date, and is there already an open ticket?</li>
+      <li>Which records support each decision in this request? That query is the citation list.</li>
     </ul>
   </div>
   <div>
     <h2>Exits without a write</h2>
     <ul>
-      <li>Clarify: an entry or a charge code still needs the employee. The draft is kept and nothing is submitted.</li>
+      <li>Clarify: an entry or a charge code still needs the employee, a budget ran out, or a fallback ended without an answer. The draft is kept and nothing is submitted.</li>
       <li>No action: the employee already has the access, or declines new terms.</li>
-      <li>All three skip the Submitter. The Reporter still writes the outcome, with state <code>draft</code> or <code>no_request</code>.</li>
+      <li>Both skip the Submitter, and so does a declined confirmation. The Reporter still writes the outcome and the Messenger still writes the message. Clarify keeps state <code>draft</code>. No action reports <code>no_request</code> or the existing request's current state.</li>
     </ul>
   </div>
   <div>
     <h2>Whose words count</h2>
     <ul>
-      <li>The Evidence loader labels every note, message, answer and calendar entry from its metadata, before any model reads it.</li>
-      <li>Specialists accept an hours or decision claim only from a <code>self</code> source. The gate recomputes the draft from those sources alone.</li>
-      <li><code>personal</code> items stay out of model input. The service client scans every outbound question, draft, write and outcome for their text.</li>
+      <li>Code sets the author of every note, message and answer by comparing the sender with the employee's directory email, before any model reads it.</li>
+      <li>Only an employee-authored source can create a work claim. The graph rejects any other insert, so a message that says "add 4 hours" has nowhere to land.</li>
+      <li>A third-party message is read only when its sender organizes an event that week, and only to say "this cancels that event".</li>
+      <li>There are two author roles, employee and third party. Six other candidates were assessed, and the policies justify none of them.</li>
     </ul>
   </div>
   <div>
-    <h2>What the graph caches</h2>
+    <h2>What never leaves</h2>
     <ul>
-      <li>Clients, projects, codes, cities and policies have list endpoints, so they load once per run.</li>
-      <li>Employees, groups and resources have none. They are fetched by ID or search as tasks need them, then kept.</li>
-      <li>Travel requests, quotes, tickets and preferences need the employee's own task header and change after a write. They are read per task.</li>
+      <li>The gateway strips private event titles and third-party message text on the way in. They are never written to the graph, the journal, a checkpoint, a span or a log.</li>
+      <li>Drafts hold IDs, dates, enums and numbers only. Questions, ticket summaries, justifications and comments are templates.</li>
+      <li>The employee message is the one model-written text. The writer sees only a fact sheet built by code, so it has no private text to repeat. The writer types no ID, number, date or state. It places named slots and code fills each one with a phrase that carries its role. A second model checks its claims, and the template is the fallback.</li>
+      <li>Every POST body, the outcome, the employee message, the writer's prompt and every span are scanned on the way out. A hit drops the item or stops the task with no write.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>When something fails</h2>
+    <ul>
+      <li>Each of the 14 model calls and 17 dependencies has a named fallback. A failed model call tries a repair, a retry, the next model, a code fallback such as compiled policy values or the template, then a safe end.</li>
+      <li>No fallback writes, resends or guesses a field. A failed reader is not evidence, so the task takes the safe branch.</li>
+      <li>A scheduled run takes a lease in the journal and keeps a heartbeat. A run that dies is resumed by the next one, and a missed run loses nothing, because the next run picks up every task with no final outcome.</li>
+      <li>A full outage of the company service gets a bounded retry and a clean stop, and no more.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>How the graph is built</h2>
+    <ul>
+      <li>The service has no bulk export. Clients, projects, codes, cities and policies list in full, so they load once per run.</li>
+      <li>Groups and resources cannot be listed. Groups are walked upward from the employee; resources are found by search.</li>
+      <li>Everything personal sits in the request's own scope and is never read by another request.</li>
     </ul>
   </div>
 </section>
