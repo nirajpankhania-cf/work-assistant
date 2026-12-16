@@ -43,8 +43,9 @@ The rate limits for `claude-haiku-5-5` were read from the deployment. The two ma
 Access, read on 2026-12-16:
 
 - Both team members are in an Entra group that is Owner on the subscription. Owner covers managing resources and assigning roles. It does not cover calling a model.
-- A model call with an Entra token is refused today. A one-word call to `claude-haiku-5-5` returned 401: the caller lacks the data action `Microsoft.CognitiveServices/accounts/AIServices/providers/action`. The same call confirmed the path for Anthropic-format models, `/anthropic/v1/messages` on the Foundry endpoint.
+- A model call with an Entra token was refused before the role below was assigned. A one-word call to `claude-haiku-5-5` returned 401: the caller lacks the data action `Microsoft.CognitiveServices/accounts/AIServices/providers/action`. The same call confirmed the path for Anthropic-format models, `/anthropic/v1/messages` on the Foundry endpoint.
 - The roles `Foundry User` and `Cognitive Services User` both carry that data action. Neither team member held one. `Foundry User` was assigned to both on the Foundry account on 2026-12-16. Four other people hold `Foundry User` on the whole subscription.
+- After the assignment, a model call from one of the two laptops returned a reply on 2026-12-16. The other laptop has not been confirmed.
 
 Not checked: whether the sandbox subscription has an expiry or clean-up policy.
 

@@ -1,5 +1,20 @@
 # My Work Assistant: hardening design
 
+> **Superseded in part, 2026-12-16.** This document was written on 14 December against an earlier design and has not been rewritten. Where it differs from [ARCHITECTURE.md](ARCHITECTURE.md) or [DECISIONS.md](DECISIONS.md), those two are correct and this document is not to be built from. The known conflicts:
+>
+> | Topic | This document says | Current design |
+> | --- | --- | --- |
+> | A write whose acknowledgment was lost, and no record is found | A confirmed "not there" allows one more send | Never resend. The task ends as `clarify` with the draft kept (D-07, ARCHITECTURE.md §5.5). |
+> | A confirmation that fails ambiguously | At most one re-send of the identical draft | No retry on its own. A node that reruns after a crash may confirm once more inside the budget margin (D-12, ARCHITECTURE.md §5.6). |
+> | Question budget | 4 questions per task | 6 questions and 2 confirmation attempts (D-12) |
+> | Outcome when a dependency is down | `no_action` with a draft state | `clarify`, with the facts so far and no write (ARCHITECTURE.md §8.1) |
+> | Author labels | Five: `self`, `colleague`, `external`, `personal`, `calendar` | Two: `employee` and `third_party` (D-04, D-20, ARCHITECTURE.md §5.3) |
+> | Graph store | Neo4j, with two database roles | A SQLite property graph behind `GraphStore` (D-02, D-19) |
+> | Write ledger and reference markers | A ledger with `INTENT`, `COMMITTED` and `UNKNOWN` states, and a `Ref WA-` marker in free-text fields | The journal tables in ARCHITECTURE.md §5.5. Only a ticket comment names the task. |
+> | Settings | `WA_MODEL_PROVIDER`, `WA_NEO4J_URI` | The settings in ARCHITECTURE.md §9.1 and INFRASTRUCTURE.md |
+>
+> The SLOs, the alerts and the three scenarios are still the intent. A rewrite to match the current design is planned for after the holdout (PLAN.md section 15).
+
 Status: design, 14 December 2026. Revised on 16 December 2026 for the platform choice only: Azure (D-23 to D-25 in [DECISIONS.md](DECISIONS.md)). Applies to the architecture in `architecture.html` and the request flow in `flow.html`. Nothing here is implemented yet. Every "demonstration" below is a test specification with the evidence it must produce, written so the build can be checked against it later.
 
 The runbook for the most severe failure case is in [RUNBOOK.md](RUNBOOK.md).

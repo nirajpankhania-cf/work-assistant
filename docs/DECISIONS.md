@@ -287,7 +287,7 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | May fact sheets go to a second model provider? (added 2026-12-15) | No, until the client agrees | before the bake-off on Day 8 |
 | Does the model also write questions and ticket text? (added 2026-12-15) | No. Only the employee message (D-16). | next client meeting |
 | Does "do not over-invest in outages" cover the model provider? (added 2026-12-15) | No. Only the company service (D-22). | next client meeting |
-| Does a model call work from each laptop, and what is each deployment's quota? (added 2026-12-16) | Not retested. A call was refused before the `Foundry User` role was assigned to both people. Rate limits were read for `claude-haiku-5-5` only (INFRASTRUCTURE.md §2). | before the first model call on Day 4 |
+| Does a model call work from each laptop, and what is each deployment's quota? (added 2026-12-16) | A call from one laptop returned a reply on 2026-12-16, after the `Foundry User` role was assigned to both people. The other laptop is not confirmed. Rate limits were read for `claude-haiku-5-5` only (INFRASTRUCTURE.md §2). | before the first model call on Day 4 |
 | Does the sandbox subscription expire or get cleaned up before the final presentation? (added 2026-12-16) | Not checked (INFRASTRUCTURE.md §2) | Day 3 review |
-| How does the holdout machine get model credentials? (added 2026-12-16) | Not known. The hardening design assumes a managed identity. | Day 3 review |
+| How does the holdout machine get model credentials? (added 2026-12-16) | Not known. The hardening design assumes a managed identity. The holdout checklist in PLAN.md section 9 assumes our own laptop and login, and lists what each other answer costs. | Day 3 review |
 | MySQL or Postgres if a server is needed? (added 2026-12-15) | Postgres, for the Azure profile only (D-26). SQLite stays for the local profile (D-19). | the client, before the Azure profile is built |

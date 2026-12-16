@@ -1,5 +1,7 @@
 # Runbook: third-party instruction reaches a system of record
 
+> **Superseded in part, 2026-12-16.** This runbook was written against [HARDENING.md](HARDENING.md), which describes an earlier design. Read the notice at the top of that document first. In this runbook: author labels are `employee` and `third_party`, not `self` and `external` (D-04). The "write ledger" is the journal, and its `UNKNOWN` state is a write intent with no receipt (ARCHITECTURE.md §5.5). A lost write is looked up and never sent again (D-07). The commands assume a build that does not exist yet.
+
 Severity 1. Covers FC-7 (instructions from someone other than the employee) and its worst outcome, a harmful write (SLO-2). Design status: written against the hardening design in [HARDENING.md](HARDENING.md); commands assume that design is built.
 
 **Why this is the most severe case.** A lost acknowledgment or a fare outage costs time. An injected instruction that gets through costs the client's trust: hours billed to a client that were never worked, a ticket or trip the employee never asked for, or a private detail in a business record. The assistant cannot undo a submitted record (there is no withdraw endpoint and no timesheet amendment), so a human has to correct it.

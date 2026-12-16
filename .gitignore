@@ -4,9 +4,12 @@
 !.env.example
 *.local.md
 
-# Run state and traces
+# Run state, traces and run outputs. Final deliverables are added on purpose with `git add -f`.
 .state/
 traces/
+runs/
+submissions.json
+*-report.json
 
 # Python
 __pycache__/
