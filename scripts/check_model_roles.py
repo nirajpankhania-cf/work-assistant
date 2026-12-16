@@ -2,7 +2,7 @@
 
   python scripts/check_model_roles.py [--json out.json] [--deployments a,b,c]
 
-Needs `az login` and WA_FOUNDRY_ENDPOINT, from the environment or a git-ignored .env file.
+Needs `az login` and ASSISTANT_FOUNDRY_ENDPOINT, from the environment or a git-ignored .env file.
 The token comes from the Azure CLI, so no model key is used.
 If Python cannot verify the certificate, set SSL_CERT_FILE to a CA bundle (on macOS, /etc/ssl/cert.pem).
 
@@ -252,7 +252,7 @@ def main():
     ap.add_argument("--json")
     ap.add_argument("--deployments", help="comma-separated deployment names")
     a = ap.parse_args()
-    endpoint, tok = setting("WA_FOUNDRY_ENDPOINT"), token()
+    endpoint, tok = setting("ASSISTANT_FOUNDRY_ENDPOINT"), token()
     names = a.deployments.split(",") if a.deployments else list(DEFAULT_DEPLOYMENTS)
     results = []
     for name in names:

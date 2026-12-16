@@ -18,16 +18,14 @@ dependencies = [
 [dependency-groups]
 dev = ["mypy>=2.5,<3", "pytest>=9.2,<10", "ruff>=0.17.7,<0.18"]
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/wa"]
+[tool.uv]
+# Not installed as a package. Code lives under src/ and is imported from there
+# (for example `from core.contracts import ...`). The tree grows as the code is written.
+package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]  # evals/ is not part of the installed package
+pythonpath = [".", "src"]  # src/ holds the code; evals/ sits at the root
 addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib", "-ra"]
 xfail_strict = true
 filterwarnings = ["error"]
@@ -38,6 +36,9 @@ markers = [
 
 [tool.mypy]
 python_version = "3.12"
+files = ["src", "tests"]
+mypy_path = "src"
+explicit_package_bases = true
 strict = true
 enable_error_code = ["ignore-without-code"]
 plugins = ["pydantic.mypy"]

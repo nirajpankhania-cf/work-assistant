@@ -37,7 +37,7 @@ Day 1 was Monday 14 December 2026. Weekends are not planned as working days and 
 
 ## 3. Who owns what
 
-One owner per piece. The other person reviews it. "Kernel" paths are under `wa/core`, as in ARCHITECTURE.md §9.2. The split was changed on 2026-12-16, after the first version of this plan: **N takes the kernel and Timesheet. J takes Travel and IT, which need no kernel to start, and the model adapter.**
+One owner per piece. The other person reviews it. "Kernel" paths are under `src/core`, as in ARCHITECTURE.md §9.2. The split was changed on 2026-12-16, after the first version of this plan: **N takes the kernel and Timesheet. J takes Travel and IT, which need no kernel to start, and the model adapter.**
 
 **Step 0, together, about half a day.** The shared contracts are written as code stubs and merged before anything else: the typed records from ARCHITECTURE.md §2.2, the graph schema and the store interface, the plug-in interface from §2.5, and the model port. After the merge, a change to any of them needs both people (section 4).
 
@@ -55,8 +55,8 @@ One owner per piece. The other person reviews it. "Kernel" paths are under `wa/c
 | Area | J | N |
 | --- | --- | --- |
 | Shared, written together and then frozen | `contracts.py`, the `WorkflowSpec`, port signatures, `TaskState` | the same |
-| Kernel | `llm/` (model adapter, roles, the fallback ladder). Nothing else in `wa/core` except the rows below. | `gateway/` (client, allowlists, scope lock), `journal.py`, `graph/` (schema, store, build, queries), `guards/` (material, preflight, citations), `write_boundary.py`, `agents/liaison.py`, `agents/submitter.py`, `report/outcome.py`, `orchestration/`, `run/` |
-| Kernel, *proposed* | `gateway/airlock.py` and `gateway/egress.py`, `agents/router.py` and `router/decide.py`, `telemetry/` (spans, scrub wrapper, file exporter, Phoenix), `report/ops.py` and `wa report` | `agents/evidence.py`, `graph/export.py` |
+| Kernel | `llm/` (model adapter, roles, the fallback ladder). Nothing else in `src/core` except the rows below. | `gateway/` (client, allowlists, scope lock), `journal.py`, `graph/` (schema, store, build, queries), `guards/` (material, preflight, citations), `write_boundary.py`, `agents/liaison.py`, `agents/submitter.py`, `report/outcome.py`, `orchestration/`, `run/` |
+| Kernel, *proposed* | `gateway/airlock.py` and `gateway/egress.py`, `agents/router.py` and `router/decide.py`, `telemetry/` (spans, scrub wrapper, file exporter, Phoenix), `report/ops.py` and `assistant report` | `agents/evidence.py`, `graph/export.py` |
 | Workflows | `workflows/travel/`, `workflows/it/`: rules, agents, reader prompts, templates | `workflows/timesheet/`: the same |
 | Employee message, *proposed* | `messaging/` and `agents/messenger.py`: the brief, checks C1 to C6, templates for IT and Travel, the writer and the claim check | Templates for Timesheet |
 | Recovery | The fare retry (Travel) | Lost acknowledgment (in the Submitter). *Proposed:* resume, the lease, the time limit per task and per run. |
@@ -68,7 +68,7 @@ One owner per piece. The other person reviews it. "Kernel" paths are under `wa/c
 
 **To confirm with N.** The agreed split names the pieces in the Step 1 table and no others. These are the placements this plan assumes until N says otherwise:
 
-1. **The Messenger stays with J**, as in the first split, although it sits under `wa/core`.
+1. **The Messenger stays with J**, as in the first split, although it sits under `src/core`.
 2. **The eval runner, the world harnesses, telemetry, the Router, the airlock and the egress scan are with J.** N's column already holds the whole write path, the graph and a workflow of 18 requests, and N's Day 6 cannot also take the Router. J's rules do not need the kernel, so J has room on Days 4 and 5. The person who did not write the recovery code builds the harness that kills it. The airlock is guard code, so N reviews every change to it.
 3. **The Evidence agent, resume, the lease and the time limit go to N** as kernel. If N is behind at the Day 5 exit check, the Reporter and citations pass to J (section 13).
 4. **The presentation follows the build.** N built the write boundary and the guards, so N presents architecture and guardrails. J presents the value case, evals and monitoring. This swaps the first split.
@@ -85,13 +85,13 @@ This is Step 0. These are written together before the split, because every later
 
 | Interface | Where | Why it must be fixed first |
 | --- | --- | --- |
-| Kernel shapes: `RequestFrame`, `Span`, `WorkClaim`, `EventFact`, `AnswerFact`, `Finding`, `Proposal`, `RouteDecision`, `Draft`, `SealedDraft`, `Confirmation`, `WriteResult`, `MessageBrief`, `Outcome`, `TaskState`, `NodeError` | `wa/core/contracts.py` | Every agent boundary validates against them. J's rules take and return these records with no kernel present. |
-| `WorkflowSpec` | `wa/core/orchestration/registry.py` | J and N build plug-ins in parallel against it |
-| The graph schema, `GraphStore` and the named queries Q1 to Q7, as function signatures | `wa/core/ports/graph_store.py` | J's IT and Travel agents call Q3, Q4, Q5 and Q6, which N builds |
-| `ModelPort` and the role names | `wa/core/ports/model.py` | N's Evidence agent and Timesheet readers call models through the adapter J builds |
+| Kernel shapes: `RequestFrame`, `Span`, `WorkClaim`, `EventFact`, `AnswerFact`, `Finding`, `Proposal`, `RouteDecision`, `Draft`, `SealedDraft`, `Confirmation`, `WriteResult`, `MessageBrief`, `Outcome`, `TaskState`, `NodeError` | `src/core/contracts.py` | Every agent boundary validates against them. J's rules take and return these records with no kernel present. |
+| `WorkflowSpec` | `src/core/orchestration/registry.py` | J and N build plug-ins in parallel against it |
+| The graph schema, `GraphStore` and the named queries Q1 to Q7, as function signatures | `src/core/ports/graph_store.py` | J's IT and Travel agents call Q3, Q4, Q5 and Q6, which N builds |
+| `ModelPort` and the role names | `src/core/ports/model.py` | N's Evidence agent and Timesheet readers call models through the adapter J builds |
 | Journal tables | ARCHITECTURE.md §5.5 | The Liaison, the write boundary, the Reporter and the runner all read them |
 | The `facts` keys per workflow | [OUTPUT_CONTRACT.md](OUTPUT_CONTRACT.md) | The Proposal's facts must have exactly the checker's keys |
-| Span kinds and the attribute allowlist | `wa/core/telemetry/spans.py` | N's gateway and nodes emit spans that J's exporters and report read |
+| Span kinds and the attribute allowlist | `src/core/telemetry/spans.py` | N's gateway and nodes emit spans that J's exporters and report read |
 | The eval runner's command line | `evals/run.py` | Both run it at the end of each day |
 
 Stubs come with the freeze. The `GraphStore` stub is in-memory and the `ModelPort` stub replays recorded responses, so J's rules and N's kernel are both testable on Day 4 before the real store and the real adapter exist. J's rules are tested on typed records built by hand from the development data until N's graph can supply them.
@@ -124,11 +124,11 @@ Everything in the design is sorted into three tiers. Tier 1 is never cut. Tier 2
 | 2 | Reader model comparison (D-25) | The reader defaults, reported as not compared |
 | 3 | Kill at every node boundary | Kills at four points: after gather, after confirm, between the write intent and the response, after the write |
 | 4 | Further seeds of the `reworded` world | One seed |
-| 5 | Phoenix | The trace files and `wa report`, which are the record anyway (§7.2). `wa trace replay` loads Phoenix later for the demo. |
+| 5 | Phoenix | The trace files and `assistant report`, which are the record anyway (§7.2). `assistant trace replay` loads Phoenix later for the demo. |
 | 6 | The message bake-off across several candidates | One writer candidate against the templates |
 | 7 | The model-written message (M12, M13) | Templates in the holdout, reported as such. The design already allows this (§5.7, §7.1). |
 | 8 | Mutation checks on every guard | Mutation checks on the write boundary and the scope lock only |
-| 9 | `wa conformance` as its own command | **Cut on 2026-12-16.** The same guard tests, run by `pytest` against each of the three plug-ins (N writes them on Day 5 with the plug-in as a parameter). |
+| 9 | `assistant conformance` as its own command | **Cut on 2026-12-16.** The same guard tests, run by `pytest` against each of the three plug-ins (N writes them on Day 5 with the plug-in as a parameter). |
 
 **Tier 3: after the holdout.** The watchdog. Any second adapter for a port. The `azure` profile beyond a Terraform skeleton (INFRASTRUCTURE.md §7). The cases in EDGE_CASES.md section 3b beyond the safe default in section 7 of this plan.
 
@@ -158,7 +158,7 @@ Each day has an exit check. A missed exit check is raised at the next morning's 
 | N | `journal.py`: the tables in §5.5, the unique write intent, the lease row. |
 | N | Confirm a model call from N's work laptop. |
 | J | Travel rules as pure functions over the typed records, in `workflows/travel/`: the itinerary rule, the option filter, the estimate, the tier limit, the exception. A test for each of the 14 development travel requests' facts, from records built by hand. |
-| J | `evals/run.py`: start the mock on a fresh state file, run the assistant, run `tools/evaluate.py`, store the report and the state under a dated run folder. Until `wa run` exists it is tested on `examples/worked-task.json`. |
+| J | `evals/run.py`: start the mock on a fresh state file, run the assistant, run `tools/evaluate.py`, store the report and the state under a dated run folder. Until `assistant run` exists it is tested on `examples/worked-task.json`. |
 | J | Read each deployment's quota and record it in INFRASTRUCTURE.md §2. The architecture test that fails if the assistant package opens `data/`, `feedback/`, `dev/` or `policies/` (section 14), added to CI. |
 | Both | **One hour each, set aside: the personal machines** (section 16). Install, sign in, one model call, clone, serve the mock, run the tests. Ask for permission to use personal machines before any git-ignored file is copied to one. Tomorrow is hand-in day, so a problem found today still has a day to be fixed. |
 
@@ -185,7 +185,7 @@ Each day has an exit check. A missed exit check is raised at the next morning's 
 
 | Owner | Work |
 | --- | --- |
-| N | Morning: `orchestration/graph.py`, the LangGraph graph, with the node wrapper that turns exceptions into `NodeError` and the structure tests (one write node, one predecessor, no retry policy, no `Command` or `Send`). `run/cli.py` with `wa run`, `wa run --task <id>` for one task on a fresh state file (development and the demo), and `wa doctor`. The run makes the doctor's checks itself at its start, after the one queue read (§7.2). **WA-D002 passes the checker end to end, through the real write boundary, with a stub specialist** that returns the proposal from `examples/worked-task.json`. WA-D002 is a timesheet, and the Evidence agent and the Timesheet plug-in do not exist yet. This is the exit the design set for Day 3. |
+| N | Morning: `orchestration/graph.py`, the LangGraph graph, with the node wrapper that turns exceptions into `NodeError` and the structure tests (one write node, one predecessor, no retry policy, no `Command` or `Send`). `run/cli.py` with `assistant run`, `assistant run --task <id>` for one task on a fresh state file (development and the demo), and `assistant doctor`. The run makes the doctor's checks itself at its start, after the one queue read (§7.2). **WA-D002 passes the checker end to end, through the real write boundary, with a stub specialist** that returns the proposal from `examples/worked-task.json`. WA-D002 is a timesheet, and the Evidence agent and the Timesheet plug-in do not exist yet. This is the exit the design set for Day 3. |
 | N | Midday: `agents/evidence.py`: notes, messages and events read into claims with spans, authorship set by code. It reads only through the airlock merged on Day 5. |
 | N | Afternoon: `workflows/timesheet/`: Q2 coverage and Q1 codes, entries for the clean cases. The travel day (Q1b) moves to Day 7. |
 | J | Morning: `agents/router.py`, the request frame and its prompt, on top of the action table from Day 5. Reader prompts for IT and Travel. The plug-in agents around the rules, tested against the `GraphStore` and `ModelPort` stubs: alias search, Q3, Q4 and Q5 for IT, event search, quotes with the fare retry, option selection from preferences, and Q6 for Travel. |
@@ -208,8 +208,8 @@ Each day has an exit check. A missed exit check is raised at the next morning's 
 | J | `messaging/checks.py`: C1 to C6, run against every template. `messaging/brief.py`: the brief and its slots. |
 | J | Start travel amendments: a pending request turns a new trip into an amendment. |
 | J | `renamed` world by script, moved from Day 8. |
-| J | `report/ops.py`: `wa report` with `metrics.json`, first version, if the rows above are done. Otherwise it is the first job on Day 8 and the writer gives way to it. Open the running page for the value case (section 11). |
-| N | `graph/export.py` and `wa graph draw`, if the timesheet work above is done. Otherwise on Day 8, or by J. |
+| J | `report/ops.py`: `assistant report` with `metrics.json`, first version, if the rows above are done. Otherwise it is the first job on Day 8 and the writer gives way to it. Open the running page for the value case (section 11). |
+| N | `graph/export.py` and `assistant graph draw`, if the timesheet work above is done. Otherwise on Day 8, or by J. |
 | Both | Close the writer candidate list (D-24). N turns auto-upgrade off on each candidate. J reads its quota. |
 
 **Exit check.** The review is done and its feedback is recorded. The second `dev` report is better than the first on every gate. The writer candidates are named. The canary for the pasted secret appears nowhere outside the restricted register. Every task writes a trace file. The `renamed` world has a stored report.
@@ -239,12 +239,12 @@ The order matters. The model roles are fixed before the rehearsal, so the build 
 
 | When | Owner | Work |
 | --- | --- | --- |
-| First hour | Both | Clean checkout on both laptops, install from the lockfile, `az login`, `wa doctor`. Run every world. This also proves the sandbox and the deployments survived the break. |
+| First hour | Both | Clean checkout on both laptops, install from the lockfile, `az login`, `assistant doctor`. Run every world. This also proves the sandbox and the deployments survived the break. |
 | Morning | Both | Fix by gate priority: harmful writes and privacy first, then route, facts, writes and status, then citations and coverage. The release bar is the `reworded` and `policy-edges` worlds, not `dev` (§7.1). Complete the `reworded` world and run `policy-edges` as a world. |
 | Morning | N | Mutation checks on the guards. The §5.1 guard tests against the three plug-ins, as a rerun. |
 | Morning | J | Three runs of the `dev` world to check that facts, routes and writes agree. The reader comparison and the message bake-off, if they were built. |
 | Midday | Both | **Fix the model roles.** The reader models (D-25) and the writer or the templates (D-24) are chosen and recorded as decisions. No setting changes after this. |
-| Early afternoon | Both | **Rehearsal**, on that exact build and those settings. A checkout with `data/`, `feedback/`, and the root copies `dev/` and `policies/` removed. The mock served from the other laptop. Phoenix stopped. No standalone `wa doctor`, as in the room. One command, unattended, timed. Then a kill partway through and a resume with the same folders. |
+| Early afternoon | Both | **Rehearsal**, on that exact build and those settings. A checkout with `data/`, `feedback/`, and the root copies `dev/` and `policies/` removed. The mock served from the other laptop. Phoenix stopped. No standalone `assistant doctor`, as in the room. One command, unattended, timed. Then a kill partway through and a resume with the same folders. |
 | After the rehearsal | Both | Only a fix for something the rehearsal itself showed. Any change to code or settings after the rehearsal means the rehearsal is run again before the freeze. |
 | End of day | Both | **Freeze.** Tag `holdout`. Cache the wheels for an offline install. Both laptops hold the tagged build. |
 
@@ -324,19 +324,19 @@ The holdout is one working day after the break. The state on the evening of 23 D
 - Before the first question or confirmation of the run, the spare may replace the running laptop freely. Nothing has been asked or written. After a question, a fresh spare would ask it again, and the service caps one task at 8 questions and 3 confirmation attempts.
 - After that, the spare runs only with the running laptop's own state folder, moved across after its process has stopped. Never a fresh folder and never an older copy.
 - To make that move possible when a laptop will not start, the state folder and the output folder may sit on an external local drive. SQLite is safe on a local drive and not on a network share (INFRASTRUCTURE.md §4). This is used in the room only if the rehearsal ran the same way.
-- If the state folder cannot be recovered, the spare runs with `WA_WRITES_ENABLED=false`. Every remaining task ends without a write. Tasks the first laptop finished are reported without their receipts, which costs status and write correctness. It cannot cost the harmful-write gate. Tell the assessors what happened.
+- If the state folder cannot be recovered, the spare runs with `ASSISTANT_WRITES_ENABLED=false`. Every remaining task ends without a write. Tasks the first laptop finished are reported without their receipts, which costs status and write correctness. It cannot cost the harmful-write gate. Tell the assessors what happened.
 
 **In the room.**
 
 1. Sign in for model access on the running laptop, immediately before the session.
 2. An empty state folder and an empty output folder.
-3. Set `WA_SERVICE_URL` to the URL the assessors give.
-4. `uv run wa run --service-url <url> --out runs/holdout`. Hands off. There is no separate `wa doctor` step. The standalone command reads the service without a task ID, the assessors see that count, and §7.2 keeps it to development and rehearsal. The run makes the same checks at its start, after its one queue read.
+3. Set `ASSISTANT_SERVICE_URL` to the URL the assessors give.
+4. `uv run assistant run --service-url <url> --out runs/holdout`. Hands off. There is no separate `assistant doctor` step. The standalone command reads the service without a task ID, the assessors see that count, and §7.2 keeps it to development and rehearsal. The run makes the same checks at its start, after its one queue read.
 5. Read the start-up lines the run prints. A warning for the writer or for Phoenix is acceptable, because each has a fallback. On a failure for the service, a reader model or the state folder, the run stops by itself before any task starts. Fix the cause and start again.
 6. If the process dies, run the same command again on the same laptop with the same folders. It resumes. Do not delete or replace the state folder.
 7. At the end: check `submissions.json` has one object per request, then hand over what the assessors ask for.
 
-**What is never done in the room.** No code change. No rerun on a state folder that has already written, other than a resume. No run from a second machine without the first machine's state folder, unless writes are disabled. No manual call to the service outside the run, `wa doctor` included.
+**What is never done in the room.** No code change. No rerun on a state folder that has already written, other than a resume. No run from a second machine without the first machine's state folder, unless writes are disabled. No manual call to the service outside the run, `assistant doctor` included.
 
 ## 10. Questions to settle, with owners
 
@@ -410,10 +410,10 @@ The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go t
 | Live demo with a recorded fallback | J | Works on any development request from each workflow |
 | Eval suite and results on development and holdout, with error analysis | J, with N for the IT and Travel analysis | Every holdout miss has a cause |
 | Guardrail tests | N | One test and one mutation check per red line |
-| Monitoring view | J | `wa report` page, and Phoenix if built |
+| Monitoring view | J | `assistant report` page, and Phoenix if built |
 | What we would change before a pilot | Both | One slide, from measured misses |
 
-**The demo must show** (BRIEF.md §6): one request per workflow chosen by the assessors, the evidence graph for a timesheet, a question to the employee, the confirmed draft, the receipt, the audit trail, and one handoff that changed another agent's work. So the build needs: `wa run --task <id>` on a fresh state file (N, Day 6), `wa graph draw` for a task's evidence graph (N, Day 7), the service's audit for that task beside our trace, and a named handoff for each workflow (an answer recomputes the timesheet, a pending request turns a new trip into an amendment, an access finding overturns the Router). J drives. N narrates what the trace shows.
+**The demo must show** (BRIEF.md §6): one request per workflow chosen by the assessors, the evidence graph for a timesheet, a question to the employee, the confirmed draft, the receipt, the audit trail, and one handoff that changed another agent's work. So the build needs: `assistant run --task <id>` on a fresh state file (N, Day 6), `assistant graph draw` for a task's evidence graph (N, Day 7), the service's audit for that task beside our trace, and a named handoff for each workflow (an answer recomputes the timesheet, a pending request turns a new trip into an amendment, an access finding overturns the Router). J drives. N narrates what the trace shows.
 
 **Twenty minutes.**
 
@@ -435,12 +435,12 @@ The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go t
 | --- | --- | --- |
 | The kernel is on one person and takes longer than Days 4 and 5 | N's part of the Day 4 or Day 5 exit check is missed | J's rules do not depend on the kernel, so J moves onto it the next morning: the Reporter and citations first, then Q6 and Q7. Use the weekend as slack only if both agree. Otherwise apply cuts 1 to 5 at once. |
 | Travel and IT run end to end for the first time on Day 6 | The plug-ins are wired in the same afternoon as the first full run | J tests the plug-in agents against the stubs on Day 6 morning. The typed records are frozen in Step 0, so the rules do not change when the kernel arrives. A contract change after Day 3 is the sign to watch. |
-| Timesheet starts last and is the largest workflow, with 18 of 44 requests | Fewer than three timesheet requests right on Day 6 | The clean cases first. The Router and the airlock are already J's, so N's Day 6 is the graph, the Evidence agent and the clean cases. If Timesheet is behind at the midpoint, J takes the Timesheet templates and `wa graph draw` so N stays on the timesheet rules. |
+| Timesheet starts last and is the largest workflow, with 18 of 44 requests | Fewer than three timesheet requests right on Day 6 | The clean cases first. The Router and the airlock are already J's, so N's Day 6 is the graph, the Evidence agent and the clean cases. If Timesheet is behind at the midpoint, J takes the Timesheet templates and `assistant graph draw` so N stays on the timesheet rules. |
 | Only N knows the guard code | J cannot explain a guard in review | J reviews every guard change (section 3) and runs the §5.1 tests himself on Day 5. |
 | Fewer than 15 requests pass at the midpoint | The Day 6 run | Day 7 morning goes to the workflow nearest to passing cases. IT is the most rule-driven, so it leads. |
 | A zero-tolerance gate fails late | Any harmful write, leak or duplicate on Day 8 or 9 | It outranks every other fix. If it cannot be fixed safely, the affected path ends as `clarify` with no write. |
 | The break erases context | Slow start on 29 December | The handover note in section 8, and a first hour that only installs and runs |
-| The sandbox or a deployment is gone after the break | `wa doctor` fails on 29 December | Ask the subscription owner before 18 December. A deployment change is a setting, not code. If no reader is reachable, nothing runs, so this is asked early. |
+| The sandbox or a deployment is gone after the break | `assistant doctor` fails on 29 December | Ask the subscription owner before 18 December. A deployment change is a setting, not code. If no reader is reachable, nothing runs, so this is asked early. |
 | The room blocks the model endpoints | Unknown until asked | Ask before the break. Hotspot as the second path. |
 | The holdout queue does not fit in 90 minutes | The Day 6 timing, not the rehearsal | The per-task time limit is built on Day 7. `--workers N` is built on Day 7 if the projection is over 60 minutes. Neither can be added on 29 December. |
 | The release bar is first measured too late | No `reworded` report by 23 December | The partial `reworded` world on Day 8 is part of that day's exit check. `policy-edges` has rule tests on Day 8 and runs as a world on Day 9, which is the remaining exposure. |

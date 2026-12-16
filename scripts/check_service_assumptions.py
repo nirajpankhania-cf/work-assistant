@@ -35,7 +35,7 @@ checker = load_module("evaluate")
 WORLD = json.loads((ROOT / "data/dev/dataset.json").read_text(encoding="utf-8"))
 LABELS = json.loads((ROOT / "feedback/dev_labels.json").read_text(encoding="utf-8"))
 WORKED = json.loads((ROOT / "examples/worked-task.json").read_text(encoding="utf-8"))
-TMP = Path(tempfile.mkdtemp(prefix="wa-probe-"))
+TMP = Path(tempfile.mkdtemp(prefix="assistant-probe-"))
 
 
 class Service:

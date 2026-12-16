@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-SETTING_PREFIXES = ("WA_", "AZURE_", "ANTHROPIC_", "OPENAI_")
+SETTING_PREFIXES = ("ASSISTANT_", "AZURE_", "ANTHROPIC_", "OPENAI_")
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
 
 

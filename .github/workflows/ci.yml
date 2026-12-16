@@ -19,7 +19,7 @@ concurrency:
 env:
   PYTHON_VERSION: "3.12"
   # Belt and braces: even if a test reached the write boundary, writes stay off in CI.
-  WA_WRITES_ENABLED: "false"
+  ASSISTANT_WRITES_ENABLED: "false"
 
 jobs:
   hygiene:
@@ -99,9 +99,10 @@ jobs:
         if: steps.pkg.outputs.present == 'true'
         run: uv run ruff format --check .
 
+      # mypy has nothing to check until the first module lands under src/.
       - name: Types
-        if: steps.pkg.outputs.present == 'true'
-        run: uv run mypy src/wa
+        if: steps.pkg.outputs.present == 'true' && hashFiles('src/**/*.py') != ''
+        run: uv run mypy
 
       # Architecture tests first: they are the cheapest and guard the red lines
       # (one write client, no reads of data/, feedback/, dev/ or policies/ from the package).

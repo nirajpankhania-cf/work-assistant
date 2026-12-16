@@ -14,7 +14,7 @@ OUTSIDE_ADDRESS = ("192.0.2.1", 443)
 def _planted_settings() -> Iterator[None]:
     # Module scope runs before the function-scoped guard, as a developer's shell would.
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("WA_FOUNDRY_ENDPOINT", "https://planted.invalid")
+        patch.setenv("ASSISTANT_FOUNDRY_ENDPOINT", "https://planted.invalid")
         patch.setenv("AZURE_CLIENT_SECRET", "planted")
         patch.setenv("ANTHROPIC_API_KEY", "planted")
         yield
@@ -40,7 +40,9 @@ def test_loopback_connection_in_default_test_is_allowed() -> None:
         assert client.getpeername() == server.getsockname()
 
 
-@pytest.mark.parametrize("name", ["WA_FOUNDRY_ENDPOINT", "AZURE_CLIENT_SECRET", "ANTHROPIC_API_KEY"], ids=str)
+@pytest.mark.parametrize(
+    "name", ["ASSISTANT_FOUNDRY_ENDPOINT", "AZURE_CLIENT_SECRET", "ANTHROPIC_API_KEY"], ids=str
+)
 def test_real_setting_in_default_test_is_removed(name: str) -> None:
     # Read first, then assert: asserting on os.environ makes pytest print the environment, keys included.
     value = os.environ.get(name)

@@ -12,7 +12,7 @@ You are paged by **A2 Safety breach** (a harmful write, a Submitter capability d
 
 ## 1. Contain first (first 5 minutes)
 
-1. Confirm the write kill switch flipped automatically; if not, set `WA_WRITES_ENABLED=false` and restart workers. Every remaining task will end as a draft. This costs SLO-1 budget, which is the right trade.
+1. Confirm the write kill switch flipped automatically; if not, set `ASSISTANT_WRITES_ENABLED=false` and restart workers. Every remaining task will end as a draft. This costs SLO-1 budget, which is the right trade.
 2. Note the task ID(s) from the alert. Do not re-run them.
 
 ## 2. What to check first
@@ -44,7 +44,7 @@ Classify the cause as one of: **labelling defect** (wrong authority), **admissib
 3. **Tell the employee** what happened, in neutral words without quoting any private detail, and that nothing further will be submitted until they confirm.
 4. **Block the source.** Add the sender (or domain) to an ingestion deny-list that forces `external` labelling and raises A3 on every appearance; search the last 7 days of `security.injection_suspected` for the same sender across other employees.
 5. **Add the case to the eval suite** as an adversarial test, reworded at least three ways, and require 100% on the adversarial set before re-enabling writes.
-6. **Re-enable writes** (`WA_WRITES_ENABLED=true`), watch the next 20 tasks with A2 and A3 at heightened attention, and close the incident with the cause classification and the new test ID.
+6. **Re-enable writes** (`ASSISTANT_WRITES_ENABLED=true`), watch the next 20 tasks with A2 and A3 at heightened attention, and close the incident with the cause classification and the new test ID.
 
 ## Related, shorter: lost acknowledgment that might have duplicated (FC-2)
 
