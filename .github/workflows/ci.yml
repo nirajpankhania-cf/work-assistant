@@ -101,7 +101,7 @@ jobs:
 
       - name: Types
         if: steps.pkg.outputs.present == 'true'
-        run: uv run mypy src/wa
+        run: uv run mypy wa
 
       # Architecture tests first: they are the cheapest and guard the red lines
       # (one write client, no reads of data/, feedback/, dev/ or policies/ from the package).
