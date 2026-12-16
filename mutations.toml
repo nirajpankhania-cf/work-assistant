@@ -1,0 +1,137 @@
+# Each entry breaks one guard on purpose. The fast suite must fail for every one.
+# Run: python scripts/mutation_check.py   (see .claude/skills/mutation-check)
+# The stale check is left out: it fails under every mutation, because the mutated text is gone,
+# and would report a kill that no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q",
+    "--deselect", "tests/gateway/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+# ---------- allowlist (§2.3) ----------
+[[mutation]]
+name = "an agent reads a route that is not on its list"
+file = "src/core/gateway/client.py"
+old = "if route not in GET_ALLOWLIST.get(agent, frozenset()):"
+new = "if False:"
+
+[[mutation]]
+name = "an agent with no list is given the Evidence list"
+file = "src/core/gateway/client.py"
+old = "GET_ALLOWLIST.get(agent, frozenset())"
+new = "GET_ALLOWLIST.get(agent, GET_ALLOWLIST[Agent.EVIDENCE])"
+
+# ---------- POST refusal (§5.6) ----------
+[[mutation]]
+name = "a POST leaves the process"
+file = "src/core/gateway/client.py"
+old = '''        raise RouteRefused(self._agent, "POST")'''
+new = '''        self._read.func.__self__._http.post(path, json=body)  # type: ignore[attr-defined]
+        raise RouteRefused(self._agent, "POST")'''
+
+[[mutation]]
+name = "a POST is refused silently and looks like success"
+file = "src/core/gateway/client.py"
+old = '''        raise RouteRefused(self._agent, "POST")'''
+new = '''        return None  # type: ignore[return-value]'''
+
+# ---------- scope lock (§5.2) ----------
+[[mutation]]
+name = "an ID that is not one plain path segment is put in the path"
+file = "src/core/gateway/client.py"
+old = "if record_id is not None and not _is_plain_segment(record_id):"
+new = "if False:"
+
+[[mutation]]
+name = "a record is fetched by an ID that no listing of the employee produced"
+file = "src/core/gateway/client.py"
+old = "if route in _OWN_RECORDS and record_id not in self._listed:"
+new = "if False:"
+
+[[mutation]]
+name = "a colleague's row in a listing is trusted as the employee's"
+file = "src/core/gateway/client.py"
+old = '''if value.get("employee_id") == employee_id:'''
+new = "if True:"
+
+[[mutation]]
+name = "a record ID seen on a route the service does not scope-check is trusted"
+file = "src/core/gateway/client.py"
+old = "if route in _LISTS_OWN_RECORDS:"
+new = "if True:"
+
+[[mutation]]
+name = "a listing is read without the task's employee in the query"
+file = "src/core/gateway/client.py"
+old = '''            params["employee_id"] = self._employee_id'''
+new = "            pass"
+
+[[mutation]]
+name = "the gateway is bound to an ID that is not one plain path segment"
+file = "src/core/gateway/client.py"
+old = "if not (_is_plain_segment(task_id) and _is_plain_segment(employee_id)):"
+new = "if False:"
+
+[[mutation]]
+name = "a plain segment may hold a slash"
+file = "src/core/gateway/client.py"
+old = '''r"[A-Za-z0-9][A-Za-z0-9_.-]*"'''
+new = '''r"[A-Za-z0-9][A-Za-z0-9_./-]*"'''
+
+[[mutation]]
+name = "a plain segment may start with a dot"
+file = "src/core/gateway/client.py"
+old = '''r"[A-Za-z0-9][A-Za-z0-9_.-]*"'''
+new = '''r"[A-Za-z0-9_.-]+"'''
+
+[[mutation]]
+name = "an ID that checks as one text and formats as another is put in the path"
+file = "src/core/gateway/client.py"
+old = "return type(value) is str and _PLAIN_SEGMENT.fullmatch(value) is not None"
+new = "return isinstance(value, str) and _PLAIN_SEGMENT.fullmatch(value) is not None"
+
+[[mutation]]
+name = "a text that only looks like an agent gets that agent's list under another name"
+file = "src/core/gateway/client.py"
+old = "if not isinstance(agent, Agent):"
+new = "if False:"
+
+# ---------- headers (§2.3, S3) ----------
+[[mutation]]
+name = "a bound call is sent without the task ID"
+file = "src/core/gateway/client.py"
+old = '''headers={"X-Task-Id": task_id}'''
+new = "headers={}"
+
+[[mutation]]
+name = "a call is sent without the agent's name"
+file = "src/core/gateway/client.py"
+old = '''headers={"X-Client": agent.value}'''
+new = "headers={}"
+
+# ---------- errors (§5.4) ----------
+[[mutation]]
+name = "a transport error, with its URL and query, is chained onto the gateway's error"
+file = "src/core/gateway/client.py"
+old = '''  # the last two: text no URL can carry
+        response = None'''
+new = '''  # the last two: text no URL can carry
+        raise ServiceError(route, None)'''
+
+[[mutation]]
+name = "a refused status is returned as if it were data"
+file = "src/core/gateway/client.py"
+old = "if not response.is_success or not isinstance(body, dict):"
+new = "if not isinstance(body, dict):"
+
+[[mutation]]
+name = "text no URL can carry escapes as a transport error that holds the text"
+file = "src/core/gateway/client.py"
+old = "except (httpx.HTTPError, httpx.InvalidURL, UnicodeError):"
+new = "except httpx.HTTPError:"
+
+[[mutation]]
+name = "a reply nested too deep to parse escapes as a RecursionError"
+file = "src/core/gateway/client.py"
+old = "except (ValueError, RecursionError):"
+new = "except ValueError:"
