@@ -29,6 +29,34 @@ HASH = "a" * 64
 NO_FACTS = c.ITFacts(resource_id="", access_level=None, ticket_type="none", queue="", existing_ticket="")
 
 
+EVENT = c.About(type="event", id="EV-1")
+ASK = c.FollowUp(field="charge_code", question="Which project is it for?")
+TRIP_FACTS = c.TravelFacts(
+    request_ref="",
+    depart_date=None,
+    return_date=None,
+    option_id="",
+    estimate_usd=None,
+    exception_required=False,
+    charge_code="",
+)
+
+
+def _trip(action: Any, missing: Any, questions: tuple[c.FollowUp, ...]) -> c.TravelOutcome:
+    return c.TravelOutcome(
+        task_id="T-1",
+        action=action,
+        facts=TRIP_FACTS,
+        policy_ids=(),
+        missing_information=missing,
+        follow_up_questions=questions,
+        receipt_ref="",
+        workflow_state="draft",
+        citations=(),
+        employee_message="x" * 120,
+    )
+
+
 def _refusals() -> dict[str, Callable[[], Any]]:
     """Each entry builds one state that must not exist."""
     return {
@@ -70,6 +98,39 @@ def _refusals() -> dict[str, Callable[[], Any]]:
         "work answer without minutes": lambda: c.AnswerFact(
             about=c.About(type="event", id="EV-1"), disposition="work", span=SPAN
         ),
+        "answer of no work that names a project": lambda: c.AnswerFact(
+            about=EVENT, disposition="no_work", project_mention="X", span=SPAN
+        ),
+        "choice answer without a choice": lambda: c.AnswerFact(
+            about=EVENT, disposition="names_choice", span=SPAN
+        ),
+        "history answer without a history": lambda: c.AnswerFact(
+            about=EVENT, disposition="states_history", span=SPAN
+        ),
+        "latest arrival without a time": lambda: c.PreferenceConstraint(
+            kind="latest_arrival", time=None, span=SPAN
+        ),
+        "draft without its write extras": lambda: c.Proposal[c.ITFacts, c.ITDraft](
+            facts=NO_FACTS, draft=TICKET
+        ),
+        "proposal with the extras of another write": lambda: c.Proposal[c.ITFacts, c.ITDraft](
+            facts=NO_FACTS, draft=TICKET, write_extras=c.CommentExtras(text="Comment")
+        ),
+        "submit because it is already held": lambda: c.RouteDecision(action="submit", reason="already_held"),
+        "submit because of an outage": lambda: c.RouteDecision(action="submit", reason="dependency_down"),
+        "mismatch of two equal hashes": lambda: c.HashMismatch(
+            sealed_id="S-1", confirmation_id="C-1", sealed_hash=HASH, service_hash=HASH
+        ),
+        "submit after a hash mismatch": lambda: c.RouteDecision(action="submit", reason="hash_mismatch"),
+        "one slot twice": lambda: c.MessageBrief(
+            workflow="it",
+            action="submit",
+            workflow_state="open",
+            slots=(c.FactPhrase(slot="state", phrase="a"), c.FactPhrase(slot="state", phrase="b")),
+            required_slots=(),
+        ),
+        "submitted outcome with a missing item": lambda: _trip("submit", ("charge_code",), (ASK,)),
+        "clarify outcome that asks nothing": lambda: _trip("clarify", ("charge_code",), ()),
         "undecided answer with minutes": lambda: c.AnswerFact(
             about=c.About(type="event", id="EV-1"), disposition="undecided", minutes=60, span=SPAN
         ),
@@ -125,6 +186,7 @@ def test_impossible_state_when_built_is_refused(build: Callable[[], Any]) -> Non
 def _leaks() -> dict[str, Callable[[], Any]]:
     return {
         "wrong type": lambda: c.Entry.model_validate({"day": MONDAY, "code": "X", "minutes": SECRET}),
+        "wrong type when constructed": lambda: c.Entry(day=MONDAY, code="X", minutes=SECRET),  # type: ignore[arg-type]
         "unknown key": lambda: c.Span.model_validate({"source_id": "N", "quote": "q", SECRET: 1}),
         "unknown tag": lambda: c.load(c.DRAFT, f'{{"workflow": "{SECRET}"}}'),
         "nested shape": lambda: c.WorkClaim.model_validate(
@@ -145,14 +207,38 @@ def test_refusal_of_private_input_never_holds_the_input(build: Callable[[], Any]
         build()
 
     error = caught.value
-    held = "".join(str(x) for x in (error, error.args, repr(error.__cause__), repr(error.__context__)))
-    shown = traceback.format_exception_only(error)
-    assert SECRET not in held + "".join(shown)
+    # An attached pydantic error would still carry the input in errors(), even when its text hides it.
+    assert (error.__cause__, error.__context__) == (None, None)
+    assert SECRET not in "".join(traceback.format_exception_only(error)) + str(error.args)
 
 
 # ---------- shapes that must be possible ----------
 def test_clarify_after_an_outage_with_nothing_missing_is_allowed() -> None:
     assert c.RouteDecision(action="clarify", reason="dependency_down").missing == ()
+
+
+def test_task_with_a_hash_mismatch_ends_as_a_clarify() -> None:
+    assert c.RouteDecision(action="clarify", reason="hash_mismatch").missing == ()
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        c.TimesheetDraft,
+        c.TravelDraft,
+        c.ITDraft,
+        c.TripExtras,
+        c.AmendmentExtras,
+        c.TicketExtras,
+        c.CommentExtras,
+        c.TimesheetOutcome,
+        c.TravelOutcome,
+        c.ITOutcome,
+    ],
+    ids=lambda s: s.__name__,
+)
+def test_shape_we_send_refuses_unknown_fields(shape: type[c.Shape]) -> None:
+    assert shape.model_config["extra"] == "forbid"
 
 
 def test_shape_once_built_cannot_be_changed() -> None:
