@@ -1,1 +1,0 @@
--- Named queries Q1 to Q7 (ARCHITECTURE.md §3.3, §3.4).
