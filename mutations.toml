@@ -5,6 +5,9 @@
 test_command = [
     "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q",
     "--deselect", "tests/gateway/test_mutations_file.py",
+    # Compares queries.sql with the document as text, so it fails under every SQL mutation
+    # and would report a kill that no behaviour test earned.
+    "--deselect", "tests/graph/test_doc_sql.py",
 ]
 timeout_seconds = 120
 
@@ -135,3 +138,255 @@ name = "a reply nested too deep to parse escapes as a RecursionError"
 file = "src/core/gateway/client.py"
 old = "except (ValueError, RecursionError):"
 new = "except ValueError:"
+
+# ---------- graph queries: every read is limited to one scope (§3.3, D-27) ----------
+# Killed by the contamination test and the oracle cross-check on a plain connection.
+[[mutation]]
+name = "Q1 takes a funding edge from another task"
+file = "src/core/graph/queries.sql"
+old = '''WHERE scope='ref' AND type='FUNDS''''
+new = '''WHERE type='FUNDS''''
+
+[[mutation]]
+name = "Q1 follows a successor edge from another task"
+file = "src/core/graph/queries.sql"
+old = '''WHERE e.scope='ref' AND e.type='SUCCEEDED_BY''''
+new = '''WHERE e.type='SUCCEEDED_BY''''
+
+[[mutation]]
+name = "Q1 reads a code's dates from another task"
+file = "src/core/graph/queries.sql"
+old = '''WHERE c.scope='ref' AND c.valid_from'''
+new = '''WHERE c.valid_from'''
+
+[[mutation]]
+name = "Q1 accepts an assignment from another task"
+file = "src/core/graph/queries.sql"
+old = '''WHERE a.scope=:task AND a.type='ASSIGNED_TO''''
+new = '''WHERE a.type='ASSIGNED_TO''''
+
+[[mutation]]
+name = "Q2a lists another task's calendar entry"
+file = "src/core/graph/queries.sql"
+old = '''WHERE ev.scope=:task AND ev.day'''
+new = '''WHERE ev.day'''
+
+[[mutation]]
+name = "Q2a lets another task's message cancel an entry"
+file = "src/core/graph/queries.sql"
+old = '''WHERE scope=:task AND type='CANCELS''''
+new = '''WHERE type='CANCELS''''
+
+[[mutation]]
+name = "Q2a lets another task's session cover an entry"
+file = "src/core/graph/queries.sql"
+old = '''WHERE scope=:task AND type='CORROBORATES''''
+new = '''WHERE type='CORROBORATES''''
+
+[[mutation]]
+name = "Q2a lets another task's answer settle an entry"
+file = "src/core/graph/queries.sql"
+old = '''WHERE st.scope=:task AND st.event_id'''
+new = '''WHERE st.event_id'''
+
+[[mutation]]
+name = "Q2b sums another task's sessions"
+file = "src/core/graph/queries.sql"
+old = '''WHERE s.scope=:task AND s.category'''
+new = '''WHERE s.category'''
+
+[[mutation]]
+name = "Q3 starts from a membership read by another task"
+file = "src/core/graph/queries.sql"
+old = '''AND src=:employee AND scope=:task'''
+new = '''AND src=:employee'''
+
+[[mutation]]
+name = "Q3 follows group nesting from another task"
+file = "src/core/graph/queries.sql"
+old = '''WHERE e.type='MEMBER_OF' AND e.scope='ref''''
+new = '''WHERE e.type='MEMBER_OF''''
+
+[[mutation]]
+name = "Q3 counts a direct grant from another task"
+file = "src/core/graph/queries.sql"
+old = '''WHERE g.scope=:task AND g.holder=:employee'''
+new = '''WHERE g.holder=:employee'''
+
+[[mutation]]
+name = "Q3 counts a group grant from another task"
+file = "src/core/graph/queries.sql"
+old = '''ON g.scope='ref' AND g.holder=up.grp'''
+new = '''ON g.holder=up.grp'''
+
+[[mutation]]
+name = "Q4 takes an owner from another task"
+file = "src/core/graph/queries.sql"
+old = '''WHERE scope='ref' AND resource=:resource'''
+new = '''WHERE resource=:resource'''
+
+[[mutation]]
+name = "Q5_ticket joins a ticket to another task's ABOUT edge"
+file = "src/core/graph/queries.sql"
+old = '''ON a.scope=t.scope AND a.type='ABOUT''''
+new = '''ON a.type='ABOUT''''
+
+[[mutation]]
+name = "Q5_ticket finds another task's open ticket"
+file = "src/core/graph/queries.sql"
+old = '''WHERE t.scope=:task AND a.dst=:resource'''
+new = '''WHERE a.dst=:resource'''
+
+[[mutation]]
+name = "Q5_trip finds another task's pending request"
+file = "src/core/graph/queries.sql"
+old = '''WHERE r.scope=:task AND r.state IN'''
+new = '''WHERE r.state IN'''
+
+[[mutation]]
+name = "Q5_timesheet finds another task's timesheet"
+file = "src/core/graph/queries.sql"
+old = '''WHERE t.scope=:task AND t.week_start'''
+new = '''WHERE t.week_start'''
+
+# ---------- graph store: a task's confinement, its writes and the repeatable puts (§3.3, §5.3, D-27) ----------
+[[mutation]]
+name = "a task's read connection shows every task's rows"
+file = "src/core/graph/sqlite_store.py"
+old = '''WHERE scope IN (SELECT scope FROM reader_scope)'''
+new = '''WHERE scope IS NOT NULL'''
+
+[[mutation]]
+name = "a task's read connection may read the file around its scoped views"
+file = "src/core/graph/sqlite_store.py"
+old = '''if action == sqlite3.SQLITE_READ and database == "main" and via not in _SCOPED_TABLES:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a task's read connection accepts a statement that is not a read"
+file = "src/core/graph/sqlite_store.py"
+old = '''return sqlite3.SQLITE_OK if action in _READ_ACTIONS else sqlite3.SQLITE_DENY'''
+new = '''return sqlite3.SQLITE_OK'''
+
+[[mutation]]
+name = "a task's typed views read the real tables"
+file = "src/core/graph/sqlite_store.py"
+old = '''    connection.executescript(_sql("views.sql").replace("CREATE VIEW", "CREATE TEMP VIEW"))
+'''
+new = ''''''
+
+[[mutation]]
+name = "a task is made with the shared scope's name"
+file = "src/core/graph/sqlite_store.py"
+old = '''if task_id == _REF:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a question with no statement is not refused as not built"
+file = "src/core/graph/sqlite_store.py"
+old = '''raise QueryNotBuilt(query.name)'''
+new = '''raise KeyError(query.name)'''
+
+[[mutation]]
+name = "a question is asked about no employee, not the handle's"
+file = "src/core/graph/sqlite_store.py"
+old = '''"employee": self._employee_id}'''
+new = '''"employee": ""}'''
+
+[[mutation]]
+name = "the week a timesheet question covers ends on Thursday"
+file = "src/core/graph/sqlite_store.py"
+old = '''timedelta(days=4)'''
+new = '''timedelta(days=3)'''
+
+[[mutation]]
+name = "the week a timesheet question covers runs into Saturday"
+file = "src/core/graph/sqlite_store.py"
+old = '''(q.week_start + timedelta(days=4))'''
+new = '''(q.week_start + timedelta(days=5))'''
+
+[[mutation]]
+name = "a task's node is written to the shared scope"
+file = "src/core/graph/sqlite_store.py"
+old = '''_put(self._writes, self._task_id, node)'''
+new = '''_put(self._writes, _REF, node)'''
+
+[[mutation]]
+name = "a task's edge is written to the shared scope"
+file = "src/core/graph/sqlite_store.py"
+old = '''_put(self._writes, self._task_id, edge)'''
+new = '''_put(self._writes, _REF, edge)'''
+
+[[mutation]]
+name = "the shared record is returned over the task's own"
+file = "src/core/graph/sqlite_store.py"
+old = '''ORDER BY scope='ref' LIMIT 1'''
+new = '''ORDER BY scope<>'ref' LIMIT 1'''
+
+[[mutation]]
+name = "a third party's words make a work claim"
+file = "src/core/graph/sqlite_store.py"
+old = '''return self.node(edge.src).props.get("author_role") == "employee"'''
+new = '''return True'''
+
+[[mutation]]
+name = "a work claim is stated by a source the graph does not hold"
+file = "src/core/graph/sqlite_store.py"
+old = '''        except UnknownNode:
+            return False'''
+new = '''        except UnknownNode:
+            return True'''
+
+[[mutation]]
+name = "no STATES edge is checked at all"
+file = "src/core/graph/sqlite_store.py"
+old = '''if edge.type == "STATES" and not self._may_state(edge):'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a STATES edge to something other than a work claim is held to the rule"
+file = "src/core/graph/sqlite_store.py"
+old = '''if self.node(edge.dst).type != "WorkClaim":'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a repeated edge is stored again"
+file = "src/core/graph/sqlite_store.py"
+old = '''AND valid_from IS ?5 AND valid_to IS ?6 AND props=?7)'''
+new = '''AND 1=0)'''
+
+[[mutation]]
+name = "a repeated edge with no start date is stored again"
+file = "src/core/graph/sqlite_store.py"
+old = '''valid_from IS ?5'''
+new = '''valid_from = ?5'''
+
+[[mutation]]
+name = "a repeated edge with no end date is stored again"
+file = "src/core/graph/sqlite_store.py"
+old = '''valid_to IS ?6'''
+new = '''valid_to = ?6'''
+
+[[mutation]]
+name = "an edge with another start date is dropped as a repeat"
+file = "src/core/graph/sqlite_store.py"
+old = '''AND valid_from IS ?5 AND valid_to'''
+new = '''AND valid_to'''
+
+[[mutation]]
+name = "an edge with another end date is dropped as a repeat"
+file = "src/core/graph/sqlite_store.py"
+old = '''AND valid_to IS ?6 AND props'''
+new = '''AND props'''
+
+[[mutation]]
+name = "the same props in another key order make a second edge"
+file = "src/core/graph/sqlite_store.py"
+old = '''sort_keys=True, '''
+new = ''''''
+
+[[mutation]]
+name = "a node put again keeps the older record"
+file = "src/core/graph/sqlite_store.py"
+old = '''DO UPDATE SET type=excluded.type, props=excluded.props, raw=excluded.raw'''
+new = '''DO NOTHING'''

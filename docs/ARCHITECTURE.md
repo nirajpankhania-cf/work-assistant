@@ -358,12 +358,12 @@ CREATE TABLE nodes(scope TEXT, id TEXT, type TEXT, props TEXT, raw TEXT, PRIMARY
 CREATE TABLE edges(scope TEXT, src TEXT, type TEXT, dst TEXT, valid_from TEXT, valid_to TEXT, props TEXT);
 ```
 
-Typed views project the JSON properties. Every query binds `:task` and reads `scope IN ('ref', :task)`.
+Typed views project the JSON properties. Every query binds `:task`. Every read in a query is limited to one scope: `'ref'` for company records, `:task` for the task's own.
 
 **Views.**
 
 ```sql
-CREATE VIEW v_code AS SELECT id AS code, json_extract(props,'$.valid_from') AS valid_from,
+CREATE VIEW v_code AS SELECT scope, id AS code, json_extract(props,'$.valid_from') AS valid_from,
   json_extract(props,'$.valid_to') AS valid_to FROM nodes WHERE type='Code';
 CREATE VIEW v_event AS SELECT scope, id AS event_id, json_extract(props,'$.day') AS day,
   json_extract(props,'$.private') AS private, json_extract(props,'$.response') AS response,
@@ -376,21 +376,40 @@ CREATE VIEW v_decision AS SELECT scope, id AS decision, json_extract(props,'$.cl
   FROM nodes WHERE type='Decision';
 CREATE VIEW v_grant AS SELECT scope, src AS holder, dst AS resource, json_extract(props,'$.level') AS level,
   json_extract(props,'$.grant_id') AS grant_id FROM edges WHERE type='GRANTS';
-CREATE VIEW v_owner AS SELECT src AS resource, dst AS owner_id, valid_from,
+CREATE VIEW v_owner AS SELECT scope, src AS resource, dst AS owner_id, valid_from,
   json_extract(props,'$.queue') AS queue FROM edges WHERE type='OWNED_BY';
 CREATE VIEW v_settles AS SELECT scope, dst AS event_id, json_extract(props,'$.disposition') AS disposition
   FROM edges WHERE type='SETTLES';
+CREATE VIEW v_ticket AS SELECT scope, id AS ticket_id, json_extract(props,'$.state') AS state,
+  json_extract(props,'$.ticket_type') AS ticket_type, json_extract(props,'$.access_level') AS access_level,
+  json_extract(props,'$.queue') AS queue FROM nodes WHERE type='Ticket';
+CREATE VIEW v_travel_request AS SELECT scope, id AS request_id, json_extract(props,'$.state') AS state,
+  json_extract(props,'$.destination_city') AS destination_city,
+  json_extract(props,'$.depart_date') AS depart_date, json_extract(props,'$.return_date') AS return_date,
+  json_extract(props,'$.option_id') AS option_id, json_extract(props,'$.estimate_usd') AS estimate_usd,
+  json_extract(props,'$.charge_code') AS charge_code FROM nodes WHERE type='TravelRequest';
+CREATE VIEW v_timesheet AS SELECT scope, id AS timesheet_id, json_extract(props,'$.week_start') AS week_start,
+  json_extract(props,'$.state') AS state FROM nodes WHERE type='Timesheet';
 ```
 
-**The store is an interface.** Agents never write SQL. They call `src/core/ports/graph_store.py`:
+**The store is an interface.** Agents never write SQL. They call the port in `src/core/ports/graph_store.py`:
 
 ```text
-GraphStore      put_node(scope, id, type, props, raw)
-                put_edge(scope, src, type, dst, valid_from, valid_to, props)
-                query(name, params) -> rows       # a named statement, Q1 to Q7. No ad hoc SQL.
-                reader(task_id) -> a handle that can read 'ref' and that task's scope, and nothing else
+GraphStore      put_reference(node or edge)        # the shared scope, 'ref'
+                task(task_id, employee_id) -> TaskGraph
                 export(task_id) -> Mermaid for the demo's evidence graph
+TaskGraph       node(node_id) -> the task's own record, or else the shared one
+                query(question) -> typed rows       # a typed question that names its statement, Q1 to Q7. No ad hoc SQL.
+                put_node(node), put_edge(edge)      # the task's own scope only
 ```
+
+A handle is bound to one task and its employee. No call takes a scope, a task or an employee, so a caller cannot read or write another task, or ask about a colleague. Each typed question binds its own fields in its statement, and the handle binds `:task` and `:employee`. A question with no statement in `queries.sql` is refused.
+
+**Two layers keep one task out of another's rows.** The scope predicates in each query are the first. The check script and a second engine run that SQL with nothing in front of it, so it must be right on its own. The handle is the second. It reads through its own connection, in which temporary views named `nodes` and `edges` hide the tables and show only `'ref'` and the handle's task, and the typed views are made again on top of them. A query with a missing predicate still sees no other task. SQLite's authorizer on that connection refuses every statement that is not a read, and every read of the file that does not come through those two views.
+
+**A second put changes nothing.** A node put again replaces the node with the same scope and ID, so a record re-read before a write is the newer one. An edge put again with the same ends, dates and properties is not added. The insert compares with `IS`, because a unique index would treat two NULL dates as different and every edge built from the development records has one. An edge whose properties changed is a second edge: the port has no delete or replace.
+
+**Only the employee's words make a work claim.** `put_edge` refuses a `STATES` edge to a WorkClaim unless its source is in the graph with `author_role: employee` (§5.3). If the source or the claim is not in the graph yet, the edge is refused, because the rule cannot be checked.
 
 **Why SQLite and not MySQL.** The client accepts either. Four reasons pick SQLite for now:
 
@@ -413,12 +432,12 @@ All live in `src/core/graph/queries.sql` as named statements. Each has a unit te
 
 ```sql
 WITH RECURSIVE chain(code) AS (
-  SELECT src FROM edges WHERE type='FUNDS' AND dst=:project
+  SELECT src FROM edges WHERE scope='ref' AND type='FUNDS' AND dst=:project
   UNION
-  SELECT e.dst FROM edges e JOIN chain ON e.src=chain.code WHERE e.type='SUCCEEDED_BY'
+  SELECT e.dst FROM edges e JOIN chain ON e.src=chain.code WHERE e.scope='ref' AND e.type='SUCCEEDED_BY'
 )
 SELECT c.code FROM chain JOIN v_code c ON c.code=chain.code
-WHERE c.valid_from <= :day AND (c.valid_to IS NULL OR c.valid_to >= :day)
+WHERE c.scope='ref' AND c.valid_from <= :day AND (c.valid_to IS NULL OR c.valid_to >= :day)
   AND EXISTS (SELECT 1 FROM edges a WHERE a.scope=:task AND a.type='ASSIGNED_TO'
               AND a.src=:employee AND a.dst=:project
               AND a.valid_from <= :day AND (a.valid_to IS NULL OR a.valid_to >= :day));
@@ -458,7 +477,7 @@ SELECT g.level, g.grant_id AS source_id
   FROM v_grant g WHERE g.scope=:task AND g.holder=:employee AND g.resource=:resource
 UNION ALL
 SELECT g.level, up.grp
-  FROM up JOIN v_grant g ON g.holder=up.grp AND g.resource=:resource;
+  FROM up JOIN v_grant g ON g.scope='ref' AND g.holder=up.grp AND g.resource=:resource;
 ```
 
 `UNION` in the recursive term removes repeats, so a cycle terminates. Code reduces the rows: edit includes read. The `source_id` of the deciding row, a grant or a group, is the record cited for existing access.
@@ -467,11 +486,32 @@ SELECT g.level, up.grp
 
 ```sql
 SELECT queue, owner_id FROM v_owner
-WHERE resource=:resource AND valid_from <= :request_date
+WHERE scope='ref' AND resource=:resource AND valid_from <= :request_date
 ORDER BY valid_from DESC LIMIT 1;
 ```
 
-**Q5. Existing records.** An open ticket for the resource (states `pending_owner_approval`, `open_service_desk`); a pending travel request that is named or has the same destination and dates; a timesheet for the week.
+**Q5. Existing records.** Three statements, named as the port names them. `Q5_ticket` is an open ticket for the resource (states `pending_owner_approval`, `open_service_desk`). It returns the type, level and queue, which an update copies (§4.4). `Q5_trip` is a pending travel request (states `pending_manager`, `pending_exception_approval`) that is named, or has the same destination city and exactly the same two dates. A parameter that is not known is bound as NULL and matches nothing. It returns the option, estimate and charge code, which an amendment starts from. `Q5_timesheet` is a timesheet for the week, in any state. Several rows are possible for each, and code decides.
+
+```sql
+-- Q5_ticket
+SELECT t.ticket_id, t.ticket_type, t.access_level, t.queue, t.state
+FROM v_ticket t JOIN edges a ON a.scope=t.scope AND a.type='ABOUT' AND a.src=t.ticket_id
+WHERE t.scope=:task AND a.dst=:resource
+  AND t.state IN ('pending_owner_approval','open_service_desk')
+ORDER BY t.ticket_id;
+-- Q5_trip
+SELECT r.request_id, r.option_id, r.estimate_usd, r.charge_code, r.state
+FROM v_travel_request r
+WHERE r.scope=:task AND r.state IN ('pending_manager','pending_exception_approval')
+  AND (r.request_id=:request_ref
+       OR (r.destination_city=:destination_city
+           AND r.depart_date=:depart_date AND r.return_date=:return_date))
+ORDER BY r.request_id;
+-- Q5_timesheet
+SELECT t.timesheet_id, t.state FROM v_timesheet t
+WHERE t.scope=:task AND t.week_start=:monday
+ORDER BY t.timesheet_id;
+```
 
 **Q6. Trip charge code.** Projects of the trip's client that the employee is assigned to across the trip dates. One row resolves through Q1. Several rows or none become a question about the task.
 
