@@ -163,7 +163,7 @@ Used for development, tests, rehearsal and the holdout. It is ARCHITECTURE.md as
 
 Three things the holdout needs from this profile:
 
-- The room must allow outbound HTTPS to the two endpoints in section 2. The reader models are a hard dependency. Ask the assessors before Day 10.
+- The room must allow outbound HTTPS to the two endpoints in section 2. The reader models are a hard dependency. Confirmed 2026-12-16: our laptop can reach them.
 - Both team members need `Foundry User` on the Foundry account (section 3a), and `wa doctor` checks a token for each model role. Both were assigned on 2026-12-16.
 - The state folder stays on local disk. SQLite locking is not reliable on a network share.
 
@@ -249,7 +249,7 @@ None of this is on the path to Day 10.
 | --- | --- |
 | Done 2026-12-16 | `scripts/check_model_roles.py` (section 3c) |
 | Days 1 to 3 | The model adapter, written against what the probe found |
-| Before Day 10 | Roles on the Foundry account for each team member. The room's outbound access confirmed. `wa doctor` checks each role. |
+| Before Day 10 | Roles on the Foundry account for each team member. The room's outbound access confirmed (done 2026-12-16). `wa doctor` checks each role. |
 | Day 10 | Holdout on the `local` profile |
 | After the holdout | Section 7, in the order listed. Then a pilot subscription with a resource group per environment. The current resource group stays the development sandbox. |
 
@@ -270,4 +270,4 @@ No MCP server is needed. The Azure CLI covers every operation in this document.
 | Postgres, although the client named SQLite or MySQL | Postgres for the `azure` profile, because LangGraph and Phoenix both support it and neither ships MySQL support | The client |
 | May fact sheets go to a second model family inside the same Foundry account? | Assume the answer to the existing "second provider" question applies until the terms are read | The client |
 | Which subscription and region host the pilot | Not chosen | The client and the team |
-| Does the holdout room allow outbound access to Foundry? | Assume yes, confirm before Day 10 | The assessors |
+| Does the holdout room allow outbound access to Foundry? | Answered 2026-12-16: yes | Closed |
