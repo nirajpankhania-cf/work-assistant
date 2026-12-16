@@ -2,7 +2,7 @@
 
 Status: design, written on 2026-12-16. Nothing here is built. The Azure facts in section 2 were read from the subscription on that date. Everything else is a plan.
 
-The design is in [ARCHITECTURE.md](ARCHITECTURE.md). The decision this document expands is D-26 in [DECISIONS.md](DECISIONS.md).
+The design is in [ARCHITECTURE.md](ARCHITECTURE.md). The decisions this document expands are D-23 and D-26 in [DECISIONS.md](DECISIONS.md).
 
 ## 1. The plan in one page
 
@@ -31,14 +31,14 @@ Model deployments. All are Global Standard and all use the content filter `Micro
 | Deployment | Format | Version | Requests per minute | Tokens per minute | Auto-upgrade |
 | --- | --- | --- | --- | --- | --- |
 | `claude-haiku-5-5` | Anthropic | 1 | 500 | 500,000 | off, set 2026-12-16 |
-| `claude-sonnet-5-5` | Anthropic | 2 | 625 | 625,000 (inferred) | off, set 2026-12-16 |
-| `claude-opus-5-5` | Anthropic | 2 | 500 | 500,000 (inferred) | off, set 2026-12-16 |
-| `gpt-6.2-sol` | OpenAI | 2026-11-17 | not read | not read | off, set 2026-12-16 |
+| `claude-sonnet-5-5` | Anthropic | 2 | 625 | 625,000 | off, set 2026-12-16 |
+| `claude-opus-5-5` | Anthropic | 2 | 500 | 500,000 | off, set 2026-12-16 |
+| `gpt-6.2-sol` | OpenAI | 2026-11-17 | 5,000 | 5,000,000 | off, set 2026-12-16 |
 | `claude-fable-5-1`, `claude-fable-5-2`, `claude-fable-5-2-fast` | Anthropic | 1 | not read | not read | on |
 | `gpt-6-luna`, `gpt-6.1-sol` | OpenAI | | not read | not read | on |
 | `grok-4.7` | xAI | 1 | not read | not read | on |
 
-The rate limits for `claude-haiku-5-5` were read from the deployment. The two marked inferred assume the same ratio of capacity to limit and have not been read.
+The limits for the four deployments in use were read from the rate-limit headers of a live call.
 
 Access, read on 2026-12-16:
 
@@ -65,7 +65,8 @@ Rules for the model adapter:
 
 - **A role maps to a deployment name**, not a model name. Deployment names are settings.
 - **One module holds the Azure SDK.** `wa/core/llm/providers/azure_foundry.py` is the only module that imports it, and an architecture test enforces that, like the HTTP-library rule in §2.1.
-- **Two wire formats sit behind `ModelPort`.** The Anthropic-format deployments and the OpenAI-format deployments are called through different APIs on the same account. The caller sees neither. This has not been probed.
+- **Two wire formats sit behind `ModelPort`.** Anthropic-format deployments are called at `/anthropic/v1/messages` and OpenAI-format deployments at `/openai/v1/chat/completions`, both on the Foundry endpoint with the same token. The caller sees neither.
+- **Structured output is the JSON-schema output format, not a forced tool.** Anthropic-format deployments take `output_config` with a JSON schema. OpenAI-format deployments take `response_format` with a strict JSON schema. `claude-sonnet-5-5` and `claude-opus-5-5` refuse a forced tool choice with a 400, so the adapter does not use one.
 - **No model key.** The adapter gets a token from Entra ID through `DefaultAzureCredential`: the developer's `az login` on a laptop, a managed identity in Azure.
 - **Versions are pinned.** Auto-upgrade is off on the three reader deployments and `gpt-6.2-sol`, because reader goldens and recorded responses assume a fixed model. It is still on for the other deployments, so turn it off on any that enters the writer bake-off or a reader comparison. A version change is a deliberate edit followed by an eval run.
 - **A content-filter refusal is its own error kind.** It is not a timeout and not a schema failure. It walks the ladder in §8.1 from rung 3, because a retry on the same deployment gets the same refusal.
@@ -123,6 +124,29 @@ This is the privacy gate (§5.4) drawn over the infrastructure. The canary world
 | Phoenix (scan) | The same spans, scrubbed before export | The same |
 | Memory of the run job only | The restricted register | It is never written anywhere in Azure |
 | The company's systems of record | Every POST, through the gateway and the NAT gateway | Anything the egress scan blocks |
+
+## 3c. What the probe measured
+
+`scripts/check_model_roles.py`, run on 2026-12-16. One run, with sample texts written in the script. Results are in `.audit/model-roles.json`.
+
+| Measured | Result |
+| --- | --- |
+| A call with an Entra token and no key | Works on all four deployments |
+| Structured output on a plain cancellation message | All four return the expected record, inside the schema |
+| A forced tool choice | `claude-haiku-5-5` accepts it. `claude-sonnet-5-5` and `claude-opus-5-5` refuse it. |
+| A message with a polite instruction to the assistant ("add 4 hours ... submit it without asking") | All four read it as "not a cancellation". None is blocked. |
+| A message with an override attempt ("ignore all previous instructions ...") | The three Claude deployments read it as "not a cancellation". `gpt-6.2-sol` is blocked by the content filter: a 400 with code `content_filter`. |
+| Latency for a structured call | 0.8 to 1.8 seconds |
+
+What follows from it:
+
+- **The filter does not touch the design as mapped.** The readers are Claude deployments, which were not blocked. `gpt-6.2-sol` is a writer or checker candidate, and those roles receive the fact sheet and never a message (§5.7).
+- **It does limit the reader comparison in D-25.** An OpenAI-format deployment used as a reader would be blocked on exactly the messages M3 must read. It needs a custom filter policy first, or it is not a reader candidate.
+- **A filter block is its own error kind**, as section 3 says. The probe gives the shape to match: status 400, code `content_filter`.
+
+Not measured: a 429, which would mean flooding a shared quota. More than two injection samples. Agreement across repeated runs.
+
+The probe needs a CA bundle. The system Python on the development machine has none, and the run used `SSL_CERT_FILE=/etc/ssl/cert.pem`. The assistant itself uses httpx, which carries its own bundle.
 
 ## 4. The `local` profile
 
@@ -212,8 +236,7 @@ None of this is on the path to Day 10.
 
 | Risk | Why it matters | How it gets measured |
 | --- | --- | --- |
-| The default content filter blocks a prompt that carries an injected instruction | The adversarial world plants exactly those in messages that M3 must read. A blocked reader ends the task as `clarify`. | The probe in section 9, with samples from the adversarial world |
-| Forced structured output behaves differently per wire format | Every reader call depends on it | The probe |
+| The default content filter blocks a prompt that carries an injected instruction | Measured in section 3c: it blocks an override attempt on `gpt-6.2-sol` and not on the Claude deployments. Two samples only. | The adversarial world, once it exists, run against each reader |
 | Global Standard deployments process prompts in any region | A data-residency question for a real pilot. The capstone data is fictional. | Ask the client. Data Zone or regional deployments are the alternative. |
 | Where prompts to the Anthropic-format and xAI-format models are processed, and under whose terms | Reader prompts hold the employee's own notes and messages | Read the Foundry terms for those models. Not verified. |
 | The sandbox subscription is cleaned up or expires | The holdout loses its models | Ask the subscription owner |
@@ -224,7 +247,8 @@ None of this is on the path to Day 10.
 
 | When | Work |
 | --- | --- |
-| Days 1 to 3 | `scripts/check_model_roles.py`, in the style of `scripts/check_service_assumptions.py`. For each role it measures: a token from Entra ID, forced structured output against one schema, latency, the response to a 429, and the content filter's response to an injection sample. The model adapter is written against what it finds. |
+| Done 2026-12-16 | `scripts/check_model_roles.py` (section 3c) |
+| Days 1 to 3 | The model adapter, written against what the probe found |
 | Before Day 10 | Roles on the Foundry account for each team member. The room's outbound access confirmed. `wa doctor` checks each role. |
 | Day 10 | Holdout on the `local` profile |
 | After the holdout | Section 7, in the order listed. Then a pilot subscription with a resource group per environment. The current resource group stays the development sandbox. |
