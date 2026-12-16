@@ -43,8 +43,9 @@ The limits for the four deployments in use were read from the rate-limit headers
 Access, read on 2026-12-16:
 
 - Both team members are in an Entra group that is Owner on the subscription. Owner covers managing resources and assigning roles. It does not cover calling a model.
-- A model call with an Entra token is refused today. A one-word call to `claude-haiku-5-5` returned 401: the caller lacks the data action `Microsoft.CognitiveServices/accounts/AIServices/providers/action`. The same call confirmed the path for Anthropic-format models, `/anthropic/v1/messages` on the Foundry endpoint.
+- A model call with an Entra token was refused before the role below was assigned. A one-word call to `claude-haiku-5-5` returned 401: the caller lacks the data action `Microsoft.CognitiveServices/accounts/AIServices/providers/action`. The same call confirmed the path for Anthropic-format models, `/anthropic/v1/messages` on the Foundry endpoint.
 - The roles `Foundry User` and `Cognitive Services User` both carry that data action. Neither team member held one. `Foundry User` was assigned to both on the Foundry account on 2026-12-16. Four other people hold `Foundry User` on the whole subscription.
+- After the assignment, a model call from one of the two laptops returned a reply on 2026-12-16. The other laptop has not been confirmed.
 
 Not checked: whether the sandbox subscription has an expiry or clean-up policy.
 
@@ -57,7 +58,7 @@ ARCHITECTURE.md §2.4 names five model roles and leaves the catalogue to be conf
 | `reader.small` | `claude-haiku-5-5` | The default in §2.4 |
 | `reader.mid` | `claude-sonnet-5-5` | The default in §2.4 |
 | `reader.large` | `claude-opus-5-5` | The default in §2.4 |
-| `writer` | chosen by the bake-off in §7.1, between `gpt-6.2-sol` and `claude-sonnet-5-5` | Both are deployed. Gemini is not in this account, so "Neon" still needs a second provider and the client's agreement. |
+| `writer` | chosen by the bake-off in §7.1. The candidates are not fixed and are tested during development (D-24). | Deployed today from other makers than the readers: `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol` and `grok-4.7`. `claude-sonnet-5-5` stays as the comparison. Gemini is not in this account, so "Neon" is not a candidate (D-24). |
 | `checker` | the other family from the writer | §2.4 requires a different model from the writer |
 
 Rules for the model adapter:
@@ -67,7 +68,7 @@ Rules for the model adapter:
 - **Two wire formats sit behind `ModelPort`.** Anthropic-format deployments are called at `/anthropic/v1/messages` and OpenAI-format deployments at `/openai/v1/chat/completions`, both on the Foundry endpoint with the same token. The caller sees neither.
 - **Structured output is the JSON-schema output format, not a forced tool.** Anthropic-format deployments take `output_config` with a JSON schema. OpenAI-format deployments take `response_format` with a strict JSON schema. `claude-sonnet-5-5` and `claude-opus-5-5` refuse a forced tool choice with a 400, so the adapter does not use one.
 - **No model key.** The adapter gets a token from Entra ID through `DefaultAzureCredential`: the developer's `az login` on a laptop, a managed identity in Azure.
-- **Versions are pinned.** Auto-upgrade is off on the four deployments the design uses, because reader goldens and recorded responses assume a fixed model. A version change is a deliberate edit followed by an eval run.
+- **Versions are pinned.** Auto-upgrade is off on the three reader deployments and `gpt-6.2-sol`, because reader goldens and recorded responses assume a fixed model. It is still on for the other deployments, so turn it off on any that enters the writer bake-off or a reader comparison. A version change is a deliberate edit followed by an eval run.
 - **A content-filter refusal is its own error kind.** It is not a timeout and not a schema failure. It walks the ladder in §8.1 from rung 3, because a retry on the same deployment gets the same refusal.
 
 Settings. `WA_SERVICE_URL` stays the only required one on the command line. The deployment names have defaults in a committed configuration file. The endpoint comes from a git-ignored `.env`, because the repository is public.

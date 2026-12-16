@@ -6,7 +6,7 @@ A running log of design decisions for My Work Assistant. The design itself is in
 
 **Revision of 2026-12-15.** The client meeting reversed three entries (D-03, D-06, D-10), confirmed five (D-01 with one exception, D-02, D-04, D-09, D-12) and added one aim: other workflows and teams will build on this. Entries D-13 to D-22 record the changes. The old entries are unchanged apart from a "Superseded by" or "Confirmed by" line. `scripts/check_design_revision.py` fails if an old entry is edited.
 
-**Revision of 2026-12-16.** The team chose Azure as the platform and found that the client's suggested writer model is not offered there. Entries D-23 to D-25 record this. No earlier entry is reversed. D-17 stays open on which model writes, with the candidates narrowed by D-24.
+**Revision of 2026-12-16.** The team chose Azure as the platform and found that the client's suggested writer model is not offered there. Entries D-23 to D-25 record this. D-26 records the infrastructure design, the Foundry account and the deployments found there the same day; the detail is in [INFRASTRUCTURE.md](INFRASTRUCTURE.md). It was written as D-23 on its own branch and renumbered when the two branches merged, because D-23 was taken. No earlier entry is reversed. On the writer, the team settled that the candidates are not fixed and will be tested; D-26 first named `gpt-6.2-sol` against `claude-sonnet-5-5` and was brought into line with D-24 the same day. D-17 stays open on which model writes, with the candidates narrowed by D-24.
 
 **Status of the evidence.** Nothing is built yet. These are reasoned choices backed by measurements of the mock service (`scripts/check_service_assumptions.py`, facts S1 to S13), not by a comparison of running systems.
 
@@ -283,12 +283,11 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Travel time when the trip is not approved | Ask the employee | |
 | Sequential or parallel requests | Sequential | |
 | Does the client accept a writer other than Neon? (added 2026-12-16, replaces "Which model is Neon?") | Yes, until the client says otherwise (D-24) | Day 3 review |
-| Which models are the writer candidates? (added 2026-12-16) | None chosen. An OpenAI model is likely to be one (D-24). | before the bake-off on Day 8 |
+| Which models are the writer candidates? (added 2026-12-16) | Not fixed, and tested during development (D-24). Deployed today from other makers than the readers: `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol`, `grok-4.7`. `claude-sonnet-5-5` stays as the comparison. The list is closed before the bake-off. | before the bake-off on Day 8 |
 | May fact sheets go to a second model provider? (added 2026-12-15) | No, until the client agrees | before the bake-off on Day 8 |
 | Does the model also write questions and ticket text? (added 2026-12-15) | No. Only the employee message (D-16). | next client meeting |
 | Does "do not over-invest in outages" cover the model provider? (added 2026-12-15) | No. Only the company service (D-22). | next client meeting |
-| MySQL or Postgres if a server is needed? (added 2026-12-15) | Neither yet. Raise Postgres then (D-19). | when a second host is needed |
-| Which Azure resource group, and does each person have access to call its deployments? (added 2026-12-16) | Niraj's, being checked (D-23) | before the first model call on Day 4 |
-| Are the reader defaults (Claude) in the Azure catalogue for our subscription and region? (added 2026-12-16) | Unconfirmed. Readers stay settings (D-25). | before the first model call on Day 4 |
-| How does the holdout machine get model credentials? (added 2026-12-16) | Not known. The hardening design assumes a managed identity. | Day 3 review |
+| Does a model call work from each laptop, and what is each deployment's quota? (added 2026-12-16) | A call from one laptop returned a reply on 2026-12-16, after the `Foundry User` role was assigned to both people. The other laptop is not confirmed. Rate limits were read for `claude-haiku-5-5` only (INFRASTRUCTURE.md §2). | before the first model call on Day 4 |
+| Does the sandbox subscription expire or get cleaned up before the final presentation? (added 2026-12-16) | Not checked (INFRASTRUCTURE.md §2) | Day 3 review |
+| How does the holdout machine get model credentials? (added 2026-12-16) | Not known. The hardening design assumes a managed identity. The holdout checklist in PLAN.md section 9 assumes our own laptop and login, and lists what each other answer costs. | Day 3 review |
 | MySQL or Postgres if a server is needed? (added 2026-12-15) | Postgres, for the Azure profile only (D-26). SQLite stays for the local profile (D-19). | the client, before the Azure profile is built |
