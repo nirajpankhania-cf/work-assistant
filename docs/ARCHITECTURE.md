@@ -1,6 +1,6 @@
 # My Work Assistant: architecture
 
-Status: design, revised on 2026-12-15 after the client meeting. Nothing here is built yet.
+Status: design, revised on 2026-12-15 after the client meeting and on 2026-12-16 for the platform choice (Azure, D-23 to D-25). Nothing here is built yet.
 
 Derived from `BRIEF.md`, `domain-primer.docx`, `docs/API.md`, `docs/OUTPUT_CONTRACT.md`, `docs/ASSESSMENT.md`, `data/policies/`, `tools/runtime.py`, `tools/evaluate.py`, the development data and the client's nine points from the meeting. Facts about the service are cited as S1 to S13. Each one is measured by `scripts/check_service_assumptions.py`, which starts the mock and reruns the check. `scripts/check_architecture_doc.py` checks this document against the brief and the client's points. `scripts/check_design_revision.py` checks it against `docs/DECISIONS.md` and `docs/EDGE_CASES.md`.
 
@@ -234,7 +234,7 @@ There are 14 model calls. Each has an ID, because each needs a named fallback (�
 | M13 | List each claim in the message and the fact-sheet field that supports it | Messenger | A list of `{claim, field or none}`. Any `none` fails the message. | `checker` |
 | M14 | Whether the employee's own messages say the access used to work, was never tried or was never held | Evidence | `HistoryClaim`, a four-value enum under the span rule. In development the request itself rarely says it. | `reader.mid` |
 
-A model role is a setting, not a model name. `reader.small`, `reader.mid` and `reader.large` default to `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5` through the team's cloud provider, to be confirmed against the provider's catalogue. `writer` is chosen by the message bake-off in §7.1. `checker` must be a different model from `writer`.
+A model role is a setting, not a model name. `reader.small`, `reader.mid` and `reader.large` default to `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5`. The platform is Azure (D-23), and these defaults are not yet confirmed in the Azure catalogue for the team's subscription and region. They are a starting point: the team expects to compare reader models on the reader goldens during development and to fix them at the freeze (D-25). `writer` is chosen by the message bake-off in §7.1, from candidates in the Azure catalogue (D-24). `checker` must be a different model from `writer`.
 
 Everything else is code:
 
@@ -260,7 +260,7 @@ The client wants other workflows and other teams to build on this. Each extensio
 | Workflow | `WorkflowSpec` | timesheet, travel, it | expenses, hardware | The spec at load, then the conformance suite |
 | Company systems | `ServicePort` (the gateway) | the HTTP service in `docs/API.md` | one adapter per real system of record | The allowlist and scope lock sit in front of every adapter |
 | Graph store | `GraphStore` | SQLite | MySQL | The query cases in `scripts/check_graph_queries.py` |
-| Models | `ModelPort`, by role | Claude through the cloud provider | another provider for any role | Every output is schema-checked by the caller, whatever the model |
+| Models | `ModelPort`, by role | Models deployed on Azure (D-23) | another provider for any role | Every output is schema-checked by the caller, whatever the model |
 | Employee channel | `EmployeeChannel` | the service's question and confirmation routes, which answer at once | a chat tool where the employee answers later, using a LangGraph interrupt | Budgets and the journal sit in the Liaison, not in the channel |
 | Telemetry | OpenTelemetry exporters | a file and OTLP to Phoenix | any OTLP backend | The scrub processor runs before every exporter |
 | Scheduling | the `wa run` command and the run lease | a manual launch | cron, a systemd timer, a cloud scheduler | The lease and the journal make a second launch safe (§8.3) |
@@ -762,7 +762,7 @@ C4 is blunt on purpose. It rejects a true sentence such as "nothing is approved 
 - "Cannot state a wrong ID, number, date, state or owner, or attach one to the wrong role" holds by construction, because the writer types none of them and each phrase carries its role.
 - "Cannot misstate what happened" does not hold without exception. The writer's own words sit between the slots, and words can reframe a fact: "sadly {state}" or "{state}, which rarely takes long". C4 removes the plainest cases. The rest depends on C7, which is a model and can miss. This residual risk is listed in §10 and in `docs/EDGE_CASES.md`.
 
-**Which model writes.** The writer is its own setting, `WA_WRITER_MODEL`, separate from the reader roles. The client suggested "Neon". Our reading is Gemini 4 Neon, the Google model released on 2026-11-18, and the client has not confirmed that reading. The team's access to it is also not confirmed. The choice is made by measurement in the message bake-off (§7.1), between that model and a Claude model of the same tier. Only the brief is sent to the writer's provider, so a second provider receives record IDs, amounts, dates and reference names, and no employee text.
+**Which model writes.** The writer is its own setting, `WA_WRITER_MODEL`, separate from the reader roles. The client suggested "Neon", which we read as Gemini 4 Neon. That model is not offered on Azure, the team's platform (D-23), so it is not a candidate (D-24). The candidates are models the team can deploy on Azure. An OpenAI model is a likely one and not the only one, and which models take part is not chosen. The choice is made by measurement in the message bake-off (§7.1), among those candidates and the templates. Only the brief is sent to the writer, so a writer from another model maker receives record IDs, amounts, dates and reference names, and no employee text.
 
 **Scope.** The model writes `employee_message` and nothing else. Questions to the employee, `follow_up_questions`, ticket summaries, travel justifications and ticket comments stay templates. They go to the employee before a write or into a system of record, where a private detail costs a declined draft or the privacy gate, and where the wording earns nothing.
 
@@ -938,8 +938,8 @@ This is the team's reading of what the client said. The design depends on it in 
 | pydantic v2 | Contracts are validated at each agent boundary and double as the model's output schema |
 | httpx, in the gateway only | One place for headers, allowlists, retries and tracing |
 | SQLite from the standard library, behind `GraphStore`, for the graph and the journal | §3.3 |
-| Claude through the team's cloud provider behind `ModelPort`, for the reader and checker roles; forced structured output; one repair retry | Extraction needs a schema. Roles are configuration (§2.4). |
-| A separate writer role, chosen by bake-off | The client wants better prose and suggested another model family. Keeping the writer apart from the readers lets it change without touching extraction (§5.7). |
+| Models deployed on Azure behind `ModelPort` (D-23), for the reader and checker roles; forced structured output; one repair retry | Extraction needs a schema. Roles are configuration (§2.4). The reader defaults are Claude models, to be confirmed in the Azure catalogue and compared with others during development (D-25). |
+| A separate writer role, chosen by bake-off | The client wants better prose and suggested another model family. The model it named is not on Azure, so the candidates come from the Azure catalogue (D-24). Keeping the writer apart from the readers lets it change without touching extraction (§5.7). |
 | OpenTelemetry SDK, a file exporter, OTLP to self-hosted Phoenix | The client asked for a trace dashboard. The file keeps a run independent of it (§7.2). |
 | Recorded model responses for evals | Repeatable runs and cheap iteration. Off for the holdout. |
 | pytest; the mock and the checker as subprocesses | World runs measure what the assessors measure |
@@ -1010,8 +1010,11 @@ Points the client's request leaves ambiguous or in tension with the gates, with 
 
 | Question | Default | Why it matters |
 | --- | --- | --- |
-| Which model is "Neon"? | Gemini 4 Neon, to be confirmed with the client. The writer stays a setting. | The design does not depend on the answer. The bake-off does. |
-| Can the team call that model, and may record IDs, amounts and reference names go to a second provider? | Assume no until confirmed. Run the bake-off on the models the team has. | A second provider is a data-handling decision for the client, even though no employee text is sent |
+| Does the client accept a writer other than "Neon"? | Yes, until the client says otherwise. Neon is not on Azure (D-24). The writer stays a setting. | The client asked for Neon by name. The design does not depend on the answer. The bake-off does. |
+| Which models are the writer candidates? | None chosen. An OpenAI model is likely to be one (D-24). | Each candidate adds bake-off runs on Day 8 |
+| May record IDs, amounts and reference names go to a writer from another model maker? | The bake-off runs on models in the team's Azure resource group, so no second cloud provider is used. Whether another model maker on Azure counts as a second provider is to be confirmed with the client. | A second provider is a data-handling decision for the client, even though no employee text is sent |
+| Which Azure resource group, and are the reader defaults in its catalogue? | Niraj's resource group, being checked (D-23). Readers stay settings (D-25). | Nothing that calls a model can run until this is settled, and both people share its quota |
+| How does the holdout machine get model credentials? | Not known. Ask at the Day 3 review. | `WA_SERVICE_URL` is described as the only required setting, and the holdout runs on a machine we do not control |
 | Does "a model writes the employee message" include questions to the employee, ticket summaries and travel justifications? | No. Only `employee_message`. | Those strings reach the employee before a write or go into a system of record. A private detail there costs a declined draft or the privacy gate. |
 | "A fallback for everything" against the write gate | A fallback may ask or stop. It may never write. | A fallback that completes the task by guessing is how one harmful write happens |
 | A trace dashboard against the privacy gate | Spans hold an allowlist of attributes. Reader input text is not in the dashboard outside development. | The dashboard shows less than a default Phoenix setup would |
