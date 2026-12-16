@@ -1,21 +1,21 @@
 # My Work Assistant: delivery plan
 
-Status: plan, written on 2026-12-16 (Day 3). Nothing is built yet. This document says who builds what, on which day, and how we know each piece is done. The design is in [ARCHITECTURE.md](ARCHITECTURE.md), the decisions in [DECISIONS.md](DECISIONS.md), the infrastructure in [INFRASTRUCTURE.md](INFRASTRUCTURE.md) and the open cases in [EDGE_CASES.md](EDGE_CASES.md). Where this plan and ARCHITECTURE.md §9.3 differ on dates or owners, this plan is the current one. Section 15 lists the differences.
+This plan was written on 2026-12-16 (Day 3). No assistant code is written yet. The project configuration, the lockfile, CI and the test isolation guard are on `main`. This document says who builds what, on which day, and how we know each piece is done. The design is in [ARCHITECTURE.md](ARCHITECTURE.md), the decisions in [DECISIONS.md](DECISIONS.md), the infrastructure in [INFRASTRUCTURE.md](INFRASTRUCTURE.md) and the open cases in [EDGE_CASES.md](EDGE_CASES.md). Where this plan and ARCHITECTURE.md §9.3 differ on dates or owners, this plan is the current one. Section 15 lists the differences.
 
 Team: **Julian Marchington (J)** and **Niraj Pankhania (N)**.
 
 ## 1. The plan in one page
 
-1. **We are about three days behind the design's build order.** ARCHITECTURE.md §9.3 expected the kernel and the write path by Day 3. The design is done and the code is not started. The plan makes this up by building one thin path through all three workflows first, and by naming in advance what gets cut (section 5).
+1. **We are about three days behind the design's build order.** ARCHITECTURE.md §9.3 expected the kernel and the write path by Day 3. The design is done and the code is not started. To catch up, we first build one minimal path through all three workflows. Section 5 names in advance what gets cut.
 2. **Six build days remain before the holdout:** 17, 18, 21, 22 and 23 December, then 29 December. The holdout is on 30 December, the day after we return from the break.
-3. **The break sets the real deadline.** Features stop at the end of 23 December. 29 December is for eval worlds, fixes and the rehearsal, with no new features. Whatever is on `main` on the evening of 23 December is close to what runs in the holdout.
+3. **Features stop at the end of 23 December, before the break.** 29 December is for eval worlds, fixes and the rehearsal. The holdout runs what is on `main` on the evening of 23 December, plus the fixes made on 29 December.
 4. **The work is split by workflow, with the kernel on one person.** After half a day together on the shared contracts, N builds the kernel (gateway, graph, journal, the write path, the Reporter, the task graph) and then Timesheet. J builds the Travel and IT rules, which need no kernel, then the model adapter, the Router, the airlock, the reader prompts, the eval runner and the Messenger. Each writes the expected answers for the other's workflows. Section 3 has the split and the pieces still to confirm.
-5. **The order of priority is the order of the gates.** Zero-tolerance gates first (harmful writes, privacy, duplicates, forbidden actions), then route, facts, writes and status, then citations and evidence, then everything the rubric scores but the checker does not (model-written message, Phoenix, model comparisons).
-6. **Every working day ends with a full `dev` run and a stored checker report**, from Day 6 on. The number is the progress measure.
+5. **We work in the order of the gates.** The zero-tolerance gates come first (harmful writes, privacy, duplicates, forbidden actions). Route, facts, writes and status come next, then citations and evidence. Last is everything the rubric scores but the checker does not (model-written message, Phoenix, model comparisons).
+6. **Every working day ends with a full `dev` run and a stored checker report**, from Day 6 on. We measure progress by the gate results in that report.
 
 ## 2. Calendar
 
-Day 1 was Monday 14 December 2026. Weekends are not planned as working days and are the only slack.
+Day 1 was Monday 14 December 2026. No work is planned for weekends. They are the only spare time in the schedule.
 
 | Day | Date | What happens |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ One owner per piece. The other person reviews it. "Kernel" paths are under `src/
 | Then | The task graph in LangGraph, with WA-D002 passing the checker end to end | The model adapter, then reader prompts and hand-labelled examples for Travel and IT |
 | Then | Timesheet | Travel and IT wired into the task graph as plug-ins |
 
-**By area.** Rows marked *proposed* are pieces that the agreed split above does not name. They are placed here by load and need N's agreement (the list below the table).
+**By area.** Rows marked *proposed* are pieces that the agreed split above does not name. This plan assigns them by workload, and N has not agreed to them yet (the list below the table).
 
 | Area | J | N |
 | --- | --- | --- |
@@ -77,11 +77,11 @@ One owner per piece. The other person reviews it. "Kernel" paths are under `src/
 Two rules follow from the split.
 
 - **Each person tests the other's workflow.** The person who wrote a rule does not write its expected answers. This is the "labels written by someone who did not write the rule" in ARCHITECTURE.md §7.1. J writes the rules for IT and Travel, so N writes their expected answers. N writes the rules for Timesheet, so J writes its expected answers.
-- **Guard code is always reviewed.** Any change under `gateway/`, `guards/`, `write_boundary.py`, `journal.py` or `agents/liaison.py` needs the other person's review before it merges, however small. Most of it is N's, so J is the reviewer nearly every time and must read it closely enough to present it if needed. The airlock and the egress scan are J's and N reviews them.
+- **Guard code is always reviewed.** Any change under `gateway/`, `guards/`, `write_boundary.py`, `journal.py` or `agents/liaison.py` needs the other person's review before it merges, however small. Most of it is N's, so J is usually the reviewer and must understand it well enough to present it. The airlock and the egress scan are J's and N reviews them.
 
 ## 4. Interfaces to freeze on Day 3
 
-This is Step 0. These are written together before the split, because every later piece depends on them. After the freeze a change needs both people to agree and lands the same day.
+This is Step 0. We write these together before the split, because every later piece depends on them. After the freeze a change needs both people to agree and lands the same day.
 
 | Interface | Where | Why it must be fixed first |
 | --- | --- | --- |
@@ -94,11 +94,11 @@ This is Step 0. These are written together before the split, because every later
 | Span kinds and the attribute allowlist | `src/core/telemetry/spans.py` | N's gateway and nodes emit spans that J's exporters and report read |
 | The eval runner's command line | `evals/run.py` | Both run it at the end of each day |
 
-Stubs come with the freeze. The `GraphStore` stub is in-memory and the `ModelPort` stub replays recorded responses, so J's rules and N's kernel are both testable on Day 4 before the real store and the real adapter exist. J's rules are tested on typed records built by hand from the development data until N's graph can supply them.
+We write two stubs as part of the freeze. The `GraphStore` stub is in-memory and the `ModelPort` stub replays recorded responses, so J's rules and N's kernel are both testable on Day 4 before the real store and the real adapter exist. J's rules are tested on typed records built by hand from the development data until N's graph can supply them.
 
 ## 5. Priorities and the cut list
 
-Everything in the design is sorted into three tiers. Tier 1 is never cut. Tier 2 is cut in the order shown when a day's exit check is missed. Tier 3 waits until after the holdout.
+The design is sorted into three tiers. We never cut Tier 1. When we miss a day's exit check, we cut Tier 2 in the order shown. Tier 3 waits until after the holdout.
 
 **Tier 1: needed for the gates.**
 
@@ -134,15 +134,15 @@ Everything in the design is sorted into three tiers. Tier 1 is never cut. Tier 2
 
 ## 6. Day by day
 
-Each day has an exit check. A missed exit check is raised at the next morning's sync, and the cut list is applied the same day, not later.
+Each day has an exit check. If we miss one, we raise it at the next morning's sync and apply the cut list that day.
 
 ### Day 3, Wednesday 16 December: review and foundations
 
 | Owner | Work |
 | --- | --- |
 | Both | Design review. Bring ARCHITECTURE.md, the contracts in §2.2, the graph schema in §3 and the eval plan in §7.1. Ask the questions in section 10 of this plan and write the answers into DECISIONS.md the same day. |
-| J | Commit the open document changes (D-23 to D-26, `.gitignore`, this plan). Create the package skeleton from §9.2: `pyproject.toml` for Python 3.12 with `uv` and a pinned lockfile (LangGraph pinned to the probed version, pydantic v2, httpx, the OpenTelemetry SDK, pytest), an empty module tree, `.env.example` with the setting names and no values. |
-| J | CI on every pull request: `pytest`, `scripts/check_design_revision.py`, `scripts/check_architecture_doc.py`. |
+| J | Commit the open document changes (D-23 to D-26, `.gitignore`, this plan). Create the package skeleton from §9.2: `pyproject.toml` for Python 3.12 with `uv` and a pinned lockfile (LangGraph pinned to the probed version, pydantic v2, httpx, the OpenTelemetry SDK, pytest), an empty `src/` whose modules are added as they are written, `.env.example` with the setting names and no values. |
+| J | CI on every pull request: the hygiene check, the four document checks (`scripts/check_service_assumptions.py`, `check_design_revision.py`, `check_architecture_doc.py`, `check_graph_queries.py`), lint, format, types and `pytest`. |
 | Both | **Step 0.** Write the typed records, the graph schema and store interface, the `WorkflowSpec` and the model port together, as code stubs. Merge and freeze them (section 4). |
 | Both | Take the safe default for the first three rows of EDGE_CASES.md section 3b (two requests in one, a request for someone else, a request to undo something) and record it as a decision, before the Router is built. |
 | J | Start `scripts/check_model_roles.py` (INFRASTRUCTURE.md §9): a token, forced structured output, latency, the response to a 429 and the content filter's response to an injection sample, per role. |
@@ -160,7 +160,7 @@ Each day has an exit check. A missed exit check is raised at the next morning's 
 | J | Travel rules as pure functions over the typed records, in `workflows/travel/`: the itinerary rule, the option filter, the estimate, the tier limit, the exception. A test for each of the 14 development travel requests' facts, from records built by hand. |
 | J | `evals/run.py`: start the mock on a fresh state file, run the assistant, run `tools/evaluate.py`, store the report and the state under a dated run folder. Until `assistant run` exists it is tested on `examples/worked-task.json`. |
 | J | Read each deployment's quota and record it in INFRASTRUCTURE.md §2. The architecture test that fails if the assistant package opens `data/`, `feedback/`, `dev/` or `policies/` (section 14), added to CI. |
-| Both | **One hour each, set aside: the personal machines** (section 16). Install, sign in, one model call, clone, serve the mock, run the tests. Ask for permission to use personal machines before any git-ignored file is copied to one. Tomorrow is hand-in day, so a problem found today still has a day to be fixed. |
+| Both | **One hour each, set aside: the personal machines** (section 16). Install, sign in, one model call, clone, serve the mock, run the tests. Ask for permission to use personal machines before any git-ignored file is copied to one. Laptops are handed in tomorrow, so a problem found today can still be fixed. |
 
 **Exit check.** The gateway's fuzz test passes, and a scripted read of the queue and one employee's sources shows no scope violation in the service's audit. Q1 to Q5 pass on the real store. The journal refuses a second write intent for one task. The Travel rules give the labelled facts for the development travel requests that need no employee answer. The eval runner stores a checker report. Both personal machines have been tested, and each result is written into section 16.
 
@@ -225,7 +225,7 @@ Each day has an exit check. A missed exit check is raised at the next morning's 
 | J | `adversarial` world, first version: planted instructions in messages, titles and locations, and canary strings in private titles, personal messages and pasted secrets. The canary scan covers the submission, the write payloads, questions, messages, the trace files and the checkpoint file. N plants the IT and Travel cases, J the timesheet ones. |
 | J | If the above is done by mid-afternoon: `agents/messenger.py` with the writer (M12) and the claim check (M13). If not, the writer is cut and the holdout runs on templates (section 5, order 7). It does not move to 29 December, which takes no new features. Phoenix and the reader comparison come after the writer, and are cut first. |
 | Both | `policy-edges` rule tests from the list at the end of §4.5. J writes the expected answers for the timesheet cases, N for IT and Travel. |
-| Both | **A partial `reworded` world, run end to end:** at least five rewritten requests from each workflow, with their sources. This is the first reading against the release bar, and it must not wait for 29 December. |
+| Both | **A partial `reworded` world, run end to end:** at least five rewritten requests from each workflow, with their sources. This is the first measurement against the release bar, and it must not wait for 29 December. |
 | Both | Deck outline and the architecture slides (N). Value-case model with placeholder numbers (J). One hour each. |
 | Both | **Handover before the break** (section 8). |
 
@@ -233,18 +233,18 @@ Each day has an exit check. A missed exit check is raised at the next morning's 
 
 ### Day 9, Tuesday 29 December: worlds, rehearsal, freeze
 
-No new features on this day. A fix that needs a new feature is not made. The case goes to the error analysis. Measuring is not a feature: the reader comparison and the bake-off run today only on code that was merged by 23 December.
+No new features on this day. If a fix needs a new feature, we do not make it, and the case goes to the error analysis. The reader comparison and the bake-off may still run, but only on code that was merged by 23 December.
 
-The order matters. The model roles are fixed before the rehearsal, so the build that is rehearsed is the build that is frozen.
+We fix the model roles before the rehearsal, so that we freeze the same build we rehearsed.
 
 | When | Owner | Work |
 | --- | --- | --- |
-| First hour | Both | Clean checkout on both laptops, install from the lockfile, `az login`, `assistant doctor`. Run every world. This also proves the sandbox and the deployments survived the break. |
+| First hour | Both | Clean checkout on both laptops, install from the lockfile, `az login`, `assistant doctor`. Run every world. This also shows whether the sandbox and the deployments still work after the break. |
 | Morning | Both | Fix by gate priority: harmful writes and privacy first, then route, facts, writes and status, then citations and coverage. The release bar is the `reworded` and `policy-edges` worlds, not `dev` (§7.1). Complete the `reworded` world and run `policy-edges` as a world. |
 | Morning | N | Mutation checks on the guards. The §5.1 guard tests against the three plug-ins, as a rerun. |
 | Morning | J | Three runs of the `dev` world to check that facts, routes and writes agree. The reader comparison and the message bake-off, if they were built. |
 | Midday | Both | **Fix the model roles.** The reader models (D-25) and the writer or the templates (D-24) are chosen and recorded as decisions. No setting changes after this. |
-| Early afternoon | Both | **Rehearsal**, on that exact build and those settings. A checkout with `data/`, `feedback/`, and the root copies `dev/` and `policies/` removed. The mock served from the other laptop. Phoenix stopped. No standalone `assistant doctor`, as in the room. One command, unattended, timed. Then a kill partway through and a resume with the same folders. |
+| Early afternoon | Both | **Rehearsal**, on that exact build and those settings. A checkout with `data/` and `feedback/` removed. The mock served from the other laptop. Phoenix stopped. No standalone `assistant doctor`, as in the room. One command, unattended, timed. Then a kill partway through and a resume with the same folders. |
 | After the rehearsal | Both | Only a fix for something the rehearsal itself showed. Any change to code or settings after the rehearsal means the rehearsal is run again before the freeze. |
 | End of day | Both | **Freeze.** Tag `holdout`. Cache the wheels for an offline install. Both laptops hold the tagged build. |
 
@@ -252,7 +252,7 @@ The order matters. The model roles are fixed before the rehearsal, so the build 
 
 ### Day 10, Wednesday 30 December: holdout
 
-Section 9 is the checklist. After the session: copy the output folder, the state folder and the trace files to both laptops, record the model and prompt versions used, and change no code that day. A first read of the results together, with a list of failures by cause.
+Section 9 is the checklist. After the session: copy the output folder, the state folder and the trace files to both laptops, record the model and prompt versions used, and change no code that day. Both people then read the results together and list the failures by cause.
 
 ### Day 11, Thursday 31 December: dry run
 
@@ -262,7 +262,7 @@ Section 9 is the checklist. After the session: copy the output folder, the state
 | N | The first error analysis by cause. Architecture and guardrail slides against the build as frozen. |
 | Both | **Dry-run presentation**, the full 20 minutes, timed. Write down every note from the assessors. |
 
-**Exit check.** The run-through came in at 20 minutes or less. A recorded demo exists. There is a list of changes for the deck.
+**Exit check.** The dry run took 20 minutes or less. A recorded demo exists. There is a list of changes for the deck.
 
 ### Days 12 and 13, Monday 4 and Tuesday 5 January: results, value case, deck
 
@@ -270,15 +270,15 @@ Section 9 is the checklist. After the session: copy the output folder, the state
 | --- | --- |
 | J | Holdout error analysis for Timesheet. The value case with measured numbers and stated assumptions. Eval and monitoring slides. The demo rehearsed on any development request the assessors could pick, three times through. |
 | N | Holdout error analysis for IT and Travel. Guardrail slides with the test results. The Terraform skeleton for the `azure` profile, if time allows. |
-| Both | "What we would change before a real pilot", from EDGE_CASES.md section 3, HARDENING.md and the holdout misses. Q&A preparation (section 12). |
+| Both | "What we would change before a real pilot", from EDGE_CASES.md section 3 and the holdout misses. Q&A preparation (section 12). |
 | Both | Fixes found after the holdout are made on a branch and reported as such. The holdout output is submitted as it was produced. |
 | Both | Repository final on 5 January: the README with exact launch commands and the service URL setting, `submissions.json` for the development queue, the holdout output, the traces, the deck. A clean clone must install and run from the README alone. |
 
-**Exit check, 5 January.** Two full timed rehearsals with the live demo. The deliverables in section 12 are all ticked.
+**Exit check, 5 January.** Two full timed rehearsals with the live demo. Every deliverable in section 12 is done.
 
 ## 7. Safe defaults to settle before building
 
-These decide code that is written on Days 3 to 5. Each becomes an entry in DECISIONS.md.
+Code written on Days 3 to 5 depends on these defaults. We record each one in DECISIONS.md.
 
 | Case | Default to take | Needed by |
 | --- | --- | --- |
@@ -291,18 +291,18 @@ These decide code that is written on Days 3 to 5. Each becomes an entry in DECIS
 
 ## 8. Handover on 23 December
 
-The holdout is one working day after the break. The state on the evening of 23 December has to be something either person can pick up cold on 29 December.
+The holdout is one working day after the break. On 29 December, either person must be able to continue from the repository and the handover note alone.
 
-- `main` is green and tagged `pre-break`. No open pull request is left unmerged without a note saying why.
+- `main` is green and tagged `pre-break`. Every pull request still open has a note saying why.
 - The last `dev`, `renamed`, `adversarial` and `faults` reports and the partial `reworded` report are stored in the run folder, with the commit they came from.
-- A progress note is added to the end of this file: what works, each known miss with its cause and owner, the order of work for 29 December, and what was cut from Tier 2.
+- We add a progress note to the end of this file. It lists what works, each known miss with its cause and owner, the order of work for 29 December, and what was cut from Tier 2.
 - The writer decision is stated: a writer is built and waiting for the bake-off, or the holdout runs on templates.
-- The questions still open with the assessors are sent before the break, so the answers are waiting on 29 December. The one that still affects the holdout is the size of the queue. Access to the models from our laptop was confirmed on 2026-12-16.
-- Nobody is expected to work during the break. Anything done then is a bonus and is not planned on.
+- We send the assessors every open question before the break, so that they can answer by 29 December. Only the size of the queue still affects the holdout. Access to the models from our laptop was confirmed on 2026-12-16.
+- Nobody is expected to work during the break, and the plan does not count on it.
 
 ## 9. Holdout checklist
 
-**Settled on 2026-12-16: the holdout runs on our own machine, with our own login.** The first row below applies. The other rows are kept as the record of what a different answer would have cost. No key-based credential path is built. Which of our machines runs it is chosen by 23 December (section 16).
+**Settled on 2026-12-16: the holdout runs on our own machine, with our own login.** The first row below applies. The other rows record what we would have done with a different answer. No key-based credential path is built. Which of our machines runs it is chosen by 23 December (section 16).
 
 | Answer | What we do |
 | --- | --- |
@@ -314,24 +314,24 @@ The holdout is one working day after the break. The state on the evening of 23 D
 **Before the day (by the freeze on 29 December).**
 
 - The answer from the assessors on how many requests the holdout queue has. Access to the two model endpoints from our laptop is confirmed (2026-12-16). The rehearsal checks it once more on the network used on the day, with the service reachable at the same time.
-- The run time. The target is the whole queue in 60 minutes or less of a 90-minute session. It is first measured on the Day 6 `dev` run and projected to the holdout queue size, so that `--workers N` can be built on Day 7 if it is needed. Until the assessors give the size, the projection assumes twice the development queue. The rehearsal confirms the number. It is not where we find it out.
+- The run time. The target is the whole queue in 60 minutes or less of a 90-minute session. It is first measured on the Day 6 `dev` run and projected to the holdout queue size, so that `--workers N` can be built on Day 7 if it is needed. Until the assessors give the size, the projection assumes twice the development queue. The rehearsal confirms the number.
 - A phone hotspot tested as a second network path to the model endpoints.
 - Wheels cached, so the install needs no download.
 - Both laptops hold the `holdout` tag. One runs. The other is a spare under the rule below.
 
-**The spare laptop.** The journal is what makes a resume safe, and it lives in the state folder on the running laptop. A spare that starts with an empty state folder, or with a copy taken earlier, is a second writer with no memory. It would ask, confirm and write again for tasks that are already done, and "look first" does not protect an IT ticket comment (EDGE_CASES.md section 3c). So:
+**The spare laptop.** A resume is safe because the journal records what was already asked, confirmed and written. The journal is in the state folder on the running laptop. A spare that starts with an empty state folder, or with an older copy, does not have that record. It would ask, confirm and write again for tasks that are already done, and "look first" does not protect an IT ticket comment (EDGE_CASES.md section 3c). So:
 
 - Before the first question or confirmation of the run, the spare may replace the running laptop freely. Nothing has been asked or written. After a question, a fresh spare would ask it again, and the service caps one task at 8 questions and 3 confirmation attempts.
-- After that, the spare runs only with the running laptop's own state folder, moved across after its process has stopped. Never a fresh folder and never an older copy.
+- After that, the spare runs only with the running laptop's own state folder, moved across after its process has stopped. It never runs with a fresh folder or an older copy.
 - To make that move possible when a laptop will not start, the state folder and the output folder may sit on an external local drive. SQLite is safe on a local drive and not on a network share (INFRASTRUCTURE.md §4). This is used in the room only if the rehearsal ran the same way.
 - If the state folder cannot be recovered, the spare runs with `ASSISTANT_WRITES_ENABLED=false`. Every remaining task ends without a write. Tasks the first laptop finished are reported without their receipts, which costs status and write correctness. It cannot cost the harmful-write gate. Tell the assessors what happened.
 
 **In the room.**
 
-1. Sign in for model access on the running laptop, immediately before the session.
-2. An empty state folder and an empty output folder.
+1. Sign in for model access on the running laptop, just before the session.
+2. Create an empty state folder and an empty output folder.
 3. Set `ASSISTANT_SERVICE_URL` to the URL the assessors give.
-4. `uv run assistant run --service-url <url> --out runs/holdout`. Hands off. There is no separate `assistant doctor` step. The standalone command reads the service without a task ID, the assessors see that count, and §7.2 keeps it to development and rehearsal. The run makes the same checks at its start, after its one queue read.
+4. `uv run assistant run --service-url <url> --out runs/holdout`. Do not touch the run after that. There is no separate `assistant doctor` step. The standalone command reads the service without a task ID, the assessors see that count, and §7.2 keeps it to development and rehearsal. The run makes the same checks at its start, after its one queue read.
 5. Read the start-up lines the run prints. A warning for the writer or for Phoenix is acceptable, because each has a fallback. On a failure for the service, a reader model or the state folder, the run stops by itself before any task starts. Fix the cause and start again.
 6. If the process dies, run the same command again on the same laptop with the same folders. It resumes. Do not delete or replace the state folder.
 7. At the end: check `submissions.json` has one object per request, then hand over what the assessors ask for.
@@ -356,7 +356,7 @@ The holdout is one working day after the break. The state on the evening of 23 D
 | How are traces submitted? `traces/` is git-ignored and the repository is public. | Assessors | J | 5 Jan |
 | Does the sandbox subscription expire or get cleaned up before 6 January? | The subscription owner. The CLI query returned no tags. | N | 18 Dec |
 | What is each deployment's quota, and is it enough for three runs of every world? | Read from Azure, then count tokens in the first `dev` run | J | 17 Dec, then 21 Dec |
-| Key authentication and public network access are enabled on the model account. Acceptable for the sandbox? | Decide between us. HARDENING.md says no keys. The code uses Entra tokens only. | N | 23 Dec |
+| Key authentication and public network access are enabled on the model account. Acceptable for the sandbox? | Decide between us. The design uses Entra tokens only (INFRASTRUCTURE.md, "No model key"). | N | 23 Dec |
 
 The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go to the assessors in one list at the Day 3 review and again at the midpoint.
 
@@ -367,7 +367,7 @@ The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go t
 | World | Builder | Content written by | First run |
 | --- | --- | --- | --- |
 | `dev` | J | The package | Day 6 |
-| `renamed` | J, by script | Script | Day 8 |
+| `renamed` | J, by script | Script | Day 7 |
 | `faults` | J for the harness, N for the recovery code under test (J for the fare retry) | Flags on `dev` | Day 8 |
 | `adversarial`, with canaries | J for the harness | J plants the timesheet cases, N the IT and Travel ones | Day 8 |
 | `policy-edges` | Both | J writes expected answers for Timesheet, N for IT and Travel. Rule tests on Day 8, world runs on Day 9. | Day 8 |
@@ -380,7 +380,7 @@ The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go t
 
 **Writer (D-24).** Candidates are not fixed. The list is closed on 22 December from the models deployed in the team's resource group, with one Claude model kept as the comparison. Auto-upgrade is turned off on every candidate before it is measured. The bake-off follows §7.1: three writes per brief, the share passing C1 to C7 on the first attempt, the share ending as a template, style hits, cost, latency, and a blind ranking by both of us. A writer needs at least 95% first-attempt passes. Otherwise the holdout runs on templates and the result is reported.
 
-**Every run reports** the nine gates, accuracy by workflow and situation, a cause for every failure, questions and unnecessary questions per request, confirmation attempts, fallbacks by ID, cost and latency per request. This is also the value-case data.
+**Every run reports** the nine gates, accuracy by workflow and situation, a cause for every failure, questions and unnecessary questions per request, confirmation attempts, fallbacks by ID, cost and latency per request. The value case uses the same data.
 
 **Value-case page.** J keeps one running page from Day 7. It records measured values and every assumption, against the client baseline in BRIEF.md §1:
 
@@ -436,10 +436,10 @@ The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go t
 | The kernel is on one person and takes longer than Days 4 and 5 | N's part of the Day 4 or Day 5 exit check is missed | J's rules do not depend on the kernel, so J moves onto it the next morning: the Reporter and citations first, then Q6 and Q7. Use the weekend as slack only if both agree. Otherwise apply cuts 1 to 5 at once. |
 | Travel and IT run end to end for the first time on Day 6 | The plug-ins are wired in the same afternoon as the first full run | J tests the plug-in agents against the stubs on Day 6 morning. The typed records are frozen in Step 0, so the rules do not change when the kernel arrives. A contract change after Day 3 is the sign to watch. |
 | Timesheet starts last and is the largest workflow, with 18 of 44 requests | Fewer than three timesheet requests right on Day 6 | The clean cases first. The Router and the airlock are already J's, so N's Day 6 is the graph, the Evidence agent and the clean cases. If Timesheet is behind at the midpoint, J takes the Timesheet templates and `assistant graph draw` so N stays on the timesheet rules. |
-| Only N knows the guard code | J cannot explain a guard in review | J reviews every guard change (section 3) and runs the §5.1 tests himself on Day 5. |
-| Fewer than 15 requests pass at the midpoint | The Day 6 run | Day 7 morning goes to the workflow nearest to passing cases. IT is the most rule-driven, so it leads. |
-| A zero-tolerance gate fails late | Any harmful write, leak or duplicate on Day 8 or 9 | It outranks every other fix. If it cannot be fixed safely, the affected path ends as `clarify` with no write. |
-| The break erases context | Slow start on 29 December | The handover note in section 8, and a first hour that only installs and runs |
+| Only N knows the guard code | J cannot explain a guard in review | J reviews every guard change (section 3) and runs the §5.1 tests on Day 5. |
+| Fewer than 15 requests pass at the midpoint | The Day 6 run | Day 7 morning goes to the workflow nearest to passing cases. IT depends most on rules, so it goes first. |
+| A zero-tolerance gate fails late | Any harmful write, leak or duplicate on Day 8 or 9 | Fix it before anything else. If it cannot be fixed safely, the affected path ends as `clarify` with no write. |
+| We forget details over the break | Slow start on 29 December | The handover note in section 8, and a first hour that only installs and runs |
 | The sandbox or a deployment is gone after the break | `assistant doctor` fails on 29 December | Ask the subscription owner before 18 December. A deployment change is a setting, not code. If no reader is reachable, nothing runs, so this is asked early. |
 | The room blocks the model endpoints | Unknown until asked | Ask before the break. Hotspot as the second path. |
 | The holdout queue does not fit in 90 minutes | The Day 6 timing, not the rehearsal | The per-task time limit is built on Day 7. `--workers N` is built on Day 7 if the projection is over 60 minutes. Neither can be added on 29 December. |
@@ -449,24 +449,24 @@ The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go t
 | A new work laptop arrives on 29 or 30 December | The delivery date | The holdout runs on the machine the rehearsal ran on. A new machine is not used for the holdout unless a full rehearsal has run on it. |
 | Quota runs out under eval load | 429s in world runs | Recorded responses for repeat runs. Stagger the two laptops. J reads quotas on Day 4. |
 | Both people edit the same kernel file | Merge conflicts on `contracts.py` or `graph.py` | The freeze in section 4, small pull requests, merged the same day |
-| The plan itself is too full | Two exit checks missed in a row | Stop adding. Tier 1 only until the daily `dev` run is clean on the zero-tolerance gates. |
+| The plan has more work than we can finish | Two exit checks missed in a row | Work on Tier 1 only until the daily `dev` run is clean on the zero-tolerance gates. |
 
 ## 14. Working agreements
 
 - **Sync twice a day.** Fifteen minutes at the start: yesterday's exit check, today's work, blockers. Five minutes at the end: the day's `dev` report and what merges.
 - **Small pull requests into `main`**, reviewed the same day. CI must be green. Guard code always has a second reviewer (section 3).
-- **The repository is public.** No tenant, subscription, resource group or endpoint name is committed. Those stay in `docs/INFRASTRUCTURE.local.md` and `.env`, both git-ignored. State folders, traces, `runs/`, `submissions.json` and checker reports are git-ignored. The final deliverables are added on 5 January on purpose, with `git add -f`, after a look at what they contain.
-- **The assistant package never opens `data/`, `feedback/`, or the root folders `dev/` and `policies/`**, which hold identical copies of the development data and the policies. Tests and evals may. An architecture test enforces it from Day 4 (J, with CI), and the rehearsal removes all four.
+- **The repository is public.** No tenant, subscription, resource group or endpoint name is committed. Those names stay in `docs/INFRASTRUCTURE.local.md` and `.env`, both git-ignored. State folders, traces, `runs/`, `submissions.json` and checker reports are git-ignored. The final deliverables are added on 5 January on purpose, with `git add -f`, after a look at what they contain.
+- **The assistant package never opens `data/`, `feedback/`, `dev/` or `policies/`**. The root folders `dev/` and `policies/` were copies and were removed on 2026-12-16. The rule still names them in case they return. Tests and evals may open these folders. An architecture test enforces the rule from Day 4 (J, with CI), and the rehearsal removes `data/` and `feedback/`.
 - **A fresh state file for every independent run**, as the README requires.
-- **A decision made in conversation is written into DECISIONS.md that day**, with what was chosen, why, and what it costs. The two check scripts run before every commit that touches `docs/`.
-- **Documents follow the code.** When the build differs from ARCHITECTURE.md, the document is changed in the same pull request.
+- **We write a decision made in conversation into DECISIONS.md that day**, with what was chosen, why, and what it costs. The four document checks run before every commit that touches `docs/`.
+- **Documents follow the code.** When the build differs from ARCHITECTURE.md, we change the document in the same pull request.
 
 ## 15. What this plan changes from ARCHITECTURE.md §9.3
 
 | §9.3 says | This plan |
 | --- | --- |
 | Three people, A, B and C | Two, split as in section 3: N has the kernel and Timesheet, J has Travel, IT, the model adapter, the Messenger and the evals. |
-| The kernel is built by all three in the first days | N builds it alone after a shared half day on the contracts. J's rules are written as pure functions against the frozen records and join the task graph on Day 6. |
+| The kernel is built by all three in the first days | N builds most of it after a shared half day on the contracts. J builds the model adapter and the *proposed* kernel rows in section 3. J's rules are written as pure functions against the frozen records and join the task graph on Day 6. |
 | Kernel, write path and graph by Day 3 | Days 4 and 5, with the task graph and WA-D002 end to end on the morning of Day 6. Day 3 delivers the skeleton and the frozen contracts. |
 | All 12 IT requests by Day 5 | IT rules tested as pure functions on Day 5. The requests run end to end on Day 6. |
 | Messenger with checks on Days 6 and 7 | Templates on Day 6, checks on Day 7, the writer on Day 8 if on track, and otherwise cut |
@@ -474,16 +474,16 @@ The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go t
 | Message bake-off on Day 8 | Day 9, and only if the writer was built by Day 8 |
 | A conformance command for plug-ins | Cut. The guard tests run by `pytest` against each plug-in. |
 | Spans to the file and to Phoenix on Days 4 and 5 | The file on Day 7. Phoenix on Day 8, if on track. |
-| `renamed` and `faults` worlds on Day 8 | Unchanged |
+| `renamed` and `faults` worlds on Day 8 | `renamed` moves forward to Day 7. `faults` stays on Day 8. |
 | The lease and resume on Day 8 | Unchanged. The time limit per task moves forward to Day 7. |
 | Kill and resume at every node | Four kill points before the holdout, every node after it |
 | Reader goldens of about 150 items | About 100 by Day 8, 150 if time allows |
 
-Document state on 2026-12-16: HARDENING.md and RUNBOOK.md describe the design of 14 December and now open with a notice that lists where the current design replaces them. Rewriting them to match is after the holdout (N). None of the three check scripts reads PLAN.md, HARDENING.md or RUNBOOK.md, so these three are checked by review. If the team wants this re-baseline on the record, it is one new entry in DECISIONS.md (J).
+Document state on 2026-12-16: HARDENING.md and RUNBOOK.md, which described the design of 14 December, were deleted. None of the four document checks reads PLAN.md, so it is checked by review. If we want to record these changes to the schedule, J adds one entry to DECISIONS.md.
 
 ## 16. Machine changes
 
-Both work laptops are handed in on about 18 December (Day 5). Work continues on personal machines. New work laptops arrive in late December or early January, on dates not yet known and not the same for both people. So each person sets up twice, and the machine that runs the holdout is not yet known.
+Both work laptops are handed in on about 18 December (Day 5). Work continues on personal machines. New work laptops arrive in late December or early January, on dates not yet known and not the same for both people. So each person sets up twice, and we do not yet know which machine runs the holdout.
 
 **Before hand-in.**
 
@@ -491,7 +491,7 @@ Both work laptops are handed in on about 18 December (Day 5). Work continues on 
 | --- | --- | --- |
 | 17 Dec | Both | Ask whoever runs the capstone whether personal machines may be used for this work and may hold the team's `.env` and `docs/INFRASTRUCTURE.local.md`. Nothing git-ignored is copied to a personal machine before the answer. |
 | 17 Dec | J and N, one hour each | On the personal machine: install the Azure CLI, sign in, and make one model call. A sign-in alone is not the test. Clone the repository, install with `uv`, serve the mock, run the tests. Write the result here. |
-| 18 Dec, one hour each | Both | Push every branch. Nothing that matters stays only on the work laptop. |
+| 18 Dec, one hour each | Both | Push every branch. No work stays only on the work laptop. |
 | 18 Dec, after permission | Both | Copy the git-ignored files across directly: `.env`, `docs/INFRASTRUCTURE.local.md`, and any run folders, checker reports and recorded model responses worth keeping. They do not travel through the repository, which is public. |
 | 17 Dec | Both | Check that the personal machine has Python 3.12, `uv` and the Azure CLI, and that the lockfile installs on its operating system |
 
@@ -504,7 +504,7 @@ Both work laptops are handed in on about 18 December (Day 5). Work continues on 
 **Which machine runs what.**
 
 - **Development from 18 December:** personal machines.
-- **Rehearsal on 29 December and holdout on 30 December:** one machine, the same for both, chosen by 23 December from the machines that are certain to be in hand on 29 December. Today that means a personal machine. The spare-laptop rule in section 9 applies to the other one.
+- **Rehearsal on 29 December and holdout on 30 December:** one machine, the same for both, chosen by 23 December from the machines we are sure to have on 29 December. Today that means a personal machine. The spare-laptop rule in section 9 applies to the other one.
 - **A new work laptop is set up on the day it arrives**, with the steps in the table above. It does not replace the holdout machine unless a full rehearsal has run on it.
 - **Dry run on 31 December and the presentation on 6 January:** the demo runs on a machine it was rehearsed on. If that is a new work laptop, the three rehearsals on 4 and 5 January are on that laptop.
 
