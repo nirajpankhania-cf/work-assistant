@@ -1,0 +1,1 @@
+-- Typed views (ARCHITECTURE.md §3.3, §3.4).
