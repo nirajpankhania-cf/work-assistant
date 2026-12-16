@@ -4,7 +4,8 @@
 
 The tables, views and queries are cut out of the document, not retyped, so this proves the published SQL runs on
 SQLite and returns the right rows for the cases development data does not contain: a code with a
-successor, an ended assignment, groups nested three deep with a cycle, and an owner transfer.
+successor, an ended assignment, groups nested three deep with a cycle, an owner transfer,
+a closed ticket and a ticket for another resource.
 """
 import json
 import re
@@ -22,7 +23,7 @@ def sql_after(text, marker, part=None):
     block = re.search(re.escape(marker) + r".*?```sql\n(.*?)```", text, flags=re.S).group(1)
     if part is None:
         return block
-    pieces = re.split(r"^-- Q2[ab]\n", block, flags=re.M)
+    pieces = re.split(r"^-- Q\w+\n", block, flags=re.M)
     return pieces[part]
 
 
@@ -82,6 +83,13 @@ def build(schema):
     node(db, "WA-X2", "DEC-9", "Decision", claim="other task"); node(db, "WA-X2", "NT-9", "Note")
     edge(db, "WA-X2", "DEC-9", "SUPPORTED_BY", "NT-9")
     node(db, "WA-X2", "SES-9", "Session", day="2026-07-14", code="NEW-01", minutes=999, category="project")
+    # tickets: one open for RES-1, one closed for RES-2, none for RES-3, and another task's open one for RES-2
+    def ticket(scope, tid, res, state):
+        node(db, scope, tid, "Ticket", state=state, ticket_type="access_request", access_level="read", queue="Q")
+        edge(db, scope, tid, "ABOUT", res)
+    ticket(T, "IT-OPEN", "RES-1", "pending_owner_approval")
+    ticket(T, "IT-CLOSED", "RES-2", "closed")
+    ticket("WA-X2", "IT-OTHER-TASK", "RES-2", "pending_owner_approval")
     return db
 
 
@@ -91,11 +99,13 @@ def main():
     q2a, q2b = sql_after(text, "**Q2. ", 1), sql_after(text, "**Q2. ", 2)
     schema = sql_after(text, "### 3.3 Storage") + sql_after(text, "**Views.**")
     q7 = sql_after(text, "**Q7. ")
+    q5_ticket, q5_trip, q5_timesheet = (sql_after(text, "**Q5. ", part) for part in (1, 2, 3))
     db = build(schema)
     code = lambda prj, day: [r[0] for r in db.execute(q1, {"task": T, "employee": "E-1", "project": prj, "day": day})]
     access = lambda res: sorted(tuple(r) for r in db.execute(q3, {"task": T, "employee": "E-1", "resource": res}))
     owner = lambda day: [r[0] for r in db.execute(q4, {"resource": "RES-1", "request_date": day})]
     week = {"task": T, "monday": "2026-07-13", "friday": "2026-07-17"}
+    ticket = lambda res: [r[0] for r in db.execute(q5_ticket, {"task": T, "resource": res})]
     cases = [
         ("Q1 code before it closes", code("PRJ-A", "2026-07-15"), ["OLD-01"]),
         ("Q1 successor after the close", code("PRJ-A", "2026-07-16"), ["NEW-01"]),
@@ -110,11 +120,14 @@ def main():
         ("Q3 no access", access("RES-3"), []),
         ("Q4 owner before the transfer", owner("2026-07-17"), ["Old Queue"]),
         ("Q4 owner on the transfer date", owner("2026-07-18"), ["New Queue"]),
+        ("Q5_ticket open ticket for the same resource", ticket("RES-1"), ["IT-OPEN"]),
+        ("Q5_ticket closed ticket, and another task's open one", ticket("RES-2"), []),
+        ("Q5_ticket ticket for another resource", ticket("RES-3"), []),
         ("Q7 citations: this task's decision sources only", sorted(r[2] for r in db.execute(q7, {"task": T})),
          ["G3", "MSG-OWN"]),
         # JSON access differs between SQLite and MySQL, so it may only appear in the schema and views.
         ("Q1 to Q7 are engine-neutral: JSON access only in the views",
-         [n for n, q in (("Q1", q1), ("Q2a", q2a), ("Q2b", q2b), ("Q3", q3), ("Q4", q4), ("Q7", q7)) if "json" in q.lower()], []),
+         [n for n, q in (("Q1", q1), ("Q2a", q2a), ("Q2b", q2b), ("Q3", q3), ("Q4", q4), ("Q5_ticket", q5_ticket), ("Q5_trip", q5_trip), ("Q5_timesheet", q5_timesheet), ("Q7", q7)) if "json" in q.lower()], []),
     ]
     failed = 0
     for name, got, want in cases:
