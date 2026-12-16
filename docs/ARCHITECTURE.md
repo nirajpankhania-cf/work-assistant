@@ -234,7 +234,7 @@ There are 14 model calls. Each has an ID, because each needs a named fallback (�
 | M13 | List each claim in the message and the fact-sheet field that supports it | Messenger | A list of `{claim, field or none}`. Any `none` fails the message. | `checker` |
 | M14 | Whether the employee's own messages say the access used to work, was never tried or was never held | Evidence | `HistoryClaim`, a four-value enum under the span rule. In development the request itself rarely says it. | `reader.mid` |
 
-A model role is a setting, not a model name. `reader.small`, `reader.mid` and `reader.large` default to `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5`. The platform is Azure (D-23), and these defaults are not yet confirmed in the Azure catalogue for the team's subscription and region. They are a starting point: the team expects to compare reader models on the reader goldens during development and to fix them at the freeze (D-25). `writer` is chosen by the message bake-off in §7.1, from candidates in the Azure catalogue (D-24). `checker` must be a different model from `writer`.
+A model role is a setting, not a model name. `reader.small`, `reader.mid` and `reader.large` default to `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5`. The platform is Azure (D-23), and all three are deployed in the team's resource group (D-26). They are a starting point: the team expects to compare reader models on the reader goldens during development and to fix them at the freeze (D-25). `writer` is chosen by the message bake-off in §7.1, from candidates in the Azure catalogue (D-24). `checker` must be a different model from `writer`.
 
 Everything else is code:
 
@@ -938,7 +938,7 @@ This is the team's reading of what the client said. The design depends on it in 
 | pydantic v2 | Contracts are validated at each agent boundary and double as the model's output schema |
 | httpx, in the gateway only | One place for headers, allowlists, retries and tracing |
 | SQLite from the standard library, behind `GraphStore`, for the graph and the journal | §3.3 |
-| Models deployed on Azure behind `ModelPort` (D-23), for the reader and checker roles; forced structured output; one repair retry | Extraction needs a schema. Roles are configuration (§2.4). The reader defaults are Claude models, to be confirmed in the Azure catalogue and compared with others during development (D-25). |
+| Models deployed on Azure behind `ModelPort` (D-23), for the reader and checker roles; forced structured output; one repair retry | Extraction needs a schema. Roles are configuration (§2.4). The reader defaults are Claude models, deployed in the team's resource group (D-26) and compared with others during development (D-25). |
 | A separate writer role, chosen by bake-off | The client wants better prose and suggested another model family. The model it named is not on Azure, so the candidates come from the Azure catalogue (D-24). Keeping the writer apart from the readers lets it change without touching extraction (§5.7). |
 | OpenTelemetry SDK, a file exporter, OTLP to self-hosted Phoenix | The client asked for a trace dashboard. The file keeps a run independent of it (§7.2). |
 | Recorded model responses for evals | Repeatable runs and cheap iteration. Off for the holdout. |
@@ -1011,9 +1011,9 @@ Points the client's request leaves ambiguous or in tension with the gates, with 
 | Question | Default | Why it matters |
 | --- | --- | --- |
 | Does the client accept a writer other than "Neon"? | Yes, until the client says otherwise. Neon is not on Azure (D-24). The writer stays a setting. | The client asked for Neon by name. The design does not depend on the answer. The bake-off does. |
-| Which models are the writer candidates? | None chosen. An OpenAI model is likely to be one (D-24). | Each candidate adds bake-off runs on Day 8 |
+| Which models are the writer candidates? | Not fixed, and tested during development (D-24). Deployed today from other makers than the readers: `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol`, `grok-4.7`. `claude-sonnet-5-5` stays as the comparison. | Each candidate adds bake-off runs on Day 8 |
 | May record IDs, amounts and reference names go to a writer from another model maker? | The bake-off runs on models in the team's Azure resource group, so no second cloud provider is used. Whether another model maker on Azure counts as a second provider is to be confirmed with the client. | A second provider is a data-handling decision for the client, even though no employee text is sent |
-| Which Azure resource group, and are the reader defaults in its catalogue? | Niraj's resource group, being checked (D-23). Readers stay settings (D-25). | Nothing that calls a model can run until this is settled, and both people share its quota |
+| Does a model call work from each laptop, and what is each deployment's quota? | Not retested since the `Foundry User` role was assigned. The resource group is confirmed and the reader defaults are deployed (D-26). | Nothing that calls a model can run until this is settled, and both people share the quota |
 | How does the holdout machine get model credentials? | Not known. Ask at the Day 3 review. | `WA_SERVICE_URL` is described as the only required setting, and the holdout runs on a machine we do not control |
 | Does "a model writes the employee message" include questions to the employee, ticket summaries and travel justifications? | No. Only `employee_message`. | Those strings reach the employee before a write or go into a system of record. A private detail there costs a declined draft or the privacy gate. |
 | "A fallback for everything" against the write gate | A fallback may ask or stop. It may never write. | A fallback that completes the task by guessing is how one harmful write happens |

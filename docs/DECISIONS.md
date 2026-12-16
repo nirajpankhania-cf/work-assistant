@@ -6,7 +6,7 @@ A running log of design decisions for My Work Assistant. The design itself is in
 
 **Revision of 2026-12-15.** The client meeting reversed three entries (D-03, D-06, D-10), confirmed five (D-01 with one exception, D-02, D-04, D-09, D-12) and added one aim: other workflows and teams will build on this. Entries D-13 to D-22 record the changes. The old entries are unchanged apart from a "Superseded by" or "Confirmed by" line. `scripts/check_design_revision.py` fails if an old entry is edited.
 
-**Revision of 2026-12-16.** The team chose Azure as the platform and found that the client's suggested writer model is not offered there. Entries D-23 to D-25 record this. No earlier entry is reversed. D-17 stays open on which model writes, with the candidates narrowed by D-24.
+**Revision of 2026-12-16.** The team chose Azure as the platform and found that the client's suggested writer model is not offered there. Entries D-23 to D-25 record this. D-26 records the infrastructure design, the Foundry account and the deployments found there the same day; the detail is in [INFRASTRUCTURE.md](INFRASTRUCTURE.md). It was written as D-23 on its own branch and renumbered when the two branches merged, because D-23 was taken. No earlier entry is reversed. On the writer, the team settled that the candidates are not fixed and will be tested; D-26 first named `gpt-6.2-sol` against `claude-sonnet-5-5` and was brought into line with D-24 the same day. D-17 stays open on which model writes, with the candidates narrowed by D-24.
 
 **Status of the evidence.** Nothing is built yet. These are reasoned choices backed by measurements of the mock service (`scripts/check_service_assumptions.py`, facts S1 to S13), not by a comparison of running systems.
 
@@ -39,9 +39,10 @@ Two facts drive most entries:
 | D-20 | 2026-12-15 | Two author roles stay; no further role is justified | Accepted |
 | D-21 | 2026-12-15 | Every model call and dependency has a named fallback, and no fallback writes | Accepted |
 | D-22 | 2026-12-15 | Scheduled runs get a lease, a heartbeat and resume; a full service outage gets a clean stop | Accepted, depends on our reading of the client |
-| D-23 | 2026-12-16 | Azure is the platform, and every model is reached through it | Accepted, open on the resource group and the model catalogue |
+| D-23 | 2026-12-16 | Azure is the platform, and every model is reached through it | Accepted. Resource group and reader deployments settled by D-26 |
 | D-24 | 2026-12-16 | Neon is not on Azure; writer candidates come from the Azure catalogue and are tested | Accepted, open on which models and on the client's agreement |
 | D-25 | 2026-12-16 | Reader models are compared during development and fixed at the freeze | Provisional |
+| D-26 | 2026-12-16 | Azure for models and for the enterprise deployment; one codebase with a local and an Azure profile | Accepted, open on Postgres |
 
 ---
 
@@ -256,9 +257,9 @@ Two facts drive most entries:
 - **Why:** the Azure catalogue may not match the defaults (D-23), and cost and latency per request are part of the value case. A fixed set of inputs with expected records lets a swap be judged on evidence.
 - **Cost:** prompts cannot be tuned to one model's habits. Every swap means a rerun of the goldens, and results from before a swap do not carry over. Time spent comparing models is time not spent on the workflows.
 - **Revisit if:** one model clearly passes the goldens early. Fix it then and stop comparing.
-## D-23 Azure for models and for the enterprise deployment; a local profile for the holdout
+## D-26 Azure for models and for the enterprise deployment; a local profile for the holdout
 
-- **Chose:** Azure. Every model role maps to a deployment in the team's Microsoft Foundry account: `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5` for the readers, and `gpt-6.2-sol` against `claude-sonnet-5-5` in the writer bake-off. One codebase has two profiles. `local` is one process with SQLite files, and it runs development and the holdout. `azure` is the enterprise target: scheduled container jobs, Postgres for the graph, the journal and the checkpoints, Blob Storage for traces and outputs, a hosted Phoenix, and managed identity throughout. It is one deployment while one team uses it, and a team that later builds on the kernel gets its own. The `azure` profile is built after the holdout. The detail is in [INFRASTRUCTURE.md](INFRASTRUCTURE.md).
+- **Chose:** Azure. Every model role maps to a deployment in the team's Microsoft Foundry account: `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5` for the readers, and the writer is chosen by the bake-off from candidates that are not fixed (D-24). One codebase has two profiles. `local` is one process with SQLite files, and it runs development and the holdout. `azure` is the enterprise target: scheduled container jobs, Postgres for the graph, the journal and the checkpoints, Blob Storage for traces and outputs, a hosted Phoenix, and managed identity throughout. It is one deployment while one team uses it, and a team that later builds on the kernel gets its own. The `azure` profile is built after the holdout. The detail is in [INFRASTRUCTURE.md](INFRASTRUCTURE.md).
 - **Replaced:** "the team's cloud provider", which no entry had named. The older hardening draft offered Bedrock or Azure.
 - **Why:** the team already has the models deployed in Foundry, and the readers named in the design are all there. The client wants an enterprise deployment that other teams can build on, and that needs a server-backed store, real identity and a release gate, which one host with SQLite files does not give. The holdout stays local because the assessor's service may be reachable only from the room, and because no second adapter is built before Day 10. One deployment per team was chosen over a shared runtime because a plug-in is code in the kernel's process, so separate deployments bound what a faulty plug-in can reach and keep one owner for each journal.
 - **Cost:** a Postgres adapter for the store and the journal, a Blob exporter and a Terraform module, all after the holdout. Two profiles to keep passing the same tests. A model adapter that speaks two wire formats. Auto-upgrade was turned off on the four deployments in use on 2026-12-16, so version changes are now manual.
@@ -282,12 +283,11 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Travel time when the trip is not approved | Ask the employee | |
 | Sequential or parallel requests | Sequential | |
 | Does the client accept a writer other than Neon? (added 2026-12-16, replaces "Which model is Neon?") | Yes, until the client says otherwise (D-24) | Day 3 review |
-| Which models are the writer candidates? (added 2026-12-16) | None chosen. An OpenAI model is likely to be one (D-24). | before the bake-off on Day 8 |
+| Which models are the writer candidates? (added 2026-12-16) | Not fixed, and tested during development (D-24). Deployed today from other makers than the readers: `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol`, `grok-4.7`. `claude-sonnet-5-5` stays as the comparison. The list is closed before the bake-off. | before the bake-off on Day 8 |
 | May fact sheets go to a second model provider? (added 2026-12-15) | No, until the client agrees | before the bake-off on Day 8 |
 | Does the model also write questions and ticket text? (added 2026-12-15) | No. Only the employee message (D-16). | next client meeting |
 | Does "do not over-invest in outages" cover the model provider? (added 2026-12-15) | No. Only the company service (D-22). | next client meeting |
-| MySQL or Postgres if a server is needed? (added 2026-12-15) | Neither yet. Raise Postgres then (D-19). | when a second host is needed |
-| Which Azure resource group, and does each person have access to call its deployments? (added 2026-12-16) | Niraj's, being checked (D-23) | before the first model call on Day 4 |
-| Are the reader defaults (Claude) in the Azure catalogue for our subscription and region? (added 2026-12-16) | Unconfirmed. Readers stay settings (D-25). | before the first model call on Day 4 |
+| Does a model call work from each laptop, and what is each deployment's quota? (added 2026-12-16) | Not retested. A call was refused before the `Foundry User` role was assigned to both people. Rate limits were read for `claude-haiku-5-5` only (INFRASTRUCTURE.md §2). | before the first model call on Day 4 |
+| Does the sandbox subscription expire or get cleaned up before the final presentation? (added 2026-12-16) | Not checked (INFRASTRUCTURE.md §2) | Day 3 review |
 | How does the holdout machine get model credentials? (added 2026-12-16) | Not known. The hardening design assumes a managed identity. | Day 3 review |
-| MySQL or Postgres if a server is needed? (added 2026-12-15) | Postgres, for the Azure profile only (D-23). SQLite stays for the local profile (D-19). | the client, before the Azure profile is built |
+| MySQL or Postgres if a server is needed? (added 2026-12-15) | Postgres, for the Azure profile only (D-26). SQLite stays for the local profile (D-19). | the client, before the Azure profile is built |

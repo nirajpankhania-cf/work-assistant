@@ -1,2 +1,17 @@
-docs/INFRASTRUCTURE.local.md
+# Secrets and local values. The repository is public.
 .env
+.env.*
+!.env.example
+*.local.md
+
+# Run state and traces
+.state/
+traces/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store
