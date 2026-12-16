@@ -83,7 +83,7 @@ python scripts/check_graph_queries.py
 # Once the package exists (Python 3.12, uv)
 uv sync --locked --dev
 uv run ruff check . && uv run ruff format --check .
-uv run mypy wa
+uv run mypy src/wa
 uv run pytest -m "not live and not slow"
 uv run wa run --service-url http://127.0.0.1:8775 --out runs/dev
 ```
