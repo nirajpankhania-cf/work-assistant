@@ -174,7 +174,7 @@ Each day has an exit check. A missed exit check is raised at the next morning's 
 | N | Q6 (trip charge code) with tests. J's Travel plug-in needs it on Day 6. |
 | Both | **Hand-in, one hour each, set aside** (section 16). Push every branch. Copy the git-ignored files across, once permission is given. The write path is N's work for this day, so N's hand-in is done first thing or last thing, not in the middle of it. |
 | J | IT rules as pure functions, in `workflows/it/`: effective access, the §4.4 decision table, owner routing, the open-ticket update. A test for each of the 12 development IT requests' facts. `router/decide.py`, the action table, written the same way. |
-| J | `llm/`: the model adapter for the Anthropic-format path with an Entra token, roles from settings, forced structured output, rungs 1 to 3 of the ladder in §8.1. Record and replay of model responses for evals. If the Day 3 review says the holdout machine takes settings only, the key-based credential path is decided today (section 9). |
+| J | `llm/`: the model adapter for the Anthropic-format path with an Entra token, roles from settings, forced structured output, rungs 1 to 3 of the ladder in §8.1. Record and replay of model responses for evals. The holdout runs on our own machine (section 9), so no key-based credential path is built. |
 | J | The first airlock, in `gateway/airlock.py`, with the restricted register: private event titles, third-party text and the secret patterns are held back at the gateway before any agent or model sees them. It must be merged before the Evidence agent reads anything on Day 6. N reviews it. |
 | Both | First reader examples: 40 items. J labels the IT requests and the travel preferences. N labels the timesheet notes, messages and answers. N reviews ten of J's. |
 | Both | Begin the `reworded` world, one seed. J rewrites the timesheet requests and sources, N the IT and Travel ones. About 45 minutes a day through Day 8. The rewrites written for the reader examples are reused. |
@@ -297,23 +297,23 @@ The holdout is one working day after the break. The state on the evening of 23 D
 - The last `dev`, `renamed`, `adversarial` and `faults` reports and the partial `reworded` report are stored in the run folder, with the commit they came from.
 - A progress note is added to the end of this file: what works, each known miss with its cause and owner, the order of work for 29 December, and what was cut from Tier 2.
 - The writer decision is stated: a writer is built and waiting for the bake-off, or the holdout runs on templates.
-- The questions still open with the assessors are sent before the break, so the answers are waiting on 29 December. The three that block the holdout are the model credentials, outbound access from the room, and the size of the queue.
+- The questions still open with the assessors are sent before the break, so the answers are waiting on 29 December. The one that still affects the holdout is the size of the queue. Access to the models from our laptop was confirmed on 2026-12-16.
 - Nobody is expected to work during the break. Anything done then is a bonus and is not planned on.
 
 ## 9. Holdout checklist
 
-**The checklist assumes our own laptop and our own login.** DECISIONS.md states the opposite as a constraint: the holdout runs on a machine we do not control. Nobody has confirmed either. If the machine is not ours, `az login` is not available and the plan has no working route to a model today. The question is asked at the Day 3 review (section 10). The answers and what each one costs:
+**Settled on 2026-12-16: the holdout runs on our own machine, with our own login.** The first row below applies. The other rows are kept as the record of what a different answer would have cost. No key-based credential path is built. Which of our machines runs it is chosen by 23 December (section 16).
 
 | Answer | What we do |
 | --- | --- |
-| Our laptop, our login | The checklist below, unchanged |
+| **Our laptop, our login (this is the answer)** | The checklist below, unchanged |
 | Their machine, and we may sign in on it | The same, with a device-code login. Test that login in the rehearsal. |
 | Their machine, settings only | A credential in an environment variable is the only route. The model account accepts keys, and the design uses Entra tokens only. This needs a decision, a second credential path in the model adapter on Day 5, when the adapter is built, and a key that is rotated after the session. |
-| No outbound access to the models at all | The readers are a hard dependency, so there is no run. This must be known before the break. |
+| No outbound access to the models at all | The readers are a hard dependency, so there is no run. Ruled out on 2026-12-16: our laptop can reach the models. |
 
 **Before the day (by the freeze on 29 December).**
 
-- The answers from the assessors on: how the holdout machine gets model credentials, whether the room allows outbound HTTPS to the two model endpoints, and how many requests the holdout queue has.
+- The answer from the assessors on how many requests the holdout queue has. Access to the two model endpoints from our laptop is confirmed (2026-12-16). The rehearsal checks it once more on the network used on the day, with the service reachable at the same time.
 - The run time. The target is the whole queue in 60 minutes or less of a 90-minute session. It is first measured on the Day 6 `dev` run and projected to the holdout queue size, so that `--workers N` can be built on Day 7 if it is needed. Until the assessors give the size, the projection assumes twice the development queue. The rehearsal confirms the number. It is not where we find it out.
 - A phone hotspot tested as a second network path to the model endpoints.
 - Wheels cached, so the install needs no download.
@@ -342,8 +342,8 @@ The holdout is one working day after the break. The state on the evening of 23 D
 
 | Question | Ask | Owner | Needed by |
 | --- | --- | --- | --- |
-| How does the holdout machine get model credentials? Our laptops with our own login, or a machine we do not control? Section 9 has no fallback for the second. | Assessors, **at today's review** | J | 16 Dec, and no later than 18 Dec, because one answer changes the model adapter |
-| Does the holdout room allow outbound HTTPS to the model endpoints? | Assessors | N | 23 Dec |
+| How does the holdout machine get model credentials? | **Answered 2026-12-16:** our own machine and our own login. | J | Done |
+| Does the holdout room allow outbound HTTPS to the model endpoints? | **Answered 2026-12-16:** yes, our laptop can reach the models. | N | Done |
 | May we use the team's Azure models from personal machines between 18 December and the new work laptops? | Whoever runs the capstone, at the Day 3 review | J | 17 Dec |
 | Does an Azure sign-in and a model call work from each personal machine? | Try it (section 16) | J on 17 Dec, N before hand-in | 18 Dec |
 | On which dates does each person get a new work laptop? | The laptop team | Both | 23 Dec |
@@ -447,7 +447,6 @@ The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go t
 | The running laptop fails during the holdout | The process cannot be restarted on it | The spare-laptop rule in section 9. A spare without the journal never writes. |
 | Model sign-in is refused on a personal machine | The test on 17 December | Section 16: work from recorded model responses, run live model work on whichever machine can sign in, and raise it the same day |
 | A new work laptop arrives on 29 or 30 December | The delivery date | The holdout runs on the machine the rehearsal ran on. A new machine is not used for the holdout unless a full rehearsal has run on it. |
-| The holdout machine is not ours | The answer at the Day 3 review | The table at the top of section 9 |
 | Quota runs out under eval load | 429s in world runs | Recorded responses for repeat runs. Stagger the two laptops. J reads quotas on Day 4. |
 | Both people edit the same kernel file | Merge conflicts on `contracts.py` or `graph.py` | The freeze in section 4, small pull requests, merged the same day |
 | The plan itself is too full | Two exit checks missed in a row | Stop adding. Tier 1 only until the daily `dev` run is clean on the zero-tolerance gates. |

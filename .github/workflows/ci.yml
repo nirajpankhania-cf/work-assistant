@@ -1,0 +1,116 @@
+name: CI
+
+# Runs on every pull request and on main. Fast checks first, slow ones last.
+# No secrets and no Azure sign-in: tests use recorded model responses and the mock service.
+# The repository is public, so nothing here may print or need a real endpoint, tenant or key.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  # Belt and braces: even if a test reached the write boundary, writes stay off in CI.
+  WA_WRITES_ENABLED: "false"
+
+jobs:
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No secret, local or run-output file is tracked
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.local\.md$|(^|/)(\.state|traces|runs)/|(^|/)submissions\.json$|-report\.json$|\.sqlite$' | grep -v '\.env\.example$' || true)
+          if [ -n "$bad" ]; then
+            echo "These files must not be committed (see .gitignore and CLAUDE.md):"
+            echo "$bad"
+            exit 1
+          fi
+
+      - name: No merge-conflict markers
+        run: |
+          if git grep -nE '^(<<<<<<< |>>>>>>> )' -- . ':!.github/workflows/ci.yml'; then
+            echo "Unresolved merge-conflict markers found."
+            exit 1
+          fi
+
+  docs:
+    name: Design documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # Standard library only. These start the mock in-process on free ports.
+      - name: Service assumptions (S1 to S13)
+        run: python scripts/check_service_assumptions.py
+      - name: Decision log (old entries unchanged, every dependency has a fallback)
+        run: python scripts/check_design_revision.py
+      - name: Architecture document (requirements traced, service facts hold)
+        run: python scripts/check_architecture_doc.py
+      - name: Graph queries
+        run: python scripts/check_graph_queries.py
+
+  code:
+    name: Lint, types and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [hygiene]
+    steps:
+      - uses: actions/checkout@v4
+
+      # The package skeleton lands on Day 3 or 4. Until pyproject.toml exists this job passes without doing anything.
+      - name: Is there a package yet?
+        id: pkg
+        run: |
+          if [ -f pyproject.toml ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "No pyproject.toml yet. Skipping."; fi
+
+      - name: Install uv
+        if: steps.pkg.outputs.present == 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+
+      # --locked fails if uv.lock is missing or out of date with pyproject.toml.
+      - name: Install from the lockfile
+        if: steps.pkg.outputs.present == 'true'
+        run: uv sync --locked --all-extras --dev
+
+      - name: Lint
+        if: steps.pkg.outputs.present == 'true'
+        run: uv run ruff check .
+
+      - name: Format
+        if: steps.pkg.outputs.present == 'true'
+        run: uv run ruff format --check .
+
+      - name: Types
+        if: steps.pkg.outputs.present == 'true'
+        run: uv run mypy wa
+
+      # Architecture tests first: they are the cheapest and guard the red lines
+      # (one write client, no reads of data/, feedback/, dev/ or policies/ from the package).
+      - name: Architecture tests
+        if: steps.pkg.outputs.present == 'true' && hashFiles('tests/arch/**') != ''
+        run: uv run pytest tests/arch -q
+
+      # Pytest options (warnings as errors, markers, the coverage floor) live in pyproject.toml,
+      # so the same command gives the same result on a laptop.
+      - name: Tests
+        if: steps.pkg.outputs.present == 'true' && hashFiles('tests/**/*.py') != ''
+        run: uv run pytest -m "not live and not slow"

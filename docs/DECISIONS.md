@@ -13,7 +13,7 @@ A running log of design decisions for My Work Assistant. The design itself is in
 Two facts drive most entries:
 
 - **One mistake fails a gate.** One harmful write in a queue of about 44 is 0.023, over the 0.02 limit. The privacy limit is zero leaks.
-- **The holdout runs unattended** on a machine we do not control, with the service URL as the only setting.
+- **The holdout runs unattended**, with the service URL as the only setting. It runs on our own machine (confirmed 2026-12-16), in a session and against a service we do not control.
 
 | # | Date | Decision | Status |
 | --- | --- | --- | --- |
@@ -289,5 +289,5 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Does "do not over-invest in outages" cover the model provider? (added 2026-12-15) | No. Only the company service (D-22). | next client meeting |
 | Does a model call work from each laptop, and what is each deployment's quota? (added 2026-12-16) | A call from one laptop returned a reply on 2026-12-16, after the `Foundry User` role was assigned to both people. The other laptop is not confirmed. Rate limits were read for `claude-haiku-5-5` only (INFRASTRUCTURE.md §2). | before the first model call on Day 4 |
 | Does the sandbox subscription expire or get cleaned up before the final presentation? (added 2026-12-16) | Not checked (INFRASTRUCTURE.md §2) | Day 3 review |
-| How does the holdout machine get model credentials? (added 2026-12-16) | Not known. The hardening design assumes a managed identity. The holdout checklist in PLAN.md section 9 assumes our own laptop and login, and lists what each other answer costs. | Day 3 review |
+| How does the holdout machine get model credentials? (added 2026-12-16) | Answered 2026-12-16: the holdout runs on our own machine with our own Entra login. No key and no managed identity is needed for it. Which machine is chosen by 23 December (PLAN.md sections 9 and 16). | closed |
 | MySQL or Postgres if a server is needed? (added 2026-12-15) | Postgres, for the Azure profile only (D-26). SQLite stays for the local profile (D-19). | the client, before the Azure profile is built |
