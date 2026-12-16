@@ -19,7 +19,7 @@ concurrency:
 env:
   PYTHON_VERSION: "3.12"
   # Belt and braces: even if a test reached the write boundary, writes stay off in CI.
-  WA_WRITES_ENABLED: "false"
+  ASSISTANT_WRITES_ENABLED: "false"
 
 jobs:
   hygiene:

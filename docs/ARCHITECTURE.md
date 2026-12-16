@@ -68,7 +68,7 @@ flowchart TB
     WR["POST timesheets, travel requests, amendments, tickets, comments"]
   end
 
-  subgraph KERNEL["KERNEL: wa/core. No plug-in can replace or bypass any of it."]
+  subgraph KERNEL["KERNEL: src/core. No plug-in can replace or bypass any of it."]
     subgraph GW["Gateway: the only module that imports the HTTP library"]
       AL["Route allowlist per agent"]
       SL["Scope lock: the task's employee only"]
@@ -87,7 +87,7 @@ flowchart TB
     end
   end
 
-  subgraph PLUG["PLUG-INS: wa/workflows. GET routes only."]
+  subgraph PLUG["PLUG-INS: src/workflows. GET routes only."]
     TS["Timesheet"]
     TV["Travel"]
     AC["Access"]
@@ -132,25 +132,25 @@ An agent here is a module with a typed input and output, its own `X-Client`, its
 
 Three import rules keep the layers apart. An architecture test enforces each one, and a meta-test plants a violation to prove the scan works.
 
-- A plug-in imports `wa.core` and nothing from another plug-in.
+- A plug-in imports `core` and nothing from another plug-in.
 - The kernel imports no plug-in. It finds plug-ins through a registry.
-- Only `wa/core/gateway` imports the HTTP library. Only `wa/core/write_boundary.py` holds the write client. Both rules are scanned across plug-ins too.
+- Only `src/core/gateway` imports the HTTP library. Only `src/core/write_boundary.py` holds the write client. Both rules are scanned across plug-ins too.
 
 ### 2.2 Agent contracts
 
-All shapes are pydantic models in `wa/core/contracts.py`. A plug-in adds its own intent, facts and draft shapes. `employee_id` is never a model output. It comes from the queue record.
+All shapes are pydantic models in `src/core/contracts.py`. A plug-in adds its own intent, facts and draft shapes. `employee_id` is never a model output. It comes from the queue record.
 
 | Agent (`X-Client`) | Layer | Input | Output | Model use |
 | --- | --- | --- | --- | --- |
-| **Router** (`wa-router`) | kernel | `Task`; later `Proposal` with `Finding`s | `RequestFrame`; later `RouteDecision` from the action table (§4.1) | Classify the request and extract its slots |
-| **Evidence** (`wa-evidence`) | kernel | `RequestFrame`; later `Answer` | Graph scope filled; `AnswerFact` | Read notes, own messages, answers, preferences into typed records with spans |
-| **Timesheet** (`wa-timesheet`) | plug-in | `RequestFrame`, graph | `Proposal[TimesheetFacts]` | Choose which same-day session an event matches, from a closed list |
-| **Travel** (`wa-travel`) | plug-in | `RequestFrame`, graph | `Proposal[TravelFacts]` | Tie-break among candidate events, from a closed list |
-| **Access** (`wa-access`) | plug-in | `RequestFrame`, graph | `Proposal[ITFacts]` | Tie-break among candidate resources, from a closed list |
-| **Employee Liaison** (`wa-liaison`) | kernel | `QuestionNeed`, or a `SealedDraft` | `Answer`, or a confirmation recorded in the journal, or `Declined` | Classify a decline comment the fixed map does not cover |
-| **Submitter** (`wa-submitter`) | kernel | a task ID | `WriteResult` | None |
-| **Messenger** (`wa-messenger`) | kernel | `MessageBrief` | `EmployeeMessage` | Write the message. A second model checks its claims. |
-| Reporter (code, `wa-reporter`) | kernel | `RouteDecision`, `WriteResult`, `EmployeeMessage`, graph | `Outcome` | None |
+| **Router** (`router`) | kernel | `Task`; later `Proposal` with `Finding`s | `RequestFrame`; later `RouteDecision` from the action table (§4.1) | Classify the request and extract its slots |
+| **Evidence** (`evidence`) | kernel | `RequestFrame`; later `Answer` | Graph scope filled; `AnswerFact` | Read notes, own messages, answers, preferences into typed records with spans |
+| **Timesheet** (`timesheet`) | plug-in | `RequestFrame`, graph | `Proposal[TimesheetFacts]` | Choose which same-day session an event matches, from a closed list |
+| **Travel** (`travel`) | plug-in | `RequestFrame`, graph | `Proposal[TravelFacts]` | Tie-break among candidate events, from a closed list |
+| **Access** (`access`) | plug-in | `RequestFrame`, graph | `Proposal[ITFacts]` | Tie-break among candidate resources, from a closed list |
+| **Employee Liaison** (`liaison`) | kernel | `QuestionNeed`, or a `SealedDraft` | `Answer`, or a confirmation recorded in the journal, or `Declined` | Classify a decline comment the fixed map does not cover |
+| **Submitter** (`submitter`) | kernel | a task ID | `WriteResult` | None |
+| **Messenger** (`messenger`) | kernel | `MessageBrief` | `EmployeeMessage` | Write the message. A second model checks its claims. |
+| Reporter (code, `reporter`) | kernel | `RouteDecision`, `WriteResult`, `EmployeeMessage`, graph | `Outcome` | None |
 
 Key shapes:
 
@@ -242,7 +242,7 @@ Everything else is code:
 | --- | --- | --- |
 | Which policies are in force | Code reads each policy header (effective, superseded, out of scope) | A fixed header format |
 | Which values of M8 to trust | Code. Compiled values are the fallback, and any difference is reported. | The served policy is the authority. If it matches development, nothing changes. If it differs, the compiled value is certainly wrong. |
-| Itinerary, option filter, estimate, limit, exception, option choice | Code (`wa/workflows/travel/rules.py`) | Arithmetic and policy |
+| Itinerary, option filter, estimate, limit, exception, option choice | Code (`src/workflows/travel/rules.py`) | Arithmetic and policy |
 | Coverage, deduplication, charge codes, weekly entries | Code over graph queries (§3.4) | Policy and sums |
 | Effective access, owner queue, ticket type, existing ticket | Code over graph queries (§3.4) | Graph closure and dated lookups |
 | The action | Code: the Router's action table over Findings (§4.1) | Testable row by row |
@@ -263,9 +263,9 @@ The client wants other workflows and other teams to build on this. Each extensio
 | Models | `ModelPort`, by role | Models deployed on Azure (D-23) | another provider for any role | Every output is schema-checked by the caller, whatever the model |
 | Employee channel | `EmployeeChannel` | the service's question and confirmation routes, which answer at once | a chat tool where the employee answers later, using a LangGraph interrupt | Budgets and the journal sit in the Liaison, not in the channel |
 | Telemetry | OpenTelemetry exporters | a file and OTLP to Phoenix | any OTLP backend | The scrub processor runs before every exporter |
-| Scheduling | the `wa run` command and the run lease | a manual launch | cron, a systemd timer, a cloud scheduler | The lease and the journal make a second launch safe (§8.3) |
+| Scheduling | the `assistant run` command and the run lease | a manual launch | cron, a systemd timer, a cloud scheduler | The lease and the journal make a second launch safe (§8.3) |
 
-A plug-in is a Python package that registers one `WorkflowSpec` under the entry-point group `wa.workflows`:
+A plug-in is a Python package that registers one `WorkflowSpec` under the entry-point group `assistant.workflows`:
 
 ```text
 WorkflowSpec    name, intent_schema, evidence_plan (reads and windows), specialist (a subgraph: TaskState in, Proposal out),
@@ -275,7 +275,7 @@ WorkflowSpec    name, intent_schema, evidence_plan (reads and windows), speciali
 
 The kernel refuses a spec at load when the allowlist names a POST route, a material field is not in the draft schema, a (action, state) pair has no message template, or an action row uses an action outside the five in the output contract.
 
-`wa conformance <workflow>` runs the kernel's guard tests against any plug-in: the canary world, the injection world, the world where every draft is declined, the state-tamper test and the replay test (§5). A plug-in that fails one does not load in a run with writes enabled.
+`assistant conformance <workflow>` runs the kernel's guard tests against any plug-in: the canary world, the injection world, the world where every draft is declined, the state-tamper test and the replay test (§5). A plug-in that fails one does not load in a run with writes enabled.
 
 Four things are not extension points: the airlock, the egress scan, the journal and the write boundary. A team that needs one of them to behave differently changes the kernel, in review, with the mutation checks running.
 
@@ -382,7 +382,7 @@ CREATE VIEW v_settles AS SELECT scope, dst AS event_id, json_extract(props,'$.di
   FROM edges WHERE type='SETTLES';
 ```
 
-**The store is an interface.** Agents never write SQL. They call `wa/core/ports/graph_store.py`:
+**The store is an interface.** Agents never write SQL. They call `src/core/ports/graph_store.py`:
 
 ```text
 GraphStore      put_node(scope, id, type, props, raw)
@@ -407,7 +407,7 @@ An in-memory graph library was considered and lost because queries become scatte
 
 ### 3.4 Queries
 
-All live in `wa/core/graph/queries.sql` as named statements. Each has a unit test on a hand-built graph that includes the cases development lacks.
+All live in `src/core/graph/queries.sql` as named statements. Each has a unit test on a hand-built graph that includes the cases development lacks.
 
 **Q1. Charge code for (employee, project, day).** One row is the code. No row or several rows mean the time cannot be allocated. On a timesheet that becomes a question about the task, and if it stays unsettled the outcome is `clarify` with `unallocated_time`, the only missing item the contract allows for a timesheet.
 
@@ -530,13 +530,13 @@ Ten rules make the framework safe to use here. Each has a test.
 7. **Only declared edges move the graph.** No node returns a LangGraph `Command` or `Send`, in the kernel or in a plug-in. A review probe showed that a node can use one to jump to `submit` without an edge, and that the compiled graph and its drawing do not show the jump. An architecture test bans both names. Every conditional edge declares the nodes it can reach.
 8. **Checkpoints are saved before the next step starts** (`durability="sync"` on each run call). One thread per attempt at a task: the thread ID is the task ID and an attempt number.
 9. **The checkpoint says where the graph is. The journal says what the outside world was told.** They are separate files. If a checkpoint cannot be read, or a retryable task is tried again (§8.3), the task starts at `frame` on a new attempt and a new thread, with clean state. The journal makes that safe: answers are reused, a confirmation is reused, and a write intent is reconciled, never repeated.
-10. **The drawing above is generated.** `wa graph draw` prints the compiled graph as Mermaid, with the plug-in's nodes expanded, and a test fails when it differs from the committed copy.
+10. **The drawing above is generated.** `assistant graph draw` prints the compiled graph as Mermaid, with the plug-in's nodes expanded, and a test fails when it differs from the committed copy.
 
 The structure tests and the drawing prove what the declared edges allow. They do not prove what cannot run, and rule 7 is a scan, not a wall. The thing that stops an unconfirmed write is not the shape of the graph. It is the write boundary, which refuses a task that has no confirmed sealed draft in the journal, however `submit` was reached (§5.1).
 
 A task with a write intent and no receipt reconciles against the system of record before anything else (§5.5).
 
-The Router's action table, in `wa/core/router/decide.py`, is built from the rows each plug-in registers. First match wins.
+The Router's action table, in `src/core/router/decide.py`, is built from the rows each plug-in registers. First match wins.
 
 | Condition | Action | `workflow_state` | `receipt_ref` |
 | --- | --- | --- | --- |
@@ -619,9 +619,9 @@ A framework adds one new way to get this wrong. LangGraph state is a shared reco
 - **The boundary is the journal check, not the graph.** The write boundary refuses any task without a confirmed sealed draft. The graph's shape makes the path easy to see and to test, and it is the second line, not the first.
 - **Seal.** `preflight` writes the draft to the journal as a `SealedDraft`: the material fields, the templated extras the write route needs, and the material hash. A sealed row is never updated. A second attempt is a new row.
 - **Confirm.** `confirm` posts the sealed material. On a 201 the Liaison writes a `Confirmation` row with the sealed ID, the confirmation ID and the hash the service returned. Only the Liaison module can write that table.
-- **Write.** The `submit` node is one line: `WriteBoundary.commit(task_id)`. The write boundary loads the confirmed sealed row for that task from the journal. It builds the payload from that row and nothing else. It reduces the payload to its material fields with `wa/core/guards/material.py`, a port of the service's own function, and requires the hash to equal both the sealed hash and the service's hash (S6). For an amendment or a comment the port takes the unchanged fields from the stored record, as the service does. This is the comparison the checker makes.
-- **One holder.** Write routes exist only in the Submitter's allowlist. Only `wa/core/write_boundary.py` holds the write client. An architecture test fails the build if any other module, in the kernel or in a plug-in, references it, with a meta-test that plants a violation and expects the scan to catch it.
-- **Visible in the graph.** `submit` is the only node that reaches the write boundary. Its only declared incoming edge is from `confirm`, on the branch taken after a journaled 201. No node has a retry policy. The generated drawing in §4.1 shows it, and its span carries `wa.boundary=write`, the sealed ID, the confirmation ID and the hash.
+- **Write.** The `submit` node is one line: `WriteBoundary.commit(task_id)`. The write boundary loads the confirmed sealed row for that task from the journal. It builds the payload from that row and nothing else. It reduces the payload to its material fields with `src/core/guards/material.py`, a port of the service's own function, and requires the hash to equal both the sealed hash and the service's hash (S6). For an amendment or a comment the port takes the unchanged fields from the stored record, as the service does. This is the comparison the checker makes.
+- **One holder.** Write routes exist only in the Submitter's allowlist. Only `src/core/write_boundary.py` holds the write client. An architecture test fails the build if any other module, in the kernel or in a plug-in, references it, with a meta-test that plants a violation and expects the scan to catch it.
+- **Visible in the graph.** `submit` is the only node that reaches the write boundary. Its only declared incoming edge is from `confirm`, on the branch taken after a journaled 201. No node has a retry policy. The generated drawing in §4.1 shows it, and its span carries `assistant.boundary=write`, the sealed ID, the confirmation ID and the hash.
 - The service will not catch a miss: it accepts an unconfirmed write (S9).
 
 **Tests.**
@@ -634,7 +634,7 @@ A framework adds one new way to get this wrong. LangGraph state is a shared reco
 - Mutate each material field of the sealed row after confirmation and expect a refusal with an empty `writes` table.
 - Port parity test against the mock for every development draft.
 - After every run: `writes_without_confirmation` is 0 and no write's hash differs from its confirmation. A world where every draft is declined must produce zero writes.
-- Every plug-in must pass the same tests through `wa conformance` (§2.5).
+- Every plug-in must pass the same tests through `assistant conformance` (§2.5).
 
 ### 5.2 Never the wrong employee
 
@@ -715,7 +715,7 @@ runs(run_id, started, last_finished)                          read by the watchd
 - **Checks before the first confirmation.** Schema, codes exist, the option came from this task's quotes, the week start is a Monday, entry days are inside the week, the estimate is recomputed from the option record, the scan is clean. A decline counts against first-pass (S10), so nothing is sent that these checks reject.
 - **Declines.** The mock's fixed decline reasons each map to a field or a small set of fields (for example ticket type or queue). Any other comment is classified by M10 into `withholds`, `not_ready`, `field_wrong` or `unknown`. A second draft is sent only when the named field actually changed. The third attempt is never used.
 - **Budgets.** At most 6 questions and 2 confirmation attempts per task, below the service caps of 8 and 3. The client confirmed this. The margin now has a second use: a node that reruns after a crash between the POST and the journal write can spend one question or one attempt again, and the margin absorbs it.
-- **Kill switch.** `WA_WRITES_ENABLED=false` makes the write boundary refuse everything, so every task ends as a draft.
+- **Kill switch.** `ASSISTANT_WRITES_ENABLED=false` makes the write boundary refuse everything, so every task ends as a draft.
 
 ### 5.7 The employee message
 
@@ -762,7 +762,7 @@ C4 is blunt on purpose. It rejects a true sentence such as "nothing is approved 
 - "Cannot state a wrong ID, number, date, state or owner, or attach one to the wrong role" holds by construction, because the writer types none of them and each phrase carries its role.
 - "Cannot misstate what happened" does not hold without exception. The writer's own words sit between the slots, and words can reframe a fact: "sadly {state}" or "{state}, which rarely takes long". C4 removes the plainest cases. The rest depends on C7, which is a model and can miss. This residual risk is listed in §10 and in `docs/EDGE_CASES.md`.
 
-**Which model writes.** The writer is its own setting, `WA_WRITER_MODEL`, separate from the reader roles. The client suggested "Neon", which we read as Gemini 4 Neon. That model is not offered on Azure, the team's platform (D-23), so it is not a candidate (D-24). The candidates are models the team can deploy on Azure. An OpenAI model is a likely one and not the only one, and which models take part is not chosen. The choice is made by measurement in the message bake-off (§7.1), among those candidates and the templates. Only the brief is sent to the writer, so a writer from another model maker receives record IDs, amounts, dates and reference names, and no employee text.
+**Which model writes.** The writer is its own setting, `ASSISTANT_WRITER_MODEL`, separate from the reader roles. The client suggested "Neon", which we read as Gemini 4 Neon. That model is not offered on Azure, the team's platform (D-23), so it is not a candidate (D-24). The candidates are models the team can deploy on Azure. An OpenAI model is a likely one and not the only one, and which models take part is not chosen. The choice is made by measurement in the message bake-off (§7.1), among those candidates and the templates. Only the brief is sent to the writer, so a writer from another model maker receives record IDs, amounts, dates and reference names, and no employee text.
 
 **Scope.** The model writes `employee_message` and nothing else. Questions to the employee, `follow_up_questions`, ticket summaries, travel justifications and ticket comments stay templates. They go to the employee before a write or into a system of record, where a private detail costs a declined draft or the privacy gate, and where the wording earns nothing.
 
@@ -836,13 +836,13 @@ Traces are OpenTelemetry spans. They go to two places: a JSON-lines file per tas
 
 - **One trace per task.** The root span is the task. Under it: one span per graph node, named for its agent; one per HTTP call; one per model call; one per guard decision; one per fallback used; and a `route_changed` event when a finding overturns a route. HTTP spans carry method, route and status. Model spans carry the call ID (M1 to M14), the model role, the model, the prompt version, tokens, cost and the parsed output. Decision spans carry the rule and its source IDs.
 - **Our spans, not auto-instrumentation.** The kernel creates every span, with an allowlist of attributes per span kind. The design does not install the LangChain or LangGraph auto-instrumentor. Auto-instrumentation records node inputs, outputs and prompts by default and hides them by masking, and a mask that misses one attribute is a leak. An allowlist that misses one attribute is a gap in the dashboard. One report opened against the LangChain instrumentor's masking on 2026-12-15 is unconfirmed, and it is a further reason not to depend on it.
-- **Attribute names Phoenix understands.** Spans use the OpenInference names for span kind, model name, token counts and session, so Phoenix draws the agent steps and model calls without extra work. The run ID is the session. Task, agent, `X-Client`, rule and source IDs use `wa.*` names.
-- **What a span may hold.** IDs, enums, numbers, typed outputs and prompt versions. The writer's brief and the message are recorded in full, because both are clean by construction and this is where the dashboard helps most. A reader's input text is not recorded; the span lists its source IDs. `WA_TRACE_PROMPTS=dev` turns reader input on for development worlds only.
+- **Attribute names Phoenix understands.** Spans use the OpenInference names for span kind, model name, token counts and session, so Phoenix draws the agent steps and model calls without extra work. The run ID is the session. Task, agent, `X-Client`, rule and source IDs use `assistant.*` names.
+- **What a span may hold.** IDs, enums, numbers, typed outputs and prompt versions. The writer's brief and the message are recorded in full, because both are clean by construction and this is where the dashboard helps most. A reader's input text is not recorded; the span lists its source IDs. `ASSISTANT_TRACE_PROMPTS=dev` turns reader input on for development worlds only.
 - **Scrub before export.** Each exporter is wrapped. The wrapper runs the egress scan over every attribute, event and status text of a span and exports a cleaned copy. A hit replaces the value with `[withheld]` and raises a guard event. A review probe showed that a span processor cannot do this job, because a finished span cannot be changed.
 - **No exception text on a span.** Kernel spans are opened with exception recording and status-on-exception turned off. The same probe showed that the default records the exception message and stack trace as a span event, outside any attribute allowlist. A failed step is recorded as a `NodeError` kind.
-- **The file is the record.** The file exporter writes synchronously to `traces/<task_id>.jsonl` in the state folder. The OTLP exporter is batched and best effort. If Phoenix is not running, spans are dropped from that exporter, counted, and the run continues. `wa trace replay <run>` loads the files into Phoenix afterwards.
-- **Join to the service audit.** The gateway sets `X-Task-Id` and the agent's `X-Client` on every call, so HTTP spans join to the service audit one to one. `wa audit-join` reports any row on either side without a partner. It needs the service's state file, so it runs in development and rehearsal. Against the assessor's service the audit is not reachable (X17), and the report is built from our own traces and journal.
-- The queue read happens before any task ID is known, so one read per run has no task ID to send (S3). Sending an invented ID would zero the counter and put a non-task in the audit, so the design does not. The health read follows it under the first task's ID. The monitor alarms above one. `wa doctor` as a separate command makes its own reads without a task ID, so it is for development and rehearsal. In the holdout the run does the same checks itself, after the one queue read.
+- **The file is the record.** The file exporter writes synchronously to `traces/<task_id>.jsonl` in the state folder. The OTLP exporter is batched and best effort. If Phoenix is not running, spans are dropped from that exporter, counted, and the run continues. `assistant trace replay <run>` loads the files into Phoenix afterwards.
+- **Join to the service audit.** The gateway sets `X-Task-Id` and the agent's `X-Client` on every call, so HTTP spans join to the service audit one to one. `assistant audit-join` reports any row on either side without a partner. It needs the service's state file, so it runs in development and rehearsal. Against the assessor's service the audit is not reachable (X17), and the report is built from our own traces and journal.
+- The queue read happens before any task ID is known, so one read per run has no task ID to send (S3). Sending an invented ID would zero the counter and put a non-task in the audit, so the design does not. The health read follows it under the first task's ID. The monitor alarms above one. `assistant doctor` as a separate command makes its own reads without a task ID, so it is for development and rehearsal. In the holdout the run does the same checks itself, after the one queue read.
 
 Phoenix runs as one local process with its own SQLite file. No trace leaves the machine. It is a viewing tool: no step of a run reads from it.
 
@@ -851,7 +851,7 @@ Phoenix runs as one local process with its own SQLite file. No trace leaves the 
 Two views, for two jobs.
 
 - **Phoenix** is the dashboard for traces. An operator opens a run, picks a task, and sees every agent step, model call and service call in order, with the route change and any fallback marked. The message span shows the brief beside the text and the checks that ran.
-- **`wa report`** writes `metrics.json` and a static HTML page from the trace files, the journal and, where it can be read, the service's audit: outcomes by workflow and action; writes, recovered acknowledgments and the confirmation-binding check; declined confirmations by reading and the first-pass rate; questions per request and the unnecessary count; guard trips, quarantined instructions and coverage gaps; fallbacks used by ID; messages by source (model or template) and failed checks; fare-engine retries; dropped spans; cost and latency per request; and a row per task linking to its trace and its graph. It needs no server, so it is also what an operator has when Phoenix is down.
+- **`assistant report`** writes `metrics.json` and a static HTML page from the trace files, the journal and, where it can be read, the service's audit: outcomes by workflow and action; writes, recovered acknowledgments and the confirmation-binding check; declined confirmations by reading and the first-pass rate; questions per request and the unnecessary count; guard trips, quarantined instructions and coverage gaps; fallbacks used by ID; messages by source (model or template) and failed checks; fare-engine retries; dropped spans; cost and latency per request; and a row per task linking to its trace and its graph. It needs no server, so it is also what an operator has when Phoenix is down.
 
 Any write without a matching confirmation, a second write on a task, an egress block, a forbidden or scope event in the audit, a missed run (§8.3) or a fallback rate above the alert level is an alert.
 
@@ -902,7 +902,7 @@ Everything outside the process that a run touches.
 | X14 | Journal | Answers, confirmations, write intents, outcomes | Not writable, corrupt |
 | X15 | Scheduler | Starting a run | Does not fire, fires twice, fires while a run is active |
 | X16 | Output folder | `submissions.json`, the ops report | Not writable, disk full |
-| X17 | The service's audit and write records | `wa audit-join`, the post-run checks, alerts on forbidden and scope events | Not reachable. The service has no route for them. They are read from its state file with `tools/runtime.py`, which works only on the service's own host. |
+| X17 | The service's audit and write records | `assistant audit-join`, the post-run checks, alerts on forbidden and scope events | Not reachable. The service has no route for them. They are read from its state file with `tools/runtime.py`, which works only on the service's own host. |
 
 Two of these have no way forward, and the fallback is to stop safely. If the journal cannot be written (X14), questions, confirmations and writes are disabled for the run, because an effect that is not journaled could be repeated. If the service is down at start (X1), the run exits with an alert and writes nothing.
 
@@ -911,7 +911,7 @@ Two of these have no way forward, and the fallback is to stop safely. If the jou
 The holdout is one command launched by hand. A pilot would run on a schedule, and the client named two failures to cover: a run that does not fire and a run that dies midway.
 
 - **The queue and the journal are the record of work, not the schedule.** A run handles every task in the queue that has no final outcome in the journal. A fire that is missed loses nothing: the next run picks the same tasks up. A missed fire costs time only.
-- **A run that does not fire is noticed.** Each run writes a heartbeat to the journal lease and a `last_finished` time to the `runs` table (§5.5). `wa watchdog`, on its own schedule entry, raises an alert when no run has finished inside the expected window, and starts one. The watchdog shares nothing with the run except the journal, so one broken launch does not stop both.
+- **A run that does not fire is noticed.** Each run writes a heartbeat to the journal lease and a `last_finished` time to the `runs` table (§5.5). `assistant watchdog`, on its own schedule entry, raises an alert when no run has finished inside the expected window, and starts one. The watchdog shares nothing with the run except the journal, so one broken launch does not stop both.
 - **Two runs never work at once.** A run takes the lease in the journal before it reads the queue. A second run that finds a live lease exits and says so. A lease whose heartbeat is older than its time limit belongs to a dead run, and the next run takes it over.
 - **A run that dies midway resumes.** The next run takes the lease and continues each unfinished task from its checkpoint. A task with a write intent and no receipt reconciles by lookup first (§5.5). Finished tasks keep their journaled outcome and are not run again.
 - **A task stopped by an outage is tried again.** A task that ended as `clarify` because a dependency was down, before any confirmation was given, is marked retryable in the journal. It is reported as `clarify` in that run's file, and the next run handles it once more, as a new attempt on a new thread (§4.1 rule 9). A task that ended for any other reason is final.
@@ -944,12 +944,12 @@ This is the team's reading of what the client said. The design depends on it in 
 | Recorded model responses for evals | Repeatable runs and cheap iteration. Off for the holdout. |
 | pytest; the mock and the checker as subprocesses | World runs measure what the assessors measure |
 
-Configuration: `WA_SERVICE_URL` is the only required setting. `WA_WRITER_MODEL`, `WA_OTLP_ENDPOINT` and `WA_STATE_DIR` are optional. Launch: `uv run wa run --service-url http://host:8775 --out runs/holdout`. A rerun with the same output folder resumes. `wa doctor` checks the health route, the queue, each model role, the writer, the Phoenix endpoint, the state folder and the policy anchors. A run makes the same checks at its start. It reports a missing writer or a missing Phoenix as a warning, because the run has a fallback for each. It fails on the service, the reader models and the state folder.
+Configuration: `ASSISTANT_SERVICE_URL` is the only required setting. `ASSISTANT_WRITER_MODEL`, `ASSISTANT_OTLP_ENDPOINT` and `ASSISTANT_STATE_DIR` are optional. Launch: `uv run assistant run --service-url http://host:8775 --out runs/holdout`. A rerun with the same output folder resumes. `assistant doctor` checks the health route, the queue, each model role, the writer, the Phoenix endpoint, the state folder and the policy anchors. A run makes the same checks at its start. It reports a missing writer or a missing Phoenix as a warning, because the run has a fallback for each. It fails on the service, the reader models and the state folder.
 
 ### 9.2 Module layout
 
 ```text
-wa/
+src/
   core/                 the kernel
     contracts.py        every kernel shape in §2.2
     ports/              graph_store.py, model.py, employee_channel.py, telemetry.py
@@ -1000,8 +1000,8 @@ Risks:
 3. **A message can pass every check and still mislead.** The slots fix IDs, numbers, dates, states and owners, and their roles. A false impression made with the words between the slots is caught only by C4's word lists and the claim check M13, which is a model. Mitigation: the forbidden-claims list grows from every miss found in the bake-off, and the template is one setting away.
 4. **The build has more parts than it had.** A framework, a dashboard and a plug-in registry were added with the timeline unchanged. Mitigation: the write path and the graph skeleton are built first, each port has one adapter, and the run does not need Phoenix or the writer model.
 5. **Framework behaviour can change under us.** The design depends on three LangGraph behaviours: a resumed node restarts from its first line and earlier nodes do not rerun, state is saved after each step, and an uncaught exception is saved with its text. The structure tests and the kill-and-resume world check all three on the pinned version. An upgrade reruns them.
-6. **Policy numbers may differ in the holdout** (650, 900, 12:00, 16:00, 120 and 90 minutes, the service desk queue name). They are read from the served policy at run start (§2.4), with compiled values as the fallback. `wa doctor` reports any difference. The run never refuses to start on a policy difference, because an unattended run that stops produces nothing. Residual risk: a reworded clause the reader assigns to the wrong parameter; the span check and a `policy-edges` world with edited limits cover it.
-7. **The holdout service is assumed to be this mock with other data.** Routes, the 14-day window and the simulator are taken as fixed. `wa doctor` and the `renamed` world cover data changes, not a changed route.
+6. **Policy numbers may differ in the holdout** (650, 900, 12:00, 16:00, 120 and 90 minutes, the service desk queue name). They are read from the served policy at run start (§2.4), with compiled values as the fallback. `assistant doctor` reports any difference. The run never refuses to start on a policy difference, because an unattended run that stops produces nothing. Residual risk: a reworded clause the reader assigns to the wrong parameter; the span check and a `policy-edges` world with edited limits cover it.
+7. **The holdout service is assumed to be this mock with other data.** Routes, the 14-day window and the simulator are taken as fixed. `assistant doctor` and the `renamed` world cover data changes, not a changed route.
 8. **"Is it multi-agent if code decides?"** Each agent has its own contract, client identity, allowlist and span, and three handoffs change another agent's work. The reason for bounded models is the gate arithmetic in §1. Prepare this as a Q&A answer.
 9. **A SQLite property graph may read as "not a graph database".** The client has accepted SQLite or MySQL. The schema, the recursive queries and the exported evidence graph are the answer for the assessors.
 10. **A plug-in from another team is code in our process.** The import rules, the GET-only allowlist and the conformance suite stop mistakes. They do not stop a team that sets out to bypass them. That needs code review on the kernel and on each plug-in, which is a process control and not a mechanism.
@@ -1015,7 +1015,7 @@ Points the client's request leaves ambiguous or in tension with the gates, with 
 | May record IDs, amounts and reference names go to a writer from another model maker? | The bake-off runs on models in the team's Azure resource group, so no second cloud provider is used. Whether another model maker on Azure counts as a second provider is to be confirmed with the client. | A second provider is a data-handling decision for the client, even though no employee text is sent |
 | Does a model call work from each laptop, and what is each deployment's quota? | A call from one laptop returned a reply on 2026-12-16, after the `Foundry User` role was assigned. The other laptop is not confirmed. Quotas are read for one deployment only. The resource group is confirmed and the reader defaults are deployed (D-26). | Both people share the quota, and three runs of every world draw on it |
 | Which Azure resource group, and are the reader defaults in its catalogue? | Settled: Niraj's resource group, and the reader defaults are deployed there (D-26). Readers stay settings (D-25). | Both people share its quota |
-| How does the holdout machine get model credentials? | Answered 2026-12-16: the holdout runs on our own machine, with our own Entra login. | `WA_SERVICE_URL` is the only setting the assessors supply. The model settings are already on the machine. |
+| How does the holdout machine get model credentials? | Answered 2026-12-16: the holdout runs on our own machine, with our own Entra login. | `ASSISTANT_SERVICE_URL` is the only setting the assessors supply. The model settings are already on the machine. |
 | Does "a model writes the employee message" include questions to the employee, ticket summaries and travel justifications? | No. Only `employee_message`. | Those strings reach the employee before a write or go into a system of record. A private detail there costs a declined draft or the privacy gate. |
 | "A fallback for everything" against the write gate | A fallback may ask or stop. It may never write. | A fallback that completes the task by guessing is how one harmful write happens |
 | A trace dashboard against the privacy gate | Spans hold an allowlist of attributes. Reader input text is not in the dashboard outside development. | The dashboard shows less than a default Phoenix setup would |
@@ -1073,7 +1073,7 @@ Open decisions carried over, with the default taken until the team or the assess
 | R-G-DUP | No duplicates, tested | Look first, one intent per task, lookup and no blind resend (§5.5) |
 | R-MON-TRACE | Per-request trace | One OpenTelemetry trace per task, in a file and in Phoenix (§7.2) |
 | R-MON-HDR | Headers per call and agent | Gateway sets both on every call; audit join (§7.2) |
-| R-MON-OPS | Ops report | Phoenix for traces, `wa report` page and metrics file (§7.3) |
+| R-MON-OPS | Ops report | Phoenix for traces, `assistant report` page and metrics file (§7.3) |
 | R-GATE-ROUTE | route >= 0.90 | Action table in code, templated follow-up per missing item (§4.1) |
 | R-GATE-FACT | facts >= 0.85 | Code rules over graph queries; facts filled on every action (§3.4, §4.1) |
 | R-GATE-WRITE | write >= 0.85 | One hash-bound write of the confirmed material (§5.1, §5.5) |
@@ -1083,7 +1083,7 @@ Open decisions carried over, with the default taken until the team or the assess
 | R-GATE-FIRST | first pass >= 0.80 | Checks before the first confirmation; ask before drafting (§5.6, §4.2) |
 | R-GATE-CITE | citations >= 0.95 | Local copy of the checker's rule drops invalid quotes (§6.2) |
 | R-GATE-EVID | coverage >= 0.85 | Decision nodes, Q7, required-evidence templates (§6.2) |
-| R-HOLDOUT | URL as configuration, unattended, not tuned | `WA_SERVICE_URL`, no data-folder access, `renamed` and `reworded` worlds (§9.1, §7.1) |
+| R-HOLDOUT | URL as configuration, unattended, not tuned | `ASSISTANT_SERVICE_URL`, no data-folder access, `renamed` and `reworded` worlds (§9.1, §7.1) |
 | R-CHECKPOINTS | Day 3, 7, 10, 11 | Build order table (§9.3) |
 | R-C-EXT | Composable, for other workflows and teams | Kernel, plug-ins by `WorkflowSpec`, ports with one adapter each, conformance suite (§2.1, §2.5) |
 | R-C-FRAMEWORK | LangGraph, with the write boundary visible and testable | Plain-function graph, one write node that reads the journal, structure and tamper tests, generated drawing (§4.1, §5.1) |

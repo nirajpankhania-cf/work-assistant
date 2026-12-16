@@ -85,7 +85,7 @@ uv sync --locked --dev
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest -m "not live and not slow"
-uv run wa run --service-url http://127.0.0.1:8775 --out runs/dev
+uv run assistant run --service-url http://127.0.0.1:8775 --out runs/dev
 ```
 
 Use a **fresh state file for every independent run**. Writes, confirmations, question counts and fault counters persist in it.

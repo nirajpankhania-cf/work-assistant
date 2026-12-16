@@ -310,7 +310,7 @@
   <text class="t h" x="58" y="1042">Run outputs</text>
   <text class="t s" x="58" y="1062">submissions.json, one outcome per request</text>
   <text class="t s" x="58" y="1080">A JSON-lines trace file per task</text>
-  <text class="t s" x="58" y="1098">The static ops page from wa report</text>
+  <text class="t s" x="58" y="1098">The static ops page from assistant report</text>
 
   <!-- Writer model port -->
   <rect class="port" x="40" y="1138" width="380" height="128" rx="10"/>
@@ -347,7 +347,7 @@
   <text class="t s" x="60" y="1342" style="fill:#D6DEE6">One trace per task: a span per graph node, service call, model call (call ID, role, model, prompt version, tokens, cost),</text>
   <text class="t s" x="60" y="1360" style="fill:#D6DEE6">guard decision and fallback. Each span kind has an attribute allowlist, and a scrub step runs the egress scan before export.</text>
   <text class="t s" x="60" y="1378" style="fill:#D6DEE6">Two exporters: a JSON-lines file per task, which is the record, and a self-hosted Phoenix dashboard. A run does not need Phoenix.</text>
-  <text class="t s" x="60" y="1396" style="fill:#D6DEE6">wa report writes a static ops page from the trace files, the journal and the service audit: outcomes, writes, fallbacks, cost.</text>
+  <text class="t s" x="60" y="1396" style="fill:#D6DEE6">assistant report writes a static ops page from the trace files, the journal and the service audit: outcomes, writes, fallbacks, cost.</text>
   <text class="t s" x="60" y="1424" style="fill:#fff;font-weight:600">Alerts: a write without a matching confirmation, a second write, an egress block, a forbidden or scope event, a missed run.</text>
 
   <rect x="990" y="1290" width="450" height="150" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.4"/>

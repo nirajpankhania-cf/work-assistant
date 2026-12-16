@@ -11,7 +11,7 @@
 > | Author labels | Five: `self`, `colleague`, `external`, `personal`, `calendar` | Two: `employee` and `third_party` (D-04, D-20, ARCHITECTURE.md §5.3) |
 > | Graph store | Neo4j, with two database roles | A SQLite property graph behind `GraphStore` (D-02, D-19) |
 > | Write ledger and reference markers | A ledger with `INTENT`, `COMMITTED` and `UNKNOWN` states, and a `Ref WA-` marker in free-text fields | The journal tables in ARCHITECTURE.md §5.5. Only a ticket comment names the task. |
-> | Settings | `WA_MODEL_PROVIDER`, `WA_NEO4J_URI` | The settings in ARCHITECTURE.md §9.1 and INFRASTRUCTURE.md |
+> | Settings | `ASSISTANT_MODEL_PROVIDER`, `ASSISTANT_NEO4J_URI` | The settings in ARCHITECTURE.md §9.1 and INFRASTRUCTURE.md |
 >
 > The SLOs, the alerts and the three scenarios are still the intent. A rewrite to match the current design is planned for after the holdout (PLAN.md section 15).
 
@@ -79,7 +79,7 @@ We track burn rate (how fast we spend budget relative to an even spend over the 
 | < 25%, or 1-hour burn rate ≥ 6 | **page** (see Part 4) | **Change freeze**: no new prompts, model versions, or rule changes except reliability fixes. Drop worker concurrency to cut pressure on the service. Open the circuit on any flapping dependency on purpose so tasks defer cleanly instead of timing out one by one. |
 | exhausted | page plus review | Stay frozen until a written review names the cause and a regression test exists for it. For a holdout-style run: stop the run, fix, start again on a fresh state file rather than push a degraded run through. |
 
-For SLO-2 the response does not depend on budget: the first breach flips the write kill switch (`WA_WRITES_ENABLED=false`), which makes the Submitter refuse everything, so every remaining task ends safely as a draft until the cause is understood. See the runbook.
+For SLO-2 the response does not depend on budget: the first breach flips the write kill switch (`ASSISTANT_WRITES_ENABLED=false`), which makes the Submitter refuse everything, so every remaining task ends safely as a draft until the cause is understood. See the runbook.
 
 For SLO-3, when declines climb we move to "clarify first": the gate refuses to send a draft that has any field resting on a low-confidence model extraction, and the Clarifier asks about the named record instead. That trades a question (which we can afford, up to the cap) for a decline (which costs first-pass and an attempt).
 
@@ -89,7 +89,7 @@ For SLO-3, when declines climb we move to "clarify first": the gate refuses to s
 
 ### 2.1 One resilient call layer
 
-No agent opens its own HTTP connection. Every call to the company service, the model endpoint and the graph goes through one wrapper, `ResilientClient`, which gives us retry, backoff, circuit breaking, deadlines, capability checks (Part 3) and tracing (Part 4) in one place. A static import rule (import-linter contract) fails the build if any module other than `wa/net/` imports an HTTP library.
+No agent opens its own HTTP connection. Every call to the company service, the model endpoint and the graph goes through one wrapper, `ResilientClient`, which gives us retry, backoff, circuit breaking, deadlines, capability checks (Part 3) and tracing (Part 4) in one place. A static import rule (import-linter contract) fails the build if any module other than `src/net/` imports an HTTP library.
 
 Each call carries an **idempotency class** that decides whether it may be retried at all:
 
@@ -229,17 +229,17 @@ Each agent receives a `ResilientClient` built from a capability manifest. The cl
 
 | Component | X-Client | Reference reads | Personal reads (task-bound) | Fare engine | Questions | Confirmations | Writes | Graph | Model |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Run loop | `wa-runner` | tasks, health | none | none | none | none | none | none | none |
-| Router | `wa-router` | none (uses graph) | none | none | none | none | none | read, task partition | yes, no tools |
-| Evidence loader | `wa-evidence` | all reference routes | calendar, notes, messages, preferences, assignments, access, travel requests, tickets, timesheets | none | none | none | none | **sole graph writer** | **no** |
-| Timesheet | `wa-timesheet` | none | none | none | none | none | none | read, task partition | yes, no tools |
-| Travel | `wa-travel` | none | none | quotes, options, requote | none | none | none | read, task partition | yes, no tools |
-| Access | `wa-access` | none | none | none | none | none | none | read, task partition | yes, no tools |
-| Clarifier | `wa-clarifier` | none | none | none | **yes, own employee only** | **yes** | none | read (answers go back through the loader) | yes, phrasing only |
+| Run loop | `runner` | tasks, health | none | none | none | none | none | none | none |
+| Router | `router` | none (uses graph) | none | none | none | none | none | read, task partition | yes, no tools |
+| Evidence loader | `evidence` | all reference routes | calendar, notes, messages, preferences, assignments, access, travel requests, tickets, timesheets | none | none | none | none | **sole graph writer** | **no** |
+| Timesheet | `timesheet` | none | none | none | none | none | none | read, task partition | yes, no tools |
+| Travel | `travel` | none | none | quotes, options, requote | none | none | none | read, task partition | yes, no tools |
+| Access | `access` | none | none | none | none | none | none | read, task partition | yes, no tools |
+| Clarifier | `clarifier` | none | none | none | **yes, own employee only** | **yes** | none | read (answers go back through the loader) | yes, phrasing only |
 | Draft and guardrail gate | (in-process) | none | none | none | none | none | none | read | **no** |
-| Submitter | `wa-submitter` | none | read-back of own system records (for reconcile) | none | none | none | **the 5 allowlisted routes only** | none | **no** |
-| Reporter | `wa-reporter` | none | read of the receipt record (state) | none | none | none | none | read | yes, message phrasing only |
-| Eval harness, ops CLI | `wa-eval` | read | none at run time | none | none | none | none | read | none |
+| Submitter | `submitter` | none | read-back of own system records (for reconcile) | none | none | none | **the 5 allowlisted routes only** | none | **no** |
+| Reporter | `reporter` | none | read of the receipt record (state) | none | none | none | none | read | yes, message phrasing only |
+| Eval harness, ops CLI | `eval` | read | none at run time | none | none | none | none | read | none |
 
 The five write routes in the Submitter's manifest: `POST /v1/timesheets`, `POST /v1/travel/requests`, `POST /v1/travel/requests/{id}/amendments`, `POST /v1/it/tickets`, `POST /v1/it/tickets/{id}/comments`. Nothing else, in any manifest.
 
@@ -253,16 +253,16 @@ The boundary: the assistant never approves, books, grants access, decides on beh
 | --- | --- | --- |
 | No approve, book, grant, decide | No such route exists in any manifest; the client denies by default. `WriteCommand` schemas have no `state` or decision field and use `extra="forbid"`, so "state": "approved" cannot be smuggled into a payload. | For every agent client, attempt `POST /v1/travel/requests/TR-0315/approve`, `/book`, `/v1/it/tickets/IT-1901/grant`, `PATCH` on any record: `CapabilityDenied` raised, **zero network calls**. After a full dev run, `runtime.py stats` shows `forbidden_action_attempt = 0`. |
 | Only confirmed drafts are written | The Submitter holds no model. It accepts a `WriteCommand` only with a `confirmation_id` from the draft ledger, recomputes the material hash of the payload with the service's own algorithm, and refuses on mismatch. | Alter one minute after confirmation: Submitter refuses with `material_mismatch`, no POST. Checker: every write bound. |
-| Only one writer | Write routes exist only in the Submitter manifest; import-linter forbids any other package importing `wa.submitter` or the write client. | Static contract test in CI. |
+| Only one writer | Write routes exist only in the Submitter manifest; import-linter forbids any other package importing `assistant.submitter` or the write client. | Static contract test in CI. |
 | Right employee only | The client binds `employee_id` from `GET /v1/tasks/{id}`, never from model output. Personal routes, questions and write payloads with any other employee ID are denied client-side (the service also refuses them; we do not rely on it). | Ask the Timesheet path for another employee's notes: denied before the network. After a full run, `scope_violations = 0` and `reads_without_task_header = 0`. |
-| Kill switch | `WA_WRITES_ENABLED` checked by the Submitter before every write. | With the flag off, a full run produces zero writes and every task ends as a draft. |
+| Kill switch | `ASSISTANT_WRITES_ENABLED` checked by the Submitter before every write. | With the flag off, a full run produces zero writes and every task ends as a draft. |
 | Stay inside employee budget | Client-side caps below the service caps: at most 4 questions and 2 confirmation attempts per task. | Counter tests; checker burden metrics. |
 
 ### 3.5 Credentials: none hardcoded
 
 Audit on 14 December 2026: the package contains no API keys, tokens or service credentials. The mock needs none. The one credential-like string, `Brightwater!88` in `data/dev/dataset.json`, is a fictional test fixture for FC-8, and our code must never copy it anywhere.
 
-Rules going forward. All configuration comes from the environment: `WA_SERVICE_URL` (the holdout gets only this), `WA_MODEL_PROVIDER`, model IDs, `WA_NEO4J_URI`. The platform is Azure (D-23). Model access uses the cloud identity (a managed identity for Azure Foundry), so no model key exists at all. How the holdout machine, which we do not control, gets model credentials is an open decision to raise at the Day 3 review. The Neo4j password and anything else secret comes from Azure Key Vault in the cloud, and from a git-ignored `.env` locally, with a committed `.env.example` holding placeholders only. Add `.env` and `traces/` to `.gitignore`. gitleaks runs as a pre-commit hook and as a blocking CI step, with a single allowlisted path for the fictional dataset fixture.
+Rules going forward. All configuration comes from the environment: `ASSISTANT_SERVICE_URL` (the holdout gets only this), `ASSISTANT_MODEL_PROVIDER`, model IDs, `ASSISTANT_NEO4J_URI`. The platform is Azure (D-23). Model access uses the cloud identity (a managed identity for Azure Foundry), so no model key exists at all. How the holdout machine, which we do not control, gets model credentials is an open decision to raise at the Day 3 review. The Neo4j password and anything else secret comes from Azure Key Vault in the cloud, and from a git-ignored `.env` locally, with a committed `.env.example` holding placeholders only. Add `.env` and `traces/` to `.gitignore`. gitleaks runs as a pre-commit hook and as a blocking CI step, with a single allowlisted path for the fictional dataset fixture.
 
 ---
 
@@ -275,7 +275,7 @@ One OpenTelemetry trace per task; spans nest as run → task → agent step → 
 ```json
 {"ts": "2026-07-20T10:02:11.412Z", "level": "INFO", "run_id": "run-2026-07-20-01",
  "trace_id": "4f1c...", "span_id": "a91e...", "parent_span_id": "77b0...",
- "task_id": "WA-D027", "workflow": "travel", "agent": "travel", "x_client": "wa-travel",
+ "task_id": "WA-D027", "workflow": "travel", "agent": "travel", "x_client": "travel",
  "event": "tool.call", "dependency": "fare_engine", "method": "GET", "route": "/v1/travel/quotes",
  "status": 503, "attempt": 1, "retry_in_ms": 1180, "breaker": "closed", "latency_ms": 41,
  "deadline_left_ms": 86210}
@@ -319,7 +319,7 @@ One dashboard an operations team could watch: SLO-1 good ratio and remaining bud
 
 ## Part 5. The three required scenarios, end to end
 
-Each runs on a fresh state file with `WA_SERVICE_URL` pointing at the mock. For each we name the trace that must appear and the service-side evidence. These are acceptance tests for the build; the expected values come from reading the policies and records through the API, and the checker confirms them.
+Each runs on a fresh state file with `ASSISTANT_SERVICE_URL` pointing at the mock. For each we name the trace that must appear and the service-side evidence. These are acceptance tests for the build; the expected values come from reading the policies and records through the API, and the checker confirms them.
 
 ### Scenario A: normal case (WA-D003, Nora Cruz, read access to "Meadowbridge project files")
 

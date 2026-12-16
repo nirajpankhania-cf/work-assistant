@@ -24,7 +24,7 @@ Read with the Azure CLI on 2026-12-16.
 | Foundry endpoint | `https://<foundry-account>.services.ai.azure.com/` |
 | Azure OpenAI endpoint | `https://<foundry-account>.openai.azure.com/` |
 
-This repository is public, so the real names are not in it. They are in `docs/INFRASTRUCTURE.local.md`, which is git-ignored and shared between team members directly. `WA_FOUNDRY_ENDPOINT` is set from that file, in a git-ignored `.env`.
+This repository is public, so the real names are not in it. They are in `docs/INFRASTRUCTURE.local.md`, which is git-ignored and shared between team members directly. `ASSISTANT_FOUNDRY_ENDPOINT` is set from that file, in a git-ignored `.env`.
 
 Model deployments. All are Global Standard and all use the content filter `Microsoft.DefaultV2`.
 
@@ -64,23 +64,23 @@ ARCHITECTURE.md §2.4 names five model roles and leaves the catalogue to be conf
 Rules for the model adapter:
 
 - **A role maps to a deployment name**, not a model name. Deployment names are settings.
-- **One module holds the Azure SDK.** `wa/core/llm/providers/azure_foundry.py` is the only module that imports it, and an architecture test enforces that, like the HTTP-library rule in §2.1.
+- **One module holds the Azure SDK.** `src/core/llm/providers/azure_foundry.py` is the only module that imports it, and an architecture test enforces that, like the HTTP-library rule in §2.1.
 - **Two wire formats sit behind `ModelPort`.** Anthropic-format deployments are called at `/anthropic/v1/messages` and OpenAI-format deployments at `/openai/v1/chat/completions`, both on the Foundry endpoint with the same token. The caller sees neither.
 - **Structured output is the JSON-schema output format, not a forced tool.** Anthropic-format deployments take `output_config` with a JSON schema. OpenAI-format deployments take `response_format` with a strict JSON schema. `claude-sonnet-5-5` and `claude-opus-5-5` refuse a forced tool choice with a 400, so the adapter does not use one.
 - **No model key.** The adapter gets a token from Entra ID through `DefaultAzureCredential`: the developer's `az login` on a laptop, a managed identity in Azure.
 - **Versions are pinned.** Auto-upgrade is off on the three reader deployments and `gpt-6.2-sol`, because reader goldens and recorded responses assume a fixed model. It is still on for the other deployments, so turn it off on any that enters the writer bake-off or a reader comparison. A version change is a deliberate edit followed by an eval run.
 - **A content-filter refusal is its own error kind.** It is not a timeout and not a schema failure. It walks the ladder in §8.1 from rung 3, because a retry on the same deployment gets the same refusal.
 
-Settings. `WA_SERVICE_URL` stays the only required one on the command line. The deployment names have defaults in a committed configuration file. The endpoint comes from a git-ignored `.env`, because the repository is public.
+Settings. `ASSISTANT_SERVICE_URL` stays the only required one on the command line. The deployment names have defaults in a committed configuration file. The endpoint comes from a git-ignored `.env`, because the repository is public.
 
 | Setting | Meaning |
 | --- | --- |
-| `WA_PROFILE` | `local` (default) or `azure` |
-| `WA_FOUNDRY_ENDPOINT` | The Foundry endpoint in section 2 |
-| `WA_MODEL_READER_SMALL`, `WA_MODEL_READER_MID`, `WA_MODEL_READER_LARGE` | Deployment names for the reader roles |
-| `WA_WRITER_MODEL`, `WA_CHECKER_MODEL` | Deployment names for the writer and the checker |
-| `WA_DATABASE_URL` | Postgres, `azure` profile only |
-| `WA_BLOB_URL` | The storage container for traces and outputs, `azure` profile only |
+| `ASSISTANT_PROFILE` | `local` (default) or `azure` |
+| `ASSISTANT_FOUNDRY_ENDPOINT` | The Foundry endpoint in section 2 |
+| `ASSISTANT_MODEL_READER_SMALL`, `ASSISTANT_MODEL_READER_MID`, `ASSISTANT_MODEL_READER_LARGE` | Deployment names for the reader roles |
+| `ASSISTANT_WRITER_MODEL`, `ASSISTANT_CHECKER_MODEL` | Deployment names for the writer and the checker |
+| `ASSISTANT_DATABASE_URL` | Postgres, `azure` profile only |
+| `ASSISTANT_BLOB_URL` | The storage container for traces and outputs, `azure` profile only |
 
 ## 3a. Identity and access
 
@@ -164,7 +164,7 @@ Used for development, tests, rehearsal and the holdout. It is ARCHITECTURE.md as
 Three things the holdout needs from this profile:
 
 - The room must allow outbound HTTPS to the two endpoints in section 2. The reader models are a hard dependency. Confirmed 2026-12-16: our laptop can reach them.
-- Both team members need `Foundry User` on the Foundry account (section 3a), and `wa doctor` checks a token for each model role. Both were assigned on 2026-12-16.
+- Both team members need `Foundry User` on the Foundry account (section 3a), and `assistant doctor` checks a token for each model role. Both were assigned on 2026-12-16.
 - The state folder stays on local disk. SQLite locking is not reliable on a network share.
 
 ## 5. The `azure` profile
@@ -189,7 +189,7 @@ What gets stronger:
 
 What gets riskier:
 
-- **A restore is the lost-journal case.** A point-in-time restore of Postgres is "the journal is restored from an old copy" in EDGE_CASES.md, which can fail the duplicate gate. Restores are manual. After one, `WA_WRITES_ENABLED` stays false until the journal is reconciled against the systems of record.
+- **A restore is the lost-journal case.** A point-in-time restore of Postgres is "the journal is restored from an old copy" in EDGE_CASES.md, which can fail the duplicate gate. Restores are manual. After one, `ASSISTANT_WRITES_ENABLED` stays false until the journal is reconciled against the systems of record.
 - **The journal is now across a network.** ARCHITECTURE.md §8.2 row X14 already covers it: if the journal cannot be written, questions, confirmations and writes are disabled for the run.
 - **The restricted register is per process.** It lives in memory (§5.4), so one task runs in one job replica from start to end. A task is never split across replicas.
 
@@ -214,7 +214,7 @@ How a team ships:
 
 1. The kernel is published as a versioned Python package to a private feed.
 2. A team publishes its plug-in as a package that registers a `WorkflowSpec` (§2.5).
-3. CI builds an image from the kernel and the team's plug-ins, and runs `wa conformance` for each plug-in. An image that fails is not pushed to the registry.
+3. CI builds an image from the kernel and the team's plug-ins, and runs `assistant conformance` for each plug-in. An image that fails is not pushed to the registry.
 4. The team's deployment is one instance of the Terraform module: a job, a watchdog job, a database, a storage container, a managed identity and its role on the Foundry account.
 
 A shared gateway in front of Foundry, for quota across teams, waits until a second team exists.
@@ -249,7 +249,7 @@ None of this is on the path to Day 10.
 | --- | --- |
 | Done 2026-12-16 | `scripts/check_model_roles.py` (section 3c) |
 | Days 1 to 3 | The model adapter, written against what the probe found |
-| Before Day 10 | Roles on the Foundry account for each team member. The room's outbound access confirmed (done 2026-12-16). `wa doctor` checks each role. |
+| Before Day 10 | Roles on the Foundry account for each team member. The room's outbound access confirmed (done 2026-12-16). `assistant doctor` checks each role. |
 | Day 10 | Holdout on the `local` profile |
 | After the holdout | Section 7, in the order listed. Then a pilot subscription with a resource group per environment. The current resource group stays the development sandbox. |
 
