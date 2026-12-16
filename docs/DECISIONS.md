@@ -37,6 +37,7 @@ Two facts drive most entries:
 | D-20 | 2026-12-15 | Two author roles stay; no further role is justified | Accepted |
 | D-21 | 2026-12-15 | Every model call and dependency has a named fallback, and no fallback writes | Accepted |
 | D-22 | 2026-12-15 | Scheduled runs get a lease, a heartbeat and resume; a full service outage gets a clean stop | Accepted, depends on our reading of the client |
+| D-23 | 2026-12-16 | Azure for models and for the enterprise deployment; one codebase with a local and an Azure profile | Accepted, open on Postgres |
 
 ---
 
@@ -227,6 +228,14 @@ Two facts drive most entries:
 - **Cost:** a lease and a watchdog to build and test. The watchdog is left until after the holdout, which is launched by hand.
 - **Revisit if:** the client expects the tool to keep working through a service outage. That needs queued writes, which puts pressure on the duplicate gate. This entry rests on the team's reading of the client's remark.
 
+## D-23 Azure for models and for the enterprise deployment; a local profile for the holdout
+
+- **Chose:** Azure. Every model role maps to a deployment in the team's Microsoft Foundry account: `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5` for the readers, and `gpt-6.2-sol` against `claude-sonnet-5-5` in the writer bake-off. One codebase has two profiles. `local` is one process with SQLite files, and it runs development and the holdout. `azure` is the enterprise target: scheduled container jobs, Postgres for the graph, the journal and the checkpoints, Blob Storage for traces and outputs, a hosted Phoenix, and managed identity throughout. It is one deployment while one team uses it, and a team that later builds on the kernel gets its own. The `azure` profile is built after the holdout. The detail is in [INFRASTRUCTURE.md](INFRASTRUCTURE.md).
+- **Replaced:** "the team's cloud provider", which no entry had named. The older hardening draft offered Bedrock or Azure.
+- **Why:** the team already has the models deployed in Foundry, and the readers named in the design are all there. The client wants an enterprise deployment that other teams can build on, and that needs a server-backed store, real identity and a release gate, which one host with SQLite files does not give. The holdout stays local because the assessor's service may be reachable only from the room, and because no second adapter is built before Day 10. One deployment per team was chosen over a shared runtime because a plug-in is code in the kernel's process, so separate deployments bound what a faulty plug-in can reach and keep one owner for each journal.
+- **Cost:** a Postgres adapter for the store and the journal, a Blob exporter and a Terraform module, all after the holdout. Two profiles to keep passing the same tests. A model adapter that speaks two wire formats. Auto-upgrade was turned off on the four deployments in use on 2026-12-16, so version changes are now manual.
+- **Revisit if:** the client insists on MySQL, which LangGraph and Phoenix do not ship support for. Or the default content filter blocks the adversarial-world prompts and cannot be adjusted. Or the client's data rules exclude Global Standard deployments or the non-Microsoft model families.
+
 ---
 
 ## Open decisions
@@ -248,4 +257,4 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | May fact sheets go to a second model provider? (added 2026-12-15) | No, until the client agrees | before the bake-off on Day 8 |
 | Does the model also write questions and ticket text? (added 2026-12-15) | No. Only the employee message (D-16). | next client meeting |
 | Does "do not over-invest in outages" cover the model provider? (added 2026-12-15) | No. Only the company service (D-22). | next client meeting |
-| MySQL or Postgres if a server is needed? (added 2026-12-15) | Neither yet. Raise Postgres then (D-19). | when a second host is needed |
+| MySQL or Postgres if a server is needed? (added 2026-12-15) | Postgres, for the Azure profile only (D-23). SQLite stays for the local profile (D-19). | the client, before the Azure profile is built |
