@@ -36,7 +36,7 @@ markers = [
 
 [tool.mypy]
 python_version = "3.12"
-files = ["src", "tests"]
+files = ["src", "evals", "tests"]
 mypy_path = "src"
 explicit_package_bases = true
 strict = true
