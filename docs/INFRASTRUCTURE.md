@@ -2,7 +2,7 @@
 
 Status: design, written on 2026-12-16. Nothing here is built. The Azure facts in section 2 were read from the subscription on that date. Everything else is a plan.
 
-The design is in [ARCHITECTURE.md](ARCHITECTURE.md). The decision this document expands is D-23 in [DECISIONS.md](DECISIONS.md).
+The design is in [ARCHITECTURE.md](ARCHITECTURE.md). The decisions this document expands are D-23 and D-26 in [DECISIONS.md](DECISIONS.md).
 
 ## 1. The plan in one page
 
