@@ -45,6 +45,27 @@ If a task seems to need one of these broken, stop and ask.
 - **Documents follow the code.** If the build differs from ARCHITECTURE.md, change the document in the same pull request.
 - **Scope.** PLAN.md section 5 lists what is cut and in what order. Do not build Tier 3 items, and do not add features after the feature stop on 23 December.
 
+## Test first, every time
+
+All code in `wa/`, `evals/` and `scripts/` is written test first. Before writing or changing any code, load the `aaa-unit-testing` skill from `.claude/skills/` and follow its TDD loop. Do this at the start of every coding task, not only when asked for tests.
+
+1. Name the next behaviour as a test, in `unit_condition_expected` form. If it cannot be named, the behaviour is not clear yet. Ask.
+2. Write the test: arrange, act, assert, with as few asserts as the behaviour needs.
+3. **Run it and see it fail for the right reason.** Show the failing output. A test that was never seen failing does not count.
+4. Write the least code that makes it pass. Run the fast suite: `uv run pytest -m "not live and not slow"`.
+5. Refactor with the tests green.
+6. Then the next behaviour. One behaviour per cycle. Do not write several tests and then the code, and do not write the code and then the tests.
+
+What this means in practice:
+
+- No production code without a failing test that asked for it. This includes "small" changes and bug fixes.
+- If code was written before its test, say so, delete or stash the code, and start again from the test.
+- Never weaken, skip or delete a test to make it pass. A wrong test is fixed on purpose, with the reason stated.
+- For guard code and the write boundary, also use the `mutation-check` skill: break the guard one known way and show that a test fails.
+- Use `test-isolation` for anything that could reach the network or a credential, and `architecture-tests` for a rule about imports or layers.
+- The only things not written test first: documents, configuration, prompt text (covered by the reader examples) and throwaway probes that are not merged.
+- At the end of a coding task, report the tests added, the failing run seen for each, and the final result of the fast suite.
+
 ## Commands
 
 ```sh
@@ -78,12 +99,11 @@ CI (`.github/workflows/ci.yml`) runs the hygiene check, the four document checks
 - Graph nodes are plain functions. A node never raises to the graph. The node wrapper turns exceptions into `NodeError`, and every task ends with exactly one outcome.
 - All HTTP goes through `wa/core/gateway/`. All model calls go through `ModelPort`. Nothing else imports `httpx` or a model SDK.
 - Every model call has a row in the fallback ladder (§8.1). A new model call needs a new row and a decision.
-- Tests: arrange, act, assert. Fakes passed in through ports, not mocks patched in. The default test run reaches no network and no real credential. Tests that call a live model are marked `live`. Slow ones are marked `slow`.
-- A bug fix starts with a failing test.
+- Tests come first (see "Test first, every time"). Arrange, act, assert. Fakes passed in through ports, not mocks patched in. The default test run reaches no network and no real credential. Tests that call a live model are marked `live`. Slow ones are marked `slow`.
 - Plain English in documents, comments and messages. Short sentences.
 
 ## Other instruction files
 
 - **Personal:** `CLAUDE.local.md` at the repository root. It is git-ignored by the `*.local.md` rule, so it never reaches the public repository. Use it for your own machine, your current task and your preferences.
 - **Per area:** a `CLAUDE.md` inside a folder (for example `wa/workflows/travel/CLAUDE.md` or `wa/core/CLAUDE.md`) is read when work happens in that folder. These are committed, so they are for facts about that area that both people should know. The rules above still apply, and an area file may add to them but not relax them.
-- **Skills:** shared skills live in `.claude/skills/`.
+- **Skills:** shared skills live in `.claude/skills/`. `aaa-unit-testing` is loaded for every coding task. The others are used when they apply: `test-isolation`, `architecture-tests`, `mutation-check`, `change-discipline`, `strict-gates`, `production-code-standards`.
