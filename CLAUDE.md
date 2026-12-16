@@ -17,8 +17,6 @@ Read before changing anything:
 | [docs/EDGE_CASES.md](docs/EDGE_CASES.md) | Open cases and their safe defaults |
 | [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) | Azure setup and model deployments, without real names |
 
-HARDENING.md and RUNBOOK.md describe an older design. Where they disagree with ARCHITECTURE.md, ARCHITECTURE.md wins. Each opens with a list of the differences.
-
 ## Rules that are never broken
 
 1. **The repository is public.** Never write a tenant, subscription, resource group, endpoint name, key or token into any tracked file, commit message or CI log. Real values live only in `.env` and `docs/INFRASTRUCTURE.local.md`, both git-ignored. Refer to them as "Niraj's resource group" or "see INFRASTRUCTURE.local.md".
