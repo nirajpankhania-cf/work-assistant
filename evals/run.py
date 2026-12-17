@@ -139,6 +139,8 @@ def main(
                 finished = subprocess.run(assistant(url, folder, options.replay), check=False)
                 if finished.returncode != 0:
                     raise RunError(f"the assistant exited with {finished.returncode}, so the run is not scored")
+        if not (folder / "submissions.json").is_file():
+            raise RunError(f"no submissions.json in {folder}, so the run is not scored")
         return score(found, folder, root)
     except RunError as error:
         print(f"evals.run: {error}", file=sys.stderr)
