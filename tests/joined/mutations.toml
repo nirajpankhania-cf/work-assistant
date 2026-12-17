@@ -1,13 +1,11 @@
 # Negative controls for the joined tests: each breaks one guard, and a test on the live mock must fail.
 # These tests are slow, so this file is run by hand and is not part of CI:
 #   uv run python scripts/mutation_check.py tests/joined/mutations.toml
-# The two deselected tests are the writer-contract tests the real gateway fails today (see the pull request).
 test_command = [
     "uv", "run", "pytest", "-x", "-q", "-p", "no:cacheprovider",
     "../../tests/joined", "../../tests/liaison/test_real_channel.py",
     "../../tests/write_boundary/test_writer_contract.py",
     "--deselect", "tests/joined/test_mutations_file.py",
-    "--deselect", "tests/write_boundary/test_writer_contract.py::test_post_to_an_unknown_record_raises_not_found",
 ]
 timeout_seconds = 600
 

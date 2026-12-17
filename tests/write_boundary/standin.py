@@ -153,7 +153,8 @@ class StandIn:
 
     def _checked(self, kind: WriteKind, record_id: str | None, body: Mapping[str, Any]) -> dict[str, Any]:
         """The material the service hashes, after its checks, in its order. Raises ValueError, or
-        ServiceFailure("not_found") when the record in the path is not stored."""
+        ServiceFailure("refused") when the record in the path is not stored: the real writer never sends
+        a change to a record the employee's listing did not produce, so the service's 404 is not seen."""
         employee = self.employee_id
         if kind == "timesheet_create":
             found = runtime.material({**body, "workflow": "timesheet"})
@@ -176,7 +177,7 @@ class StandIn:
         elif kind == "travel_amend":
             request = self._stored("travel", str(record_id))
             if not request:
-                raise ServiceFailure("not_found")
+                raise ServiceFailure("refused")  # as the gateway does, before the network (D-39)
             found = runtime.material(
                 {
                     **body,
@@ -199,7 +200,7 @@ class StandIn:
         else:
             ticket = self._stored("it", str(record_id))
             if not ticket:
-                raise ServiceFailure("not_found")
+                raise ServiceFailure("refused")  # as the gateway does, before the network (D-39)
             if not isinstance(body.get("text"), str) or not str(body["text"]).strip():
                 raise ValueError("text is required")
             found = runtime.material(
