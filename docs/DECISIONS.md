@@ -50,6 +50,9 @@ Two facts drive most entries:
 | D-31 | 2026-12-17 | Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command | Accepted by Julian and Niraj. `pyproject.toml` not changed yet |
 | D-32 | 2026-12-17 | Records read from the service ignore an unknown field and warn on the trace; what we send stays strict | Accepted by Julian and Niraj |
 | D-33 | 2026-12-17 | A confirmation of another hash is kept, and every write of its task is refused | Accepted by Julian and Niraj |
+| D-34 | 2026-12-17 | The Liaison counts its budgets from replies in the journal | Chosen by Niraj and built in PR #25. Julian to confirm |
+| D-35 | 2026-12-17 | A second draft is shown only when a field the decline named changed in the material | Chosen by Niraj and built in PR #25. Julian to confirm |
+| D-36 | 2026-12-17 | Question wording lives in the Liaison, one template per reason | Chosen by Niraj and built in PR #25. The wording is not reviewed yet |
 
 ---
 
@@ -326,6 +329,31 @@ Two facts drive most entries:
 - **Why:** the journal keeps a record of every event, and only the submit is refused. The refusal is a trigger, so a bug in the write boundary cannot get past it. The output contract has no action for a failure, and `clarify` is how the design already ends a task after an outage.
 - **Cost:** one bad hash ends the task, even if a new draft would have been sound. Nothing writes the row yet. The Liaison must.
 - **Revisit if:** a mismatch happens in a run.
+- **Confirmed by:** D-34. The Liaison writes the row since PR #25.
+
+## D-34 The Liaison counts its budgets from replies in the journal
+
+- **Chose:** the question budget is the number of rows in `answers` for the task, read by a new `answer_count` reader in the journal. The confirmation budget is the number of the task's sealed drafts that have a confirmation or a decline. A hash mismatch ends the task before any count (D-33). A sealed draft that was never shown counts as nothing. Both calls look in the journal first and make no call when the reply is there.
+- **Replaced:** nothing written down. The design said "at most 6 questions and 2 confirmation attempts" (D-12) and did not say what is counted. The other candidate was the draft's own number, written at the seal.
+- **Why:** measured on 2026-12-17 with a stand-in channel that counts as the service does. With no kill, or one kill between the POST and the journal row, both counts stay inside the service's cap of 3. They differ when a restart seals the same draft again: by draft number the task ends after the employee saw one draft, and by journaled replies the employee gets the real second attempt. A count kept in the task state is lost when a task starts again with clean state (§4.1 rule 9).
+- **Cost:** a call the service counted and the journal did not is not counted by us. One such call fits in each margin. Two kills on one task's confirmations pass the service's cap and get a 429. The journal has no table for a closed channel, so a node that runs again after a 429 calls the closed service once more. The caller must end the task when the Liaison returns `Closed`.
+- **Revisit if:** a run shows a 429 on a question or a confirmation, or the journal tables are opened for another change. A row for "the service closed this task" would remove the repeat call.
+
+## D-35 A second draft is shown only when a field the decline named changed in the material
+
+- **Chose:** before a second draft is shown, the Liaison reduces both sealed drafts with the copy of the service's `material()` and compares the fields that the decline named, one by one. If none changed, it returns `SecondDraftRefused` and makes no call. When the decline named several fields, a change to any one is enough. A decline that named no field (`unknown`, `private_detail`, `not_ready`, `withholds`) gets no second draft, and neither does a first draft that was confirmed.
+- **Replaced:** "a second draft is sent only when the named field actually changed" in §5.6, which did not say how the change is found. The other candidate was to compare the two hashes.
+- **Why:** two hashes that differ say that some field changed, not which. A decline that names the charge code, followed by a draft that changed only the estimate, has two hashes and the same charge code. The employee would decline again and the last attempt would be spent. The reduced material is what the employee is shown, so two drafts that differ only in the order of their entries are the same draft.
+- **Cost:** a decline read as `private_detail` ends the task's confirmations, even if a draft without the detail would be sound. The checks before the first confirmation are meant to keep such a draft from being shown at all (§5.6). "Any one named field" can let through a draft that fixed the wrong one of two fields. That costs the second attempt and no write.
+- **Revisit if:** M10 starts to name fields for comments off the fixed list, or a run shows second drafts refused that the employee would have accepted.
+
+## D-36 Question wording lives in the Liaison, one template per reason
+
+- **Chose:** `src/core/agents/liaison.py` holds one question template for each `QuestionNeed.reason`. It is filled only from the need's `template_vars`. The variable names are `event_id`, `day`, `start` and `end` for the three calendar reasons, `projects` for a charge code, `resource_id` for an unknown history and `records` for a choice between records. A need that lacks a variable raises before any call is made. A test fails if a reason has no template or a template is shorter than the 10 characters the service accepts.
+- **Replaced:** nothing. The design said questions are templates (§5.4) and gave no wording and no variable names.
+- **Why:** the Liaison is the only part that sends a question, so one table there is the one place to review what the employee is asked. A plug-in passes IDs, dates and times and cannot pass a sentence.
+- **Cost:** a new reason needs a change to the kernel. The Liaison does not check that a value is an ID, a date or a time, so a plug-in that put a title in `template_vars` would send it. The wording is a first version and nobody but its author has read it.
+- **Revisit if:** the wording review changes a variable name, or the client decides that a model writes questions (see the open decisions).
 
 ---
 
