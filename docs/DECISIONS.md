@@ -45,6 +45,11 @@ Two facts drive most entries:
 | D-26 | 2026-12-16 | The Azure catalogue is confirmed; a local profile for the holdout and an Azure profile for the pilot | Accepted, open on Postgres |
 | D-27 | 2026-12-16 | A task's graph rows are kept apart twice, in the SQL and in the reader; Q5 is three statements | Accepted by Niraj. The change to the frozen views needs Julian's agreement |
 | D-28 | 2026-12-17 | The gateway client is the shared ServiceReader, and `read()` is its only read | Accepted by Niraj. Guard code, so it needs Julian's review |
+| D-29 | 2026-12-17 | The shared contracts are frozen; a specialist is a function and TaskState holds plain values | Accepted by Julian and Niraj |
+| D-30 | 2026-12-17 | A request the assistant cannot handle writes nothing and says so plainly | Accepted by Julian and Niraj. Two requests in one sentence stays open |
+| D-31 | 2026-12-17 | Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command | Accepted by Julian and Niraj. `pyproject.toml` not changed yet |
+| D-32 | 2026-12-17 | Records read from the service ignore an unknown field and warn on the trace; what we send stays strict | Accepted by Julian and Niraj |
+| D-33 | 2026-12-17 | A confirmation of another hash is kept, and every write of its task is refused | Accepted by Julian and Niraj |
 
 ---
 
@@ -282,6 +287,46 @@ Two facts drive most entries:
 - **Cost:** the old shape could not name another employee at all. The new one can, and refuses at run time, so the scope lock on `read()` rests on its tests: the fuzz, the sweep of every position and 15 mutations. Another employee's ID used as a search term, a date, a group ID or a policy ID is still sent, because the gateway cannot know what an employee ID looks like without tuning to the development data. The plug-in's own `get_allowlist` is not yet connected to the gateway. The allowlist is still the §2.3 table per agent.
 - **Revisit if:** the write path adds POST routes to the client, or the airlock needs the route as well as the body. The airlock goes at the one return of `TaskGateway._get`.
 
+## D-29 The shared contracts are frozen; a specialist is a function and TaskState holds plain values
+
+- **Chose:** the shapes in `src/core/contracts.py` and `src/core/records.py`, the ports in `src/core/ports/`, `TaskState`, the `WorkflowSpec`, the graph schema and the journal tables, as merged in PR #16 (Step 0, PLAN.md section 4). Four choices in them change the design. First, a specialist is a plain function: `SpecialistInput` in, `Proposal` out. The kernel stores the Proposal in the graph store and puts its ID in the state. Second, `TaskState` holds plain values only: ID strings, literal strings, numbers and tuples, with no enum, date or nested model. Third, the node wrapper checks each node's update against `TaskState` before it returns it. Fourth, a refused input never appears in an error: `ContractError` replaces pydantic's error when a shape is built or read.
+- **Replaced:** the key shapes printed in ARCHITECTURE.md §2.2, and the specialist as "a subgraph: TaskState in, Proposal out" in §2.5. Also these names: `attempt` became `run_attempt` in the state and `draft_attempt` in a sealed draft, `WriteResult.wrote` and `recovered` became one `status`, and `write_plan` became `write_kinds`.
+- **Why:** measured on 2026-12-16 with LangGraph 1.3.3 and a process killed and resumed from SQLite. A strict state with a tuple did not resume, because the checkpointer returns a list. Enums and nested models gave a warning that they will be blocked in a future version. A TypedDict resumed, but it accepted a planted private title and wrote it to disk. LangGraph saved an update before it checked it, so only a check inside the wrapper kept a bad value off the disk. A subgraph cannot return a Proposal through a state that holds only IDs. `hide_input_in_errors` hid the input in the printed text only, and `errors()` still held it. All 44 development requests were carried through the shapes into the mock and passed every check of the real checker. 69 deliberate breaks of the shapes and tables were each caught by a test.
+- **Cost:** the generated drawing shows one node per plug-in, not the plug-in's steps. A plug-in cannot stop and resume inside its own work. The safe error depends on a private pydantic class, pinned by the lockfile and guarded by the refusal tests. `model_copy(update=...)` and `model_construct` skip every check, so code under `src/` must not use them.
+- **Revisit if:** a plug-in needs to stop and resume in the middle of its work, or pydantic moves the private class.
+
+## D-30 A request the assistant cannot handle writes nothing and says so plainly
+
+- **Chose:** a request outside the pilot, for someone else, to undo something, or too unclear to classify is reported under the nearest workflow with action `no_action`, empty facts and no write. `RequestFrame.unsupported` records which of the four it is. The employee message tells the employee plainly that the assistant cannot handle the request. Two requests in one sentence are not handled for now.
+- **Replaced:** the open default for an out-of-scope request in the open decisions below, and the safe defaults for these cases in PLAN.md section 7 and EDGE_CASES.md section 3b. The default for two requests, which handled the first and named the second in the message, is withdrawn until the team comes back to it.
+- **Why:** none of these requests authorises a write, and a wrong write fails a zero-tolerance gate. A plain message costs nothing.
+- **Cost:** with two requests in one sentence, the second is dropped and the employee is not told. `RequestFrame` has no field for it. The `workflow_state` and `policy_ids` that the checker expects for these outcomes are not known.
+- **Revisit if:** the assessors say which `workflow_state` and `policy_ids` they expect, or the team takes up two requests in one sentence, before the Router is built on Day 6.
+
+## D-31 Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command
+
+- **Chose:** the composition root passes an explicit list of `WorkflowSpec`s to `load_specs`. The project is installed as a package, so that `uv run assistant` works.
+- **Replaced:** registration under the entry-point group `assistant.workflows` (§2.5), and `package = false` in `pyproject.toml`.
+- **Why:** measured on 2026-12-16. With `package = false` the command does not start and the entry points are empty. With an installed package the entry points were found, but a newly added one stayed invisible until the next `uv sync`, and a typo failed only at load. An explicit list fails at import and needs no sync.
+- **Cost:** a new workflow is one line in the kernel's composition root, not a package of its own. Another team cannot add a plug-in without that change.
+- **Revisit if:** a team outside this project ships a plug-in. `load_specs` takes any iterable of specs, so entry points can be added without changing the registry.
+
+## D-32 Records read from the service ignore an unknown field and warn on the trace; what we send stays strict
+
+- **Chose:** the shapes in `src/core/records.py`, and only those, ignore a field they do not know. `unknown_fields` names each one by its path and never by its value, and the gateway puts an `unknown_field` warning on the trace. A field we rely on is required, with no default. Fields the service sends today and nobody uses are listed in each record's `known_unused`, so they raise no warning. Every shape we build or send refuses an unknown field: drafts, write payloads and the outcomes in `submissions.json`.
+- **Replaced:** one rule for every shape, which refused any unknown field.
+- **Why:** the holdout service is not ours. With strict records, one added field would stop every task that reads that record. Ignoring it silently would hide a change, so the trace names it. The raw text that the graph stores still has the field.
+- **Cost:** `known_unused` must be kept up to date. A test reads every development record, and every record the mock writes, and fails on a warning. A changed meaning behind a known field name is not caught.
+- **Revisit if:** the warnings are noise in a rehearsal, or a field we ignore turns out to matter.
+
+## D-33 A confirmation of another hash is kept, and every write of its task is refused
+
+- **Chose:** when the service confirms a hash that is not the sealed one, the Liaison writes a `hash_mismatches` row with the sealed ID, the confirmation ID and both hashes. The row is never changed or removed. From then on the journal refuses a write intent for that task, from any draft, by a trigger. The task ends as `clarify` with the reason `hash_mismatch`, with nothing written.
+- **Replaced:** a journal that refused the confirmation row, which lost the record that the employee said yes.
+- **Why:** the journal keeps a record of every event, and only the submit is refused. The refusal is a trigger, so a bug in the write boundary cannot get past it. The output contract has no action for a failure, and `clarify` is how the design already ends a task after an outage.
+- **Cost:** one bad hash ends the task, even if a new draft would have been sound. Nothing writes the row yet. The Liaison must.
+- **Revisit if:** a mismatch happens in a run.
+
 ---
 
 ## Open decisions
@@ -294,7 +339,7 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |
 | A requote equals the amount already requested | `no_action` | |
-| An out-of-scope request (expenses, hardware) | Nearest workflow, `no_action`, no write | Day 3 review |
+| Two requests in one sentence (added 2026-12-17) | Not handled. The second request is dropped and the employee is not told (D-30). | before the Router, Day 6 |
 | Prefers refundable, none within the limit | Cheapest within the limit, not an exception | |
 | An open ticket exists and the employee already holds the access | Update the ticket | |
 | Travel time when the trip is not approved | Ask the employee | |

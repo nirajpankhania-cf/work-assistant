@@ -79,8 +79,7 @@ def test_journal_has_the_documented_tables(journal: sqlite3.Connection) -> None:
 
     found = {name for (name,) in journal.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
 
-    # hash_mismatches was decided on 2026-12-16. ARCHITECTURE.md §5.5 is updated when the freeze is approved.
-    assert found == documented | {"hash_mismatches"}
+    assert found == documented
 
 
 def test_confirmed_draft_written_then_read_is_the_sealed_one(journal: sqlite3.Connection) -> None:
