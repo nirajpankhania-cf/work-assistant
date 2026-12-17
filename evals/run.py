@@ -136,7 +136,9 @@ def main(
             if options.submission:
                 shutil.copyfile(options.submission, folder / "submissions.json")
             else:
-                subprocess.run(assistant(url, folder, options.replay), check=False)
+                finished = subprocess.run(assistant(url, folder, options.replay), check=False)
+                if finished.returncode != 0:
+                    raise RunError(f"the assistant exited with {finished.returncode}, so the run is not scored")
         return score(found, folder, root)
     except RunError as error:
         print(f"evals.run: {error}", file=sys.stderr)
