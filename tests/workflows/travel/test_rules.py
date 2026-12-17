@@ -227,3 +227,7 @@ def test_choose_c6_makes_an_option_over_the_tier_limit_an_exception(tier: int, o
     choice = rules.choose([_priced("OPT-A", ceiling + over)], limit=ceiling, prefer_refundable=False)
 
     assert choice is not None and choice.exception is expected
+
+
+def test_choose_c5_with_no_option_that_fits_chooses_nothing() -> None:
+    assert rules.choose([], limit=650, prefer_refundable=False) is None
