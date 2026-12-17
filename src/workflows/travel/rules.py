@@ -14,9 +14,9 @@ from core.contracts import PolicyParams, Preferences, Usd
 
 
 def estimate(option: r.TravelOption) -> Usd:
-    """C2. Fare, lodging for every night including taxes, and ground. Taxes are per stay, the open default."""
+    """C2. Fare, lodging for every night including taxes, and ground. Taxes are per night (D-34)."""
     stay = option.lodging
-    lodging = stay.nights * stay.nightly_rate_usd + stay.taxes_usd if stay else 0
+    lodging = stay.nights * (stay.nightly_rate_usd + stay.taxes_usd) if stay else 0
     return option.fare_usd + lodging + option.ground_usd
 
 
