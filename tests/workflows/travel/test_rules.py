@@ -288,3 +288,13 @@ def test_fits_c5_ignores_a_constraint_that_code_cannot_check() -> None:
 )
 def test_waiting_state_c6_is_the_manager_or_exception_approval(exception: bool, expected: str) -> None:
     assert rules.waiting_state(exception) == expected
+
+
+def test_choose_c3_does_not_use_the_superseded_750_limit() -> None:
+    """AQ-TRAVEL-2025 had one USD 750 limit. It is superseded, so 700 for a tier 2 city is an exception."""
+    ceiling = rules.limit(r.City(city_id="CITY-X", city="Lakeside", tier=2), POLICY)
+    assert ceiling is not None
+
+    choice = rules.choose([_priced("OPT-A", 700)], limit=ceiling, prefer_refundable=False)
+
+    assert choice is not None and choice.exception is True
