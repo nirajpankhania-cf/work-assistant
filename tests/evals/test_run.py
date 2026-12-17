@@ -174,3 +174,17 @@ def test_main_records_the_wall_time_of_the_run(tmp_path: Path) -> None:
     seconds = _record(folder)["seconds"]
 
     assert isinstance(seconds, float) and seconds > 0
+
+
+# ---------- repeats ----------
+def test_main_repeated_gives_each_run_its_own_folder_and_state(tmp_path: Path) -> None:
+    submission = tmp_path / "given.json"
+    submission.write_text(json.dumps([WORKED["submission"]]), encoding="utf-8")
+    argv = ["--world", "dev", "--task", "WA-D002", "--submission", str(submission), "--repeat", "2"]
+
+    run.main([*argv, "--out", str(tmp_path / "runs")], now=lambda: NOW)
+
+    assert sorted(path.relative_to(tmp_path).as_posix() for path in tmp_path.glob("runs/*/state.sqlite")) == [
+        "runs/2026-12-17T143005Z-dev-2/state.sqlite",
+        "runs/2026-12-17T143005Z-dev/state.sqlite",
+    ]
