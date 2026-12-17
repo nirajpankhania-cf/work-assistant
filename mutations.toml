@@ -665,14 +665,14 @@ new = "return option.fare_usd + lodging"
 [[mutation]]
 name = "C2: the estimate counts one night whatever the stay"
 file = "src/workflows/travel/rules.py"
-old = "stay.nights * stay.nightly_rate_usd"
-new = "stay.nightly_rate_usd"
+old = "stay.nights * ("
+new = "("
 
 [[mutation]]
 name = "C2: the estimate leaves out lodging taxes"
 file = "src/workflows/travel/rules.py"
-old = "+ stay.taxes_usd if stay"
-new = "if stay"
+old = " + stay.taxes_usd)"
+new = ")"
 
 [[mutation]]
 name = "C3: tier 1 and tier 3 limits are swapped"
@@ -719,8 +719,8 @@ new = "timedelta(minutes=policy.arrival_buffer_minutes - 1)"
 [[mutation]]
 name = "C4: the outbound arrival is read as on the event day, not the travel day"
 file = "src/workflows/travel/rules.py"
-old = "_at(trip.depart_date, option.outbound.arrive)"
-new = "_at(event.day, option.outbound.arrive)"
+old = "_lands(trip.depart_date, option.outbound)"
+new = "_lands(event.day, option.outbound)"
 
 [[mutation]]
 name = "C4: a return leaving exactly 90 minutes after the end is refused"
@@ -773,8 +773,8 @@ new = "if False else []"
 [[mutation]]
 name = "C5: options are ranked by fare, not by the whole estimate"
 file = "src/workflows/travel/rules.py"
-old = "min(refundable or options, key=estimate)"
-new = "min(refundable or options, key=lambda option: option.fare_usd)"
+old = "return estimate(option), not _refundable(option)"
+new = "return option.fare_usd, not _refundable(option)"
 
 [[mutation]]
 name = "C5: no option that fits still makes a choice"
@@ -795,3 +795,27 @@ name = "C6: an exception waits for the manager instead of exception approval"
 file = "src/workflows/travel/rules.py"
 old = '"pending_exception_approval" if exception else "pending_manager"'
 new = '"pending_manager" if exception else "pending_exception_approval"'
+
+[[mutation]]
+name = "C2: lodging taxes are counted once per stay, not every night"
+file = "src/workflows/travel/rules.py"
+old = "stay.nights * (stay.nightly_rate_usd + stay.taxes_usd)"
+new = "stay.nights * stay.nightly_rate_usd + stay.taxes_usd"
+
+[[mutation]]
+name = "C5: a tie in estimate ignores refundability"
+file = "src/workflows/travel/rules.py"
+old = "return estimate(option), not _refundable(option)"
+new = "return estimate(option), False"
+
+[[mutation]]
+name = "C4: a flight landing after midnight is read as landing the day it took off"
+file = "src/workflows/travel/rules.py"
+old = "_at(day + timedelta(days=1) if _overnight(leg) else day, leg.arrive)"
+new = "_at(day, leg.arrive)"
+
+[[mutation]]
+name = "C5: a flight landing after midnight meets a latest arrival"
+file = "src/workflows/travel/rules.py"
+old = "not _overnight(leg) and leg.arrive <= limit"
+new = "leg.arrive <= limit"
