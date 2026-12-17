@@ -314,7 +314,9 @@ def test_choose_c5_compares_the_whole_estimate_not_the_fare() -> None:
 
 # Every option of these, three at a time: fares, rooms and limits picked so that orders by fare and by
 # estimate differ, and so that some sets have nothing within the limit.
-GRID_ROOMS = [None, r.Lodging(nights=1, nightly_rate_usd=150, taxes_usd=20, refundable=True)]
+ROOM = r.Lodging(nights=1, nightly_rate_usd=150, taxes_usd=20, refundable=True)
+ROOM_TOTAL = 170  # one night at 150, and 20 of taxes
+GRID_ROOMS = [None, ROOM]
 GRID = [
     _option(fare=fare, ground=ground, lodging=room, option_id=f"OPT-{i}")
     for i, (fare, ground, room) in enumerate(itertools.product((120, 380), (0, 90), GRID_ROOMS))
@@ -327,8 +329,8 @@ def test_choose_c5_is_never_dearer_than_another_option_within_the_limit(limit: i
     beaten = []
     for options in itertools.combinations(GRID, 3):
         choice = rules.choose(list(options), limit=limit, prefer_refundable=False)
-        within = [o.fare_usd + o.ground_usd + (170 if o.lodging else 0) for o in options]
-        allowed = [total for total in within if total <= limit] or within
+        totals = [o.fare_usd + o.ground_usd + (ROOM_TOTAL if o.lodging else 0) for o in options]
+        allowed = [total for total in totals if total <= limit] or totals
         if choice is None or choice.estimate != min(allowed):
             beaten.append([o.option_id for o in options])
 
