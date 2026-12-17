@@ -116,3 +116,9 @@ def test_main_when_the_assistant_fails_scores_nothing_and_returns_2(tmp_path: Pa
     code, folder = _run_a_stand_in(tmp_path, json.dumps([WORKED["submission"]]), exit_code=3)
 
     assert (code, (folder / "report.json").exists()) == (2, False)
+
+
+def test_main_when_the_assistant_reports_no_outcomes_scores_nothing_and_returns_2(tmp_path: Path) -> None:
+    code, folder = _run_a_stand_in(tmp_path, "none")
+
+    assert (code, (folder / "report.json").exists()) == (2, False)
