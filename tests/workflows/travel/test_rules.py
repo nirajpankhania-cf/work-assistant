@@ -95,3 +95,25 @@ def test_itinerary_c4_departs_the_day_before_an_event_that_starts_before_noon(st
 )
 def test_itinerary_c4_returns_the_next_day_after_an_event_that_ends_after_four(end: time, expected: date) -> None:
     assert rules.itinerary(_event(time(13), end), POLICY).return_date == expected
+
+
+def _flights(outbound: r.Leg = FLIGHT, inbound: r.Leg = FLIGHT) -> r.TravelOption:
+    return _option().model_copy(update={"outbound": outbound, "inbound": inbound})
+
+
+@pytest.mark.parametrize(
+    ("start", "arrive", "expected"),
+    [
+        (time(13), time(11), True),
+        (time(13), time(11, 1), False),
+        (time(9), time(19), True),
+    ],
+    ids=["exactly 120 minutes before", "119 minutes before", "the evening before an early event"],
+)
+def test_fits_c4_needs_the_outbound_to_arrive_two_hours_before_the_start(
+    start: time, arrive: time, expected: bool
+) -> None:
+    event = _event(start, time(15))
+    option = _flights(outbound=r.Leg(depart=time(6), arrive=arrive))
+
+    assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY) is expected
