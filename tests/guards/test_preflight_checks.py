@@ -1,4 +1,4 @@
-"""The checks before the first confirmation (ARCHITECTURE.md §5.6, D-41). Every ID here is made up."""
+"""The checks before the first confirmation (ARCHITECTURE.md §5.6, D-40). Every ID here is made up."""
 
 import contextlib
 from collections.abc import Callable
@@ -356,7 +356,7 @@ def test_refused_field_that_is_not_a_draft_field_name_cannot_be_built() -> None:
 
 
 @pytest.mark.xfail(
-    strict=True, reason="The egress scan is not built. Preflight has a marked seam for it (D-41)."
+    strict=True, reason="The egress scan is not built. Preflight has a marked seam for it (D-40)."
 )
 @pytest.mark.parametrize(
     ("draft", "extras"), PRIVATE_ONLY_THE_SCAN_SEES.values(), ids=PRIVATE_ONLY_THE_SCAN_SEES.keys()

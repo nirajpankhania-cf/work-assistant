@@ -56,7 +56,7 @@ Two facts drive most entries:
 | D-37 | 2026-12-17 | Lodging taxes are counted for every night of a stay | Chosen by Julian. Niraj to confirm |
 | D-38 | 2026-12-17 | Five Travel readings where the policy is silent or loose | Chosen by Julian. Niraj to confirm |
 | D-39 | 2026-12-17 | The gateway's only POSTs are two handles, and a write is sent once | Chosen by Niraj. Julian to review the guard code |
-| D-41 | 2026-12-17 | The checks before the first confirmation are one function, and it is the only way to seal | Chosen by Niraj. Julian to review the guard code |
+| D-40 | 2026-12-17 | The checks before the first confirmation are one function, and it is the only way to seal | Chosen by Niraj. Julian to review the guard code |
 
 ---
 
@@ -389,7 +389,7 @@ Two facts drive most entries:
 - **Cost:** a write that never arrived after the connection was made is reported as lost and is not resent (D-07). A task that resumes with an empty listing cannot confirm or write until the listings are read again. The gateway does not check the service's own rules, such as question length. The secret cut on answer text is not built. One marked seam in `_ask` and a strict `xfail` test wait for the airlock.
 - **Revisit if:** the airlock merges, the service adds a POST route, or the write boundary needs a key the table does not list.
 
-## D-41 The checks before the first confirmation are one function, and it is the only way to seal
+## D-40 The checks before the first confirmation are one function, and it is the only way to seal
 
 - **Chose:** `check_and_seal` in `guards/preflight.py` runs the checks of §5.6 and then seals. It returns `Checked` (the sealed row and any check that did not run) or `Refused` (the check and the field, never a value from the draft). The draft and its extras are read again through their contracts. A code exists if it is a `Code` node. An option is quoted if it is an `Option` node of the task that holds that option's record. The estimate rule is passed in by the composition root, because the kernel imports no plug-in. A test fails if another module under `src/` names `seal`.
 - **Replaced:** `seal()` called directly, and the list in §5.6 with no code behind it. The other candidate returned a pass value for the caller to hand to a seal.

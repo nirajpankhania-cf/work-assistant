@@ -1,4 +1,4 @@
-"""A draft reaches the journal only through `check_and_seal` (§5.6, D-41).
+"""A draft reaches the journal only through `check_and_seal` (§5.6, D-40).
 
 `seal` stays a public function for its own tests, and mypy accepts a caller that uses it. So this scan is
 what stops one: under `src/`, only preflight.py names `seal` or the journal method that writes the row.

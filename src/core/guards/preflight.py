@@ -1,4 +1,4 @@
-"""The checks before the first confirmation and the seal (ARCHITECTURE.md §5.1, §5.6, D-41)."""
+"""The checks before the first confirmation and the seal (ARCHITECTURE.md §5.1, §5.6, D-40)."""
 
 import json
 from collections.abc import Callable
@@ -60,7 +60,7 @@ def check_and_seal(
     found = _refusal_or_checks_not_run(graph, draft, estimate)
     if isinstance(found, Refused):
         return found
-    # SEAM (§5.4, D-41): the egress scan of the draft and its extras runs here, before the seal.
+    # SEAM (§5.4, D-40): the egress scan of the draft and its extras runs here, before the seal.
     # It refuses with check="scan". It is not built (gateway/egress.py).
     try:
         return Checked(sealed=seal(journal, task_id, draft, write_extras), not_run=found)
