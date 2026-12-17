@@ -7,6 +7,7 @@ python -m evals.run --world dev --submission examples.json     (scores a file, r
 
 import argparse
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 WORLDS = ("dev", "renamed", "reworded", "policy-edges", "adversarial", "faults")
@@ -29,6 +30,19 @@ def world(name: str, root: Path) -> World:
     if not (found.data / "dataset.json").is_file() or not found.labels.is_file():
         raise RunError(f"world {name!r} has no dataset.json in {found.data} or no labels at {found.labels}")
     return found
+
+
+def new_folder(out: Path, world_name: str, now: datetime) -> Path:
+    """A new folder for one run, named for its start time in UTC and its world. Never an existing one."""
+    stem = f"{now:%Y-%m-%dT%H%M%SZ}-{world_name}"
+    for attempt in range(1, 100):
+        folder = out / (stem if attempt == 1 else f"{stem}-{attempt}")
+        try:
+            folder.mkdir(parents=True)
+        except FileExistsError:
+            continue
+        return folder
+    raise RunError(f"too many runs named {stem} in {out}")
 
 
 def parser() -> argparse.ArgumentParser:
