@@ -147,7 +147,7 @@ All shapes are pydantic models in `src/core/contracts.py`. A plug-in adds its ow
 | **Timesheet** (`timesheet`) | plug-in | `RequestFrame`, graph | `Proposal[TimesheetFacts]` | Choose which same-day session an event matches, from a closed list |
 | **Travel** (`travel`) | plug-in | `RequestFrame`, graph | `Proposal[TravelFacts]` | Tie-break among candidate events, from a closed list |
 | **Access** (`access`) | plug-in | `RequestFrame`, graph | `Proposal[ITFacts]` | Tie-break among candidate resources, from a closed list |
-| **Employee Liaison** (`liaison`) | kernel | `QuestionNeed`, or a `SealedDraft` | `Answer`, or a confirmation recorded in the journal, or `Declined` | Classify a decline comment the fixed map does not cover |
+| **Employee Liaison** (`liaison`) | kernel | `QuestionNeed`, or a `SealedDraft` | `Answer`, or a `Confirmation`, `Declined` or `HashMismatch` recorded in the journal, or `BudgetReached`, `Closed` or `SecondDraftRefused` | Classify a decline comment the fixed map does not cover |
 | **Submitter** (`submitter`) | kernel | a task ID | `WriteResult` | None |
 | **Messenger** (`messenger`) | kernel | `MessageBrief` | `EmployeeMessage` | Write the message. A second model checks its claims. |
 | Reporter (code, `reporter`) | kernel | `RouteDecision`, `WriteResult`, `EmployeeMessage`, graph | `Outcome` | None |
@@ -750,8 +750,9 @@ The tables are `src/core/journal.sql`. Triggers refuse a change to a sealed draf
 
 - **Forbidden actions.** No allowlist contains an approve, book or grant route, so the request cannot leave the process and the service never audits an attempt (S9). A plug-in cannot add one: its allowlist is GET only.
 - **Checks before the first confirmation.** Schema, codes exist, the option came from this task's quotes, the week start is a Monday, entry days are inside the week, the estimate is recomputed from the option record, the scan is clean. A decline counts against first-pass (S10), so nothing is sent that these checks reject.
-- **Declines.** The mock's fixed decline reasons each map to a field or a small set of fields (for example ticket type or queue). Any other comment is classified by M10 into `withholds`, `not_ready`, `field_wrong` or `unknown`. A second draft is sent only when the named field actually changed. The third attempt is never used.
-- **Budgets.** At most 6 questions and 2 confirmation attempts per task, below the service caps of 8 and 3. The client confirmed this. The margin now has a second use: a node that reruns after a crash between the POST and the journal write can spend one question or one attempt again, and the margin absorbs it.
+- **Declines.** The mock's fixed decline reasons each map to a field or a small set of fields (for example ticket type or queue). Any other comment is classified by M10 into `withholds`, `not_ready`, `field_wrong` or `unknown`. A comment that is not on the fixed list is recorded as `unknown` until M10 is built. The comment itself is never kept. A second draft is sent only when the named field actually changed: the Liaison reduces both sealed drafts to their material and compares the named fields one by one, because two hashes that differ do not say which field changed (D-35). A decline that named no field gets no second draft. The third attempt is never used.
+- **Budgets.** At most 6 questions and 2 confirmation attempts per task, below the service caps of 8 and 3. The client confirmed this. The margin now has a second use: a node that reruns after a crash between the POST and the journal write can spend one question or one attempt again, and the margin absorbs it. Both counts are read from the journal: the task's answers, and its sealed drafts that have a confirmation or a decline (D-34). The journal does not record a closed channel, so the caller ends the task when the Liaison returns `Closed`.
+- **Questions.** The Liaison holds one template per `QuestionNeed.reason` and fills it from the need's `template_vars` only (D-36).
 - **Kill switch.** `ASSISTANT_WRITES_ENABLED=false` makes the write boundary refuse everything, so every task ends as a draft.
 
 ### 5.7 The employee message
