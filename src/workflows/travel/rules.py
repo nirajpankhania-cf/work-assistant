@@ -26,9 +26,15 @@ def limit(destination: r.City, policy: PolicyParams) -> Usd | None:
 @dataclass(frozen=True, slots=True)
 class Itinerary:
     depart_date: date
+    return_date: date
 
 
 def itinerary(event: r.CalendarEvent, policy: PolicyParams) -> Itinerary:
-    """C4. Travel the day before an event that starts before the policy's hour."""
+    """C4. Travel the day before an event that starts before the policy's hour. Return the next day after
+    an event that ends after the policy's hour."""
     early = event.start < policy.same_day_departure_from
-    return Itinerary(depart_date=event.day - timedelta(days=1) if early else event.day)
+    late = event.end > policy.same_day_return_until
+    return Itinerary(
+        depart_date=event.day - timedelta(days=1) if early else event.day,
+        return_date=event.day + timedelta(days=1) if late else event.day,
+    )
