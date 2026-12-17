@@ -122,3 +122,18 @@ def test_main_when_the_assistant_reports_no_outcomes_scores_nothing_and_returns_
     code, folder = _run_a_stand_in(tmp_path, "none")
 
     assert (code, (folder / "report.json").exists()) == (2, False)
+
+
+@pytest.mark.parametrize(
+    ("replay", "expected_tail"),
+    [(None, []), (Path("replies.jsonl"), ["--replay", "replies.jsonl"])],
+    ids=["live models", "recorded replies"],
+)
+def test_assistant_command_runs_assistant_run_against_the_mock_into_the_folder(
+    replay: Path | None, expected_tail: list[str]
+) -> None:
+    command = run.assistant_command("http://127.0.0.1:9", Path("runs/x"), replay)
+
+    assert command == [
+        "uv", "run", "assistant", "run", "--service-url", "http://127.0.0.1:9", "--out", "runs/x", *expected_tail
+    ]  # fmt: skip
