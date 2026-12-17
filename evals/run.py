@@ -6,9 +6,13 @@ python -m evals.run --world dev --submission examples.json     (scores a file, r
 """
 
 import argparse
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
+
+Labels = dict[str, Any]  # the checker's labels file: one entry per task ID
 
 WORLDS = ("dev", "renamed", "reworded", "policy-edges", "adversarial", "faults")
 
@@ -43,6 +47,16 @@ def new_folder(out: Path, world_name: str, now: datetime) -> Path:
             continue
         return folder
     raise RunError(f"too many runs named {stem} in {out}")
+
+
+def labels_for(labels: Labels, tasks: Sequence[str] | None) -> Labels:
+    """The labels of the tasks run, so the checker does not count a task that was not run as failed."""
+    if tasks is None:
+        return labels
+    unknown = sorted(set(tasks) - labels.keys())
+    if unknown:
+        raise RunError(f"the world has no task {', '.join(unknown)}")
+    return {task: labels[task] for task in sorted(set(tasks))}
 
 
 def parser() -> argparse.ArgumentParser:
