@@ -4,7 +4,7 @@ The policy is AQ-TRAVEL-2026. Its clauses are cited as C2 to C6, numbered as the
 The numbers in a rule come from PolicyParams, never from a literal here (D-08).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
@@ -78,3 +78,17 @@ def _meets_constraints(option: r.TravelOption, preferences: Preferences) -> bool
         if constraint.kind in _HOLDS and constraint.time is not None
         for leg in (option.outbound, option.inbound)
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Choice:
+    option: r.TravelOption
+    estimate: Usd
+    exception: bool
+
+
+def choose(options: Sequence[r.TravelOption], limit: Usd, prefer_refundable: bool) -> Choice | None:
+    """C5 and C6. `options` are the ones that fit. Among those within the limit, take the lowest estimate."""
+    within = [option for option in options if estimate(option) <= limit]
+    best = min(within, key=estimate)
+    return Choice(option=best, estimate=estimate(best), exception=False)
