@@ -1,4 +1,4 @@
-"""Plain-Python cross-check of the graph queries Q1 to Q5.
+"""Plain-Python cross-check of the graph queries Q1 to Q7.
 
 Written from the design prose alone, without reading the SQL, so that agreement between the two is
 evidence the SQL is right. Plain loops over lists; no sqlite.
@@ -68,6 +68,21 @@ def q1(graph: Graph, task: str, *, employee: str, project: str, day: str) -> lis
         if _in_force(props.get("valid_from"), props.get("valid_to"), day)
     }
     return _sorted([(code,) for code in reachable & valid])
+
+
+def q1b(graph: Graph, task: str, *, day: str) -> list[Row]:
+    def contains_day(props: Props) -> bool:
+        depart, back = _str(props.get("depart_date")), _str(props.get("return_date"))
+        return depart is not None and back is not None and depart <= day <= back
+
+    approved = {
+        id_
+        for id_, props in _nodes(graph, task, "TravelRequest")
+        if props.get("state") == "approved" and contains_day(props)
+    }
+    return _sorted(
+        [(code, src) for _, src, _, code, _, _, _ in _edges(graph, task, "CHARGED_TO") if src in approved]
+    )
 
 
 def q2a(graph: Graph, task: str, *, monday: str, friday: str) -> list[Row]:
@@ -197,8 +212,36 @@ def q5_timesheet(graph: Graph, task: str, *, monday: str) -> list[Row]:
     )
 
 
+def q6(
+    graph: Graph, task: str, *, employee: str, client_id: str, depart_date: str, return_date: str
+) -> list[Row]:
+    projects = {src for _, src, _, dst, _, _, _ in _edges(graph, REF, "FOR_CLIENT") if dst == client_id}
+    covered = {
+        dst
+        for _, src, _, dst, vf, vt, _ in _edges(graph, task, "ASSIGNED_TO")
+        if src == employee
+        and dst in projects
+        and vf is not None
+        and vf <= depart_date
+        and (vt is None or vt >= return_date)
+    }
+    return _sorted([(project,) for project in covered])
+
+
+def q7(graph: Graph, task: str) -> list[Row]:
+    claims = {id_: props.get("claim") for id_, props in _nodes(graph, task, "Decision")}
+    reachable = {id_ for scope, id_, _, _ in graph.nodes if scope in (REF, task)}
+    rows = [
+        (src, claims[src], dst, props.get("quote"))
+        for _, src, _, dst, _, _, props in _edges(graph, task, "SUPPORTED_BY")
+        if src in claims and dst in reachable
+    ]
+    return sorted(rows, key=repr)
+
+
 ORACLE: dict[str, Callable[..., list[Row]]] = {
     "Q1": q1,
+    "Q1b": q1b,
     "Q2a": q2a,
     "Q2b": q2b,
     "Q3": q3,
@@ -206,4 +249,6 @@ ORACLE: dict[str, Callable[..., list[Row]]] = {
     "Q5_ticket": q5_ticket,
     "Q5_trip": q5_trip,
     "Q5_timesheet": q5_timesheet,
+    "Q6": q6,
+    "Q7": q7,
 }

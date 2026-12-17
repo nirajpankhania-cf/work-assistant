@@ -359,6 +359,8 @@ CREATE VIEW v_travel_request AS SELECT scope, id AS request_id, json_extract(pro
   json_extract(props,'$.charge_code') AS charge_code FROM nodes WHERE type='TravelRequest';
 CREATE VIEW v_timesheet AS SELECT scope, id AS timesheet_id, json_extract(props,'$.week_start') AS week_start,
   json_extract(props,'$.state') AS state FROM nodes WHERE type='Timesheet';
+CREATE VIEW v_supported_by AS SELECT scope, src AS decision, dst AS source_id,
+  json_extract(props,'$.quote') AS quote FROM edges WHERE type='SUPPORTED_BY';
 ```
 
 **The store is an interface.** Agents never write SQL. They call the port in `src/core/ports/graph_store.py`:
@@ -413,6 +415,16 @@ WHERE c.scope='ref' AND c.valid_from <= :day AND (c.valid_to IS NULL OR c.valid_
 ```
 
 Internal administration and training resolve to the codes with no project. Travel time resolves through **Q1b**: the employee's travel request in state `approved` whose dates contain the day, and its `CHARGED_TO` code.
+
+```sql
+SELECT c.dst AS code, r.request_id
+FROM v_travel_request r JOIN edges c ON c.scope=:task AND c.type='CHARGED_TO' AND c.src=r.request_id
+WHERE r.scope=:task AND r.state='approved'
+  AND r.depart_date <= :day AND r.return_date >= :day
+ORDER BY r.request_id;
+```
+
+The task's scope holds only this employee's requests, so the scope is what makes a request the employee's. The first and the last day of the trip count. A request with no `CHARGED_TO` edge gives no row. No row or several rows are handled as in Q1.
 
 **Q2. Coverage and deduplication.** Q2a lists the entries to put to the employee. Q2b sums the week.
 
@@ -484,14 +496,26 @@ ORDER BY t.timesheet_id;
 
 **Q6. Trip charge code.** Projects of the trip's client that the employee is assigned to across the trip dates. One row resolves through Q1. Several rows or none become a question about the task.
 
+```sql
+SELECT DISTINCT p.src AS project_id
+FROM edges p JOIN edges a ON a.scope=:task AND a.type='ASSIGNED_TO' AND a.src=:employee AND a.dst=p.src
+WHERE p.scope='ref' AND p.type='FOR_CLIENT' AND p.dst=:client_id
+  AND a.valid_from <= :depart_date AND (a.valid_to IS NULL OR a.valid_to >= :return_date)
+ORDER BY project_id;
+```
+
+"Across the trip dates" means one assignment covers the whole trip: it starts on or before the departure date and has not ended before the return date. A project appears once, however many assignments cover the trip.
+
 **Q7. Citations.** Every source a decisive Decision of this task rests on.
 
 ```sql
-SELECT d.decision, d.claim, n.id AS source_id, n.type, e.props AS span
-FROM v_decision d JOIN edges e ON e.scope=d.scope AND e.src=d.decision AND e.type='SUPPORTED_BY'
-JOIN nodes n ON n.id=e.dst AND n.scope IN ('ref', :task)
-WHERE d.scope=:task;
+SELECT d.decision AS decision_id, d.claim, s.source_id, s.quote
+FROM v_decision d JOIN v_supported_by s ON s.scope=d.scope AND s.decision=d.decision
+WHERE d.scope=:task
+  AND EXISTS (SELECT 1 FROM nodes n WHERE n.id=s.source_id AND n.scope IN ('ref', :task));
 ```
+
+The columns are the port's `CitationRow`. The quote is the `quote` property of the `SUPPORTED_BY` edge, and NULL means the record's raw text is quoted. Every Decision counts as decisive. A source counts only if this task can reach it, in the shared scope or its own. That check is the one read that names both scopes, and it is `EXISTS` so that an ID held in both gives one row.
 
 ## 4. Request flows
 

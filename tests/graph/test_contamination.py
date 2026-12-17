@@ -35,7 +35,9 @@ from tests.graph.oracle import ORACLE, Graph
 QUERIES = named_statements(
     (Path(__file__).parents[2] / "src/core/graph/queries.sql").read_text(encoding="utf-8")
 )
-SCOPE_PREDICATE = re.compile(r"(?:\b\w+\.)?scope\s*=\s*(?::task|'ref'|\w+\.scope)")
+SCOPE_PREDICATE = re.compile(
+    r"(?:\b\w+\.)?scope\s*(?:=\s*(?::task|'ref'|\w+\.scope)|IN\s*\('ref',\s*:task\))"
+)
 UNSCOPED = {name: SCOPE_PREDICATE.sub("1=1", sql) for name, sql in QUERIES.items()}
 ONLY_B = Graph(B_NODES, B_EDGES)
 
@@ -89,7 +91,7 @@ def test_task_a_answer_is_the_same_after_task_b_rows_arrive(
 def test_task_b_rows_change_every_query_when_the_scope_predicates_are_removed(
     store: SqliteGraphStore, graph_path: Path
 ) -> None:
-    # Sanity check of the poison: without the predicates, each of the eight queries has an answer that moves.
+    # Sanity check of the poison: without the predicates, every query has an answer that moves.
     unscoped = _raw(graph_path, UNSCOPED)
     load(store, GRAPH_A)
     before = [unscoped(A, case) for case in CASES.values()]
