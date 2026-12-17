@@ -183,6 +183,8 @@ def main(
     """Each repeat on a fresh state. Exit 0: every run passed. 1: a gate failed. 2: a run did not finish."""
     options = parser().parse_args(argv)
     try:
+        if options.submission and not options.submission.is_file():
+            raise RunError(f"no submission file at {options.submission}")
         found = world(options.world, root)
         labels = labels_for(json.loads(found.labels.read_text(encoding="utf-8")), options.task)
         exits = [
