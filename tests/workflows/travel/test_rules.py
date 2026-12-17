@@ -25,6 +25,7 @@ POLICY = c.PolicyParams(
 )
 EVENT_DAY = date(2031, 3, 12)
 FLIGHT = r.Leg(depart=time(8), arrive=time(9))
+HOME = r.Leg(depart=time(20), arrive=time(21))  # leaves late enough after any event in these tests
 
 
 def _option(fare: int = 300, ground: int = 40, lodging: r.Lodging | None = None) -> r.TravelOption:
@@ -97,7 +98,7 @@ def test_itinerary_c4_returns_the_next_day_after_an_event_that_ends_after_four(e
     assert rules.itinerary(_event(time(13), end), POLICY).return_date == expected
 
 
-def _flights(outbound: r.Leg = FLIGHT, inbound: r.Leg = FLIGHT) -> r.TravelOption:
+def _flights(outbound: r.Leg = FLIGHT, inbound: r.Leg = HOME) -> r.TravelOption:
     return _option().model_copy(update={"outbound": outbound, "inbound": inbound})
 
 
