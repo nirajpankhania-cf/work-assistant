@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from core import records as r
-from core.contracts import PolicyParams, Usd
+from core.contracts import PolicyParams, Preferences, Usd
 
 
 def estimate(option: r.TravelOption) -> Usd:
@@ -45,11 +45,28 @@ def _at(day: date, clock: time) -> datetime:
     return datetime.combine(day, clock)
 
 
-def fits(option: r.TravelOption, trip: Itinerary, event: r.CalendarEvent, policy: PolicyParams) -> bool:
+def fits(
+    option: r.TravelOption,
+    trip: Itinerary,
+    event: r.CalendarEvent,
+    policy: PolicyParams,
+    preferences: Preferences,
+) -> bool:
     """C4. The outbound arrives at least the policy's buffer before the event starts, and the return leaves at
     least the policy's buffer after it ends. A return on the next day meets the second by its date."""
     arrival = timedelta(minutes=policy.arrival_buffer_minutes)
     departure = timedelta(minutes=policy.departure_buffer_minutes)
     arrives = _at(trip.depart_date, option.outbound.arrive) <= _at(event.day, event.start) - arrival
     leaves = _at(trip.return_date, option.inbound.depart) >= _at(event.day, event.end) + departure
-    return arrives and leaves
+    return arrives and leaves and _meets_constraints(option, preferences)
+
+
+def _meets_constraints(option: r.TravelOption, preferences: Preferences) -> bool:
+    """C5. The employee's stated personal constraints. "No flights departing before" covers every flight."""
+    legs = (option.outbound, option.inbound)
+    return all(
+        leg.depart >= constraint.time
+        for constraint in preferences.constraints
+        if constraint.kind == "earliest_departure" and constraint.time is not None
+        for leg in legs
+    )
