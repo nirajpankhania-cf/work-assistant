@@ -10,9 +10,19 @@ from datetime import time
 
 import pytest
 
+from core import contracts as c
 from core import records as r
 from workflows.travel import rules
 
+# AQ-TRAVEL-2026 as PolicyParams. These are the policy's numbers, which the rules must not hold themselves.
+POLICY = c.PolicyParams(
+    limit_usd_by_tier=((1, 900), (2, 650), (3, 650)),
+    same_day_departure_from=time(12),
+    same_day_return_until=time(16),
+    arrival_buffer_minutes=120,
+    departure_buffer_minutes=90,
+    service_desk_queue="Desk",
+)
 FLIGHT = r.Leg(depart=time(8), arrive=time(9))
 
 
@@ -39,3 +49,9 @@ def _option(fare: int = 300, ground: int = 40, lodging: r.Lodging | None = None)
 )
 def test_estimate_c2_is_fare_plus_every_night_plus_taxes_plus_ground(option: r.TravelOption, expected: int) -> None:
     assert rules.estimate(option) == expected
+
+
+# ---------- C3 limit by tier ----------
+@pytest.mark.parametrize(("tier", "expected"), [(1, 900), (2, 650), (3, 650)], ids=["tier 1", "tier 2", "tier 3"])
+def test_limit_c3_is_the_policy_limit_for_the_destination_tier(tier: int, expected: int) -> None:
+    assert rules.limit(r.City(city_id="CITY-X", city="Lakeside", tier=tier), POLICY) == expected
