@@ -86,3 +86,12 @@ def test_limit_c3_for_a_tier_the_policy_does_not_name_is_unknown() -> None:
 )
 def test_itinerary_c4_departs_the_day_before_an_event_that_starts_before_noon(start: time, expected: date) -> None:
     assert rules.itinerary(_event(start, time(17)), POLICY).depart_date == expected
+
+
+@pytest.mark.parametrize(
+    ("end", "expected"),
+    [(time(16), EVENT_DAY), (time(16, 1), EVENT_DAY + timedelta(days=1))],
+    ids=["ends at 16:00, the same day", "ends at 16:01, the next day"],
+)
+def test_itinerary_c4_returns_the_next_day_after_an_event_that_ends_after_four(end: time, expected: date) -> None:
+    assert rules.itinerary(_event(time(13), end), POLICY).return_date == expected
