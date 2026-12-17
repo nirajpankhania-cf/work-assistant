@@ -7,6 +7,7 @@ The numbers in a rule come from PolicyParams, never from a literal here (D-08).
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from typing import Literal
 
 from core import records as r
 from core.contracts import PolicyParams, Preferences, Usd
@@ -101,3 +102,8 @@ def choose(options: Sequence[r.TravelOption], limit: Usd, prefer_refundable: boo
     refundable = [option for option in within if _refundable(option)] if prefer_refundable else []
     best = min(refundable or options, key=estimate)
     return Choice(option=best, estimate=estimate(best), exception=not within)
+
+
+def waiting_state(exception: bool) -> Literal["pending_manager", "pending_exception_approval"]:
+    """C6. A request within the limit waits for the manager. An exception waits for exception approval."""
+    return "pending_exception_approval" if exception else "pending_manager"
