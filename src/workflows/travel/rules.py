@@ -86,6 +86,11 @@ def _refundable(option: r.TravelOption) -> bool:
     return option.fare_refundable and (option.lodging is None or option.lodging.refundable)
 
 
+def _rank(option: r.TravelOption) -> tuple[Usd, bool]:
+    """C5. Lowest estimate first. On a tie, a refundable option first, since False sorts before True."""
+    return estimate(option), not _refundable(option)
+
+
 @dataclass(frozen=True, slots=True)
 class Choice:
     option: r.TravelOption
@@ -95,12 +100,13 @@ class Choice:
 
 def choose(options: Sequence[r.TravelOption], limit: Usd, prefer_refundable: bool) -> Choice | None:
     """C5 and C6. `options` are the ones that fit. Among those within the limit, take the lowest estimate.
-    If none is within it, propose the lowest estimate as an exception."""
+    If none is within it, propose the lowest estimate as an exception. A tie goes to a refundable option
+    (D-35), then to the fare engine's order."""
     if not options:
         return None
     within = [option for option in options if estimate(option) <= limit]
     refundable = [option for option in within if _refundable(option)] if prefer_refundable else []
-    best = min(refundable or options, key=estimate)
+    best = min(refundable or options, key=_rank)
     return Choice(option=best, estimate=estimate(best), exception=not within)
 
 
