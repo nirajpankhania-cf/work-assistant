@@ -1,0 +1,128 @@
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/citations",
+    "--deselect", "tests/citations/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+# ---------- the quote ----------
+[[mutation]]
+name = "a quote that is not in the source is kept"
+file = "../../src/core/guards/citations.py"
+old = '''    if not any(quote in text for text in _texts(node, raw)):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "a quote of exactly fifteen characters is dropped"
+file = "../../src/core/guards/citations.py"
+old = '''    if len(quote.strip()) < MIN_QUOTE:'''
+new = '''    if len(quote.strip()) <= MIN_QUOTE:'''
+
+[[mutation]]
+name = "a quote of fourteen characters is kept"
+file = "../../src/core/guards/citations.py"
+old = '''MIN_QUOTE = 15'''
+new = '''MIN_QUOTE = 14'''
+
+[[mutation]]
+name = "a short quote padded with spaces passes the length rule"
+file = "../../src/core/guards/citations.py"
+old = '''len(quote.strip())'''
+new = '''len(quote)'''
+
+[[mutation]]
+name = "a blank claim is kept"
+file = "../../src/core/guards/citations.py"
+old = '''    if not row.claim.strip():'''
+new = '''    if not row.claim:'''
+
+[[mutation]]
+name = "a structured record offers its text field as well as its raw"
+file = "../../src/core/guards/citations.py"
+old = '''    if node.type in _TEXT_TYPES and isinstance(text, str):'''
+new = '''    if isinstance(text, str):'''
+
+# ---------- reach ----------
+[[mutation]]
+name = "a source the task graph did not return is not refused"
+file = "../../src/core/guards/citations.py"
+old = '''    if node is None or not _reachable(node, task_id, employee_id):'''
+new = '''    if node is not None and not _reachable(node, task_id, employee_id):'''
+
+[[mutation]]
+name = "an answer given on another task is reachable"
+file = "../../src/core/guards/citations.py"
+old = ''' and owner.get("task_id", task_id) == task_id'''
+new = ''
+
+[[mutation]]
+name = "another employee's record is reachable"
+file = "../../src/core/guards/citations.py"
+old = '''owner.get("employee_id", employee_id) == employee_id and '''
+new = ''
+
+[[mutation]]
+name = "another Employee node is reachable"
+file = "../../src/core/guards/citations.py"
+old = '''    if node.type == "Employee" and node.id != employee_id:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "the task's own Task node is a source"
+file = "../../src/core/guards/citations.py"
+old = '''    if node.type not in _SOURCE_TYPES:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "plain text such as a policy is read as owned by no one we know"
+file = "../../src/core/guards/citations.py"
+old = '''    except json.JSONDecodeError:
+        return {}'''
+new = '''    except json.JSONDecodeError:
+        return {"employee_id": None}'''
+
+# ---------- the row with no quote ----------
+[[mutation]]
+name = "a row with no quote quotes nothing instead of the record's raw text"
+file = "../../src/core/guards/citations.py"
+old = '''    quote = raw if row.quote is None else row.quote'''
+new = '''    quote = row.quote or ""'''
+
+# ---------- never quoted ----------
+[[mutation]]
+name = "a private event is quoted"
+file = "../../src/core/guards/citations.py"
+old = '''    return node.type == "CalendarEvent" and bool(node.props.get("private"))'''
+new = '''    return False'''
+
+[[mutation]]
+name = "a third-party message is quoted"
+file = "../../src/core/guards/citations.py"
+old = '''        return node.props.get("author_role") != "employee"'''
+new = '''        return False'''
+
+[[mutation]]
+name = "a message with no author mark is quoted"
+file = "../../src/core/guards/citations.py"
+old = '''        return node.props.get("author_role") != "employee"'''
+new = '''        return node.props.get("author_role") == "third_party"'''
+
+[[mutation]]
+name = "the employee's own message is never quoted"
+file = "../../src/core/guards/citations.py"
+old = '''        return node.props.get("author_role") != "employee"'''
+new = '''        return True'''
+
+[[mutation]]
+name = "a node with no raw text is quoted from its text field"
+file = "../../src/core/guards/citations.py"
+old = '''    if raw is None or _never_quoted(node):'''
+new = '''    if _never_quoted(node):'''
+
+# ---------- required evidence ----------
+[[mutation]]
+name = "a required group with no valid citation is not reported as a gap"
+file = "../../src/core/guards/citations.py"
+old = '''for group in required if not group & covered)'''
+new = '''for group in required if False)'''
+
