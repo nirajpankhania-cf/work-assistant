@@ -158,17 +158,19 @@ CHANGES: tuple[WriteKind, ...] = ("travel_amend", "ticket_comment")
 
 
 @pytest.mark.parametrize("kind", CHANGES, ids=str)
-def test_post_to_an_unknown_record_raises_not_found(service: MakeService, kind: WriteKind) -> None:
+def test_post_to_a_record_no_listing_produced_raises_refused(service: MakeService, kind: WriteKind) -> None:
+    # Not `not_found`: the gateway refuses a change to a record the employee's own listing did not
+    # produce, before any network call (D-39), so the service's 404 is never seen.
     writer = service()
 
     with pytest.raises(ServiceFailure) as raised:
         writer.post(kind, "UNKNOWN-1", body(kind))
 
-    assert raised.value.kind == "not_found"
+    assert raised.value.kind == "refused"
 
 
 @pytest.mark.parametrize("kind", CHANGES, ids=str)
-def test_post_to_an_unknown_record_saves_nothing(service: MakeService, kind: WriteKind) -> None:
+def test_post_to_a_record_no_listing_produced_saves_nothing(service: MakeService, kind: WriteKind) -> None:
     writer = service()
 
     with suppress(ServiceFailure):
