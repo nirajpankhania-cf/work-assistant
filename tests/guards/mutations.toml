@@ -264,3 +264,129 @@ name = "the seal stores a hash that is not the draft's"
 file = "../../src/core/guards/preflight.py"
 old = '''        material_hash=material_hash(material(draft.model_dump(mode="json"))),'''
 new = '''        material_hash=material_hash(material({**draft.model_dump(mode="json"), "employee_id": ""})),'''
+
+[[mutation]]
+name = "a draft built around its contract is checked and sealed as it is"
+file = "../../src/core/guards/preflight.py"
+old = '''        draft = load(DRAFT, draft.model_dump_json())'''
+new = '''        pass'''
+
+[[mutation]]
+name = "extras of another kind raise out of the checks"
+file = "../../src/core/guards/preflight.py"
+old = '''    except ContractError:  # extras of another kind. SealedDraft refuses before a row is written.'''
+new = '''    except KeyError:'''
+
+[[mutation]]
+name = "a timesheet entry with an unknown charge code is sealed"
+file = "../../src/core/guards/preflight.py"
+old = '''            if not all(_holds(graph, entry.code, "Code") for entry in draft.entries):'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "a timesheet is sealed when any one of its codes is known"
+file = "../../src/core/guards/preflight.py"
+old = '''            if not all(_holds(graph, entry.code, "Code") for entry in draft.entries):'''
+new = '''            if not any(_holds(graph, entry.code, "Code") for entry in draft.entries):'''
+
+[[mutation]]
+name = "a travel draft with an unknown charge code is sealed"
+file = "../../src/core/guards/preflight.py"
+old = '''            if not _holds(graph, draft.charge_code, "Code"):'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "a node of any type counts as the code or the option"
+file = "../../src/core/guards/preflight.py"
+old = '''        return graph.node(node_id).type == node_type'''
+new = '''        return bool(graph.node(node_id))'''
+
+[[mutation]]
+name = "a travel draft whose option this task was never quoted is sealed"
+file = "../../src/core/guards/preflight.py"
+old = '''            if option is None:'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "an option node that holds no option record counts as quoted"
+file = "../../src/core/guards/preflight.py"
+old = '''        option = TravelOption.model_validate_json(json.dumps(graph.node(option_id).props))'''
+new = '''        option = TravelOption.model_construct(**graph.node(option_id).props)'''
+
+[[mutation]]
+name = "a travel draft whose estimate is not the rule's result is sealed"
+file = "../../src/core/guards/preflight.py"
+old = '''            if estimate(option) != draft.estimate_usd:'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "an estimate above the rule's result is sealed"
+file = "../../src/core/guards/preflight.py"
+old = '''            if estimate(option) != draft.estimate_usd:'''
+new = '''            if estimate(option) > draft.estimate_usd:'''
+
+[[mutation]]
+name = "an estimate below the rule's result is sealed"
+file = "../../src/core/guards/preflight.py"
+old = '''            if estimate(option) != draft.estimate_usd:'''
+new = '''            if estimate(option) < draft.estimate_usd:'''
+
+[[mutation]]
+name = "the estimate check that did not run is reported as run"
+file = "../../src/core/guards/preflight.py"
+old = '''                return ("estimate",)'''
+new = '''                return ()'''
+
+[[mutation]]
+name = "a refusal can carry any text as its field"
+file = "../../src/core/guards/preflight.py"
+old = '''    field: DraftField | None  # None: the draft as a whole'''
+new = '''    field: str | None'''
+
+[[mutation]]
+name = "extras built around their contract are sealed"
+file = "../../src/core/guards/preflight.py"
+old = '''        write_extras = load(_EXTRAS, write_extras.model_dump_json())'''
+new = '''        pass'''
+
+[[mutation]]
+name = "a draft that cannot be written as JSON raises out of the checks"
+file = "../../src/core/guards/preflight.py"
+old = '''    except (ContractError, PydanticSerializationError):'''
+new = '''    except ContractError:'''
+
+[[mutation]]
+name = "the estimate is checked against the record of another option"
+file = "../../src/core/guards/preflight.py"
+old = '''    return option if option.option_id == option_id else None'''
+new = '''    return option'''
+
+[[mutation]]
+name = "only an amendment's option must be quoted"
+file = "../../src/core/guards/preflight.py"
+old = '''            if option is None:'''
+new = '''            if option is None and draft.request_id:'''
+
+[[mutation]]
+name = "only an amendment's charge code must exist"
+file = "../../src/core/guards/preflight.py"
+old = '''            if not _holds(graph, draft.charge_code, "Code"):'''
+new = '''            if draft.request_id and not _holds(graph, draft.charge_code, "Code"):'''
+
+[[mutation]]
+name = "only an amendment's estimate is recomputed"
+file = "../../src/core/guards/preflight.py"
+old = '''            if estimate(option) != draft.estimate_usd:'''
+new = '''            if draft.request_id and estimate(option) != draft.estimate_usd:'''
+
+[[mutation]]
+name = "only a timesheet's last entry has its code checked"
+file = "../../src/core/guards/preflight.py"
+old = '''for entry in draft.entries):'''
+new = '''for entry in draft.entries[-1:]):'''
+
+[[mutation]]
+name = "a node of any type that holds an option record counts as quoted"
+file = "../../src/core/guards/preflight.py"
+old = '''    if not _holds(graph, option_id, "Option"):'''
+new = '''    if not _holds(graph, option_id, "Option") and not _holds(graph, option_id, "Itinerary"):'''
