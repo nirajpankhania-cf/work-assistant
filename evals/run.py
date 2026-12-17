@@ -6,14 +6,22 @@ python -m evals.run --world dev --submission examples.json     (scores a file, r
 """
 
 import argparse
-from collections.abc import Sequence
+import importlib.util
+import json
+import shutil
+import subprocess
+import sys
+import threading
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 Labels = dict[str, Any]  # the checker's labels file: one entry per task ID
 
+ROOT = Path(__file__).resolve().parents[1]
 WORLDS = ("dev", "renamed", "reworded", "policy-edges", "adversarial", "faults")
 
 
@@ -71,6 +79,56 @@ def parser() -> argparse.ArgumentParser:
     return options
 
 
+@contextmanager
+def serving(found: World, state: Path, root: Path) -> Iterator[str]:
+    """The assessors' mock on `state`, on a free loopback port, while the block runs. Yields its URL."""
+    spec = importlib.util.spec_from_file_location("runtime", root / "tools" / "runtime.py")
+    if spec is None or spec.loader is None:
+        raise RunError(f"cannot load the mock from {root / 'tools'}")
+    runtime = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runtime)
+    server = runtime.create_server(found.data, state, port=0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def score(found: World, folder: Path, root: Path) -> int:
+    """The real checker on the run folder, as the assessors run it. Its exit code: 0 pass, 1 a gate failed."""
+    command = [
+        sys.executable, str(root / "tools" / "evaluate.py"),
+        "--data", str(found.data),
+        "--labels", str(folder / "labels.json"),
+        "--submission", str(folder / "submissions.json"),
+        "--state", str(folder / "state.sqlite"),
+        "--report", str(folder / "report.json"),
+    ]  # fmt: skip
+    return subprocess.run(command, check=False).returncode
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    root: Path = ROOT,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> int:
+    options = parser().parse_args(argv)
+    try:
+        found = world(options.world, root)
+        labels = labels_for(json.loads(found.labels.read_text(encoding="utf-8")), options.task)
+        folder = new_folder(options.out, found.name, now())
+        (folder / "labels.json").write_text(json.dumps(labels, indent=1), encoding="utf-8")
+        with serving(found, folder / "state.sqlite", root):
+            shutil.copyfile(options.submission, folder / "submissions.json")
+        return score(found, folder, root)
+    except RunError as error:
+        print(f"evals.run: {error}", file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    parser().parse_args()
-    raise SystemExit("evals.run is not built yet (PLAN.md, Day 4)")
+    raise SystemExit(main())
