@@ -4,6 +4,7 @@ The policy is AQ-TRAVEL-2026. Its clauses are cited as C2 to C6, numbered as the
 The numbers in a rule come from PolicyParams, never from a literal here (D-08).
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
@@ -61,12 +62,19 @@ def fits(
     return arrives and leaves and _meets_constraints(option, preferences)
 
 
+# C5. What each kind of stated constraint asks of one flight. A flight is either leg.
+_HOLDS: dict[str, Callable[[r.Leg, time], bool]] = {
+    "earliest_departure": lambda leg, limit: leg.depart >= limit,
+    "latest_arrival": lambda leg, limit: leg.arrive <= limit,
+}
+
+
 def _meets_constraints(option: r.TravelOption, preferences: Preferences) -> bool:
-    """C5. The employee's stated personal constraints. "No flights departing before" covers every flight."""
-    legs = (option.outbound, option.inbound)
+    """C5. The employee's stated personal constraints, on every flight. A constraint of kind "other" has no
+    time that code can check, so it is not applied here."""
     return all(
-        leg.depart >= constraint.time
+        _HOLDS[constraint.kind](leg, constraint.time)
         for constraint in preferences.constraints
-        if constraint.kind == "earliest_departure" and constraint.time is not None
-        for leg in legs
+        if constraint.kind in _HOLDS and constraint.time is not None
+        for leg in (option.outbound, option.inbound)
     )
