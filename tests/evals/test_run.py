@@ -1,5 +1,6 @@
 """The eval runner: a fresh mock, the assistant or a given submission, the real checker, one run folder."""
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -49,3 +50,23 @@ def test_labels_for_no_named_task_keeps_every_task() -> None:
 def test_labels_for_a_task_the_world_does_not_have_is_refused() -> None:
     with pytest.raises(run.RunError, match="WA-9"):
         run.labels_for(LABELS, ["WA-1", "WA-9"])
+
+
+# ---------- scoring a given submission ----------
+WORKED = json.loads((ROOT / "examples" / "worked-task.json").read_text(encoding="utf-8"))
+
+
+def _score_the_worked_example(tmp_path: Path) -> tuple[int, Path]:
+    submission = tmp_path / "given.json"
+    submission.write_text(json.dumps([WORKED["submission"]]), encoding="utf-8")
+    argv = ["--world", "dev", "--task", "WA-D002", "--submission", str(submission), "--out", str(tmp_path)]
+
+    code = run.main(argv, now=lambda: NOW)
+
+    return code, tmp_path / "2026-12-17T143005Z-dev"
+
+
+def test_main_with_a_submission_stores_the_checkers_report_for_the_tasks_run(tmp_path: Path) -> None:
+    _, folder = _score_the_worked_example(tmp_path)
+
+    assert json.loads((folder / "report.json").read_text(encoding="utf-8"))["tasks"] == 1
