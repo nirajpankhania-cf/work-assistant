@@ -1,0 +1,151 @@
+"""The Employee Liaison (ARCHITECTURE.md §4.1, §5.6): the only part that asks the employee or shows a draft.
+
+Both calls look in the journal first, so a node that runs again spends nothing (§4.1 rule 4). The budgets are
+counted from the journal, because a new attempt at a task starts with clean state (rule 9).
+"""
+
+from collections.abc import Callable, Mapping
+from typing import Literal
+
+from core.contracts import Confirmation, Declined, HashMismatch, Id, QuestionNeed, SealedDraft, Shape
+from core.guards.material import material
+from core.journal import LiaisonJournal
+from core.ports.employee_channel import ChannelClosed, Confirmed, EmployeeChannel
+from core.records import Answer
+
+# Below the service's caps of 8 and 3 (D-12). The margin absorbs a call the service counted and the journal
+# did not, after a crash between the two.
+QUESTION_BUDGET = 6
+CONFIRMATION_BUDGET = 2
+
+# One question per reason, filled only from the need's template_vars: IDs, dates and times, never a title.
+# The design gives no wording, so the wording and the variable names are this module's.
+_WORKED = "Did you work in that time? If so, on what and for how long?"
+QUESTIONS: Mapping[str, str] = {
+    "hold": f"Calendar entry {{event_id}} on {{day}} from {{start}} to {{end}} is a hold. {_WORKED}",
+    "uncovered_event": (
+        f"Your notes do not cover calendar entry {{event_id}} on {{day}} from {{start}} to {{end}}. {_WORKED}"
+    ),
+    "unclear_work": (
+        "For calendar entry {event_id} on {day} from {start} to {end}, what did you work on and for how long?"
+    ),
+    "charge_code": "This request could be charged to any of these projects: {projects}. Which one is it?",
+    "history_unknown": (
+        "Have you used {resource_id} before? "
+        "Please say if it worked before, if you never had access, or if you have not tried."
+    ),
+    "which_record": "More than one record fits this request: {records}. Which one do you mean?",
+}
+
+
+class BudgetReached(Shape):
+    budget: Literal["questions", "confirmations"]
+
+
+class Closed(Shape):
+    """No reply will come. `cap_reached` is the service's own cap, which our budgets should never meet."""
+
+    kind: Literal["cap_reached", "no_response"]
+
+
+Refusal = Literal["first_not_declined", "no_field_named", "named_field_unchanged"]
+
+
+class SecondDraftRefused(Shape):
+    """A later draft is shown only when a field the last decline named has changed (§5.6)."""
+
+    sealed_id: Id
+    reason: Refusal
+
+
+class NotSealed(Exception):
+    """The draft is not a row of this task's journal. Names the sealed ID only."""
+
+
+AskResult = Answer | BudgetReached | Closed
+ConfirmResult = Confirmation | Declined | HashMismatch | BudgetReached | Closed | SecondDraftRefused
+
+
+def _why_not_again(first: SealedDraft, said_no: Declined | None, second: SealedDraft) -> Refusal | None:
+    """Why the next draft is not shown. The drafts are compared as the service reduces them, field by field:
+    two hashes that differ say only that some field changed, not that the named one did."""
+    if said_no is None:
+        return "first_not_declined"
+    if not said_no.fields:
+        return "no_field_named"
+    before = material(first.material.model_dump(mode="json"))
+    after = material(second.material.model_dump(mode="json"))
+    if all(before.get(field) == after.get(field) for field in said_no.fields):
+        return "named_field_unchanged"
+    return None
+
+
+class Liaison:
+    def __init__(
+        self,
+        task_id: str,
+        journal: LiaisonJournal,
+        channel: EmployeeChannel,
+        decline_map: Mapping[str, Callable[[str], Declined]],
+    ) -> None:
+        self._task_id = task_id
+        self._journal = journal
+        self._channel = channel
+        self._decline_map = decline_map
+
+    def ask(self, need: QuestionNeed) -> AskResult:
+        if found := self._journal.answer_for(self._task_id, need.about):
+            return found
+        if self._journal.answer_count(self._task_id) >= QUESTION_BUDGET:
+            return BudgetReached(budget="questions")
+        question = QUESTIONS[need.reason].format(**dict(need.template_vars))
+        try:
+            answer = self._channel.ask(need.about, question)
+        except ChannelClosed as closed:
+            return Closed(kind=closed.kind)
+        return self._journal.record_answer(self._task_id, need.about, answer)
+
+    def confirm(self, sealed: SealedDraft) -> ConfirmResult:
+        # One mismatch ends the task: no draft of it is shown again, and the journal refuses its write (D-33).
+        if mismatches := self._journal.hash_mismatches(self._task_id):
+            return mismatches[0]
+        if confirmed := self._journal.confirmation_for(sealed.sealed_id):
+            return confirmed
+        if declined := self._journal.decline_for(sealed.sealed_id):
+            return declined
+        drafts = self._journal.sealed_drafts(self._task_id)
+        if sealed not in drafts:
+            raise NotSealed(sealed.sealed_id)
+        # An attempt is a draft with a journaled reply. A sealed row that was never shown spent nothing.
+        attempts = [
+            (draft, said_no)
+            for draft in drafts
+            if (said_no := self._journal.decline_for(draft.sealed_id))
+            or self._journal.confirmation_for(draft.sealed_id)
+        ]
+        if len(attempts) >= CONFIRMATION_BUDGET:
+            return BudgetReached(budget="confirmations")
+        if attempts and (reason := _why_not_again(*attempts[-1], sealed)):
+            return SecondDraftRefused(sealed_id=sealed.sealed_id, reason=reason)
+        try:
+            reply = self._channel.confirm(sealed.material)
+        except ChannelClosed as closed:
+            return Closed(kind=closed.kind)
+        if isinstance(reply, Confirmed):
+            return self._record_yes(sealed, reply)
+        # The comment is read here and goes no further: not into a row, a log line or an error.
+        reading = self._decline_map.get(reply.comment)
+        declined = (
+            reading(sealed.sealed_id) if reading else Declined(sealed_id=sealed.sealed_id, reading="unknown")
+        )
+        self._journal.record_decline(declined)
+        return declined
+
+    def _record_yes(self, sealed: SealedDraft, reply: Confirmed) -> Confirmation | HashMismatch:
+        ids = {"sealed_id": sealed.sealed_id, "confirmation_id": reply.confirmation_id}
+        if reply.service_hash == sealed.material_hash:
+            confirmation = Confirmation(**ids, service_hash=reply.service_hash)
+            return self._journal.record_confirmation(confirmation)
+        mismatch = HashMismatch(**ids, sealed_hash=sealed.material_hash, service_hash=reply.service_hash)
+        self._journal.record_hash_mismatch(mismatch)
+        return mismatch

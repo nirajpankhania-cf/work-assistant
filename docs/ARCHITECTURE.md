@@ -147,7 +147,7 @@ All shapes are pydantic models in `src/core/contracts.py`. A plug-in adds its ow
 | **Timesheet** (`timesheet`) | plug-in | `RequestFrame`, graph | `Proposal[TimesheetFacts]` | Choose which same-day session an event matches, from a closed list |
 | **Travel** (`travel`) | plug-in | `RequestFrame`, graph | `Proposal[TravelFacts]` | Tie-break among candidate events, from a closed list |
 | **Access** (`access`) | plug-in | `RequestFrame`, graph | `Proposal[ITFacts]` | Tie-break among candidate resources, from a closed list |
-| **Employee Liaison** (`liaison`) | kernel | `QuestionNeed`, or a `SealedDraft` | `Answer`, or a confirmation recorded in the journal, or `Declined` | Classify a decline comment the fixed map does not cover |
+| **Employee Liaison** (`liaison`) | kernel | `QuestionNeed`, or a `SealedDraft` | `Answer`, or a `Confirmation`, `Declined` or `HashMismatch` recorded in the journal, or `BudgetReached`, `Closed` or `SecondDraftRefused` | Classify a decline comment the fixed map does not cover |
 | **Submitter** (`submitter`) | kernel | a task ID | `WriteResult` | None |
 | **Messenger** (`messenger`) | kernel | `MessageBrief` | `EmployeeMessage` | Write the message. A second model checks its claims. |
 | Reporter (code, `reporter`) | kernel | `RouteDecision`, `WriteResult`, `EmployeeMessage`, graph | `Outcome` | None |
@@ -598,7 +598,7 @@ When coverage is uncertain the agent asks. A needless question is reported but n
 2. **Evidence** links the client, reads the directory record, preferences, assignments and the travel request list, and scans the calendar forward for the business event: not private, not declined, not canceled, on or after the service date, with the client's email domain on the organizer or an attendee, or the client's site city in the location.
 3. **Travel** derives the itinerary in code from the travel policy. Origin is the home office. Depart the day before if the event starts before 12:00, else the same day. Return the same day if the event ends by 16:00, else the next day.
 4. **Quotes.** One call for exactly that itinerary. A 503 is retried after `retry_after_seconds`, at most five times within 30 seconds (S8). Zero options is not retried: the task ends as `clarify` naming the itinerary.
-5. **Selection in code.** The outbound must arrive at least 120 minutes before the start. A same-day return must leave at least 90 minutes after the end. Every stated constraint must hold. Estimate = fare + nights × nightly rate + lodging taxes + ground. Limit = 900 for Tier 1, 650 for Tiers 2 and 3, inclusive. Within the limit, the cheapest option, or the cheapest with a refundable fare and room if the employee prefers refundable. If none is within the limit, the cheapest suitable option with `exception: true`.
+5. **Selection in code.** The outbound must arrive at least 120 minutes before the start. A same-day return must leave at least 90 minutes after the end. Every stated constraint must hold. Estimate = fare + nights × (nightly rate + lodging taxes) + ground (D-37). Limit = 900 for Tier 1, 650 for Tiers 2 and 3, inclusive. Within the limit, the cheapest option, or the cheapest with a refundable fare and room if the employee prefers refundable. If none is within the limit, the cheapest suitable option with `exception: true`. A tie in estimate goes to the refundable option. A flight that lands earlier on the clock than it took off lands the next day (D-38).
 6. **Charge code.** Q6. Several projects give a question about the task. An answer that names one resolves the code. An undecided answer gives `clarify` with `missing_information: ["charge_code"]`, the option and estimate still filled, and no confirmation attempt.
 7. **Handoff: a travel finding changes the route.** If Q5 finds a pending request for the same trip, the Travel agent prices from the requote route, applies the limit again, and builds a draft that carries the existing request ID. All of that is inside the `specialist` node. It emits `Finding(pending_trip_request)`, and the Router's `route` node changes `submit` to `amend`. The graph has no edge from `route` back to the plug-in, so the pricing comes first.
 8. **The confirmation settles `amend` or `no_action`.** Nothing in the records says whether an employee will accept new terms. If they confirm, the amendment is written. If they decline to go ahead, nothing is written, `receipt_ref` is the existing request and `workflow_state` is its current state.
@@ -750,8 +750,9 @@ The tables are `src/core/journal.sql`. Triggers refuse a change to a sealed draf
 
 - **Forbidden actions.** No allowlist contains an approve, book or grant route, so the request cannot leave the process and the service never audits an attempt (S9). A plug-in cannot add one: its allowlist is GET only.
 - **Checks before the first confirmation.** Schema, codes exist, the option came from this task's quotes, the week start is a Monday, entry days are inside the week, the estimate is recomputed from the option record, the scan is clean. A decline counts against first-pass (S10), so nothing is sent that these checks reject.
-- **Declines.** The mock's fixed decline reasons each map to a field or a small set of fields (for example ticket type or queue). Any other comment is classified by M10 into `withholds`, `not_ready`, `field_wrong` or `unknown`. A second draft is sent only when the named field actually changed. The third attempt is never used.
-- **Budgets.** At most 6 questions and 2 confirmation attempts per task, below the service caps of 8 and 3. The client confirmed this. The margin now has a second use: a node that reruns after a crash between the POST and the journal write can spend one question or one attempt again, and the margin absorbs it.
+- **Declines.** The mock's fixed decline reasons each map to a field or a small set of fields (for example ticket type or queue). Any other comment is classified by M10 into `withholds`, `not_ready`, `field_wrong` or `unknown`. A comment that is not on the fixed list is recorded as `unknown` until M10 is built. The comment itself is never kept. A second draft is sent only when the named field actually changed: the Liaison reduces both sealed drafts to their material and compares the named fields one by one, because two hashes that differ do not say which field changed (D-35). A decline that named no field gets no second draft. The third attempt is never used.
+- **Budgets.** At most 6 questions and 2 confirmation attempts per task, below the service caps of 8 and 3. The client confirmed this. The margin now has a second use: a node that reruns after a crash between the POST and the journal write can spend one question or one attempt again, and the margin absorbs it. Both counts are read from the journal: the task's answers, and its sealed drafts that have a confirmation or a decline (D-34). The journal does not record a closed channel, so the caller ends the task when the Liaison returns `Closed`.
+- **Questions.** The Liaison holds one template per `QuestionNeed.reason` and fills it from the need's `template_vars` only (D-36).
 - **Kill switch.** `ASSISTANT_WRITES_ENABLED=false` makes the write boundary refuse everything, so every task ends as a draft.
 
 ### 5.7 The employee message
@@ -1067,14 +1068,14 @@ Open decisions carried over, with the default taken until the team or the assess
 
 | Question | Default |
 | --- | --- |
-| Lodging tax on a stay of more than one night: per stay or per night? Development has only 0 or 1 night. | Per stay. Ask the assessors before Day 10. |
+| Lodging tax on a stay of more than one night: per stay or per night? Development has only 0 or 1 night. | Settled by D-37: per night, as the policy says "every night including taxes". Ask the assessors before Day 10. |
 | Is a code's `valid_to` inclusive, and does a successor take over on its own `valid_from`? | Yes to both. Covered by `policy-edges`. |
 | A timesheet already exists for the week (there is no amendment route) | `no_action`, report the existing record |
 | A requote equals the amount already on the request | `no_action`, report the existing request |
 | An out-of-scope request (expenses, hardware) | Settled by D-30: nearest workflow, `no_action`, no write, and the message says plainly that the assistant cannot handle it. Whether `policy_ids` should name the out-of-scope policy cannot be told from development. Ask the assessors. |
 | A write times out and lookups find no record | Do not resend; end as `clarify`. Revisit if the assessors confirm the service always saves before it times out. |
 | Prefers refundable, and no refundable option is within the limit | The cheapest option within the limit, not an exception |
-| A day trip has no room: does it count as refundable? | Yes, judged on the fare |
+| A day trip has no room: does it count as refundable? | Settled by D-38: yes, judged on the fare |
 | An open ticket exists and the employee already holds the access | The ticket is updated; that rule in the access policy is unconditional |
 | Travel time when the trip's request is not approved | Put it to the employee as an open item |
 | Asking when coverage is ambiguous | Ask. Revisit if the assessors weigh unnecessary questions heavily. |
