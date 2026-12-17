@@ -746,3 +746,85 @@ name = "the write handle can also record the Liaison's rows"
 file = "src/core/journal.py"
 old = '''class WriteJournal(JournalReader):'''
 new = '''class WriteJournal(LiaisonJournal):'''
+
+# ---------- the graph builder: fail closed (§5.4) ----------
+[[mutation]]
+name = "a record its shape refuses is skipped and the rest of the load is stored"
+file = "src/core/graph/build.py"
+old = "        raise RecordRefused(route, shape)"
+new = "        return []"
+
+[[mutation]]
+name = "a window load stores each record before the records after it are checked"
+file = "src/core/graph/build.py"
+old = "                staged.own += self._checked(route, items, record)"
+new = "                self._store_all(_Staged(own=self._checked(route, items, record)))"
+
+[[mutation]]
+name = "a task load stores each assignment before the reads after it have passed"
+file = "src/core/graph/build.py"
+old = "            staged.own += self._checked(route, _assignment, record, self._employee_id)"
+new = "            self._store_all(_Staged(own=self._checked(route, _assignment, record, self._employee_id)))"
+
+[[mutation]]
+name = "a reference load stores each row before the lists after it are read"
+file = "src/core/graph/build.py"
+old = "                staged.reference += self._checked(route, items, record, cities)"
+new = """                staged.reference += self._checked(route, items, record, cities)
+                self._store_all(_Staged(reference=staged.reference[-1:]))"""
+
+[[mutation]]
+name = "a record of another employee is stored in this task's scope"
+file = "src/core/graph/build.py"
+old = "        if owner != self._employee_id:"
+new = "        if False:"
+
+[[mutation]]
+name = "another task's request is stored in this task's scope"
+file = "src/core/graph/build.py"
+old = "    if task.task_id != task_id:"
+new = "    if False:"
+
+# ---------- the graph builder: raw text (§3.1, S5) ----------
+[[mutation]]
+name = "a record node stores a dump that is not the one the checker accepts as a quote"
+file = "src/core/graph/build.py"
+old = "    raw = raw_text(record) if quotable else None"
+new = "    raw = json.dumps(record) if quotable else None"
+
+[[mutation]]
+name = "a private calendar entry stores its raw text"
+file = "src/core/graph/build.py"
+old = "quotable=not event.private)"
+new = "quotable=True)"
+
+[[mutation]]
+name = "a third-party message stores its raw text"
+file = "src/core/graph/build.py"
+old = 'quotable=message.author_role == "employee")'
+new = "quotable=True)"
+
+[[mutation]]
+name = "a note is not marked as the employee's own words"
+file = "src/core/graph/build.py"
+old = '{**node.props, "author_role": "employee"}'
+new = '{**node.props, "author_role": "third_party"}'
+
+# ---------- the graph builder: the walk and the reads (§3.2) ----------
+[[mutation]]
+name = "a group reached by two paths is read twice"
+file = "src/core/graph/build.py"
+old = "            seen |= set(parents)"
+new = "            seen |= set()"
+
+[[mutation]]
+name = "an employee with no preferences on file fails the task load"
+file = "src/core/graph/build.py"
+old = '            if stopped.failed.kind == "not_found":'
+new = "            if False:"
+
+[[mutation]]
+name = "a reply without its list is read as an empty list"
+file = "src/core/graph/build.py"
+old = "        raise _Stopped(ReadFailed(route=route, kind=\"bad_shape\"))\n    return rows"
+new = "        return []\n    return rows"
