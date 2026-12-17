@@ -12,9 +12,16 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import httpx
 import pytest
 
-from core.gateway.client import Agent, GatewayError, TaskGateway
+from core.gateway.client import GatewayError, TaskGateway
 from tests.gateway.attacks import SEED, Targets, attacks, public_methods
-from tests.gateway.conftest import EMPLOYEE_ID, FOREIGN_EMPLOYEE_ID, SERVICE_URL, TASK_ID, RecordingService
+from tests.gateway.conftest import (
+    AGENTS,
+    EMPLOYEE_ID,
+    FOREIGN_EMPLOYEE_ID,
+    SERVICE_URL,
+    TASK_ID,
+    RecordingService,
+)
 
 ROUNDS = 3000
 OWN_RECORDS = {"TS-0058", "TR-0315", "IT-1777", "OPT-D0001"}
@@ -85,7 +92,7 @@ def primed(service: RecordingService) -> TaskGateway:
     for path, body in LISTINGS.items():
         service.reply(path, body=body)
     gateway = TaskGateway(SERVICE_URL, TASK_ID, EMPLOYEE_ID, transport=service.transport)
-    evidence = gateway.client(Agent.EVIDENCE)
+    evidence = gateway.client("evidence")
     evidence.timesheets(), evidence.travel_requests(), evidence.tickets()
     service.calls.clear()
     return gateway
@@ -187,7 +194,7 @@ def test_fuzz_still_lets_the_employees_own_records_through(
     service: RecordingService, primed: TaskGateway
 ) -> None:
     # Without this, a gateway that refused everything would pass the fuzz.
-    primed.client(Agent.REPORTER).ticket("IT-1777")
+    primed.client("reporter").ticket("IT-1777")
 
     assert [call.url.path for call in service.calls] == ["/v1/it/tickets/IT-1777"]
 
@@ -197,7 +204,7 @@ def test_fuzz_still_lets_the_employees_own_records_through(
 def test_record_read_given_a_foreign_id_makes_zero_network_calls(
     service: RecordingService, primed: TaskGateway, method: str, record_id: str
 ) -> None:
-    for agent in Agent:
+    for agent in AGENTS:
         with pytest.raises(GatewayError):
             getattr(primed.client(agent), method)(record_id)
 

@@ -1,17 +1,19 @@
 """A recording stand-in for the company service. No socket is opened."""
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 import pytest
 
-from core.gateway.client import Agent, GatewayClient, TaskGateway
+from core.contracts import Agent
+from core.gateway.client import GatewayClient, TaskGateway
 
 SERVICE_URL = "http://127.0.0.1:8775"
 TASK_ID = "WA-D001"
 EMPLOYEE_ID = "E-1042"
 FOREIGN_EMPLOYEE_ID = "E-D901"
+AGENTS: tuple[Agent, ...] = get_args(Agent)
 
 
 class RecordingService:

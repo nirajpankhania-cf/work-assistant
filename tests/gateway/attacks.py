@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from datetime import date
 from urllib.parse import quote
 
-from core.gateway.client import Agent, GatewayClient
+from core.contracts import Agent
+from core.gateway.client import GatewayClient
+from tests.gateway.conftest import AGENTS
 
 SEED = 20261216
 
@@ -112,5 +114,5 @@ def attacks(rng: random.Random, rounds: int, targets: Targets) -> Iterator[tuple
     for _ in range(rounds):
         name, annotations = rng.choice(methods)
         arguments = [_hostile_argument(rng, annotation, targets) for annotation in annotations]
-        for agent in Agent:
+        for agent in AGENTS:
             yield agent, name, arguments

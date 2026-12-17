@@ -22,7 +22,7 @@ new = "if False:"
 name = "an agent with no list is given the Evidence list"
 file = "src/core/gateway/client.py"
 old = "GET_ALLOWLIST.get(agent, frozenset())"
-new = "GET_ALLOWLIST.get(agent, GET_ALLOWLIST[Agent.EVIDENCE])"
+new = 'GET_ALLOWLIST.get(agent, GET_ALLOWLIST["evidence"])'
 
 # ---------- POST refusal (§5.6) ----------
 [[mutation]]
@@ -96,7 +96,7 @@ new = "return isinstance(value, str) and _PLAIN_SEGMENT.fullmatch(value) is not 
 [[mutation]]
 name = "a text that only looks like an agent gets that agent's list under another name"
 file = "src/core/gateway/client.py"
-old = "if not isinstance(agent, Agent):"
+old = "if type(agent) is not str or agent not in _AGENTS:"
 new = "if False:"
 
 # ---------- headers (§2.3, S3) ----------
@@ -109,7 +109,7 @@ new = "headers={}"
 [[mutation]]
 name = "a call is sent without the agent's name"
 file = "src/core/gateway/client.py"
-old = '''headers={"X-Client": agent.value}'''
+old = '''headers={"X-Client": agent}'''
 new = "headers={}"
 
 # ---------- errors (§5.4) ----------
