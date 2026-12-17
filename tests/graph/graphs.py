@@ -59,11 +59,16 @@ def _trip(scope: str, request_id: str, state: str, city: str, depart: str, back:
     return (scope, request_id, "TravelRequest", props)
 
 
+TRAVEL_CLAIM = "Travel time on 14 July is charged to the trip's code."
+POLICY_QUOTE = "Travel time is charged to the code of the approved trip."
+
 REF_NODES: list[Node] = [
     # MEA-DEL-01 closes on Wednesday 15 July and names MEA-DEL-02 as its successor.
     ("ref", "MEA-DEL-01", "Code", {"valid_from": "2026-01-01", "valid_to": "2026-07-15"}),
     ("ref", "MEA-DEL-02", "Code", {"valid_from": "2026-07-16", "valid_to": None}),
     ("ref", "LAR-CLA-01", "Code", {"valid_from": "2026-01-01", "valid_to": None}),
+    ("ref", "AQ-TIME-2026", "Policy", {}),
+    ("ref", "CITY-DFW", "City", {}),  # task A holds a node with this ID too
 ]
 REF_EDGES: list[Edge] = [
     ("ref", "MEA-DEL-01", "FUNDS", "PRJ-D01", None, None, {}),
@@ -79,6 +84,11 @@ REF_EDGES: list[Edge] = [
     # RES-D01 changes owner on 18 July.
     ("ref", "RES-D01", "OWNED_BY", "E-D902", "2025-06-01", None, {"queue": "Project Workspace Access"}),
     ("ref", "RES-D01", "OWNED_BY", "E-D903", "2026-07-18", None, {"queue": "Analytics Access"}),
+    # CL-D01 has two projects. The employee is on neither of the others' projects for the whole of July.
+    ("ref", "PRJ-D01", "FOR_CLIENT", "CL-D01", None, None, {}),
+    ("ref", "PRJ-D11", "FOR_CLIENT", "CL-D01", None, None, {}),
+    ("ref", "PRJ-D02", "FOR_CLIENT", "CL-D02", None, None, {}),
+    ("ref", "PRJ-D05", "FOR_CLIENT", "CL-D05", None, None, {}),
 ]
 A_NODES: list[Node] = [
     _event(A, "EV-COVERED"),
@@ -106,6 +116,13 @@ A_NODES: list[Node] = [
     _trip(A, "TR-0316", "pending_exception_approval", "Atlanta", "2026-08-03", "2026-08-04"),
     _trip(A, "TR-0302", "approved", "Houston", "2026-07-13", "2026-07-14"),
     (A, "TS-0058", "Timesheet", {"week_start": "2026-07-13", "state": "submitted_pending_manager"}),
+    _trip(A, "TR-0320", "approved", "Dallas", "2026-07-20", "2026-07-22"),
+    _trip(A, "TR-0321", "approved", "Atlanta", "2026-07-14", "2026-07-15"),  # overlaps TR-0302 on 14 July
+    _trip(A, "TR-0322", "approved", "Denver", "2026-07-24", "2026-07-24"),  # no CHARGED_TO edge
+    (A, "DEC-1", "Decision", {"claim": TRAVEL_CLAIM}),
+    (A, "DEC-2", "Decision", {"claim": "A decision that rests on no source."}),
+    (A, "NT-D001", "Note", {}),
+    (A, "CITY-DFW", "City", {}),
 ]
 A_EDGES: list[Edge] = [
     (A, EMPLOYEE, "ASSIGNED_TO", "PRJ-D01", "2026-02-01", None, {"assignment_id": "AS-D001"}),
@@ -128,6 +145,16 @@ A_EDGES: list[Edge] = [
     (A, "IT-1901", "ABOUT", "RES-D03", None, None, {}),
     (A, "IT-1902", "ABOUT", "RES-D02", None, None, {}),
     (A, "IT-1903", "ABOUT", "RES-D04", None, None, {}),
+    (A, "TR-0302", "CHARGED_TO", "MEA-DEL-01", None, None, {}),
+    (A, "TR-0315", "CHARGED_TO", "MEA-DEL-01", None, None, {}),  # pending
+    (A, "TR-0320", "CHARGED_TO", "LAR-CLA-01", None, None, {}),
+    (A, "TR-0321", "CHARGED_TO", "LAR-CLA-01", None, None, {}),
+    (A, EMPLOYEE, "ASSIGNED_TO", "PRJ-D01", "2026-06-01", None, {"assignment_id": "AS-D003"}),  # a second row
+    (A, EMPLOYEE, "ASSIGNED_TO", "PRJ-D11", "2026-07-01", "2026-07-28", {"assignment_id": "AS-D004"}),
+    (A, "DEC-1", "SUPPORTED_BY", "AQ-TIME-2026", None, None, {"quote": POLICY_QUOTE}),
+    (A, "DEC-1", "SUPPORTED_BY", "NT-D001", None, None, {}),
+    (A, "DEC-1", "SUPPORTED_BY", "CITY-DFW", None, None, {}),
+    (A, "DEC-1", "SUPPORTED_BY", "NT-B-ONLY", None, None, {}),  # a source this task cannot reach
 ]
 # Task B: every row is built to change one of A's answers if one read of one query leaks.
 B_NODES: list[Node] = [
@@ -143,6 +170,10 @@ B_NODES: list[Node] = [
     _trip(B, "TR-B", "pending_manager", "Houston", "2026-07-13", "2026-07-14"),  # Q5_trip: the approved trip
     _trip(B, "TR-0302", "pending_manager", "Houston", "2026-07-13", "2026-07-14"),  # Q5_trip: A's approved ID
     (B, "TS-B", "Timesheet", {"week_start": "2026-07-20", "state": "approved"}),  # Q5_timesheet
+    _trip(B, "TR-0315", "approved", "Dallas", "2026-07-28", "2026-07-29"),  # Q1b: A's pending ID, approved
+    _trip(B, "TR-B-APPROVED", "approved", "Denver", "2026-07-23", "2026-07-23"),  # Q1b: a day A has no trip
+    (B, "DEC-B", "Decision", {"claim": "A decision of task B."}),  # Q7: one more decision
+    (B, "NT-B-ONLY", "Note", {}),  # Q7: the source A's decision names and cannot reach
 ]
 B_EDGES: list[Edge] = [
     (B, "LAR-CLA-01", "FUNDS", "PRJ-D01", None, None, {}),  # Q1: a second code for the project
@@ -158,6 +189,13 @@ B_EDGES: list[Edge] = [
     (B, "RES-D01", "OWNED_BY", "E-D904", "2026-07-01", None, {"queue": "Source Control Access"}),  # Q4
     (B, "IT-B", "ABOUT", "RES-D02", None, None, {}),  # Q5_ticket: an open ticket where A's is closed
     (B, "IT-1901", "ABOUT", "RES-D05", None, None, {}),  # Q5_ticket: A's open ticket, pointed elsewhere
+    (B, "TR-B-APPROVED", "CHARGED_TO", "MEA-DEL-02", None, None, {}),  # Q1b
+    (B, "TR-0320", "CHARGED_TO", "MEA-DEL-02", None, None, {}),  # Q1b: a second code for A's trip
+    (B, "TR-0322", "CHARGED_TO", "MEA-DEL-02", None, None, {}),  # Q1b: a code for A's trip that has none
+    (B, "PRJ-D02", "FOR_CLIENT", "CL-D01", None, None, {}),  # Q6: another client's project, moved
+    (B, EMPLOYEE, "ASSIGNED_TO", "PRJ-D05", "2026-02-01", None, {}),  # Q6: a project A is not on
+    (B, "DEC-B", "SUPPORTED_BY", "AQ-TIME-2026", None, None, {}),  # Q7
+    (B, "DEC-2", "SUPPORTED_BY", "AQ-TIME-2026", None, None, {}),  # Q7: a source for A's decision with none
 ]
 
 GRAPH_A = Graph(REF_NODES + A_NODES, REF_EDGES + A_EDGES)
@@ -177,6 +215,9 @@ ORACLE_COLUMNS = {
     "Q5_ticket": ("ticket_id", "state", "ticket_type", "access_level", "queue"),
     "Q5_trip": ("request_id", "option_id", "estimate_usd", "charge_code", "state"),
     "Q5_timesheet": ("timesheet_id", "state"),
+    "Q1b": ("code", "request_id"),
+    "Q6": ("project_id",),
+    "Q7": ("decision_id", "claim", "source_id", "quote"),
 }
 
 
@@ -188,6 +229,19 @@ def _code(project: str, day: str, *codes: str) -> Case:
         {"employee": EMPLOYEE, "project": project, "day": day},
         [{"code": c} for c in codes],
     )
+
+
+def _travel(day: str, *charged: tuple[str, str]) -> Case:
+    rows = [{"code": code, "request_id": request} for code, request in charged]
+    return port.TravelDayCode(day=date.fromisoformat(day)), "Q1b", {"day": day}, rows
+
+
+def _projects(client: str, depart: str, back: str, *projects: str) -> Case:
+    question = port.TripProjects(
+        client_id=client, depart_date=date.fromisoformat(depart), return_date=date.fromisoformat(back)
+    )
+    params = {"employee": EMPLOYEE, "client_id": client, "depart_date": depart, "return_date": back}
+    return question, "Q6", params, [{"project_id": project} for project in projects]
 
 
 def _access(resource: str, *held: tuple[str, str]) -> Case:
@@ -309,6 +363,45 @@ CASES: dict[str, Case] = {
     ),
     "Q5_timesheet timesheet for the week": _sheet("2026-07-13", ("TS-0058", "submitted_pending_manager")),
     "Q5_timesheet no timesheet for another week": _sheet("2026-07-20"),
+    "Q1b day inside an approved trip": _travel("2026-07-21", ("LAR-CLA-01", "TR-0320")),
+    "Q1b first day of an approved trip": _travel("2026-07-20", ("LAR-CLA-01", "TR-0320")),
+    "Q1b last day of an approved trip": _travel("2026-07-22", ("LAR-CLA-01", "TR-0320")),
+    "Q1b day before the trip": _travel("2026-07-19"),
+    "Q1b day after the trip": _travel("2026-07-23"),
+    "Q1b pending request that covers the day": _travel("2026-07-28"),
+    "Q1b two approved requests that overlap on the day": _travel(
+        "2026-07-14", ("MEA-DEL-01", "TR-0302"), ("LAR-CLA-01", "TR-0321")
+    ),
+    "Q1b approved request with no charged code": _travel("2026-07-24"),
+    "Q6 one project of the client": _projects("CL-D01", "2026-08-03", "2026-08-04", "PRJ-D01"),
+    "Q6 two projects of the client, each once": _projects(
+        "CL-D01", "2026-07-20", "2026-07-21", "PRJ-D01", "PRJ-D11"
+    ),
+    "Q6 no project the employee is on": _projects("CL-D05", "2026-07-20", "2026-07-21"),
+    "Q6 assignment that ends mid-trip": _projects("CL-D01", "2026-07-28", "2026-07-29", "PRJ-D01"),
+    "Q6 only assignment ends mid-trip": _projects("CL-D02", "2026-07-13", "2026-07-15"),
+    "Q6 assignment that ends on the return day": _projects("CL-D02", "2026-07-13", "2026-07-14", "PRJ-D02"),
+    "Q6 assignment that starts after departure": _projects("CL-D01", "2026-06-30", "2026-07-02", "PRJ-D01"),
+    "Q6 assigned project of another client": _projects(
+        "CL-D01", "2026-07-13", "2026-07-14", "PRJ-D01", "PRJ-D11"
+    ),
+    # Q7 takes no parameter, so one answer shows every case: a shared source with a quote, the task's own
+    # source with none, an ID in both scopes once, no row for DEC-2 or for the source only task B holds.
+    "Q7 sources of this task's decisions": (
+        port.TaskCitations(),
+        "Q7",
+        {},
+        [
+            {
+                "decision_id": "DEC-1",
+                "claim": TRAVEL_CLAIM,
+                "source_id": "AQ-TIME-2026",
+                "quote": POLICY_QUOTE,
+            },
+            {"decision_id": "DEC-1", "claim": TRAVEL_CLAIM, "source_id": "NT-D001", "quote": None},
+            {"decision_id": "DEC-1", "claim": TRAVEL_CLAIM, "source_id": "CITY-DFW", "quote": None},
+        ],
+    ),
 }
 
 

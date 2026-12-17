@@ -371,6 +371,98 @@ file = "src/core/graph/queries.sql"
 old = '''WHERE t.scope=:task AND t.week_start'''
 new = '''WHERE t.week_start'''
 
+[[mutation]]
+name = "Q1b charges a travel day to another task's approved request"
+file = "src/core/graph/queries.sql"
+old = '''WHERE r.scope=:task AND r.state='approved''''
+new = '''WHERE r.state='approved''''
+
+[[mutation]]
+name = "Q1b takes a trip's code from another task's edge"
+file = "src/core/graph/queries.sql"
+old = '''ON c.scope=:task AND c.type='CHARGED_TO''''
+new = '''ON c.type='CHARGED_TO''''
+
+[[mutation]]
+name = "Q1b charges a travel day to a request that is not approved"
+file = "src/core/graph/queries.sql"
+old = '''AND r.state='approved''''
+new = '''AND r.state<>'closed''''
+
+[[mutation]]
+name = "Q1b leaves out the first day of the trip"
+file = "src/core/graph/queries.sql"
+old = '''r.depart_date <= :day'''
+new = '''r.depart_date < :day'''
+
+[[mutation]]
+name = "Q1b leaves out the last day of the trip"
+file = "src/core/graph/queries.sql"
+old = '''r.return_date >= :day'''
+new = '''r.return_date > :day'''
+
+[[mutation]]
+name = "Q6 takes a project's client from another task"
+file = "src/core/graph/queries.sql"
+old = '''WHERE p.scope='ref' AND p.type='FOR_CLIENT''''
+new = '''WHERE p.type='FOR_CLIENT''''
+
+[[mutation]]
+name = "Q6 accepts an assignment from another task"
+file = "src/core/graph/queries.sql"
+old = '''ON a.scope=:task AND a.type='ASSIGNED_TO''''
+new = '''ON a.type='ASSIGNED_TO''''
+
+[[mutation]]
+name = "Q6 returns a project of another client"
+file = "src/core/graph/queries.sql"
+old = ''' AND p.dst=:client_id'''
+new = ''''''
+
+[[mutation]]
+name = "Q6 keeps an assignment that ends mid-trip"
+file = "src/core/graph/queries.sql"
+old = '''a.valid_to >= :return_date'''
+new = '''a.valid_to >= :depart_date'''
+
+[[mutation]]
+name = "Q6 keeps an assignment that starts after departure"
+file = "src/core/graph/queries.sql"
+old = '''a.valid_from <= :depart_date'''
+new = '''a.valid_from <= :return_date'''
+
+[[mutation]]
+name = "Q6 lists a project once for each assignment"
+file = "src/core/graph/queries.sql"
+old = '''SELECT DISTINCT p.src'''
+new = '''SELECT p.src'''
+
+[[mutation]]
+name = "Q7 cites another task's decision"
+file = "src/core/graph/queries.sql"
+old = '''WHERE d.scope=:task
+  AND EXISTS'''
+new = '''WHERE EXISTS'''
+
+[[mutation]]
+name = "Q7 takes a decision's source from another task's edge"
+file = "src/core/graph/queries.sql"
+old = '''ON s.scope=d.scope AND s.decision=d.decision'''
+new = '''ON s.decision=d.decision'''
+
+[[mutation]]
+name = "Q7 cites a source only another task holds"
+file = "src/core/graph/queries.sql"
+old = ''' AND n.scope IN ('ref', :task)'''
+new = ''''''
+
+[[mutation]]
+name = "Q7 cites a source that is in no scope the task can reach"
+file = "src/core/graph/queries.sql"
+old = '''
+  AND EXISTS (SELECT 1 FROM nodes n WHERE n.id=s.source_id AND n.scope IN ('ref', :task))'''
+new = ''''''
+
 # ---------- graph store: a task's confinement, its writes and the repeatable puts (§3.3, §5.3, D-27) ----------
 [[mutation]]
 name = "a task's read connection shows every task's rows"

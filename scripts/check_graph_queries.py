@@ -5,7 +5,8 @@
 The tables, views and queries are cut out of the document, not retyped, so this proves the published SQL runs on
 SQLite and returns the right rows for the cases development data does not contain: a code with a
 successor, an ended assignment, groups nested three deep with a cycle, an owner transfer,
-a closed ticket and a ticket for another resource.
+a closed ticket, a ticket for another resource, overlapping approved trips, a pending trip,
+two projects for one client and a decision with no source.
 """
 import json
 import re
@@ -79,7 +80,9 @@ def build(schema):
     # decisions: one of this task with two sources, one of another task
     node(db, T, "DEC-1", "Decision", claim="Read access comes through a group.")
     node(db, "ref", "G3", "Group"); node(db, T, "MSG-OWN", "Message")
-    edge(db, T, "DEC-1", "SUPPORTED_BY", "G3"); edge(db, T, "DEC-1", "SUPPORTED_BY", "MSG-OWN")
+    edge(db, T, "DEC-1", "SUPPORTED_BY", "G3", quote="G3 grants read."); edge(db, T, "DEC-1", "SUPPORTED_BY", "MSG-OWN")
+    # a decision with no source, and a source only another task holds
+    node(db, T, "DEC-2", "Decision", claim="no source"); edge(db, T, "DEC-1", "SUPPORTED_BY", "NT-9")
     node(db, "WA-X2", "DEC-9", "Decision", claim="other task"); node(db, "WA-X2", "NT-9", "Note")
     edge(db, "WA-X2", "DEC-9", "SUPPORTED_BY", "NT-9")
     node(db, "WA-X2", "SES-9", "Session", day="2026-07-14", code="NEW-01", minutes=999, category="project")
@@ -90,6 +93,19 @@ def build(schema):
     ticket(T, "IT-OPEN", "RES-1", "pending_owner_approval")
     ticket(T, "IT-CLOSED", "RES-2", "closed")
     ticket("WA-X2", "IT-OTHER-TASK", "RES-2", "pending_owner_approval")
+    # travel: an approved trip Monday to Wednesday, a second approved one from Wednesday, a pending one,
+    # and another task's approved one
+    def trip(scope, rid, state, depart, back, code):
+        node(db, scope, rid, "TravelRequest", state=state, depart_date=depart, return_date=back)
+        edge(db, scope, rid, "CHARGED_TO", code)
+    trip(T, "TR-APPROVED", "approved", "2026-07-13", "2026-07-15", "OLD-01")
+    trip(T, "TR-OVERLAP", "approved", "2026-07-15", "2026-07-16", "NEW-01")
+    trip(T, "TR-PENDING", "pending_manager", "2026-07-20", "2026-07-21", "NEW-01")
+    trip("WA-X2", "TR-OTHER-TASK", "approved", "2026-07-22", "2026-07-22", "NEW-01")
+    # clients: PRJ-A and PRJ-B are CL-1's. PRJ-C is CL-2's, and only another task has E-1 assigned to it.
+    edge(db, "ref", "PRJ-A", "FOR_CLIENT", "CL-1"); edge(db, "ref", "PRJ-B", "FOR_CLIENT", "CL-1")
+    edge(db, "ref", "PRJ-C", "FOR_CLIENT", "CL-2")
+    edge(db, "WA-X2", "E-1", "ASSIGNED_TO", "PRJ-C", "2026-02-01", None)
     return db
 
 
@@ -99,6 +115,7 @@ def main():
     q2a, q2b = sql_after(text, "**Q2. ", 1), sql_after(text, "**Q2. ", 2)
     schema = sql_after(text, "### 3.3 Storage") + sql_after(text, "**Views.**")
     q7 = sql_after(text, "**Q7. ")
+    q1b, q6 = sql_after(text, "resolves through **Q1b**"), sql_after(text, "**Q6. ")
     q5_ticket, q5_trip, q5_timesheet = (sql_after(text, "**Q5. ", part) for part in (1, 2, 3))
     db = build(schema)
     code = lambda prj, day: [r[0] for r in db.execute(q1, {"task": T, "employee": "E-1", "project": prj, "day": day})]
@@ -106,6 +123,9 @@ def main():
     owner = lambda day: [r[0] for r in db.execute(q4, {"resource": "RES-1", "request_date": day})]
     week = {"task": T, "monday": "2026-07-13", "friday": "2026-07-17"}
     ticket = lambda res: [r[0] for r in db.execute(q5_ticket, {"task": T, "resource": res})]
+    travel = lambda day: [tuple(r) for r in db.execute(q1b, {"task": T, "day": day})]
+    projects = lambda client, depart, back: [r[0] for r in db.execute(
+        q6, {"task": T, "employee": "E-1", "client_id": client, "depart_date": depart, "return_date": back})]
     cases = [
         ("Q1 code before it closes", code("PRJ-A", "2026-07-15"), ["OLD-01"]),
         ("Q1 successor after the close", code("PRJ-A", "2026-07-16"), ["NEW-01"]),
@@ -125,9 +145,22 @@ def main():
         ("Q5_ticket ticket for another resource", ticket("RES-3"), []),
         ("Q7 citations: this task's decision sources only", sorted(r[2] for r in db.execute(q7, {"task": T})),
          ["G3", "MSG-OWN"]),
+        ("Q7 the quote, or none when the whole record is quoted",
+         sorted((r[2], r[3]) for r in db.execute(q7, {"task": T})), [("G3", "G3 grants read."), ("MSG-OWN", None)]),
+        ("Q1b day inside an approved trip", travel("2026-07-14"), [("OLD-01", "TR-APPROVED")]),
+        ("Q1b first day of the trip", travel("2026-07-13"), [("OLD-01", "TR-APPROVED")]),
+        ("Q1b last day, where a second approved trip starts", travel("2026-07-15"),
+         [("OLD-01", "TR-APPROVED"), ("NEW-01", "TR-OVERLAP")]),
+        ("Q1b day outside every trip", travel("2026-07-17"), []),
+        ("Q1b pending request", travel("2026-07-20"), []),
+        ("Q1b another task's approved trip", travel("2026-07-22"), []),
+        ("Q6 one project of the client", projects("CL-1", "2026-07-20", "2026-07-21"), ["PRJ-A"]),
+        ("Q6 two projects of the client", projects("CL-1", "2026-07-13", "2026-07-14"), ["PRJ-A", "PRJ-B"]),
+        ("Q6 assignment that ends mid-trip", projects("CL-1", "2026-07-14", "2026-07-15"), ["PRJ-A"]),
+        ("Q6 no project, and another task's assignment", projects("CL-2", "2026-07-20", "2026-07-21"), []),
         # JSON access differs between SQLite and MySQL, so it may only appear in the schema and views.
         ("Q1 to Q7 are engine-neutral: JSON access only in the views",
-         [n for n, q in (("Q1", q1), ("Q2a", q2a), ("Q2b", q2b), ("Q3", q3), ("Q4", q4), ("Q5_ticket", q5_ticket), ("Q5_trip", q5_trip), ("Q5_timesheet", q5_timesheet), ("Q7", q7)) if "json" in q.lower()], []),
+         [n for n, q in (("Q1", q1), ("Q2a", q2a), ("Q2b", q2b), ("Q3", q3), ("Q4", q4), ("Q5_ticket", q5_ticket), ("Q5_trip", q5_trip), ("Q5_timesheet", q5_timesheet), ("Q1b", q1b), ("Q6", q6), ("Q7", q7)) if "json" in q.lower()], []),
     ]
     failed = 0
     for name, got, want in cases:

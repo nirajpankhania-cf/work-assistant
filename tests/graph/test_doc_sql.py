@@ -15,6 +15,7 @@ QUERIES = named_statements((GRAPH / "queries.sql").read_text(encoding="utf-8"))
 # `-- Qxx` line inside the block when one block prints several statements.
 PRINTED_AT = {
     "Q1": ("**Q1. ", None),
+    "Q1b": ("resolves through **Q1b**", None),
     "Q2a": ("**Q2. ", "Q2a"),
     "Q2b": ("**Q2. ", "Q2b"),
     "Q3": ("**Q3. ", None),
@@ -22,6 +23,8 @@ PRINTED_AT = {
     "Q5_ticket": ("**Q5. ", "Q5_ticket"),
     "Q5_trip": ("**Q5. ", "Q5_trip"),
     "Q5_timesheet": ("**Q5. ", "Q5_timesheet"),
+    "Q6": ("**Q6. ", None),
+    "Q7": ("**Q7. ", None),
 }
 
 

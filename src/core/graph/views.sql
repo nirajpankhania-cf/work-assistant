@@ -26,3 +26,5 @@ CREATE VIEW v_travel_request AS SELECT scope, id AS request_id, json_extract(pro
   json_extract(props,'$.charge_code') AS charge_code FROM nodes WHERE type='TravelRequest';
 CREATE VIEW v_timesheet AS SELECT scope, id AS timesheet_id, json_extract(props,'$.week_start') AS week_start,
   json_extract(props,'$.state') AS state FROM nodes WHERE type='Timesheet';
+CREATE VIEW v_supported_by AS SELECT scope, src AS decision, dst AS source_id,
+  json_extract(props,'$.quote') AS quote FROM edges WHERE type='SUPPORTED_BY';

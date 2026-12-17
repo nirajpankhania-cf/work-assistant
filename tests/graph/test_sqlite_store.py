@@ -1,22 +1,12 @@
 import sqlite3
 from datetime import date
-from typing import Any
+from pathlib import Path
 
 import pytest
 
 from core.contracts import ContractError
 from core.graph.sqlite_store import EdgeRefused, QueryNotBuilt, SqliteGraphStore, named_statements
-from core.ports.graph_store import (
-    Edge,
-    EffectiveAccess,
-    GraphStore,
-    Node,
-    Query,
-    TaskCitations,
-    TravelDayCode,
-    TripProjects,
-    UnknownNode,
-)
+from core.ports.graph_store import ALL_QUERIES, Edge, EffectiveAccess, GraphStore, Node, UnknownNode
 from tests.graph.conftest import (
     EMPLOYEE,
     OTHER_TASK,
@@ -28,6 +18,7 @@ from tests.graph.conftest import (
     statement,
 )
 
+GRAPH = Path(__file__).resolve().parents[2] / "src" / "core" / "graph"
 RESOURCE = Node(
     id="RES-D01", type="Resource", props={"name": "Meadowbridge Workspace", "kind": "w"}, raw="{}"
 )
@@ -41,19 +32,16 @@ def _as_the_port(store: SqliteGraphStore) -> GraphStore:
 
 # ---------- query ----------
 
-NOT_BUILT: list[Query[Any]] = [
-    TravelDayCode(day=date(2026, 7, 14)),
-    TripProjects(client_id="CL-D01", depart_date=date(2026, 7, 28), return_date=date(2026, 7, 29)),
-    TaskCitations(),
-]
 
-
-@pytest.mark.parametrize("question", NOT_BUILT, ids=[question.name for question in NOT_BUILT])
-def test_query_with_no_statement_in_the_catalogue_raises_query_not_built(
-    store: SqliteGraphStore, question: Query[Any]
-) -> None:
+def test_query_with_no_statement_in_the_catalogue_raises_query_not_built(store: SqliteGraphStore) -> None:
     with pytest.raises(QueryNotBuilt):
-        store.task(TASK, EMPLOYEE).query(question)
+        store.task(TASK, EMPLOYEE).query(statement("not_in_the_catalogue"))
+
+
+def test_catalogue_has_a_statement_for_every_query_the_port_names() -> None:
+    catalogue = named_statements((GRAPH / "queries.sql").read_text(encoding="utf-8"))
+
+    assert [query.name for query in ALL_QUERIES if query.name not in catalogue] == []
 
 
 def test_query_binds_the_task_and_the_employee_of_its_handle(store_with: StoreWith) -> None:
