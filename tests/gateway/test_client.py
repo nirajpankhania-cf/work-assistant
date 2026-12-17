@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from datetime import date
 from typing import Any
 
 import httpx
@@ -15,6 +14,7 @@ from core.gateway.client import (
     TaskGateway,
     read_queue,
 )
+from core.ports.service import GET_ROUTES, GetRoute, ServiceFailure, ServiceRead
 from tests.gateway.attacks import TwoFaced
 from tests.gateway.conftest import (
     AGENTS,
@@ -27,67 +27,52 @@ from tests.gateway.conftest import (
 
 ClientFor = Callable[[Agent], GatewayClient]
 
-MONDAY, SUNDAY = date(2026, 7, 13), date(2026, 7, 19)
-WINDOW = {"from": "2026-07-13", "to": "2026-07-19"}
-OWN = {"employee_id": EMPLOYEE_ID}
-# (agent, method, arguments, path the service must see, query the service must see). From §2.3.
-READS: list[tuple[Agent, str, tuple[Any, ...], str, dict[str, str]]] = [
-    ("router", "health", (), "/health", {}),
-    ("router", "task", (), f"/v1/tasks/{TASK_ID}", {}),
-    ("router", "policies", (), "/v1/policies", {}),
-    ("router", "policy", ("AQ-EXPENSE-2026",), "/v1/policies/AQ-EXPENSE-2026", {}),
-    ("evidence", "clients", (), "/v1/clients", {}),
-    ("evidence", "projects", (), "/v1/projects", {}),
-    ("evidence", "codes", (), "/v1/codes", {}),
-    ("evidence", "cities", (), "/v1/cities", {}),
-    ("evidence", "employee", (), f"/v1/employees/{EMPLOYEE_ID}", {}),
-    ("evidence", "assignments", (), f"/v1/employees/{EMPLOYEE_ID}/assignments", {}),
-    ("evidence", "access", (), f"/v1/employees/{EMPLOYEE_ID}/access", {}),
-    ("evidence", "group", ("GRP-D01",), "/v1/groups/GRP-D01", {}),
-    ("evidence", "search_resources", ("ledger",), "/v1/resources", {"q": "ledger"}),
-    ("evidence", "preferences", (), f"/v1/employees/{EMPLOYEE_ID}/preferences", {}),
-    ("evidence", "calendar", (MONDAY, SUNDAY), f"/v1/employees/{EMPLOYEE_ID}/calendar", WINDOW),
-    ("evidence", "notes", (MONDAY, SUNDAY), f"/v1/employees/{EMPLOYEE_ID}/notes", WINDOW),
-    ("evidence", "messages", (MONDAY, SUNDAY), f"/v1/employees/{EMPLOYEE_ID}/messages", WINDOW),
-    ("evidence", "timesheets", (), "/v1/timesheets", OWN),
-    ("evidence", "travel_requests", (), "/v1/travel/requests", OWN),
-    ("evidence", "tickets", (), "/v1/it/tickets", OWN),
-    (
-        "travel",
-        "quotes",
-        ("Austin", "New York", MONDAY, SUNDAY),
-        "/v1/travel/quotes",
-        {
-            "origin": "Austin",
-            "destination": "New York",
-            "depart": "2026-07-13",
-            "return": "2026-07-19",
-            **OWN,
-        },
-    ),
-    ("submitter", "timesheets", (), "/v1/timesheets", OWN),
-    ("submitter", "travel_requests", (), "/v1/travel/requests", OWN),
-    ("submitter", "tickets", (), "/v1/it/tickets", OWN),
-]
+TRIP = {"origin": "Austin", "destination": "New York", "depart": "2026-07-13", "return": "2026-07-19"}
 # Records fetched by ID. Each also needs the ID to come from the employee's own listing (see scope lock).
-RECORD_READS = [
-    ("travel", "option", "OPT-D0001"),
-    ("travel", "requote", "TR-0315"),
-    ("reporter", "timesheet", "TS-0058"),
-    ("reporter", "travel_request", "TR-0315"),
-    ("reporter", "ticket", "IT-1901"),
+RECORD_READS: list[tuple[Agent, GetRoute, str]] = [
+    ("travel", "/v1/travel/options/{option_id}", "OPT-D0001"),
+    ("travel", "/v1/travel/requests/{id}/requote", "TR-0315"),
+    ("reporter", "/v1/timesheets/{id}", "TS-0058"),
+    ("reporter", "/v1/travel/requests/{id}", "TR-0315"),
+    ("reporter", "/v1/it/tickets/{id}", "IT-1901"),
 ]
-ARGUMENTS: dict[str, tuple[Any, ...]] = {read[1]: read[2] for read in READS} | {
-    method: (record_id,) for _, method, record_id in RECORD_READS
+# §2.3, written out by hand and not read from the gateway's own table.
+ON_A_LIST: dict[Agent, set[str]] = {
+    "router": {"/health", "/v1/tasks", "/v1/tasks/{task_id}", "/v1/policies", "/v1/policies/{id}"},
+    "evidence": {
+        "/v1/clients",
+        "/v1/projects",
+        "/v1/codes",
+        "/v1/cities",
+        "/v1/employees/{id}",
+        "/v1/employees/{id}/assignments",
+        "/v1/employees/{id}/access",
+        "/v1/employees/{id}/preferences",
+        "/v1/employees/{id}/calendar",
+        "/v1/employees/{id}/notes",
+        "/v1/employees/{id}/messages",
+        "/v1/groups/{id}",
+        "/v1/resources",
+        "/v1/timesheets",
+        "/v1/travel/requests",
+        "/v1/it/tickets",
+    },
+    "travel": {"/v1/travel/quotes", "/v1/travel/options/{option_id}", "/v1/travel/requests/{id}/requote"},
+    "submitter": {"/v1/timesheets", "/v1/travel/requests", "/v1/it/tickets"},
+    "reporter": {"/v1/timesheets/{id}", "/v1/travel/requests/{id}", "/v1/it/tickets/{id}"},
 }
-ON_A_LIST = {(read[0], read[1]) for read in READS} | {(agent, method) for agent, method, _ in RECORD_READS}
 OFF_EVERY_LIST = [
-    (agent, method) for agent in AGENTS for method in ARGUMENTS if (agent, method) not in ON_A_LIST
+    (agent, route)
+    for agent in AGENTS
+    for route in sorted(GET_ROUTES)
+    if route not in ON_A_LIST.get(agent, set())
 ]
+CANARY = "canary-private-text"
 
 
-def _read_id(read: tuple[Agent, str, tuple[Any, ...], str, dict[str, str]]) -> str:
-    return f"{read[0]}.{read[1]}"
+def _call(route: str, given_id: object = None, **query: object) -> ServiceRead:
+    """Built without validation: these tests are of the gateway, which must not lean on the contract."""
+    return ServiceRead.model_construct(route=route, id=given_id, query=tuple(query.items()))  # type: ignore[arg-type]
 
 
 # ---------- read_queue ----------
@@ -111,39 +96,21 @@ def test_read_queue_sends_the_router_name_and_no_task_id(service: RecordingServi
 def test_bound_call_carries_the_task_id_and_the_agent_name(
     service: RecordingService, client_for: ClientFor
 ) -> None:
-    client_for("evidence").employee()
+    client_for("evidence").read(_call("/v1/employees/{id}"))
 
     sent = service.calls[0]
     assert (sent.headers.get("X-Task-Id"), sent.headers.get("X-Client")) == (TASK_ID, "evidence")
 
 
-# ---------- routes ----------
-
-
-@pytest.mark.parametrize("read", READS, ids=_read_id)
-def test_read_asks_for_its_route_with_the_bound_employee(
-    service: RecordingService,
-    client_for: ClientFor,
-    read: tuple[Agent, str, tuple[Any, ...], str, dict[str, str]],
-) -> None:
-    agent, method, arguments, path, query = read
-
-    getattr(client_for(agent), method)(*arguments)
-
-    assert [(sent.method, sent.url.path, dict(sent.url.params)) for sent in service.calls] == [
-        ("GET", path, query)
-    ]
-
-
 # ---------- allowlist ----------
 
 
-@pytest.mark.parametrize(("agent", "method"), OFF_EVERY_LIST, ids=lambda value: str(value))
+@pytest.mark.parametrize(("agent", "route"), OFF_EVERY_LIST, ids=lambda value: str(value))
 def test_read_outside_the_agents_list_is_refused_before_any_network_call(
-    service: RecordingService, client_for: ClientFor, agent: Agent, method: str
+    service: RecordingService, client_for: ClientFor, agent: Agent, route: str
 ) -> None:
     with pytest.raises(RouteRefused):
-        getattr(client_for(agent), method)(*ARGUMENTS[method])
+        client_for(agent).read(_call(route))
 
     assert service.calls == []
 
@@ -179,17 +146,17 @@ def test_id_that_is_not_one_plain_path_segment_is_refused_before_any_network_cal
     service: RecordingService, client_for: ClientFor, record_id: str
 ) -> None:
     with pytest.raises(ScopeRefused):
-        client_for("evidence").group(record_id)
+        client_for("evidence").read(_call("/v1/groups/{id}", record_id))
 
     assert service.calls == []
 
 
-@pytest.mark.parametrize(("agent", "method", "record_id"), RECORD_READS, ids=lambda value: str(value))
+@pytest.mark.parametrize(("agent", "route", "record_id"), RECORD_READS, ids=lambda value: str(value))
 def test_record_whose_id_no_listing_produced_is_refused_before_any_network_call(
-    service: RecordingService, client_for: ClientFor, agent: Agent, method: str, record_id: str
+    service: RecordingService, client_for: ClientFor, agent: Agent, route: GetRoute, record_id: str
 ) -> None:
     with pytest.raises(ScopeRefused):
-        getattr(client_for(agent), method)(record_id)
+        client_for(agent).read(_call(route, record_id))
 
     assert service.calls == []
 
@@ -198,9 +165,9 @@ def test_record_from_the_employees_own_listing_is_read_by_another_agent_on_the_t
     service: RecordingService, client_for: ClientFor
 ) -> None:
     service.reply("/v1/travel/requests", body={"requests": [OWN_REQUEST]})
-    client_for("evidence").travel_requests()
+    client_for("evidence").read(_call("/v1/travel/requests"))
 
-    client_for("reporter").travel_request("TR-0315")
+    client_for("reporter").read(_call("/v1/travel/requests/{id}", "TR-0315"))
 
     assert service.calls[-1].url.path == "/v1/travel/requests/TR-0315"
 
@@ -209,9 +176,9 @@ def test_option_named_by_the_employees_own_request_is_read(
     service: RecordingService, client_for: ClientFor
 ) -> None:
     service.reply("/v1/travel/requests", body={"requests": [OWN_REQUEST]})
-    client_for("evidence").travel_requests()
+    client_for("evidence").read(_call("/v1/travel/requests"))
 
-    client_for("travel").option("OPT-D0001")
+    client_for("travel").read(_call("/v1/travel/options/{option_id}", "OPT-D0001"))
 
     assert service.calls[-1].url.path == "/v1/travel/options/OPT-D0001"
 
@@ -220,10 +187,10 @@ def test_record_listed_under_another_employee_is_still_refused(
     service: RecordingService, client_for: ClientFor
 ) -> None:
     service.reply("/v1/travel/requests", body={"requests": [FOREIGN_REQUEST]})
-    client_for("evidence").travel_requests()
+    client_for("evidence").read(_call("/v1/travel/requests"))
 
     with pytest.raises(ScopeRefused):
-        client_for("reporter").travel_request("TR-0304")
+        client_for("reporter").read(_call("/v1/travel/requests/{id}", "TR-0304"))
 
 
 def test_record_id_seen_only_on_an_unscoped_route_is_still_refused(
@@ -231,10 +198,10 @@ def test_record_id_seen_only_on_an_unscoped_route_is_still_refused(
 ) -> None:
     # The directory routes are not scope-checked by the service (S2), so what they return proves nothing.
     service.reply(f"/v1/employees/{EMPLOYEE_ID}", body={"employee_id": EMPLOYEE_ID, "request_id": "TR-0304"})
-    client_for("evidence").employee()
+    client_for("evidence").read(_call("/v1/employees/{id}"))
 
     with pytest.raises(ScopeRefused):
-        client_for("reporter").travel_request("TR-0304")
+        client_for("reporter").read(_call("/v1/travel/requests/{id}", "TR-0304"))
 
 
 @pytest.mark.parametrize(
@@ -249,8 +216,6 @@ def test_gateway_bound_to_an_id_that_is_not_one_plain_path_segment_is_refused(
 
 # ---------- errors ----------
 
-CANARY = "canary-private-text"
-
 
 def test_refused_status_raises_a_service_error_with_the_status_and_the_route(
     service: RecordingService, client_for: ClientFor
@@ -260,9 +225,59 @@ def test_refused_status_raises_a_service_error_with_the_status_and_the_route(
     )
 
     with pytest.raises(ServiceError) as raised:
-        client_for("evidence").preferences()
+        client_for("evidence").read(_call("/v1/employees/{id}/preferences"))
 
     assert (raised.value.status, raised.value.route) == (404, "/v1/employees/{id}/preferences")
+
+
+def test_read_off_the_agents_list_is_a_service_failure_of_kind_refused(client_for: ClientFor) -> None:
+    with pytest.raises(ServiceFailure) as raised:
+        client_for("reporter").read(_call("/v1/employees/{id}"))
+
+    assert raised.value.kind == "refused"
+
+
+def test_read_outside_the_tasks_scope_is_a_service_failure_of_kind_refused(client_for: ClientFor) -> None:
+    with pytest.raises(ServiceFailure) as raised:
+        client_for("reporter").read(_call("/v1/it/tickets/{id}", "IT-1901"))
+
+    assert raised.value.kind == "refused"
+
+
+@pytest.mark.parametrize(
+    ("status", "kind"),
+    [
+        (404, "not_found"),
+        (400, "refused"),
+        (403, "refused"),
+        (302, "refused"),
+        (429, "unavailable"),
+        (500, "unavailable"),
+        (503, "unavailable"),
+    ],
+    ids=str,
+)
+def test_refused_status_is_a_service_failure_of_the_matching_kind(
+    service: RecordingService, client_for: ClientFor, status: int, kind: str
+) -> None:
+    service.reply("/v1/clients", status=status, body={"error": "any"})
+
+    with pytest.raises(ServiceFailure) as raised:
+        client_for("evidence").read(_call("/v1/clients"))
+
+    assert raised.value.kind == kind
+
+
+@pytest.mark.parametrize("text", ["<html>busy</html>", "[]", '"text"'], ids=str)
+def test_good_status_without_a_json_object_is_a_service_failure_of_kind_bad_shape(
+    service: RecordingService, client_for: ClientFor, text: str
+) -> None:
+    service.reply("/v1/clients", text=text)
+
+    with pytest.raises(ServiceFailure) as raised:
+        client_for("evidence").read(_call("/v1/clients"))
+
+    assert raised.value.kind == "bad_shape"
 
 
 def test_reply_that_is_not_a_json_object_raises_a_service_error(
@@ -271,7 +286,7 @@ def test_reply_that_is_not_a_json_object_raises_a_service_error(
     service.reply("/v1/clients", text="<html>busy</html>")
 
     with pytest.raises(ServiceError):
-        client_for("evidence").clients()
+        client_for("evidence").read(_call("/v1/clients"))
 
 
 def test_lost_connection_raises_a_service_error_with_no_status(
@@ -283,9 +298,51 @@ def test_lost_connection_raises_a_service_error_with_no_status(
     gateway = TaskGateway(SERVICE_URL, TASK_ID, EMPLOYEE_ID, transport=httpx.MockTransport(refuse))
 
     with pytest.raises(ServiceError) as raised:
-        gateway.client("evidence").clients()
+        gateway.client("evidence").read(_call("/v1/clients"))
 
     assert raised.value.status is None
+
+
+@pytest.mark.parametrize(
+    ("lost", "kind"),
+    [(httpx.ConnectError, "unavailable"), (httpx.ReadTimeout, "timeout"), (httpx.ConnectTimeout, "timeout")],
+    ids=str,
+)
+def test_no_reply_is_a_service_failure_that_tells_a_timeout_from_a_lost_connection(
+    lost: type[httpx.TransportError], kind: str
+) -> None:
+    def fail(request: httpx.Request) -> httpx.Response:
+        raise lost("no reply")
+
+    gateway = TaskGateway(SERVICE_URL, TASK_ID, EMPLOYEE_ID, transport=httpx.MockTransport(fail))
+
+    with pytest.raises(ServiceFailure) as raised:
+        gateway.client("evidence").read(_call("/v1/clients"))
+
+    assert raised.value.kind == kind
+
+
+def test_pause_the_fare_engine_asks_for_arrives_as_retry_after(
+    service: RecordingService, client_for: ClientFor
+) -> None:
+    service.reply("/v1/travel/quotes", status=503, body={"error": "any", "retry_after_seconds": 7})
+
+    with pytest.raises(ServiceFailure) as raised:
+        client_for("travel").read(_call("/v1/travel/quotes", **TRIP))
+
+    assert (raised.value.kind, raised.value.retry_after) == ("unavailable", 7)
+
+
+@pytest.mark.parametrize("pause", [CANARY, -1, True, 7.5, None], ids=repr)
+def test_pause_that_is_not_a_whole_number_of_seconds_is_not_carried(
+    service: RecordingService, client_for: ClientFor, pause: object
+) -> None:
+    service.reply("/v1/travel/quotes", status=503, body={"retry_after_seconds": pause})
+
+    with pytest.raises(ServiceFailure) as raised:
+        client_for("travel").read(_call("/v1/travel/quotes", **TRIP))
+
+    assert raised.value.retry_after is None
 
 
 def _everything_an_error_says(error: BaseException) -> str:
@@ -299,7 +356,7 @@ def test_service_error_never_carries_the_body_the_query_or_the_argument(
     service.reply("/v1/resources", status=400, body={"error": CANARY})
 
     with pytest.raises(ServiceError) as raised:
-        client_for("evidence").search_resources(CANARY)
+        client_for("evidence").read(_call("/v1/resources", q=CANARY))
 
     assert CANARY not in _everything_an_error_says(raised.value)
 
@@ -311,14 +368,14 @@ def test_lost_connection_error_never_carries_the_query(service: RecordingService
     gateway = TaskGateway(SERVICE_URL, TASK_ID, EMPLOYEE_ID, transport=httpx.MockTransport(refuse))
 
     with pytest.raises(ServiceError) as raised:
-        gateway.client("evidence").search_resources(CANARY)
+        gateway.client("evidence").read(_call("/v1/resources", q=CANARY))
 
     assert CANARY not in _everything_an_error_says(raised.value)
 
 
 def test_refusal_never_carries_the_argument(client_for: ClientFor) -> None:
     with pytest.raises(ScopeRefused) as raised:
-        client_for("evidence").group(f"{CANARY}/x")
+        client_for("evidence").read(_call("/v1/groups/{id}", f"{CANARY}/x"))
 
     assert CANARY not in _everything_an_error_says(raised.value)
 
@@ -338,7 +395,7 @@ def test_redirect_to_another_host_is_not_followed(service: RecordingService, cli
     )
 
     with pytest.raises(ServiceError):
-        client_for("evidence").clients()
+        client_for("evidence").read(_call("/v1/clients"))
 
     assert [call.url.host for call in service.calls] == ["127.0.0.1"]
 
@@ -350,7 +407,7 @@ def test_id_that_formats_as_another_text_is_refused_before_any_network_call(
     service: RecordingService, client_for: ClientFor
 ) -> None:
     with pytest.raises(ScopeRefused):
-        client_for("evidence").group(TwoFaced("GRP-D01", "../employees/E-D901"))
+        client_for("evidence").read(_call("/v1/groups/{id}", TwoFaced("GRP-D01", "../employees/E-D901")))
 
     assert service.calls == []
 
@@ -359,10 +416,10 @@ def test_listed_id_that_formats_as_a_colleagues_record_is_refused(
     service: RecordingService, client_for: ClientFor
 ) -> None:
     service.reply("/v1/travel/requests", body={"requests": [OWN_REQUEST]})
-    client_for("evidence").travel_requests()
+    client_for("evidence").read(_call("/v1/travel/requests"))
 
     with pytest.raises(ScopeRefused):
-        client_for("reporter").travel_request(TwoFaced("TR-0315", "TR-0304"))
+        client_for("reporter").read(_call("/v1/travel/requests/{id}", TwoFaced("TR-0315", "TR-0304")))
 
     assert [call.url.path for call in service.calls] == ["/v1/travel/requests"]
 
@@ -387,7 +444,7 @@ def test_agent_that_only_looks_like_an_agent_is_refused(service: RecordingServic
     gateway = TaskGateway(SERVICE_URL, TASK_ID, EMPLOYEE_ID, transport=service.transport)
 
     with pytest.raises(GatewayError):
-        gateway.client(_ForgedAgent("evidence")).employee()  # type: ignore[arg-type]
+        gateway.client(_ForgedAgent("evidence")).read(_call("/v1/employees/{id}"))  # type: ignore[arg-type]
 
     assert service.calls == []
 
@@ -399,7 +456,7 @@ def test_text_a_url_cannot_carry_raises_a_service_error_without_the_text(
     client_for: ClientFor, term: str
 ) -> None:
     with pytest.raises(ServiceError) as raised:
-        client_for("evidence").search_resources(term)
+        client_for("evidence").read(_call("/v1/resources", q=term))
 
     assert CANARY not in _everything_an_error_says(raised.value)
 
@@ -410,4 +467,4 @@ def test_reply_nested_too_deep_to_parse_raises_a_service_error(
     service.reply("/v1/clients", text="[" * 100_000)
 
     with pytest.raises(ServiceError):
-        client_for("evidence").clients()
+        client_for("evidence").read(_call("/v1/clients"))

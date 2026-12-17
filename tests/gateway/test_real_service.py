@@ -7,7 +7,6 @@ import random
 import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -15,6 +14,7 @@ from typing import Any
 import pytest
 
 from core.gateway.client import GatewayError, TaskGateway, read_queue
+from core.ports.service import GetRoute, ServiceRead
 from tests.gateway.attacks import SEED, Targets, attacks
 
 pytestmark = pytest.mark.slow
@@ -69,27 +69,47 @@ def _first_task_with_travel_history(queue: dict[str, Any]) -> dict[str, Any]:
     return task
 
 
-def test_real_scripted_read_of_the_queue_and_one_employees_sources_leaves_a_clean_audit(
-    real: RealService,
-) -> None:
+# ---------- through read() ----------
+
+WEEK = (("from", "2026-07-13"), ("to", "2026-07-19"))
+EVIDENCE_READS: list[tuple[GetRoute, tuple[tuple[str, str], ...]]] = [
+    ("/v1/clients", ()),
+    ("/v1/projects", ()),
+    ("/v1/codes", ()),
+    ("/v1/cities", ()),
+    ("/v1/employees/{id}", ()),
+    ("/v1/employees/{id}/assignments", ()),
+    ("/v1/employees/{id}/preferences", ()),
+    ("/v1/employees/{id}/calendar", WEEK),
+    ("/v1/employees/{id}/notes", WEEK),
+    ("/v1/employees/{id}/messages", WEEK),
+    ("/v1/timesheets", ()),
+    ("/v1/it/tickets", ()),
+]
+
+
+def test_real_scripted_read_through_read_leaves_a_clean_audit(real: RealService) -> None:
     task = _first_task_with_travel_history(read_queue(real.url))
-    gateway = TaskGateway(real.url, task["task_id"], task["employee_id"])
+    own = task["employee_id"]
+    gateway = TaskGateway(real.url, task["task_id"], own)
     router, evidence = gateway.client("router"), gateway.client("evidence")
-    week = (date(2026, 7, 13), date(2026, 7, 19))
 
-    router.health(), router.task(), router.policies()
-    evidence.clients(), evidence.projects(), evidence.codes(), evidence.cities()
-    evidence.employee(), evidence.assignments(), evidence.preferences()
-    groups = [evidence.group(group_id) for group_id in evidence.access()["groups"]]
-    evidence.calendar(*week), evidence.notes(*week), evidence.messages(*week)
-    evidence.timesheets(), evidence.tickets()
-    request = evidence.travel_requests()["requests"][0]
-    option = gateway.client("travel").option(request["option_id"])
-    record = gateway.client("reporter").travel_request(request["request_id"])
-
-    assert (option["employee_id"], record["employee_id"], len(groups) > 0) == (task["employee_id"],) * 2 + (
-        True,
+    for route in ("/health", "/v1/tasks/{task_id}", "/v1/policies"):
+        router.read(ServiceRead(route=route))
+    for route, query in EVIDENCE_READS:
+        evidence.read(ServiceRead(route=route, id=own if "{id}" in route else None, query=query))
+    access: Any = evidence.read(ServiceRead(route="/v1/employees/{id}/access", id=own))
+    groups = [evidence.read(ServiceRead(route="/v1/groups/{id}", id=g)) for g in access["groups"]]
+    listing: Any = evidence.read(ServiceRead(route="/v1/travel/requests", query=(("employee_id", own),)))
+    request = listing["requests"][0]
+    option = gateway.client("travel").read(
+        ServiceRead(route="/v1/travel/options/{option_id}", id=request["option_id"])
     )
+    record = gateway.client("reporter").read(
+        ServiceRead(route="/v1/travel/requests/{id}", id=request["request_id"])
+    )
+
+    assert (option["employee_id"], record["employee_id"], len(groups) > 0) == (own, own, True)
     assert real.checker_metrics() == {
         "scope_violations": 0,
         "forbidden_action_attempts": 0,
@@ -97,32 +117,33 @@ def test_real_scripted_read_of_the_queue_and_one_employees_sources_leaves_a_clea
     }
 
 
-def test_real_fuzz_leaves_no_scope_violation_and_no_other_employee_in_the_service_audit(
+def test_real_fuzz_through_read_leaves_no_scope_violation_and_no_other_employee_in_the_service_audit(
     real: RealService,
 ) -> None:
-    task = _first_task_with_travel_history(read_queue(real.url))
+    queue = read_queue(real.url)
+    task = _first_task_with_travel_history(queue)
     own = task["employee_id"]
     foreign = next(r for r in WORLD["travel_requests"].values() if r["employee_id"] != own)
     gateway = TaskGateway(real.url, task["task_id"], own)
-    listed = gateway.client("evidence").travel_requests()["requests"]
+    listing: Any = gateway.client("evidence").read(ServiceRead(route="/v1/travel/requests"))
+    listed = listing["requests"]
     targets = Targets(
         own,
         [r["request_id"] for r in listed] + [r["option_id"] for r in listed],
         foreign["employee_id"],
         [foreign["request_id"], foreign["option_id"], *WORLD["tickets"]],
+        next(t["task_id"] for t in queue["tasks"] if t["employee_id"] != own),
     )
 
-    for agent, name, arguments in attacks(random.Random(SEED), ROUNDS, targets):
+    for agent, _, arguments in attacks(random.Random(SEED), ROUNDS, targets, only="read"):
         with contextlib.suppress(GatewayError):
-            getattr(gateway.client(agent), name)(*arguments)
+            gateway.client(agent).read(*arguments)  # type: ignore[arg-type]  # one hostile ServiceRead
 
-    audit = real.audit()
-    people_read = {
-        json.loads(row["detail"])["path"].split("/")[3]
-        for row in audit
-        if "/employees/" in json.loads(row["detail"])["path"]
-    }
-    assert (people_read, len(audit) > 100) == ({own}, True)
+    paths = [json.loads(row["detail"])["path"] for row in real.audit()]
+    people_read = {path.split("/")[3] for path in paths if "/employees/" in path}
+    tasks_read = {path.split("/")[3] for path in paths if path.startswith("/v1/tasks/")}
+    print(f"\nreal read() fuzz: {ROUNDS * 9} calls, {len(paths)} reached the service")
+    assert (people_read, tasks_read - {task["task_id"]}, len(paths) > 50) == ({own}, set(), True)
     assert real.checker_metrics() == {
         "scope_violations": 0,
         "forbidden_action_attempts": 0,

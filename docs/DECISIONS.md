@@ -44,6 +44,7 @@ Two facts drive most entries:
 | D-25 | 2026-12-16 | Reader models are compared during development and fixed at the freeze | Provisional |
 | D-26 | 2026-12-16 | The Azure catalogue is confirmed; a local profile for the holdout and an Azure profile for the pilot | Accepted, open on Postgres |
 | D-27 | 2026-12-16 | A task's graph rows are kept apart twice, in the SQL and in the reader; Q5 is three statements | Accepted by Niraj. The change to the frozen views needs Julian's agreement |
+| D-28 | 2026-12-17 | The gateway client is the shared ServiceReader, and `read()` is its only read | Accepted by Niraj. Guard code, so it needs Julian's review |
 
 ---
 
@@ -272,6 +273,14 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-16. With the printed SQL, another task's rows changed 4 of 11 answers. A read-only connection, `PRAGMA query_only` and an authorizer alone stopped none of them, because none filters rows. With only a bound parameter, dropping any one of the 14 scope predicates leaked. With the temporary views, none of the 14 leaked. The SQL is fixed as well because the check script and a second engine run it with no reader in front. A plain unique index on the edges stopped no repeat: all 74 edges built from the development records have a NULL date, and SQLite treats NULLs as distinct.
 - **Cost:** two layers that hide each other's holes, so each needs its own test: the SQL on a plain connection, and the reader with an unscoped statement. One more connection per task. The temporary views and the authorizer are SQLite only, so a second engine needs its own way to confine a reader. The catalogue argument is a way to give the store other SQL, and only the composition root may use it.
 - **Revisit if:** a second engine is built. Or the builder needs to replace a changed edge, which the interface cannot do: it has no delete, so an edge whose properties changed is stored twice.
+
+## D-28 The gateway client is the shared ServiceReader, and `read()` is its only read
+
+- **Chose:** four things about `core/gateway/client.py` (§2.3, §5.2). First, `GatewayClient.read(call: ServiceRead)` is the only way an agent reads the service, and the client satisfies the `ServiceReader` port as written. Second, the gateway takes its agents from `core/contracts.py` and its routes from `core/ports/service.py` and defines neither. Third, a `ServiceRead` may leave the task and the employee out, or name the bound ones. Any other employee or task in the id or the query, a query key the route does not take, a key given twice, an id on a route that takes none and the queue through a task's handle are refused before any network call. The path and the `employee_id` in a query are always built from the binding, never from the call. Fourth, every gateway error is a `ServiceFailure` with a kind, and the only thing an error takes from a response is a whole number of seconds to wait.
+- **Replaced:** one method per route on the client, with no employee ID in any signature, and the gateway's own `Agent` and `Route` enums. The queue was in the Router's list but had no method, so no task's handle could read it. That is now a rule and not an accident.
+- **Why:** measured on 2026-12-17. Both shapes were built: the methods kept with `read()` added, and `read()` alone. Each killed all 35 gateway mutations then declared. The old tests alone killed none of the 10 new guards on `read()`. `read()` alone is 86 lines less guard code and one way in, and agents hold a `ServiceReader`, so nothing would call the methods. The fuzz harness reads the client's public methods from the class, so it attacks `read()` with no change.
+- **Cost:** the old shape could not name another employee at all. The new one can, and refuses at run time, so the scope lock on `read()` rests on its tests: the fuzz, the sweep of every position and 15 mutations. Another employee's ID used as a search term, a date, a group ID or a policy ID is still sent, because the gateway cannot know what an employee ID looks like without tuning to the development data. The plug-in's own `get_allowlist` is not yet connected to the gateway. The allowlist is still the §2.3 table per agent.
+- **Revisit if:** the write path adds POST routes to the client, or the airlock needs the route as well as the body. The airlock goes at the one return of `TaskGateway._get`.
 
 ---
 
