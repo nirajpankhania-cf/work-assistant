@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -119,6 +120,12 @@ def assistant_command(url: str, folder: Path, replay: Path | None) -> list[str]:
     return [*command, "--replay", str(replay)] if replay else command
 
 
+def commit(root: Path) -> str:
+    """The commit the run came from, or "unknown" outside a git checkout."""
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=False)
+    return head.stdout.strip() if head.returncode == 0 else "unknown"
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -130,7 +137,8 @@ def main(
     try:
         found = world(options.world, root)
         labels = labels_for(json.loads(found.labels.read_text(encoding="utf-8")), options.task)
-        folder = new_folder(options.out, found.name, now())
+        started, clock = now(), time.perf_counter()
+        folder = new_folder(options.out, found.name, started)
         (folder / "labels.json").write_text(json.dumps(labels, indent=1), encoding="utf-8")
         with serving(found, folder / "state.sqlite", root) as url:
             if options.submission:
@@ -138,10 +146,21 @@ def main(
             else:
                 finished = subprocess.run(assistant(url, folder, options.replay), check=False)
                 if finished.returncode != 0:
-                    raise RunError(f"the assistant exited with {finished.returncode}, so the run is not scored")
+                    raise RunError(f"the assistant exited with {finished.returncode}; the run is not scored")
         if not (folder / "submissions.json").is_file():
             raise RunError(f"no submissions.json in {folder}, so the run is not scored")
-        return score(found, folder, root)
+        checker_exit = score(found, folder, root)
+        record = {
+            "world": found.name,
+            "seed": options.seed,
+            "tasks": sorted(labels),
+            "commit": commit(root),
+            "started": started.isoformat(),
+            "seconds": round(time.perf_counter() - clock, 3),
+            "checker_exit": checker_exit,
+        }
+        (folder / "run.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
+        return checker_exit
     except RunError as error:
         print(f"evals.run: {error}", file=sys.stderr)
         return 2
