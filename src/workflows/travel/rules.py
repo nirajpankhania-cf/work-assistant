@@ -4,6 +4,9 @@ The policy is AQ-TRAVEL-2026. Its clauses are cited as C2 to C6, numbered as the
 The numbers in a rule come from PolicyParams, never from a literal here (D-08).
 """
 
+from dataclasses import dataclass
+from datetime import date, timedelta
+
 from core import records as r
 from core.contracts import PolicyParams, Usd
 
@@ -18,3 +21,14 @@ def estimate(option: r.TravelOption) -> Usd:
 def limit(destination: r.City, policy: PolicyParams) -> Usd | None:
     """C3. The approval limit for the destination's tier. None if the policy names no limit for that tier."""
     return dict(policy.limit_usd_by_tier).get(destination.tier)
+
+
+@dataclass(frozen=True, slots=True)
+class Itinerary:
+    depart_date: date
+
+
+def itinerary(event: r.CalendarEvent, policy: PolicyParams) -> Itinerary:
+    """C4. Travel the day before an event that starts before the policy's hour."""
+    early = event.start < policy.same_day_departure_from
+    return Itinerary(depart_date=event.day - timedelta(days=1) if early else event.day)
