@@ -6,7 +6,7 @@ C1 (what a request records), C7 (charge code) and C8 (changes) are not rules ove
 Every value below is invented. None comes from the development data.
 """
 
-from datetime import time
+from datetime import date, time, timedelta
 
 import pytest
 
@@ -23,6 +23,7 @@ POLICY = c.PolicyParams(
     departure_buffer_minutes=90,
     service_desk_queue="Desk",
 )
+EVENT_DAY = date(2031, 3, 12)
 FLIGHT = r.Leg(depart=time(8), arrive=time(9))
 
 
@@ -35,6 +36,22 @@ def _option(fare: int = 300, ground: int = 40, lodging: r.Lodging | None = None)
         fare_refundable=True,
         lodging=lodging,
         ground_usd=ground,
+    )
+
+
+def _event(start: time, end: time) -> r.CalendarEvent:
+    return r.CalendarEvent(
+        event_id="EV-A",
+        day=EVENT_DAY,
+        start=start,
+        end=end,
+        private=False,
+        response="accepted",
+        status="confirmed",
+        title="Client workshop",
+        location=None,
+        organizer="host@client.example",
+        attendees=(),
     )
 
 
@@ -55,3 +72,17 @@ def test_estimate_c2_is_fare_plus_every_night_plus_taxes_plus_ground(option: r.T
 @pytest.mark.parametrize(("tier", "expected"), [(1, 900), (2, 650), (3, 650)], ids=["tier 1", "tier 2", "tier 3"])
 def test_limit_c3_is_the_policy_limit_for_the_destination_tier(tier: int, expected: int) -> None:
     assert rules.limit(r.City(city_id="CITY-X", city="Lakeside", tier=tier), POLICY) == expected
+
+
+def test_limit_c3_for_a_tier_the_policy_does_not_name_is_unknown() -> None:
+    assert rules.limit(r.City(city_id="CITY-X", city="Lakeside", tier=4), POLICY) is None
+
+
+# ---------- C4 itinerary ----------
+@pytest.mark.parametrize(
+    ("start", "expected"),
+    [(time(11, 59), EVENT_DAY - timedelta(days=1)), (time(12), EVENT_DAY)],
+    ids=["starts at 11:59, the day before", "starts at 12:00, the same day"],
+)
+def test_itinerary_c4_departs_the_day_before_an_event_that_starts_before_noon(start: time, expected: date) -> None:
+    assert rules.itinerary(_event(start, time(17)), POLICY).depart_date == expected
