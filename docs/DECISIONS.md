@@ -55,6 +55,7 @@ Two facts drive most entries:
 | D-36 | 2026-12-17 | Question wording lives in the Liaison, one template per reason | Chosen by Niraj and built in PR #25. The wording is not reviewed yet |
 | D-37 | 2026-12-17 | Lodging taxes are counted for every night of a stay | Chosen by Julian. Niraj to confirm |
 | D-38 | 2026-12-17 | Five Travel readings where the policy is silent or loose | Chosen by Julian. Niraj to confirm |
+| D-39 | 2026-12-17 | The gateway's only POSTs are two handles, and a write is sent once | Chosen by Niraj. Julian to review the guard code |
 
 ---
 
@@ -291,6 +292,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-17. Both shapes were built: the methods kept with `read()` added, and `read()` alone. Each killed all 35 gateway mutations then declared. The old tests alone killed none of the 10 new guards on `read()`. `read()` alone is 86 lines less guard code and one way in, and agents hold a `ServiceReader`, so nothing would call the methods. The fuzz harness reads the client's public methods from the class, so it attacks `read()` with no change.
 - **Cost:** the old shape could not name another employee at all. The new one can, and refuses at run time, so the scope lock on `read()` rests on its tests: the fuzz, the sweep of every position and 15 mutations. Another employee's ID used as a search term, a date, a group ID or a policy ID is still sent, because the gateway cannot know what an employee ID looks like without tuning to the development data. The plug-in's own `get_allowlist` is not yet connected to the gateway. The allowlist is still the §2.3 table per agent.
 - **Revisit if:** the write path adds POST routes to the client, or the airlock needs the route as well as the body. The airlock goes at the one return of `TaskGateway._get`.
+- **Revisited by:** D-39, which adds the POST routes. A reader's `post` still refuses.
 
 ## D-29 The shared contracts are frozen; a specialist is a function and TaskState holds plain values
 
@@ -377,6 +379,14 @@ Two facts drive most entries:
 - **Why:** the labels agree with the first. Under the other reading, one labelled request picks a different option. On a tie, refundable travel costs the company nothing more and is safer. The limit in C3 is judged on the whole estimate, so the choice in C5 is too. Every flight is the strictest reading of a latest arrival, and the same reading the development data uses for an earliest departure.
 - **Cost:** a latest arrival meant for one flight can exclude an option the employee would have taken, and push a request into an exception. `PreferenceConstraint` has no field for which flight is meant; adding one changes a frozen contract. Development has no tie, no latest arrival and no flight after midnight, so these readings are checked by unit tests and not by labels.
 - **Revisit if:** a reworded or adversarial world has a latest arrival meant for one flight, or a label disagrees with any of these.
+
+## D-39 The gateway's only POSTs are two handles, and a write is sent once
+
+- **Chose:** four things about `core/gateway/client.py` (§2.3, §5.2, §5.5, §5.6). First, `TaskGateway.channel()` gives the Liaison the `EmployeeChannel` and `TaskGateway.record_writer()` gives the write boundary the `RecordWriter`. No method takes a path, so no other POST can be named. A reader's `post` still refuses. Second, a POST is sent once, with no retry and no redirect. Only a failure before the connection is made is reported as not sent. Any other failure, any status that is not 2xx or 4xx, and a 2xx without a receipt raise `AcknowledgmentLost`. Third, a body is checked before any network call. A write's keys come from a table per kind. A create names the bound employee, and an amendment or a comment names none. A record, an option and an event must come from the employee's own listing. The gateway never changes a body. Fourth, a decline comment is returned once in a `DeclineReply`, and an error carries the status and the route only.
+- **Replaced:** the client that refused every POST (D-28), and one class for reading, asking and writing.
+- **Why:** measured on 2026-12-17. On loopback a peer that read nothing and one that read every byte both raise `ReadError`, so the error class cannot show whether a write arrived. With one class, removing one agent check let 8 of 9 agents post and mypy accepted a specialist that posts. With three handles, none of 72 mutations let a reader post and mypy refused it. On the mock a lost acknowledgment made one request and left one row.
+- **Cost:** a write that never arrived after the connection was made is reported as lost and is not resent (D-07). A task that resumes with an empty listing cannot confirm or write until the listings are read again. The gateway does not check the service's own rules, such as question length. The secret cut on answer text is not built. One marked seam in `_ask` and a strict `xfail` test wait for the airlock.
+- **Revisit if:** the airlock merges, the service adds a POST route, or the write boundary needs a key the table does not list.
 
 ---
 

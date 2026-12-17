@@ -5,6 +5,7 @@
 test_command = [
     "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q",
     "--deselect", "tests/gateway/test_mutations_file.py",
+    "--deselect", "tests/gateway/test_post_mutations_file.py",
     # Compares queries.sql with the document as text, so it fails under every SQL mutation
     # and would report a kill that no behaviour test earned.
     "--deselect", "tests/graph/test_doc_sql.py",

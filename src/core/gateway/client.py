@@ -1,18 +1,39 @@
-"""The one module that talks to the company service (§2.3, §5.2, §5.6).
+"""The one module that talks to the company service (§2.3, §5.2, §5.5, §5.6).
 
-Reads only. The write client lives in `core/write_boundary.py`.
+Each agent reads through its own GatewayClient. The only POSTs are the Liaison's two, on `channel()`, and the
+Submitter's five writes, on `record_writer()`. Only `core/write_boundary.py` may hold the writer (§5.1).
 """
 
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from functools import partial
-from typing import Any, Literal, NoReturn, get_args
+from typing import Any, Literal, NamedTuple, NoReturn, get_args
 
 import httpx
 from pydantic import JsonValue
 
-from core.contracts import Agent
-from core.ports.service import GET_ROUTES, GetRoute, ServiceFailure, ServiceRead
+from core.contracts import (
+    About,
+    Agent,
+    ContractError,
+    Draft,
+    ITDraft,
+    Shape,
+    TimesheetDraft,
+    TravelDraft,
+    WriteKind,
+)
+from core.ports.employee_channel import ChannelClosed, Confirmed, DeclineReply
+from core.ports.service import (
+    GET_ROUTES,
+    WRITE_ROUTES,
+    AcknowledgmentLost,
+    GetRoute,
+    ServiceFailure,
+    ServiceRead,
+    WriteReceipt,
+)
+from core.records import Answer
 
 JsonObject = dict[str, Any]
 _Kind = Literal["not_found", "unavailable", "timeout", "refused", "bad_shape"]
@@ -79,8 +100,38 @@ _OWN_RECORDS: frozenset[GetRoute] = frozenset(
 _LISTS_OWN_RECORDS: frozenset[GetRoute] = _OWN_LISTINGS | {
     "/v1/travel/quotes",
     "/v1/travel/requests/{id}/requote",
+    "/v1/employees/{id}/calendar",
 }
-_RECORD_ID_FIELDS = frozenset({"timesheet_id", "request_id", "ticket_id", "option_id"})
+_RECORD_ID_FIELDS = frozenset({"timesheet_id", "request_id", "ticket_id", "option_id", "event_id"})
+_QUESTIONS_ROUTE = "/v1/employees/{id}/questions"
+_CONFIRMATIONS_ROUTE = "/v1/confirmations"
+# The keys each write route reads (docs/API.md). Any other key is refused. Only a create names an employee.
+_WRITE_KEYS: Mapping[WriteKind, frozenset[str]] = {
+    "timesheet_create": frozenset({"employee_id", "week_start", "entries", "confirmation_id"}),
+    "travel_create": frozenset(
+        {
+            "employee_id",
+            "origin_city",
+            "destination_city",
+            "depart_date",
+            "return_date",
+            "option_id",
+            "estimate_usd",
+            "charge_code",
+            "exception",
+            "justification",
+            "confirmation_id",
+        }
+    ),
+    "travel_amend": frozenset(
+        {"option_id", "estimate_usd", "exception", "justification", "confirmation_id", "charge_code"}
+    ),
+    "ticket_create": frozenset(
+        {"employee_id", "ticket_type", "resource_id", "access_level", "queue", "summary", "confirmation_id"}
+    ),
+    "ticket_comment": frozenset({"text", "confirmation_id"}),
+}
+_DRAFTS: frozenset[type[Shape]] = frozenset({TimesheetDraft, TravelDraft, ITDraft})
 
 # The query keys each route takes (docs/API.md). Any other key is refused.
 # Where `employee_id` is one of them, the service reads the employee from the query.
@@ -137,7 +188,7 @@ class RouteRefused(GatewayError):
 class ScopeRefused(GatewayError):
     """The call could reach outside the task's own employee (§5.2). Raised before any network I/O."""
 
-    def __init__(self, route: GetRoute | None = None) -> None:
+    def __init__(self, route: str | None = None) -> None:
         super().__init__(f"outside the task's scope: {route or 'the task binding'}")
 
 
@@ -155,9 +206,15 @@ class ServiceError(GatewayError):
     """The service gave no usable answer. `status` is None when there was no response at all."""
 
     def __init__(
-        self, route: GetRoute, status: int | None, kind: _Kind | None = None, retry_after: int | None = None
+        self,
+        route: str,
+        status: int | None,
+        kind: _Kind | None = None,
+        retry_after: int | None = None,
+        *,
+        method: Literal["GET", "POST"] = "GET",
     ) -> None:
-        super().__init__(f"GET {route} failed with status {status}", kind or _kind(status), retry_after)
+        super().__init__(f"{method} {route} failed with status {status}", kind or _kind(status), retry_after)
         self.route = route
         self.status = status
 
@@ -184,6 +241,63 @@ def _read(
         whole = type(pause) is int and pause >= 0
         raise ServiceError(route, response.status_code, retry_after=pause if whole else None)
     return body
+
+
+def _has_only_keys(body: object, takes: frozenset[str]) -> bool:
+    """Exactly a `dict` with exactly `str` keys, each one the route takes. The body is never changed."""
+    return type(body) is dict and all(type(key) is str and key in takes for key in body)
+
+
+class _Reply(NamedTuple):
+    status: int
+    body: JsonObject | None  # None: not a JSON object
+
+
+# What a POST came to when no reply came back. "unsendable": JSON cannot carry the body.
+# "timeout" and "unavailable": the request never left. "lost": it left, and may have been acted on.
+_NoReply = Literal["unsendable", "timeout", "unavailable", "lost"]
+# Measured with httpx 0.29 on loopback: only these prove the request never left the process.
+# A peer that closed before reading and one that read every byte both raise ReadError,
+# so any other error may follow a save.
+_NEVER_LEFT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+
+
+def _post(http: httpx.Client, client: Agent, path: str, body: JsonObject) -> _Reply | _NoReply:
+    """Sent exactly once: no retry and no redirect. The body is never logged or kept."""
+    try:
+        request = http.build_request("POST", path, json=body, headers={"X-Client": client})
+    except (TypeError, ValueError, RecursionError):  # the encoder's error quotes the body, so it is dropped
+        return "unsendable"
+    try:
+        response = http.send(request)
+    except _NEVER_LEFT as refused:
+        return "timeout" if isinstance(refused, httpx.TimeoutException) else "unavailable"
+    except Exception:  # not only httpx's own: whatever stopped it, the request may have arrived
+        return "lost"
+    try:
+        parsed = response.json()
+    except (RecursionError, ValueError):
+        parsed = None
+    return _Reply(response.status_code, parsed if isinstance(parsed, dict) else None)
+
+
+def _valid[T: Shape](shape: type[T], body: JsonObject | None) -> T | None:
+    """The body read as the shape, or None. A refusal is dropped here and never chained onto an error."""
+    try:
+        return shape.model_validate(body)
+    except ContractError:
+        return None
+
+
+def _answered(route: str, reply: _Reply | _NoReply) -> _Reply:
+    """A reply from the employee's side, or why no answer will come."""
+    if reply == "unsendable":
+        raise ScopeRefused(route)
+    if isinstance(reply, str) or reply.status >= 500:
+        raise ChannelClosed("no_response")
+    if reply.status == 429:
+        raise ChannelClosed("cap_reached")
+    return reply
 
 
 def read_queue(service_url: str, *, transport: httpx.BaseTransport | None = None) -> JsonObject:
@@ -216,6 +330,108 @@ class TaskGateway:
         if type(agent) is not str or agent not in _AGENTS:
             raise GatewayError("not an agent")
         return GatewayClient(agent, partial(self._get, agent))
+
+    def channel(self) -> "EmployeeLine":
+        return EmployeeLine(self._ask, self._confirm)
+
+    def record_writer(self) -> "ServiceWriter":
+        """Only core/write_boundary.py may hold one (§5.1). tests/arch/test_writer_holder.py enforces it."""
+        return ServiceWriter(self._write)
+
+    def _ask(self, about: About, question: str) -> Answer:
+        if type(question) is not str or not self._is_own_subject(about):
+            raise ScopeRefused(_QUESTIONS_ROUTE)
+        path = _QUESTIONS_ROUTE.replace("{id}", self._employee_id)
+        body = {"task_id": self._task_id, "about": {"type": about.type, "id": about.id}, "question": question}
+        reply = _answered(_QUESTIONS_ROUTE, _post(self._http, "liaison", path, body))
+        answer = _valid(Answer, reply.body) if reply.status == 200 else None
+        if answer is not None:
+            # The airlock's secret cut on answer text (§5.4) goes here and only here. It is not built.
+            return answer
+        raise ServiceError(_QUESTIONS_ROUTE, reply.status, method="POST")
+
+    def _confirm(self, draft: Draft) -> Confirmed | DeclineReply:
+        if not self._is_own_draft(draft):
+            raise ScopeRefused(_CONFIRMATIONS_ROUTE)
+        body = {"task_id": self._task_id, "draft": draft.model_dump(mode="json")}
+        reply = _answered(_CONFIRMATIONS_ROUTE, _post(self._http, "liaison", _CONFIRMATIONS_ROUTE, body))
+        if reply.status == 409 and reply.body is not None:
+            # The employee's own words: into this reply once, and into no error, log or trace.
+            comment = reply.body.get("comment")
+            return DeclineReply(comment=comment if type(comment) is str else "")
+        if reply.status == 201 and reply.body is not None:
+            found = {
+                "confirmation_id": reply.body.get("confirmation_id"),
+                "service_hash": reply.body.get("material_hash"),
+            }
+            confirmed = _valid(Confirmed, found)
+            if confirmed is not None:
+                return confirmed
+        raise ServiceError(_CONFIRMATIONS_ROUTE, reply.status, method="POST")
+
+    def _write(self, kind: WriteKind, record_id: str | None, body: dict[str, JsonValue]) -> WriteReceipt:
+        # Exactly `str` and one of the five: an approve, book or grant route cannot be named (§5.6).
+        if type(kind) is not str or kind not in WRITE_ROUTES:
+            raise RouteRefused("submitter", "POST")
+        route = WRITE_ROUTES[kind]
+        if not self._is_own_write(kind, record_id, body):
+            raise ScopeRefused(route)
+        path = route.replace("{id}", record_id) if record_id is not None else route
+        reply = _post(self._http, "submitter", path, body)
+        if reply == "unsendable":
+            raise ScopeRefused(route)
+        if reply in ("timeout", "unavailable"):
+            raise ServiceError(route, None, reply, method="POST")
+        if isinstance(reply, str):
+            raise AcknowledgmentLost  # it left and may have been saved: look it up, never resend (D-07)
+        if 400 <= reply.status < 500:  # the service answers a 4xx before it saves anything
+            raise ServiceError(route, reply.status, method="POST")
+        found = reply.body or {}
+        receipt = {"record_id": found.get("receipt"), "state": found.get("state")}
+        written = _valid(WriteReceipt, receipt) if 200 <= reply.status < 300 else None
+        if written is None:
+            raise AcknowledgmentLost  # a 5xx, a 504 included, or no receipt: the same as no reply
+        return written
+
+    def _is_own_write(self, kind: WriteKind, record_id: str | None, body: dict[str, JsonValue]) -> bool:
+        """The record in the path, every key and the employee are the task's own (§5.2)."""
+        takes = _WRITE_KEYS[kind]
+        if not (self._is_own_target(WRITE_ROUTES[kind], record_id) and _has_only_keys(body, takes)):
+            return False
+        if "option_id" in body and not self._is_listed(body["option_id"]):
+            return False  # the service does not check the owner of an option on an amendment
+        return "employee_id" not in takes or self._is_bound_employee(body.get("employee_id"))
+
+    def _is_own_target(self, route: str, record_id: str | None) -> bool:
+        """A change names a record the employee's own listing produced. A new record names none."""
+        if "{id}" in route:
+            return _is_plain_segment(record_id) and self._is_listed(record_id)
+        return record_id is None
+
+    def _is_own_draft(self, draft: Draft) -> bool:
+        """Exactly a draft, and exactly the bound employee's."""
+        if type(draft) not in _DRAFTS or not self._is_bound_employee(draft.employee_id):
+            return False
+        if isinstance(draft, TravelDraft):
+            return self._is_listed(draft.option_id) and self._is_listed(draft.request_id, or_empty=True)
+        if isinstance(draft, ITDraft):
+            return self._is_listed(draft.existing_ticket, or_empty=True)
+        return True
+
+    def _is_bound_employee(self, employee_id: object) -> bool:
+        return type(employee_id) is str and employee_id == self._employee_id
+
+    def _is_listed(self, record_id: object, *, or_empty: bool = False) -> bool:
+        """An ID the employee's own listing produced. Exactly `str`: a subclass may serialize as another."""
+        return type(record_id) is str and (record_id in self._listed or (or_empty and record_id == ""))
+
+    def _is_own_subject(self, about: About) -> bool:
+        """The bound task, or an event from the employee's own calendar. Exactly `str`, as in `_segment`."""
+        if type(about) is not About or type(about.type) is not str or type(about.id) is not str:
+            return False
+        if about.type == "event":
+            return about.id in self._listed
+        return about.type == "task" and about.id == self._task_id
 
     def _get(
         self, agent: Agent, route: GetRoute, given_id: str | None, query: Iterable[tuple[str, str]]
@@ -289,5 +505,31 @@ class GatewayClient:
         return self._read(call.route, call.id, call.query)
 
     def post(self, path: str, body: JsonObject) -> NoReturn:
-        """Reads only for now. The Liaison's and Submitter's POST routes arrive with the write path."""
+        """A reader never posts. The Liaison's and the Submitter's POSTs are on their own handles."""
         raise RouteRefused(self._agent, "POST")
+
+
+class EmployeeLine:
+    """The Liaison's handle on a task's gateway: the EmployeeChannel of core/ports/employee_channel.py."""
+
+    def __init__(
+        self, ask: Callable[[About, str], Answer], confirm: Callable[[Draft], Confirmed | DeclineReply]
+    ) -> None:
+        self._ask = ask
+        self._confirm = confirm
+
+    def ask(self, about: About, question: str) -> Answer:
+        return self._ask(about, question)
+
+    def confirm(self, draft: Draft) -> Confirmed | DeclineReply:
+        return self._confirm(draft)
+
+
+class ServiceWriter:
+    """The Submitter's handle on a task's gateway: the RecordWriter of core/ports/service.py."""
+
+    def __init__(self, post: Callable[[WriteKind, str | None, dict[str, JsonValue]], WriteReceipt]) -> None:
+        self._post = post
+
+    def post(self, kind: WriteKind, record_id: str | None, body: dict[str, JsonValue]) -> WriteReceipt:
+        return self._post(kind, record_id, body)

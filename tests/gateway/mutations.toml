@@ -1,0 +1,224 @@
+# The gateway's POSTs (§2.3, §5.2, §5.5, §5.6, D-07). Each entry breaks one guard on purpose. The fast suite
+# must fail for every one. Run: uv run python scripts/mutation_check.py tests/gateway/mutations.toml
+# The stale checks are left out: each fails under any mutation whose text it looks for, and would report a
+# kill that no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "../../tests",
+    "--deselect", "tests/guards/test_mutations_file.py",
+    "--deselect", "tests/gateway/test_mutations_file.py",
+    "--deselect", "tests/gateway/test_post_mutations_file.py",
+    "--deselect", "tests/graph/test_doc_sql.py",
+]
+timeout_seconds = 120
+
+# ---------- the POST allowlist (§5.6) ----------
+[[mutation]]
+name = "a write of a kind that is not one of the five gets past the allowlist"
+file = "../../src/core/gateway/client.py"
+old = '''        if type(kind) is not str or kind not in WRITE_ROUTES:
+            raise RouteRefused("submitter", "POST")'''
+new = '''        if False:
+            raise RouteRefused("submitter", "POST")'''
+
+[[mutation]]
+name = "a text that is only equal to a write kind is accepted as that kind"
+file = "../../src/core/gateway/client.py"
+old = "if type(kind) is not str or kind not in WRITE_ROUTES:"
+new = "if kind not in WRITE_ROUTES:"
+
+[[mutation]]
+name = "a write is sent under the Liaison's name"
+file = "../../src/core/gateway/client.py"
+old = '''reply = _post(self._http, "submitter", path, body)'''
+new = '''reply = _post(self._http, "liaison", path, body)'''
+
+# ---------- sent once, never again (D-07) ----------
+[[mutation]]
+name = "a POST that may have arrived is sent again"
+file = "../../src/core/gateway/client.py"
+old = '''    except Exception:  # not only httpx's own: whatever stopped it, the request may have arrived
+        return "lost"'''
+new = '''    except Exception:
+        try:
+            http.send(request)
+        except Exception:
+            pass
+        return "lost"'''
+
+[[mutation]]
+name = "a send stopped by an error httpx does not know is not reported as lost"
+file = "../../src/core/gateway/client.py"
+old = "    except Exception:  # not only httpx's own: whatever stopped it, the request may have arrived"
+new = "    except httpx.HTTPError:"
+
+[[mutation]]
+name = "a POST answered by a server error is sent again"
+file = "../../src/core/gateway/client.py"
+old = '''    try:
+        parsed = response.json()'''
+new = '''    if response.status_code >= 500:
+        response = http.send(request)
+    try:
+        parsed = response.json()'''
+
+# ---------- what a write came to ----------
+[[mutation]]
+name = "a 504 or other server error is reported as a refusal, which a caller may resend"
+file = "../../src/core/gateway/client.py"
+old = "if 400 <= reply.status < 500:"
+new = "if 400 <= reply.status:"
+
+[[mutation]]
+name = "a read timeout is reported as a request that never left"
+file = "../../src/core/gateway/client.py"
+old = "_NEVER_LEFT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)"
+new = "_NEVER_LEFT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout, httpx.ReadTimeout)"
+
+[[mutation]]
+name = "a dropped connection after sending is reported as a request that never left"
+file = "../../src/core/gateway/client.py"
+old = "_NEVER_LEFT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)"
+new = "_NEVER_LEFT = (httpx.TransportError,)"
+
+[[mutation]]
+name = "a reply with no valid receipt is taken as one"
+file = "../../src/core/gateway/client.py"
+old = "written = _valid(WriteReceipt, receipt) if 200 <= reply.status < 300 else None"
+new = "written = WriteReceipt.model_construct(**receipt)"
+
+# ---------- scope lock: the body of a write (§5.2) ----------
+[[mutation]]
+name = "a new record for another employee is written"
+file = "../../src/core/gateway/client.py"
+old = '''        return "employee_id" not in takes or self._is_bound_employee(body.get("employee_id"))'''
+new = '''        return True'''
+
+[[mutation]]
+name = "an employee that is only equal to the bound one is trusted"
+file = "../../src/core/gateway/client.py"
+old = "return type(employee_id) is str and employee_id == self._employee_id"
+new = "return employee_id == self._employee_id"
+
+[[mutation]]
+name = "a body key the route does not take is sent"
+file = "../../src/core/gateway/client.py"
+old = "return type(body) is dict and all(type(key) is str and key in takes for key in body)"
+new = "return type(body) is dict and all(type(key) is str for key in body)"
+
+[[mutation]]
+name = "a body that only passes as a dict is sent"
+file = "../../src/core/gateway/client.py"
+old = "return type(body) is dict and all(type(key) is str and key in takes for key in body)"
+new = "return isinstance(body, dict) and all(type(key) is str and key in takes for key in body)"
+
+[[mutation]]
+name = "an option no listing of the employee produced is written"
+file = "../../src/core/gateway/client.py"
+old = '''        if "option_id" in body and not self._is_listed(body["option_id"]):'''
+new = '''        if False:'''
+
+# ---------- scope lock: the record in a write's path ----------
+[[mutation]]
+name = "a change is written to a record no listing of the employee produced"
+file = "../../src/core/gateway/client.py"
+old = "            return _is_plain_segment(record_id) and self._is_listed(record_id)"
+new = "            return _is_plain_segment(record_id)"
+
+[[mutation]]
+name = "a listed ID that is not one plain path segment is put in a write's path"
+file = "../../src/core/gateway/client.py"
+old = "            return _is_plain_segment(record_id) and self._is_listed(record_id)"
+new = "            return self._is_listed(record_id)"
+
+[[mutation]]
+name = "a new record is written with a record ID"
+file = "../../src/core/gateway/client.py"
+old = "        return record_id is None"
+new = "        return True"
+
+[[mutation]]
+name = "an ID that is only equal to a listed one is trusted"
+file = "../../src/core/gateway/client.py"
+old = '''return type(record_id) is str and (record_id in self._listed or (or_empty and record_id == ""))'''
+new = '''return record_id in self._listed or (or_empty and record_id == "")'''
+
+# ---------- scope lock: questions ----------
+[[mutation]]
+name = "a question about another task is sent"
+file = "../../src/core/gateway/client.py"
+old = '''return about.type == "task" and about.id == self._task_id'''
+new = '''return about.type == "task"'''
+
+[[mutation]]
+name = "a question about an event no calendar of the employee produced is sent"
+file = "../../src/core/gateway/client.py"
+old = "            return about.id in self._listed"
+new = "            return True"
+
+[[mutation]]
+name = "a subject that only passes as an About is trusted"
+file = "../../src/core/gateway/client.py"
+old = "if type(about) is not About or type(about.type) is not str or type(about.id) is not str:"
+new = "if not isinstance(about, About):"
+
+[[mutation]]
+name = "a question that is not exactly text is sent"
+file = "../../src/core/gateway/client.py"
+old = "if type(question) is not str or not self._is_own_subject(about):"
+new = "if not self._is_own_subject(about):"
+
+# ---------- scope lock: drafts ----------
+[[mutation]]
+name = "a draft for another employee is shown"
+file = "../../src/core/gateway/client.py"
+old = "if type(draft) not in _DRAFTS or not self._is_bound_employee(draft.employee_id):"
+new = "if type(draft) not in _DRAFTS:"
+
+[[mutation]]
+name = "a draft that only passes as one is shown"
+file = "../../src/core/gateway/client.py"
+old = "if type(draft) not in _DRAFTS or not self._is_bound_employee(draft.employee_id):"
+new = "if not isinstance(draft, (TimesheetDraft, TravelDraft, ITDraft)) or not self._is_bound_employee(draft.employee_id):"
+
+[[mutation]]
+name = "a draft naming an option no listing of the employee produced is shown"
+file = "../../src/core/gateway/client.py"
+old = "return self._is_listed(draft.option_id) and self._is_listed(draft.request_id, or_empty=True)"
+new = "return self._is_listed(draft.request_id, or_empty=True)"
+
+[[mutation]]
+name = "a draft naming a request no listing of the employee produced is shown"
+file = "../../src/core/gateway/client.py"
+old = "return self._is_listed(draft.option_id) and self._is_listed(draft.request_id, or_empty=True)"
+new = "return self._is_listed(draft.option_id)"
+
+[[mutation]]
+name = "a draft naming a ticket no listing of the employee produced is shown"
+file = "../../src/core/gateway/client.py"
+old = "            return self._is_listed(draft.existing_ticket, or_empty=True)"
+new = "            return True"
+
+[[mutation]]
+name = "a field of the draft is left out of what the employee is shown"
+file = "../../src/core/gateway/client.py"
+old = '''body = {"task_id": self._task_id, "draft": draft.model_dump(mode="json")}'''
+new = '''body = {"task_id": self._task_id, "draft": draft.model_dump(mode="json", exclude={"employee_id"})}'''
+
+# ---------- the employee's side ----------
+[[mutation]]
+name = "the question cap is reported as no response"
+file = "../../src/core/gateway/client.py"
+old = '''        raise ChannelClosed("cap_reached")'''
+new = '''        raise ChannelClosed("no_response")'''
+
+[[mutation]]
+name = "a reply that holds no confirmation is taken as one"
+file = "../../src/core/gateway/client.py"
+old = "confirmed = _valid(Confirmed, found)"
+new = "confirmed = Confirmed.model_construct(**found)"
+
+[[mutation]]
+name = "a reply that holds no answer is returned as one"
+file = "../../src/core/gateway/client.py"
+old = "answer = _valid(Answer, reply.body) if reply.status == 200 else None"
+new = "answer = Answer.model_construct(**(reply.body or {})) if reply.status == 200 else None"
