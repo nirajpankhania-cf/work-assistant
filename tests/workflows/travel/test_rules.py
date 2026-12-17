@@ -117,3 +117,21 @@ def test_fits_c4_needs_the_outbound_to_arrive_two_hours_before_the_start(
     option = _flights(outbound=r.Leg(depart=time(6), arrive=arrive))
 
     assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY) is expected
+
+
+@pytest.mark.parametrize(
+    ("end", "depart", "expected"),
+    [
+        (time(15), time(16, 30), True),
+        (time(15), time(16, 29), False),
+        (time(17), time(6), True),
+    ],
+    ids=["exactly 90 minutes after", "89 minutes after", "early the next day"],
+)
+def test_fits_c4_needs_a_same_day_return_to_leave_90_minutes_after_the_end(
+    end: time, depart: time, expected: bool
+) -> None:
+    event = _event(time(13), end)
+    option = _flights(inbound=r.Leg(depart=depart, arrive=time(23)))
+
+    assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY) is expected
