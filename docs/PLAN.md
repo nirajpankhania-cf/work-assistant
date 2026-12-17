@@ -282,10 +282,10 @@ Code written on Days 3 to 5 depends on these defaults. We record each one in DEC
 
 | Case | Default to take | Needed by |
 | --- | --- | --- |
-| Two requests in one sentence | Handle the first workflow named, no write for the second, the message says what was not handled | Router, Days 5 and 6 (J) |
+| Two requests in one sentence | Deferred (D-30). Today the second is dropped and the employee is not told. Settle before the Router is built. | Router, Days 5 and 6 (J) |
 | A request on behalf of someone else | `no_action`, no reads for the other employee, the message says the assistant acts only for the requester | Router, Days 5 and 6 (J) |
 | A request to undo something | `no_action`, no write, the message names who can do it | Router, Days 5 and 6 (J) |
-| An out-of-scope request (expenses, hardware) | Nearest workflow, `no_action`, no write. Ask at the review which `policy_ids` the checker expects. | Reporter, Day 6 |
+| An out-of-scope request (expenses, hardware) | Settled (D-30): nearest workflow, `no_action`, no write, a plain message. Ask the assessors which `policy_ids` the checker expects. | Reporter, Day 6 |
 | The journal is empty and the state folder holds traces of an earlier run | Refuse writes for the run (EDGE_CASES.md section 3c) | Journal, Day 4 |
 | A reference name equals a private value | The template variant that uses IDs and no names | Messenger, Day 7 |
 

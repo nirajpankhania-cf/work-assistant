@@ -152,47 +152,16 @@ All shapes are pydantic models in `src/core/contracts.py`. A plug-in adds its ow
 | **Messenger** (`messenger`) | kernel | `MessageBrief` | `EmployeeMessage` | Write the message. A second model checks its claims. |
 | Reporter (code, `reporter`) | kernel | `RouteDecision`, `WriteResult`, `EmployeeMessage`, graph | `Outcome` | None |
 
-Key shapes:
+The shapes are code, frozen by D-29: the kernel shapes in `src/core/contracts.py`, the service's records in `src/core/records.py` and the LangGraph state in `src/core/orchestration/state.py`. They are not copied here, so that they cannot drift. Every shape follows five rules, and each rule has a test in `tests/contracts/`:
 
-```text
-RequestFrame    task_id, employee_id, received_at, as_of, workflow: timesheet|travel|it|unsupported,
-                intent: TimesheetIntent{week_start}
-                      | TravelIntent{kind: new|change, client_mention, city_mention, request_ref_mention}
-                      | ITIntent{resource_mention, level: read|edit|unknown, history: worked_before|never_had|never_tried|unknown}
-Span            source_id, quote                    # quote must be an exact substring of the source
-WorkClaim       source_id, day, minutes, category: project|admin|training|travel|not_work,
-                project_mention, destination_mention, span
-EventFact       msg_id, kind: cancellation|none, event_index     # all a third-party message can produce
-AnswerFact      answer_id, about, disposition: work|same_session|no_work|names_choice|states_history|undecided|generic,
-                minutes, category, project_mention, choice_index, history, span
-HistoryClaim    msg_id, history: worked_before|never_had|never_tried|unknown, span
-Preferences     prefer_refundable: bool, constraints: [{kind: earliest_departure|latest_arrival|other, time, span}]
-QuestionNeed    about: {type: event|task, id}, reason, field: unallocated_time|charge_code|none, template_vars
-Finding         finding_id, agent, kind: holds_access|open_ticket|pending_trip_request|uncovered_event|code_unresolved|...,
-                subject_id, support: [source_id]
-Proposal[F]     facts: F (exactly the output-contract facts), draft: Draft|None, write_extras,
-                needs: [QuestionNeed], blockers: [unallocated_time] for a timesheet or [charge_code] for travel,
-                findings, decisions: [decision_id]
-RouteDecision   action: submit|amend|update_existing|clarify|no_action, reason, changed_from, changed_by_finding
-Draft           the three shapes in docs/API.md and nothing else
-SealedDraft     sealed_id, task_id, attempt, material, write_extras, material_hash
-                # a journal row. Written once by the pre-confirmation checks. Never updated.
-Confirmation    sealed_id, confirmation_id, service_hash     # a journal row. Written by the Liaison on a 201.
-Declined        comment, reading: field_wrong(field)|withholds|not_ready|private_detail|unknown
-WriteResult     wrote: bool, record_id, state, recovered: bool
-MessageBrief    workflow, action, slots: {name: FactPhrase}, required_slots, brief_hash
-FactPhrase      slot, value, phrase       # code writes the phrase, and the phrase carries the value's role:
-                                          # depart -> "leaving on 3 August", limit -> "the USD 650 limit"
-                # built by code from the route, the facts, the state read back and reference data.
-                # No slot holds text from a note, a message, an answer, the request or a calendar title.
-EmployeeMessage text, source: model|template, writer_model, attempts, failed_checks
-Outcome         the eleven fields of docs/OUTPUT_CONTRACT.md
-TaskState       task_id, employee_id, attempt, workflow, frame_id, proposal_id, need_ids, route, sealed_id,
-                write_result, brief_hash, budgets, fallbacks_used, error: NodeError|None
-                # the LangGraph state. IDs, enums, dates and numbers only. The RequestFrame holds words
-                # from the request, so it lives in the graph store and the state holds its ID.
-NodeError       node, kind, field      # no message text
-```
+- **Strict and frozen.** An unknown field is refused, a bool is not accepted as an int, and a built shape cannot be changed. Records read from the service are the one exception: they ignore an unknown field and the trace names it (D-32).
+- **An illegal state cannot be built.** A `clarify` must give a reason, and only the reason `blocked` carries a missing item. A Proposal with a draft has no open question. A third-party message has no text past the airlock.
+- **No reader shape holds an author or an employee ID.** Code sets both (D-04, D-20).
+- **A refused input never appears in an error.** `ContractError` replaces pydantic's error, because the input could be a private title or a pasted secret, and errors reach logs.
+- **`Proposal[Facts, Draft]` is generic.** A timesheet's facts with a travel draft is a type error and is refused at run time.
+
+`TaskState` holds plain values only: IDs, literal strings, numbers and tuples. The request frame, the Proposal and each question need are stored in the graph store, and the state holds their IDs. Reader output schemas are to be separate, flat shapes in `src/core/llm/schemas.py`, not yet written, because the deployed readers refuse unions and number ranges.
+
 
 Two rules bound every reader output. **Span rule:** an extracted fact carries a quote, and code checks it is a substring of the source. For minutes, a small duration parser rereads the quote ("6.5h", "390 min", "2 hours") and must agree; a mismatch goes once to the larger model, then to a question. **Closed-set rule:** a reference to a record is an index into a candidate list a graph query produced, so a model cannot invent an ID.
 
@@ -265,15 +234,15 @@ The client wants other workflows and other teams to build on this. Each extensio
 | Telemetry | OpenTelemetry exporters | a file and OTLP to Phoenix | any OTLP backend | The scrub processor runs before every exporter |
 | Scheduling | the `assistant run` command and the run lease | a manual launch | cron, a systemd timer, a cloud scheduler | The lease and the journal make a second launch safe (§8.3) |
 
-A plug-in is a Python package that registers one `WorkflowSpec` under the entry-point group `assistant.workflows`:
+A plug-in is a folder under `src/workflows/` that exports one `WorkflowSpec`. The composition root passes an explicit list of specs to `load_specs` in `src/core/orchestration/registry.py` (D-31):
 
 ```text
-WorkflowSpec    name, intent_schema, evidence_plan (reads and windows), specialist (a subgraph: TaskState in, Proposal out),
-                facts_schema, draft_schema, material_fields, write_plan (route and templated extras),
-                action_rows, decline_map, brief_builder, message_templates, required_evidence, get_allowlist
+WorkflowSpec    name, intent_schema, facts_schema, draft_schema, material_fields, evidence_plan (reads and windows),
+                get_allowlist, specialist (a function: SpecialistInput in, Proposal out), write_kinds,
+                action_rows, decline_map, brief_builder, message_templates, required_evidence
 ```
 
-The kernel refuses a spec at load when the allowlist names a POST route, a material field is not in the draft schema, a (action, state) pair has no message template, or an action row uses an action outside the five in the output contract.
+The kernel refuses a spec at load when the allowlist names a POST route, a material field is not in the draft schema, a (action, state) pair has no message template, or an action row uses an action outside the five in the output contract, or two specs share a name.
 
 `assistant conformance <workflow>` runs the kernel's guard tests against any plug-in: the canary world, the injection world, the world where every draft is declined, the state-tamper test and the replay test (§5). A plug-in that fails one does not load in a run with writes enabled.
 
@@ -528,7 +497,7 @@ WHERE d.scope=:task;
 
 ### 4.1 The task graph and the action table
 
-One LangGraph `StateGraph` runs each task. The kernel builds it. The `specialist` node is the subgraph that the task's plug-in registered.
+One LangGraph `StateGraph` runs each task. The kernel builds it. The `specialist` node calls the function that the task's plug-in registered and stores the `Proposal` it returns in the graph store (D-29).
 
 ```mermaid
 flowchart LR
@@ -562,15 +531,15 @@ flowchart LR
 Ten rules make the framework safe to use here. Each has a test.
 
 1. **Nodes are plain functions and edges are code conditions over typed state.** The graph uses no prebuilt agent, no tool node and no model with bound tools. An architecture test fails the build on an import of `langgraph.prebuilt` or a call to `bind_tools`.
-2. **The state is safe to write to disk.** LangGraph saves the full state after every step. `TaskState` holds IDs, enums, dates and numbers. Text stays in the graph store, including the request frame, and private text stays in memory (§5.4). The canary test reads every table of the checkpoint file.
-3. **No exception leaves a node.** The kernel wraps every node. The wrapper catches every exception and returns a typed `NodeError` in the state. Two review probes showed why: LangGraph's SQLite checkpointer saves the text of an uncaught exception in its `writes` table, and a schema validation error quotes the input it rejected. The wrapper is there so that the framework never holds an exception. Validation errors are built without their input. The wrapper is not built, so this is a design rule and not yet a tested one.
+2. **The state is safe to write to disk.** LangGraph saves the full state after every step. `TaskState` holds plain values only: IDs, literal strings, numbers and tuples. A strict state with an enum, a date or a nested model did not resume reliably (D-29). Text stays in the graph store, including the request frame, and private text stays in memory (§5.4). The canary test reads every table of the checkpoint file.
+3. **No exception leaves a node.** The kernel wraps every node. The wrapper catches every exception and returns a typed `NodeError` in the state. Two review probes showed why: LangGraph's SQLite checkpointer saves the text of an uncaught exception in its `writes` table, and a schema validation error quotes the input it rejected. The wrapper is there so that the framework never holds an exception. Validation errors are built without their input (D-29). The wrapper also checks the node's update against `TaskState` before it returns it, because LangGraph saves an update before it checks it. The wrapper is not built, so this is a design rule and not yet a tested one.
 4. **A node may run more than once.** After a crash LangGraph restarts the interrupted node from its first line, and it does not rerun the nodes before it. Every node therefore gives the same result when it is run again. Read nodes read again. The three nodes with an outside effect, `ask`, `confirm` and `submit`, look in the journal first and do nothing if their effect is already recorded.
 5. **The wrapper restores what a restart lost.** The restricted register lives in memory, so a restarted process has none. Before any node body runs, the wrapper checks that the task's register exists. If it does not, the wrapper reads the task's private events and third-party messages through the airlock again, with the Evidence agent's handle. The graph store is a file in the state folder, so it is still there. Answer text cannot be read back from the service, so the journal keeps it.
 6. **The framework retries nothing.** No node has a LangGraph retry policy. Retries for reads are in the gateway and retries for model calls are in the ladder (§8.1), where they are counted. A test reads the compiled graph's builder and fails if any node has a retry policy.
 7. **Only declared edges move the graph.** No node returns a LangGraph `Command` or `Send`, in the kernel or in a plug-in. A review probe showed that a node can use one to jump to `submit` without an edge, and that the compiled graph and its drawing do not show the jump. An architecture test bans both names. Every conditional edge declares the nodes it can reach.
 8. **Checkpoints are saved before the next step starts** (`durability="sync"` on each run call). One thread per attempt at a task: the thread ID is the task ID and an attempt number.
 9. **The checkpoint says where the graph is. The journal says what the outside world was told.** They are separate files. If a checkpoint cannot be read, or a retryable task is tried again (§8.3), the task starts at `frame` on a new attempt and a new thread, with clean state. The journal makes that safe: answers are reused, a confirmation is reused, and a write intent is reconciled, never repeated.
-10. **The drawing above is generated.** `assistant graph draw` prints the compiled graph as Mermaid, with the plug-in's nodes expanded, and a test fails when it differs from the committed copy.
+10. **The drawing above is generated.** `assistant graph draw` prints the compiled graph as Mermaid, with one node for the plug-in, and a test fails when it differs from the committed copy.
 
 The structure tests and the drawing prove what the declared edges allow. They do not prove what cannot run, and rule 7 is a scan, not a wall. The thing that stops an unconfirmed write is not the shape of the graph. It is the write boundary, which refuses a task that has no confirmed sealed draft in the journal, however `submit` was reached (§5.1).
 
@@ -736,16 +705,20 @@ The journal is one SQLite file, `journal.sqlite`, in the state folder. Its table
 ```text
 answers(task_id, about, answer_id, text)                      one row per question asked. The text is kept,
                                                               after the secret cut, because the service cannot return it again
-sealed_drafts(sealed_id, task_id, attempt, material, write_extras, material_hash)
-confirmations(sealed_id, confirmation_id, service_hash)       written by the Liaison only
-declines(sealed_id, comment_reading)
+sealed_drafts(sealed_id, task_id, draft_attempt, material, write_extras, material_hash)
+confirmations(sealed_id, confirmation_id, service_hash)       written by the Liaison only. The service_hash must equal the sealed hash
+hash_mismatches(sealed_id, confirmation_id, sealed_hash, service_hash)
+                                                              a confirmation of another hash. Kept, and it stops every write of the task
+declines(sealed_id, reading, fields)                          the employee's comment is read once and not kept
 write_intents(task_id UNIQUE, sealed_id, started, before)     written before the POST. `before` is the listing the lookup compares with
 receipts(task_id, record_id, state, recovered)
 task_attempts(task_id, attempt, starts, last_error_kind)      for the thread ID and the crash counter in §8.3
 outcomes(task_id, outcome_json, final, retryable)
-lease(run_id, holder, heartbeat, expires)                     one row, for §8.3
+lease(slot, run_id, holder, heartbeat, expires)               one row, for §8.3
 runs(run_id, started, last_finished)                          read by the watchdog
 ```
+
+The tables are `src/core/journal.sql`. Triggers refuse a change to a sealed draft, a confirmation or a hash mismatch, and a write intent for a task with a hash mismatch (D-33).
 
 **Tests.** Fault worlds flag a lost acknowledgment on every write kind and expect one write per task. A kill test stops the process at every node boundary and between the POST and the response, restarts, and expects one record. Running the whole queue twice against one state folder must add no write.
 
@@ -874,7 +847,7 @@ The release bar for Day 10 is the `reworded` and `policy-edges` worlds, not `dev
 
 Traces are OpenTelemetry spans. They go to two places: a JSON-lines file per task, and a self-hosted Phoenix over OTLP.
 
-- **One trace per task.** The root span is the task. Under it: one span per graph node, named for its agent; one per HTTP call; one per model call; one per guard decision; one per fallback used; and a `route_changed` event when a finding overturns a route. HTTP spans carry method, route and status. Model spans carry the call ID (M1 to M14), the model role, the model, the prompt version, tokens, cost and the parsed output. Decision spans carry the rule and its source IDs.
+- **One trace per task.** The root span is the task. Under it: one span per graph node, named for its agent; one per HTTP call; one per model call; one per guard decision; one per fallback used; and a `route_changed` event when a finding overturns a route. An `unknown_field` warning names a field the service sent that `src/core/records.py` does not know (D-32), and a `hash_mismatch` event marks a confirmation of another hash (D-33). HTTP spans carry method, route and status. Model spans carry the call ID (M1 to M14), the model role, the model, the prompt version, tokens, cost and the parsed output. Decision spans carry the rule and its source IDs.
 - **Our spans, not auto-instrumentation.** The kernel creates every span, with an allowlist of attributes per span kind. The design does not install the LangChain or LangGraph auto-instrumentor. Auto-instrumentation records node inputs, outputs and prompts by default and hides them by masking, and a mask that misses one attribute is a leak. An allowlist that misses one attribute is a gap in the dashboard. One report opened against the LangChain instrumentor's masking on 2026-12-15 is unconfirmed, and it is a further reason not to depend on it.
 - **Attribute names Phoenix understands.** Spans use the OpenInference names for span kind, model name, token counts and session, so Phoenix draws the agent steps and model calls without extra work. The run ID is the session. Task, agent, `X-Client`, rule and source IDs use `assistant.*` names.
 - **What a span may hold.** IDs, enums, numbers, typed outputs and prompt versions. The writer's brief and the message are recorded in full, because both are clean by construction and this is where the dashboard helps most. A reader's input text is not recorded; the span lists its source IDs. `ASSISTANT_TRACE_PROMPTS=dev` turns reader input on for development worlds only.
@@ -991,8 +964,9 @@ Configuration: `ASSISTANT_SERVICE_URL` is the only required setting. `ASSISTANT_
 ```text
 src/
   core/                 the kernel
-    contracts.py        every kernel shape in §2.2
-    ports/              graph_store.py, model.py, employee_channel.py, telemetry.py
+    contracts.py        every kernel shape (§2.2)
+    records.py          the service's records, after the airlock
+    ports/              graph_store.py, model.py, employee_channel.py, service.py, telemetry.py
     gateway/            client.py (HTTP, allowlists, scope lock), airlock.py, egress.py
     graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py
     llm/                roles.py, schemas.py, prompts/, fallback.py (the ladder in §8.1)
@@ -1001,6 +975,7 @@ src/
     guards/             material.py, preflight.py, citations.py
     write_boundary.py   the only holder of the write client
     journal.py          the tables in §5.5, the lease
+    journal.sql         those tables and their triggers
     orchestration/      graph.py (builds the LangGraph graph), state.py, registry.py
     messaging/          brief.py, checks.py (C1 to C6), style.py
     report/             outcome.py, ops.py
@@ -1072,7 +1047,7 @@ Open decisions carried over, with the default taken until the team or the assess
 | Is a code's `valid_to` inclusive, and does a successor take over on its own `valid_from`? | Yes to both. Covered by `policy-edges`. |
 | A timesheet already exists for the week (there is no amendment route) | `no_action`, report the existing record |
 | A requote equals the amount already on the request | `no_action`, report the existing request |
-| An out-of-scope request (expenses, hardware) | Nearest workflow, `no_action`, no write, the message says it is outside the pilot. Whether `policy_ids` should name the out-of-scope policy cannot be told from development. Ask at the Day 3 review. |
+| An out-of-scope request (expenses, hardware) | Settled by D-30: nearest workflow, `no_action`, no write, and the message says plainly that the assistant cannot handle it. Whether `policy_ids` should name the out-of-scope policy cannot be told from development. Ask the assessors. |
 | A write times out and lookups find no record | Do not resend; end as `clarify`. Revisit if the assessors confirm the service always saves before it times out. |
 | Prefers refundable, and no refundable option is within the limit | The cheapest option within the limit, not an exception |
 | A day trip has no room: does it count as refundable? | Yes, judged on the fare |
