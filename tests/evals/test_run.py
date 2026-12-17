@@ -1,6 +1,7 @@
 """The eval runner: a fresh mock, the assistant or a given submission, the real checker, one run folder."""
 
 import json
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -77,3 +78,35 @@ def test_main_with_a_submission_returns_the_checkers_exit_code(tmp_path: Path) -
     code, _ = _score_the_worked_example(tmp_path)
 
     assert code == 1
+
+
+# ---------- running the assistant ----------
+# A stand-in for `assistant run`: it reads the mock's health route, so it fails if no mock is serving, then
+# reports the worked example's outcome. Its exit code is its last argument.
+STAND_IN = """
+import json, sys, urllib.request
+url, out, outcome, code = sys.argv[1:]
+urllib.request.urlopen(url + "/health").read()
+if outcome != "none":
+    open(out + "/submissions.json", "w").write(outcome)
+sys.exit(int(code))
+"""
+
+
+def _run_a_stand_in(tmp_path: Path, outcome: str, exit_code: int = 0) -> tuple[int, Path]:
+    script = tmp_path / "stand_in.py"
+    script.write_text(STAND_IN, encoding="utf-8")
+
+    def stand_in(url: str, folder: Path, replay: Path | None) -> list[str]:
+        return [sys.executable, str(script), url, str(folder), outcome, str(exit_code)]
+
+    argv = ["--world", "dev", "--task", "WA-D002", "--out", str(tmp_path / "runs")]
+    code = run.main(argv, now=lambda: NOW, assistant=stand_in)
+
+    return code, tmp_path / "runs" / "2026-12-17T143005Z-dev"
+
+
+def test_main_runs_the_assistant_against_the_mock_and_scores_what_it_reports(tmp_path: Path) -> None:
+    _, folder = _run_a_stand_in(tmp_path, json.dumps([WORKED["submission"]]))
+
+    assert json.loads((folder / "report.json").read_text(encoding="utf-8"))["tasks"] == 1
