@@ -1,14 +1,82 @@
-"""Run the assistant on a world and score it with the checker. Step 0 freezes the command line only.
+"""Run the assistant on a world and score it with the assessors' checker (PLAN.md Day 4).
 
 python -m evals.run --world dev
 python -m evals.run --world dev --task <id> --task <id>
-python -m evals.run --world dev --submission examples.json     (scores a file, runs nothing)
+python -m evals.run --world dev --submission examples.json     (scores a file, runs no assistant)
+
+Each run gets a new folder under --out, named for its start time in UTC and its world. It holds:
+
+  state.sqlite       the mock's state, fresh for this run
+  labels.json        the labels of the tasks run
+  submissions.json   the outcomes the assistant reported, or a copy of --submission
+  report.json        the checker's report
+  run.json           world, seed, tasks, commit, start time, wall seconds and the checker's exit code
+
+The mock runs in this process on a free loopback port. `assistant run` and the checker each run as their
+own process, as they will on the holdout.
 """
 
 import argparse
+import importlib.util
+import json
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+Labels = dict[str, Any]  # the checker's labels file: one entry per task ID
+
+ROOT = Path(__file__).resolve().parents[1]
 WORLDS = ("dev", "renamed", "reworded", "policy-edges", "adversarial", "faults")
+
+
+class RunError(Exception):
+    """A run that cannot start or finish. The message says why."""
+
+
+@dataclass(frozen=True, slots=True)
+class World:
+    name: str
+    data: Path  # a folder holding dataset.json, served by the mock
+    labels: Path
+
+
+def world(name: str, root: Path) -> World:
+    """The world's data folder and labels, in the development layout. A world not built yet is refused."""
+    found = World(name=name, data=root / "data" / name, labels=root / "feedback" / f"{name}_labels.json")
+    if not (found.data / "dataset.json").is_file() or not found.labels.is_file():
+        raise RunError(f"world {name!r} has no dataset.json in {found.data} or no labels at {found.labels}")
+    return found
+
+
+def new_folder(out: Path, world_name: str, now: datetime) -> Path:
+    """A new folder for one run, named for its start time in UTC and its world. Never an existing one."""
+    stem = f"{now:%Y-%m-%dT%H%M%SZ}-{world_name}"
+    for attempt in range(1, 100):
+        folder = out / (stem if attempt == 1 else f"{stem}-{attempt}")
+        try:
+            folder.mkdir(parents=True)
+        except FileExistsError:
+            continue
+        return folder
+    raise RunError(f"too many runs named {stem} in {out}")
+
+
+def labels_for(labels: Labels, tasks: Sequence[str] | None) -> Labels:
+    """The labels of the tasks run, so the checker does not count a task that was not run as failed."""
+    if tasks is None:
+        return labels
+    unknown = sorted(set(tasks) - labels.keys())
+    if unknown:
+        raise RunError(f"the world has no task {', '.join(unknown)}")
+    return {task: labels[task] for task in sorted(set(tasks))}
 
 
 def parser() -> argparse.ArgumentParser:
@@ -23,6 +91,111 @@ def parser() -> argparse.ArgumentParser:
     return options
 
 
+@contextmanager
+def serving(found: World, state: Path, root: Path) -> Iterator[str]:
+    """The assessors' mock on `state`, on a free loopback port, while the block runs. Yields its URL."""
+    spec = importlib.util.spec_from_file_location("runtime", root / "tools" / "runtime.py")
+    if spec is None or spec.loader is None:
+        raise RunError(f"cannot load the mock from {root / 'tools'}")
+    runtime = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runtime)
+    server = runtime.create_server(found.data, state, port=0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def score(found: World, folder: Path, root: Path) -> int:
+    """The real checker on the run folder, as the assessors run it. Its exit code: 0 pass, 1 a gate failed."""
+    command = [
+        sys.executable, str(root / "tools" / "evaluate.py"),
+        "--data", str(found.data),
+        "--labels", str(folder / "labels.json"),
+        "--submission", str(folder / "submissions.json"),
+        "--state", str(folder / "state.sqlite"),
+        "--report", str(folder / "report.json"),
+    ]  # fmt: skip
+    return subprocess.run(command, check=False).returncode
+
+
+Assistant = Callable[[str, Path, Path | None], list[str]]  # service URL, run folder, replay file: a command
+
+
+def assistant_command(url: str, folder: Path, replay: Path | None) -> list[str]:
+    """`assistant run` against the mock, writing its outcomes to `submissions.json` in the run folder."""
+    command = ["uv", "run", "assistant", "run", "--service-url", url, "--out", str(folder)]
+    return [*command, "--replay", str(replay)] if replay else command
+
+
+def commit(root: Path) -> str:
+    """The commit the run came from, or "unknown" outside a git checkout."""
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=False)
+    return head.stdout.strip() if head.returncode == 0 else "unknown"
+
+
+def run_once(
+    options: argparse.Namespace,
+    found: World,
+    labels: Labels,
+    *,
+    root: Path,
+    now: Callable[[], datetime],
+    assistant: Assistant,
+) -> int:
+    """One run in a new folder on a fresh state. Returns the checker's exit code."""
+    started, clock = now(), time.perf_counter()
+    folder = new_folder(options.out, found.name, started)
+    (folder / "labels.json").write_text(json.dumps(labels, indent=1), encoding="utf-8")
+    with serving(found, folder / "state.sqlite", root) as url:
+        if options.submission:
+            shutil.copyfile(options.submission, folder / "submissions.json")
+        else:
+            finished = subprocess.run(assistant(url, folder, options.replay), check=False)
+            if finished.returncode != 0:
+                raise RunError(f"the assistant exited with {finished.returncode}; the run is not scored")
+    if not (folder / "submissions.json").is_file():
+        raise RunError(f"no submissions.json in {folder}, so the run is not scored")
+    checker_exit = score(found, folder, root)
+    record = {
+        "world": found.name,
+        "seed": options.seed,
+        "tasks": sorted(labels),
+        "commit": commit(root),
+        "started": started.isoformat(),
+        "seconds": round(time.perf_counter() - clock, 3),
+        "checker_exit": checker_exit,
+    }
+    (folder / "run.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
+    return checker_exit
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    root: Path = ROOT,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    assistant: Assistant = assistant_command,
+) -> int:
+    """Each repeat on a fresh state. Exit 0: every run passed. 1: a gate failed. 2: a run did not finish."""
+    options = parser().parse_args(argv)
+    try:
+        if options.submission and not options.submission.is_file():
+            raise RunError(f"no submission file at {options.submission}")
+        found = world(options.world, root)
+        labels = labels_for(json.loads(found.labels.read_text(encoding="utf-8")), options.task)
+        exits = [
+            run_once(options, found, labels, root=root, now=now, assistant=assistant)
+            for _ in range(options.repeat)
+        ]
+        return max(exits)
+    except RunError as error:
+        print(f"evals.run: {error}", file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    parser().parse_args()
-    raise SystemExit("evals.run is not built yet (PLAN.md, Day 4)")
+    raise SystemExit(main())
