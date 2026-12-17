@@ -21,8 +21,46 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 FORBIDDEN = frozenset({"data", "feedback", "dev", "policies"})
 
 
-def _paths_into_forbidden_folders(src: Path) -> list[str]:
+# Calls and methods that take a path: pathlib, open, os and os.path, glob.
+PATH_TAKERS = frozenset(
+    {"Path", "PurePath", "PosixPath", "WindowsPath", "open", "join", "joinpath", "glob", "rglob", "listdir"}
+)
+
+
+def _is_path_text(text: str) -> bool:
+    """Text with a separator whose first folder, after any "." or "..", is a forbidden one."""
+    segments = text.replace("\\", "/").split("/")
+    if len(segments) < 2:
+        return False
+    folders = [segment for segment in segments if segment not in {"", ".", ".."}]
+    return bool(folders) and folders[0] in FORBIDDEN
+
+
+def _bare_names(node: ast.AST) -> list[ast.expr]:
+    """The arguments of `node` that sit where a path is built."""
+    if isinstance(node, ast.Call):
+        name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+        return list(node.args) if name in PATH_TAKERS else []
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        return [node.left, node.right]
     return []
+
+
+def _opens_a_forbidden_folder(source: str) -> bool:
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and _is_path_text(node.value):
+            return True
+        if any(isinstance(arg, ast.Constant) and arg.value in FORBIDDEN for arg in _bare_names(node)):
+            return True
+    return False
+
+
+def _paths_into_forbidden_folders(src: Path) -> list[str]:
+    return sorted(
+        path.relative_to(src).as_posix()
+        for path in src.rglob("*.py")
+        if _opens_a_forbidden_folder(path.read_text(encoding="utf-8"))
+    )
 
 
 def test_nothing_under_src_opens_a_development_data_folder() -> None:
