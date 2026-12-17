@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from core.contracts import Confirmation, HashMismatch, WriteResult
+from core.contracts import About, Confirmation, HashMismatch, WriteResult
 from core.journal import IGNORED_FILES, JOURNAL_FILE, Journal, JournalRefused, NotConfirmed, open_journal
 from core.records import Answer
 from tests.journal.rows import (
@@ -269,6 +269,15 @@ def test_record_answer_twice_leaves_one_row(journal: Journal, state_folder: Path
     liaison.record_answer(TASK, ABOUT, ANSWER)
 
     assert _count(state_folder, "answers") == 1
+
+
+def test_answer_count_counts_only_the_answers_of_its_task(journal: Journal) -> None:
+    liaison = journal.for_liaison()
+    liaison.record_answer(TASK, ABOUT, ANSWER)
+    liaison.record_answer(TASK, About(type="task", id=TASK), ANSWER)
+    liaison.record_answer("another-task", ABOUT, ANSWER)
+
+    assert liaison.answer_count(TASK) == 2
 
 
 # ---------- confirmations ----------
