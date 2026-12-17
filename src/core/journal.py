@@ -179,6 +179,13 @@ class JournalReader:
     def answer_for(self, task_id: str, about: About) -> Answer | None:
         return self._first(Answer, _ANSWER_FOR, task_id, about.key)
 
+    def answer_count(self, task_id: str) -> int:
+        """How many questions the task has asked and journaled. The question budget counts these (§5.6)."""
+        [(count,)] = self._connection.execute(
+            "SELECT count(*) FROM answers WHERE task_id = ?", (task_id,)
+        ).fetchall()
+        return int(count)
+
     def confirmation_for(self, sealed_id: str) -> Confirmation | None:
         return self._first(Confirmation, _CONFIRMATION_FOR, sealed_id)
 

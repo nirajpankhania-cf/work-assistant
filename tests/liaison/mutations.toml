@@ -1,0 +1,128 @@
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "../../tests/liaison",
+    "--deselect", "tests/liaison/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+# ---------- journal first ----------
+[[mutation]]
+name = "a question already answered is asked again"
+file = "../../src/core/agents/liaison.py"
+old = "if found := self._journal.answer_for(self._task_id, need.about):"
+new = "if found := None:"
+
+[[mutation]]
+name = "a draft already confirmed is shown again"
+file = "../../src/core/agents/liaison.py"
+old = "if confirmed := self._journal.confirmation_for(sealed.sealed_id):"
+new = "if confirmed := None:"
+
+[[mutation]]
+name = "a draft already declined is shown again"
+file = "../../src/core/agents/liaison.py"
+old = "if declined := self._journal.decline_for(sealed.sealed_id):"
+new = "if declined := None:"
+
+[[mutation]]
+name = "a task with a hash mismatch is shown a draft again"
+file = "../../src/core/agents/liaison.py"
+old = "if mismatches := self._journal.hash_mismatches(self._task_id):"
+new = "if mismatches := ():"
+
+[[mutation]]
+name = "an answer is returned and not journaled"
+file = "../../src/core/agents/liaison.py"
+old = "return self._journal.record_answer(self._task_id, need.about, answer)"
+new = "return answer"
+
+# ---------- the budgets ----------
+[[mutation]]
+name = "a seventh question is asked"
+file = "../../src/core/agents/liaison.py"
+old = ">= QUESTION_BUDGET:"
+new = "> QUESTION_BUDGET:"
+
+[[mutation]]
+name = "the sixth question is not asked"
+file = "../../src/core/agents/liaison.py"
+old = ">= QUESTION_BUDGET:"
+new = ">= QUESTION_BUDGET - 1:"
+
+[[mutation]]
+name = "a third draft is shown"
+file = "../../src/core/agents/liaison.py"
+old = ">= CONFIRMATION_BUDGET:"
+new = "> CONFIRMATION_BUDGET:"
+
+[[mutation]]
+name = "a second draft is never shown"
+file = "../../src/core/agents/liaison.py"
+old = ">= CONFIRMATION_BUDGET:"
+new = ">= CONFIRMATION_BUDGET - 1:"
+
+[[mutation]]
+name = "the question budget is the service's cap"
+file = "../../src/core/agents/liaison.py"
+old = "QUESTION_BUDGET = 6"
+new = "QUESTION_BUDGET = 8"
+
+[[mutation]]
+name = "the confirmation budget is the service's cap"
+file = "../../src/core/agents/liaison.py"
+old = "CONFIRMATION_BUDGET = 2"
+new = "CONFIRMATION_BUDGET = 3"
+
+# ---------- the hash mismatch (D-33) ----------
+[[mutation]]
+name = "a confirmation of another hash is recorded as a confirmation"
+file = "../../src/core/agents/liaison.py"
+old = "if reply.service_hash == sealed.material_hash:"
+new = "if True:"
+
+# ---------- the second draft ----------
+[[mutation]]
+name = "a second draft is shown though the named field did not change"
+file = "../../src/core/agents/liaison.py"
+old = "if all(before.get(field) == after.get(field) for field in said_no.fields):"
+new = "if False:"
+
+[[mutation]]
+name = "the two drafts are compared whole, not by the named field"
+file = "../../src/core/agents/liaison.py"
+old = "if all(before.get(field) == after.get(field) for field in said_no.fields):"
+new = "if before == after:"
+
+[[mutation]]
+name = "a second draft is shown after a decline that named no field"
+file = "../../src/core/agents/liaison.py"
+old = '''    if not said_no.fields:
+        return "no_field_named"'''
+new = '''    if not said_no.fields:
+        return None'''
+
+[[mutation]]
+name = "a second draft is shown after the first was confirmed"
+file = "../../src/core/agents/liaison.py"
+old = '''    if said_no is None:
+        return "first_not_declined"'''
+new = '''    if said_no is None:
+        return None'''
+
+# ---------- what is shown, and what is kept ----------
+[[mutation]]
+name = "a draft the journal does not hold is shown"
+file = "../../src/core/agents/liaison.py"
+old = "if sealed not in drafts:"
+new = "if False:"
+
+[[mutation]]
+name = "the employee's comment is logged"
+file = "../../src/core/agents/liaison.py"
+old = "reading = self._decline_map.get(reply.comment)"
+new = 'reading = self._decline_map.get(reply.comment); __import__("logging").getLogger().warning(reply.comment)'
+
+[[mutation]]
+name = "a comment off the map is read as not ready"
+file = "../../src/core/agents/liaison.py"
+old = 'reading="unknown")'
+new = 'reading="not_ready")'
