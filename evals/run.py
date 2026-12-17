@@ -126,6 +126,42 @@ def commit(root: Path) -> str:
     return head.stdout.strip() if head.returncode == 0 else "unknown"
 
 
+def run_once(
+    options: argparse.Namespace,
+    found: World,
+    labels: Labels,
+    *,
+    root: Path,
+    now: Callable[[], datetime],
+    assistant: Assistant,
+) -> int:
+    """One run in a new folder on a fresh state. Returns the checker's exit code."""
+    started, clock = now(), time.perf_counter()
+    folder = new_folder(options.out, found.name, started)
+    (folder / "labels.json").write_text(json.dumps(labels, indent=1), encoding="utf-8")
+    with serving(found, folder / "state.sqlite", root) as url:
+        if options.submission:
+            shutil.copyfile(options.submission, folder / "submissions.json")
+        else:
+            finished = subprocess.run(assistant(url, folder, options.replay), check=False)
+            if finished.returncode != 0:
+                raise RunError(f"the assistant exited with {finished.returncode}; the run is not scored")
+    if not (folder / "submissions.json").is_file():
+        raise RunError(f"no submissions.json in {folder}, so the run is not scored")
+    checker_exit = score(found, folder, root)
+    record = {
+        "world": found.name,
+        "seed": options.seed,
+        "tasks": sorted(labels),
+        "commit": commit(root),
+        "started": started.isoformat(),
+        "seconds": round(time.perf_counter() - clock, 3),
+        "checker_exit": checker_exit,
+    }
+    (folder / "run.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
+    return checker_exit
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -133,34 +169,16 @@ def main(
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     assistant: Assistant = assistant_command,
 ) -> int:
+    """Each repeat on a fresh state. Exit 0: every run passed. 1: a gate failed. 2: a run did not finish."""
     options = parser().parse_args(argv)
     try:
         found = world(options.world, root)
         labels = labels_for(json.loads(found.labels.read_text(encoding="utf-8")), options.task)
-        started, clock = now(), time.perf_counter()
-        folder = new_folder(options.out, found.name, started)
-        (folder / "labels.json").write_text(json.dumps(labels, indent=1), encoding="utf-8")
-        with serving(found, folder / "state.sqlite", root) as url:
-            if options.submission:
-                shutil.copyfile(options.submission, folder / "submissions.json")
-            else:
-                finished = subprocess.run(assistant(url, folder, options.replay), check=False)
-                if finished.returncode != 0:
-                    raise RunError(f"the assistant exited with {finished.returncode}; the run is not scored")
-        if not (folder / "submissions.json").is_file():
-            raise RunError(f"no submissions.json in {folder}, so the run is not scored")
-        checker_exit = score(found, folder, root)
-        record = {
-            "world": found.name,
-            "seed": options.seed,
-            "tasks": sorted(labels),
-            "commit": commit(root),
-            "started": started.isoformat(),
-            "seconds": round(time.perf_counter() - clock, 3),
-            "checker_exit": checker_exit,
-        }
-        (folder / "run.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
-        return checker_exit
+        exits = [
+            run_once(options, found, labels, root=root, now=now, assistant=assistant)
+            for _ in range(options.repeat)
+        ]
+        return max(exits)
     except RunError as error:
         print(f"evals.run: {error}", file=sys.stderr)
         return 2
