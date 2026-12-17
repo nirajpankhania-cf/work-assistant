@@ -216,3 +216,14 @@ def test_choose_c5_takes_the_lowest_estimate_within_the_limit() -> None:
     choice = rules.choose(options, limit=650, prefer_refundable=False)
 
     assert choice == rules.Choice(option=options[1], estimate=400, exception=False)
+
+
+@pytest.mark.parametrize("tier", [1, 2, 3], ids=["tier 1", "tier 2", "tier 3"])
+@pytest.mark.parametrize(("over", "expected"), [(0, False), (1, True)], ids=["at the limit", "one dollar over"])
+def test_choose_c6_makes_an_option_over_the_tier_limit_an_exception(tier: int, over: int, expected: bool) -> None:
+    ceiling = rules.limit(r.City(city_id="CITY-X", city="Lakeside", tier=tier), POLICY)
+    assert ceiling is not None
+
+    choice = rules.choose([_priced("OPT-A", ceiling + over)], limit=ceiling, prefer_refundable=False)
+
+    assert choice is not None and choice.exception is expected
