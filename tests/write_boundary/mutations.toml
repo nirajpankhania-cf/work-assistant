@@ -1,0 +1,171 @@
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/write_boundary", "../../tests/agents",
+    "--deselect", "tests/write_boundary/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "a draft the journal does not hold as confirmed is loaded for the write"
+file = "../../src/core/write_boundary.py"
+old = '''            sealed = self._journal.confirmed_draft(task_id)'''
+new = '''            sealed = self._journal.sealed_drafts(task_id)[-1]'''
+
+[[mutation]]
+name = "a draft whose confirmation cannot be read is written"
+file = "../../src/core/write_boundary.py"
+old = '''        if confirmation is None:
+            return Refusal(reason="not_confirmed")
+'''
+new = ''
+
+[[mutation]]
+name = "the payload is not rechecked against the sealed hash"
+file = "../../src/core/write_boundary.py"
+old = '''        if sent != sealed.material_hash or sent != confirmation.service_hash:'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "the sealed row is not checked against its own hash"
+file = "../../src/core/write_boundary.py"
+old = '''        if material_hash(material(sealed.material.model_dump(mode="json"))) != sealed.material_hash:'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "the post goes out before the write intent is journaled"
+file = "../../src/core/write_boundary.py"
+old = '''        try:
+            self._journal.record_write_intent(intent)
+        except JournalRefused as refused:
+            return Refusal(reason=_INTENT_REFUSALS.get(refused.rule, "intent_refused"))
+        try:
+            receipt = self._writer.post(sealed.write_extras.kind, target or None, body)
+        except (AcknowledgmentLost, ServiceFailure):
+            return self._look_up(sealed, before)
+'''
+new = '''        try:
+            receipt = self._writer.post(sealed.write_extras.kind, target or None, body)
+        except (AcknowledgmentLost, ServiceFailure):
+            return self._look_up(sealed, before)
+        try:
+            self._journal.record_write_intent(intent)
+        except JournalRefused as refused:
+            return Refusal(reason=_INTENT_REFUSALS.get(refused.rule, "intent_refused"))
+'''
+
+[[mutation]]
+name = "a lost acknowledgment is answered by sending the write again"
+file = "../../src/core/write_boundary.py"
+old = '''        except (AcknowledgmentLost, ServiceFailure):
+            return self._look_up(sealed, before)'''
+new = '''        except (AcknowledgmentLost, ServiceFailure):
+            receipt = self._writer.post(sealed.write_extras.kind, target or None, body)'''
+
+[[mutation]]
+name = "a write intent with no receipt is sent again on resume"
+file = "../../src/core/write_boundary.py"
+old = '''        started = self._journal.write_intent_for(task_id)'''
+new = '''        started = None'''
+
+[[mutation]]
+name = "the kill switch is ignored"
+file = "../../src/core/write_boundary.py"
+old = '''        if not self._writes_enabled:
+            return Refusal(reason="writes_disabled")
+'''
+new = ''
+
+[[mutation]]
+name = "a journal created in a used folder still records a write intent"
+file = "../../src/core/journal.py"
+old = '''        if self._no_writes:'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "a write intent the journal refuses is ignored and the post goes out"
+file = "../../src/core/write_boundary.py"
+old = '''        except JournalRefused as refused:
+            return Refusal(reason=_INTENT_REFUSALS.get(refused.rule, "intent_refused"))'''
+new = '''        except JournalRefused:
+            pass'''
+
+[[mutation]]
+name = "a change the listing already shows is written again"
+file = "../../src/core/write_boundary.py"
+old = '''        if find_change(sealed, listing, before=listing.keys()) is not None:
+            return Refusal(reason="already_present")
+'''
+new = ''
+
+[[mutation]]
+name = "a receipt already journaled is not reused on replay"
+file = "../../src/core/write_boundary.py"
+old = '''        if done is not None:
+            return done
+'''
+new = ''
+
+[[mutation]]
+name = "the write intent forgets the listing taken before the post"
+file = "../../src/core/write_boundary.py"
+old = '''        before = tuple(sorted(listing))'''
+new = '''        before: tuple[str, ...] = ()'''
+
+[[mutation]]
+name = "a material field is left out of an amendment's payload"
+file = "../../src/core/write_boundary.py"
+old = '''    "travel_amend": ("option_id", "estimate_usd", "charge_code", "exception"),'''
+new = '''    "travel_amend": ("option_id", "estimate_usd", "charge_code"),'''
+
+[[mutation]]
+name = "a lost write is looked up only once"
+file = "../../src/core/write_boundary.py"
+old = '''        for attempt in range(LOOKUPS):'''
+new = '''        for attempt in range(1):'''
+
+[[mutation]]
+name = "the lookup waits before its first look"
+file = "../../src/core/write_boundary.py"
+old = '''            if attempt:
+                self._wait(attempt)'''
+new = '''            self._wait(attempt)'''
+
+[[mutation]]
+name = "a listing that fails during the lookup ends the lookup with an error"
+file = "../../src/core/write_boundary.py"
+old = '''            except ServiceFailure:
+                continue'''
+new = '''            except ArithmeticError:
+                continue'''
+
+[[mutation]]
+name = "a record listed before the write is taken as the new one"
+file = "../../src/core/agents/submitter.py"
+old = '''if rid not in before and _ours(record, sealed)'''
+new = '''if _ours(record, sealed)'''
+
+[[mutation]]
+name = "a new record is taken as ours without its extras"
+file = "../../src/core/agents/submitter.py"
+old = '''    return _reduces_to({**record, "request_id": "", "existing_ticket": ""}, sealed) and all(
+        record.get(name) == value for name, value in sent.items()
+    )'''
+new = '''    return _reduces_to({**record, "request_id": "", "existing_ticket": ""}, sealed)'''
+
+[[mutation]]
+name = "the first of two new matching records is taken as ours"
+file = "../../src/core/agents/submitter.py"
+old = '''    if len(found) != 1:'''
+new = '''    if not found:'''
+
+[[mutation]]
+name = "a comment is looked for by the ticket's material, not its text"
+file = "../../src/core/agents/submitter.py"
+old = '''        case CommentExtras(text=text):'''
+new = '''        case CommentExtras(text=text) if False:'''
+
+[[mutation]]
+name = "a listing body of the wrong shape is read as a listing"
+file = "../../src/core/agents/submitter.py"
+old = '''        if not _is_text(record_id) or record_id in found:'''
+new = '''        if not isinstance(record_id, str):'''
