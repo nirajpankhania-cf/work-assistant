@@ -76,7 +76,7 @@ def fits(
 # C5. What each kind of stated constraint asks of one flight. A flight is either leg.
 _HOLDS: dict[str, Callable[[r.Leg, time], bool]] = {
     "earliest_departure": lambda leg, limit: leg.depart >= limit,
-    "latest_arrival": lambda leg, limit: leg.arrive <= limit,
+    "latest_arrival": lambda leg, limit: not _overnight(leg) and leg.arrive <= limit,
 }
 
 
