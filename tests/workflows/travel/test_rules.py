@@ -30,13 +30,19 @@ FLIGHT = r.Leg(depart=time(8), arrive=time(9))
 HOME = r.Leg(depart=time(20), arrive=time(21))  # leaves late enough after any event in these tests
 
 
-def _option(fare: int = 300, ground: int = 40, lodging: r.Lodging | None = None) -> r.TravelOption:
+def _option(
+    fare: int = 300,
+    ground: int = 40,
+    lodging: r.Lodging | None = None,
+    option_id: str = "OPT-A",
+    fare_refundable: bool = True,
+) -> r.TravelOption:
     return r.TravelOption(
-        option_id="OPT-A",
+        option_id=option_id,
         outbound=FLIGHT,
         inbound=FLIGHT,
         fare_usd=fare,
-        fare_refundable=True,
+        fare_refundable=fare_refundable,
         lodging=lodging,
         ground_usd=ground,
     )
@@ -196,3 +202,17 @@ def test_fits_c5_refuses_a_flight_that_arrives_after_the_employees_latest_time(
         )
         is expected
     )
+
+
+# ---------- C5 choosing an option, C6 exceptions ----------
+def _priced(option_id: str, total: int, refundable: bool = False) -> r.TravelOption:
+    """An option with no room whose estimate is `total`, for the choice tests."""
+    return _option(fare=total - 40, ground=40, option_id=option_id, fare_refundable=refundable)
+
+
+def test_choose_c5_takes_the_lowest_estimate_within_the_limit() -> None:
+    options = [_priced("OPT-A", 500), _priced("OPT-B", 400), _priced("OPT-C", 300 + 400)]
+
+    choice = rules.choose(options, limit=650, prefer_refundable=False)
+
+    assert choice == rules.Choice(option=options[1], estimate=400, exception=False)
