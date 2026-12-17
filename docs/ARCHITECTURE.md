@@ -866,7 +866,7 @@ Before output each citation passes a local copy of the checker's rule: a non-emp
 
 Reported for every world: the nine gates; accuracy by workflow and situation type; each failure assigned a cause from a fixed list (`framing`, `extraction`, `linking`, `rule`, `question`, `confirmation`, `write`, `status`, `citation`, `message`, `infrastructure`) by joining the checker's per-task report with the trace; questions per request, unnecessary questions and confirmation attempts; fallbacks used, by ID; the share of messages written by a model; model calls, tokens, cost and wall time per request at median and 95th percentile; and whether three runs of the same world agree. Facts, routes and writes must agree across the three runs. Message wording may differ.
 
-The release bar for Day 10 is the `reworded` and `policy-edges` worlds, not `dev`. The assistant package never opens `data/` or `feedback/`; an architecture test scans for it, and the pre-holdout rehearsal runs from a checkout with those folders removed.
+The release bar for Day 10 is the `reworded` and `policy-edges` worlds, not `dev`. The assistant package never opens `data/`, `feedback/`, `dev/` or `policies/`; an architecture test (`tests/arch/test_data_folders.py`) scans for it, and the pre-holdout rehearsal runs from a checkout with those folders removed.
 
 ### 7.2 Tracing
 
