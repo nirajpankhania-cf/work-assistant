@@ -231,3 +231,23 @@ def test_choose_c6_makes_an_option_over_the_tier_limit_an_exception(tier: int, o
 
 def test_choose_c5_with_no_option_that_fits_chooses_nothing() -> None:
     assert rules.choose([], limit=650, prefer_refundable=False) is None
+
+
+def _with_room(option_id: str, total: int, fare_refundable: bool, room_refundable: bool) -> r.TravelOption:
+    room = r.Lodging(nights=1, nightly_rate_usd=100, taxes_usd=10, refundable=room_refundable)
+    return _option(
+        fare=total - 150, ground=40, lodging=room, option_id=option_id, fare_refundable=fare_refundable
+    )
+
+
+def test_choose_c5_for_an_employee_who_prefers_refundable_needs_fare_and_room_refundable() -> None:
+    options = [
+        _with_room("OPT-A", 400, fare_refundable=False, room_refundable=True),
+        _with_room("OPT-B", 450, fare_refundable=True, room_refundable=False),
+        _with_room("OPT-C", 550, fare_refundable=True, room_refundable=True),
+        _with_room("OPT-D", 600, fare_refundable=True, room_refundable=True),
+    ]
+
+    choice = rules.choose(options, limit=650, prefer_refundable=True)
+
+    assert choice == rules.Choice(option=options[2], estimate=550, exception=False)
