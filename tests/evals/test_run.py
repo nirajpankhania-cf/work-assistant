@@ -70,3 +70,10 @@ def test_main_with_a_submission_stores_the_checkers_report_for_the_tasks_run(tmp
     _, folder = _score_the_worked_example(tmp_path)
 
     assert json.loads((folder / "report.json").read_text(encoding="utf-8"))["tasks"] == 1
+
+
+def test_main_with_a_submission_returns_the_checkers_exit_code(tmp_path: Path) -> None:
+    # A fresh state holds no write and no confirmation, so the write gates fail and the checker returns 1.
+    code, _ = _score_the_worked_example(tmp_path)
+
+    assert code == 1
