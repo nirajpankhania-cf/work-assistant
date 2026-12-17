@@ -47,6 +47,16 @@ def _at(day: date, clock: time) -> datetime:
     return datetime.combine(day, clock)
 
 
+def _overnight(leg: r.Leg) -> bool:
+    """A leg that lands earlier on the clock than it took off lands the next day."""
+    return leg.arrive < leg.depart
+
+
+def _lands(day: date, leg: r.Leg) -> datetime:
+    """When a leg that takes off on `day` lands."""
+    return _at(day + timedelta(days=1) if _overnight(leg) else day, leg.arrive)
+
+
 def fits(
     option: r.TravelOption,
     trip: Itinerary,
@@ -58,7 +68,7 @@ def fits(
     least the policy's buffer after it ends. A return on the next day meets the second by its date."""
     arrival = timedelta(minutes=policy.arrival_buffer_minutes)
     departure = timedelta(minutes=policy.departure_buffer_minutes)
-    arrives = _at(trip.depart_date, option.outbound.arrive) <= _at(event.day, event.start) - arrival
+    arrives = _lands(trip.depart_date, option.outbound) <= _at(event.day, event.start) - arrival
     leaves = _at(trip.return_date, option.inbound.depart) >= _at(event.day, event.end) + departure
     return arrives and leaves and _meets_constraints(option, preferences)
 
