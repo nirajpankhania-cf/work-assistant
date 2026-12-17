@@ -43,3 +43,30 @@ def service() -> RecordingService:
 def client_for(service: RecordingService) -> Callable[[Agent], GatewayClient]:
     gateway = TaskGateway(SERVICE_URL, TASK_ID, EMPLOYEE_ID, transport=service.transport)
     return gateway.client
+
+
+class FailingService(RecordingService):
+    """Records every request, then fails it with a transport error of the given type."""
+
+    def __init__(self, error: type[httpx.TransportError]) -> None:
+        super().__init__()
+        self.error = error
+        self.transport = httpx.MockTransport(self._fail)
+
+    def _fail(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(request)
+        raise self.error("no reply", request=request)
+
+
+# Only these three prove the request never left the process (measured with httpx 0.29 on loopback).
+NEVER_LEFT: list[type[httpx.TransportError]] = [httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout]
+# A peer that closed before reading and one that read everything both raise ReadError: either may have saved.
+MAY_HAVE_ARRIVED: list[type[httpx.TransportError]] = [
+    httpx.WriteError,
+    httpx.WriteTimeout,
+    httpx.ReadError,
+    httpx.ReadTimeout,
+    httpx.RemoteProtocolError,
+    httpx.ProxyError,
+    httpx.UnsupportedProtocol,
+]
