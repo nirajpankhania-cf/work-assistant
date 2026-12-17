@@ -110,3 +110,9 @@ def test_main_runs_the_assistant_against_the_mock_and_scores_what_it_reports(tmp
     _, folder = _run_a_stand_in(tmp_path, json.dumps([WORKED["submission"]]))
 
     assert json.loads((folder / "report.json").read_text(encoding="utf-8"))["tasks"] == 1
+
+
+def test_main_when_the_assistant_fails_scores_nothing_and_returns_2(tmp_path: Path) -> None:
+    code, folder = _run_a_stand_in(tmp_path, json.dumps([WORKED["submission"]]), exit_code=3)
+
+    assert (code, (folder / "report.json").exists()) == (2, False)
