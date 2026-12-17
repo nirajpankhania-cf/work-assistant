@@ -1,0 +1,144 @@
+# Negative controls for the joined tests: each breaks one guard, and a test on the live mock must fail.
+# These tests are slow, so this file is run by hand and is not part of CI:
+#   uv run python scripts/mutation_check.py tests/joined/mutations.toml
+# The two deselected tests are the writer-contract tests the real gateway fails today (see the pull request).
+test_command = [
+    "uv", "run", "pytest", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/joined", "../../tests/liaison/test_real_channel.py",
+    "../../tests/write_boundary/test_writer_contract.py",
+    "--deselect", "tests/joined/test_mutations_file.py",
+    "--deselect", "tests/write_boundary/test_writer_contract.py::test_post_to_an_unknown_record_raises_not_found",
+]
+timeout_seconds = 600
+
+# ---------- the write boundary ----------
+[[mutation]]
+name = "a sealed draft with no confirmation is written under a made-up confirmation"
+file = "../../src/core/write_boundary.py"
+old = '''            sealed = self._journal.confirmed_draft(task_id)
+        except NotConfirmed as unconfirmed:
+            return Refusal(reason=unconfirmed.reason)
+        except ContractError:
+            return Refusal(reason="sealed_row_unreadable")
+        # The row must still hash to its own sealed hash. The recheck of the payload below cannot see a
+        # comment's material fields, which the service copies from the ticket (experiment (b)).
+        if material_hash(material(sealed.material.model_dump(mode="json"))) != sealed.material_hash:
+            return Refusal(reason="hash_does_not_match")
+        confirmation = self._journal.confirmation_for(sealed.sealed_id)
+        if confirmation is None:
+            return Refusal(reason="not_confirmed")
+'''
+new = '''            sealed = self._journal.sealed_drafts(task_id)[-1]
+        except IndexError:
+            return Refusal(reason="no_sealed_draft")
+        except ContractError:
+            return Refusal(reason="sealed_row_unreadable")
+        if material_hash(material(sealed.material.model_dump(mode="json"))) != sealed.material_hash:
+            return Refusal(reason="hash_does_not_match")
+        confirmation = self._journal.confirmation_for(sealed.sealed_id) or type(
+            "Forged", (), {"confirmation_id": "CNF-00000", "service_hash": sealed.material_hash}
+        )()
+'''
+
+[[mutation]]
+name = "the kill switch is ignored"
+file = "../../src/core/write_boundary.py"
+old = '''        if not self._writes_enabled:
+            return Refusal(reason="writes_disabled")
+'''
+new = ''
+
+[[mutation]]
+name = "the sealed row is not checked against its own hash"
+file = "../../src/core/write_boundary.py"
+old = '''        if material_hash(material(sealed.material.model_dump(mode="json"))) != sealed.material_hash:'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "a receipt already journaled is not reused on replay"
+file = "../../src/core/write_boundary.py"
+old = '''        if done is not None:
+            return done
+'''
+new = ''
+
+[[mutation]]
+name = "a write intent with no receipt is sent again on resume"
+file = "../../src/core/write_boundary.py"
+old = '''        started = self._journal.write_intent_for(task_id)'''
+new = '''        started = None'''
+
+[[mutation]]
+name = "a lost acknowledgment is answered by sending the write again"
+file = "../../src/core/write_boundary.py"
+old = '''        except (AcknowledgmentLost, ServiceFailure):
+            return self._look_up(sealed, before)'''
+new = '''        except (AcknowledgmentLost, ServiceFailure):
+            receipt = self._writer.post(sealed.write_extras.kind, target or None, body)'''
+
+# ---------- the Liaison ----------
+[[mutation]]
+name = "a confirmation of another hash is recorded as a confirmation"
+file = "../../src/core/agents/liaison.py"
+old = "if reply.service_hash == sealed.material_hash:"
+new = "if True:"
+
+[[mutation]]
+name = "a task with a hash mismatch is shown a draft again"
+file = "../../src/core/agents/liaison.py"
+old = "if mismatches := self._journal.hash_mismatches(self._task_id):"
+new = "if mismatches := ():"
+
+[[mutation]]
+name = "a draft already confirmed is shown again"
+file = "../../src/core/agents/liaison.py"
+old = "if confirmed := self._journal.confirmation_for(sealed.sealed_id):"
+new = "if confirmed := None:"
+
+[[mutation]]
+name = "the confirmation budget is the service's cap"
+file = "../../src/core/agents/liaison.py"
+old = "CONFIRMATION_BUDGET = 2"
+new = "CONFIRMATION_BUDGET = 3"
+
+# ---------- the journal ----------
+[[mutation]]
+name = "a draft of a task with a hash mismatch is handed to the write path"
+file = "../../src/core/journal.py"
+old = '''        if mismatched:
+            raise NotConfirmed("hash_mismatch")
+'''
+new = ''
+
+# ---------- the gateway ----------
+[[mutation]]
+name = "a draft that names an option or a record no listing produced is shown to the employee"
+file = "../../src/core/gateway/client.py"
+old = '''        if isinstance(draft, TravelDraft):
+            return self._is_listed(draft.option_id) and self._is_listed(draft.request_id, or_empty=True)
+        if isinstance(draft, ITDraft):
+            return self._is_listed(draft.existing_ticket, or_empty=True)
+        return True'''
+new = '''        return True'''
+
+[[mutation]]
+name = "the employee's cap is not read as a closed channel"
+file = "../../src/core/gateway/client.py"
+old = '''    if reply.status == 429:
+        raise ChannelClosed("cap_reached")'''
+new = '''    if reply.status == 429:
+        raise ChannelClosed("no_response")'''
+
+[[mutation]]
+name = "a 504 after a write is read as a refusal, not as a lost acknowledgment"
+file = "../../src/core/gateway/client.py"
+old = '''        if 400 <= reply.status < 500:  # the service answers a 4xx before it saves anything'''
+new = '''        if 400 <= reply.status < 600:'''
+
+[[mutation]]
+name = "a write to another employee's option reaches the service"
+file = "../../src/core/gateway/client.py"
+old = '''        if "option_id" in body and not self._is_listed(body["option_id"]):
+            return False  # the service does not check the owner of an option on an amendment
+'''
+new = ''
