@@ -24,6 +24,7 @@ POLICY = c.PolicyParams(
     service_desk_queue="Desk",
 )
 EVENT_DAY = date(2031, 3, 12)
+NO_PREFERENCES = c.Preferences(source_id="PREF-A", prefer_refundable=False)
 FLIGHT = r.Leg(depart=time(8), arrive=time(9))
 HOME = r.Leg(depart=time(20), arrive=time(21))  # leaves late enough after any event in these tests
 
@@ -117,7 +118,7 @@ def test_fits_c4_needs_the_outbound_to_arrive_two_hours_before_the_start(
     event = _event(start, time(15))
     option = _flights(outbound=r.Leg(depart=time(6), arrive=arrive))
 
-    assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY) is expected
+    assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY, NO_PREFERENCES) is expected
 
 
 @pytest.mark.parametrize(
@@ -135,4 +136,27 @@ def test_fits_c4_needs_a_same_day_return_to_leave_90_minutes_after_the_end(
     event = _event(time(13), end)
     option = _flights(inbound=r.Leg(depart=depart, arrive=time(23)))
 
-    assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY) is expected
+    assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY, NO_PREFERENCES) is expected
+
+
+def _not_before(clock: time) -> c.Preferences:
+    words = c.Span(source_id="PREF-A", quote="No flights departing before then.")
+    limit = c.PreferenceConstraint(kind="earliest_departure", time=clock, span=words)
+    return c.Preferences(source_id="PREF-A", prefer_refundable=False, constraints=(limit,))
+
+
+@pytest.mark.parametrize(
+    ("option", "expected"),
+    [
+        (_flights(outbound=r.Leg(depart=time(7), arrive=time(9))), True),
+        (_flights(outbound=r.Leg(depart=time(6, 59), arrive=time(9))), False),
+        (_flights(inbound=r.Leg(depart=time(6, 59), arrive=time(8))), False),
+    ],
+    ids=["outbound at the earliest time", "outbound a minute early", "flight home a minute early"],
+)
+def test_fits_c5_refuses_a_flight_that_departs_before_the_employees_earliest_time(
+    option: r.TravelOption, expected: bool
+) -> None:
+    event = _event(time(13), time(17))  # returns the next day, so an early flight home is plausible
+
+    assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY, _not_before(time(7))) is expected
