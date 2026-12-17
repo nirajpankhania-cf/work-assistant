@@ -6,9 +6,29 @@ python -m evals.run --world dev --submission examples.json     (scores a file, r
 """
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 WORLDS = ("dev", "renamed", "reworded", "policy-edges", "adversarial", "faults")
+
+
+class RunError(Exception):
+    """A run that cannot start or finish. The message says why."""
+
+
+@dataclass(frozen=True, slots=True)
+class World:
+    name: str
+    data: Path  # a folder holding dataset.json, served by the mock
+    labels: Path
+
+
+def world(name: str, root: Path) -> World:
+    """The world's data folder and labels, in the development layout. A world not built yet is refused."""
+    found = World(name=name, data=root / "data" / name, labels=root / "feedback" / f"{name}_labels.json")
+    if not (found.data / "dataset.json").is_file() or not found.labels.is_file():
+        raise RunError(f"world {name!r} has no dataset.json in {found.data} or no labels at {found.labels}")
+    return found
 
 
 def parser() -> argparse.ArgumentParser:
