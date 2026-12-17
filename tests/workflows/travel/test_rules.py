@@ -69,12 +69,12 @@ def _event(start: time, end: time) -> r.CalendarEvent:
 @pytest.mark.parametrize(
     ("option", "expected"),
     [
-        (_option(300, 40, r.Lodging(nights=2, nightly_rate_usd=100, taxes_usd=30, refundable=True)), 570),
+        (_option(300, 40, r.Lodging(nights=2, nightly_rate_usd=100, taxes_usd=30, refundable=True)), 600),
         (_option(300, 40), 340),
     ],
-    ids=["two nights with taxes", "same-day trip with no room"],
+    ids=["two nights, each with its taxes", "same-day trip with no room"],
 )
-def test_estimate_c2_is_fare_plus_every_night_plus_taxes_plus_ground(
+def test_estimate_c2_is_fare_plus_every_night_with_its_taxes_plus_ground(
     option: r.TravelOption, expected: int
 ) -> None:
     assert rules.estimate(option) == expected
