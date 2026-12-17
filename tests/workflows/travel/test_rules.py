@@ -6,6 +6,7 @@ C1 (what a request records), C7 (charge code) and C8 (changes) are not rules ove
 Every value below is invented. None comes from the development data.
 """
 
+import itertools
 from datetime import date, time, timedelta
 from typing import Literal
 
@@ -298,3 +299,37 @@ def test_choose_c3_does_not_use_the_superseded_750_limit() -> None:
     choice = rules.choose([_priced("OPT-A", 700)], limit=ceiling, prefer_refundable=False)
 
     assert choice is not None and choice.exception is True
+
+
+def test_choose_c5_compares_the_whole_estimate_not_the_fare() -> None:
+    cheap_fare = _option(
+        fare=100, lodging=r.Lodging(nights=2, nightly_rate_usd=200, taxes_usd=0, refundable=True)
+    )
+    cheap_trip = _option(fare=250, option_id="OPT-B")
+
+    choice = rules.choose([cheap_fare, cheap_trip], limit=900, prefer_refundable=False)
+
+    assert choice is not None and choice.option == cheap_trip
+
+
+# Every option of these, three at a time: fares, rooms and limits picked so that orders by fare and by
+# estimate differ, and so that some sets have nothing within the limit.
+GRID_ROOMS = [None, r.Lodging(nights=1, nightly_rate_usd=150, taxes_usd=20, refundable=True)]
+GRID = [
+    _option(fare=fare, ground=ground, lodging=room, option_id=f"OPT-{i}")
+    for i, (fare, ground, room) in enumerate(itertools.product((120, 380), (0, 90), GRID_ROOMS))
+]
+
+
+@pytest.mark.parametrize("limit", [300, 450, 650], ids=["tight", "middle", "loose"])
+def test_choose_c5_is_never_dearer_than_another_option_within_the_limit(limit: int) -> None:
+    """The definition, by brute force: no option within the limit is cheaper than the one chosen."""
+    beaten = []
+    for options in itertools.combinations(GRID, 3):
+        choice = rules.choose(list(options), limit=limit, prefer_refundable=False)
+        within = [o.fare_usd + o.ground_usd + (170 if o.lodging else 0) for o in options]
+        allowed = [total for total in within if total <= limit] or within
+        if choice is None or choice.estimate != min(allowed):
+            beaten.append([o.option_id for o in options])
+
+    assert beaten == []
