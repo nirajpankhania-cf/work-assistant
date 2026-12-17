@@ -92,7 +92,7 @@ def _meets_constraints(option: r.TravelOption, preferences: Preferences) -> bool
 
 
 def _refundable(option: r.TravelOption) -> bool:
-    """C5. Fare and room both refundable. With no room only the fare counts: an open question for the team."""
+    """C5. Fare and room both refundable. With no room only the fare counts (D-35)."""
     return option.fare_refundable and (option.lodging is None or option.lodging.refundable)
 
 

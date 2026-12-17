@@ -50,6 +50,8 @@ Two facts drive most entries:
 | D-31 | 2026-12-17 | Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command | Accepted by Julian and Niraj. `pyproject.toml` not changed yet |
 | D-32 | 2026-12-17 | Records read from the service ignore an unknown field and warn on the trace; what we send stays strict | Accepted by Julian and Niraj |
 | D-33 | 2026-12-17 | A confirmation of another hash is kept, and every write of its task is refused | Accepted by Julian and Niraj |
+| D-34 | 2026-12-17 | Lodging taxes are counted for every night of a stay | Chosen by Julian. Niraj to confirm |
+| D-35 | 2026-12-17 | Five Travel readings where the policy is silent or loose | Chosen by Julian. Niraj to confirm |
 
 ---
 
@@ -327,6 +329,27 @@ Two facts drive most entries:
 - **Cost:** one bad hash ends the task, even if a new draft would have been sound. Nothing writes the row yet. The Liaison must.
 - **Revisit if:** a mismatch happens in a run.
 
+## D-34 Lodging taxes are counted for every night of a stay
+
+- **Chose:** the estimate is fare + nights × (nightly rate + lodging taxes) + ground. `taxes_usd` is read as the taxes on one night.
+- **Replaced:** the open default, which counted `taxes_usd` once per stay.
+- **Why:** AQ-TRAVEL-2026 says "lodging for every night including taxes". Each night includes its taxes.
+- **Cost:** if the service means `taxes_usd` as the total for the stay, every stay of two or more nights is overestimated by (nights − 1) × taxes. Near a limit that makes a request an exception wrongly. Development has only 0 or 1 night, so it cannot tell the readings apart: all 14 labelled travel requests match under both.
+- **Revisit if:** the assessors answer the open question the other way, or a reworded world has a stay of two or more nights with a label.
+
+## D-35 Five Travel readings where the policy is silent or loose
+
+- **Chose:**
+  - A trip with no room counts as refundable when its fare is refundable.
+  - Two options with the same estimate: the refundable one first, then the fare engine's order.
+  - "Lowest-cost" means the lowest whole estimate, not the lowest fare.
+  - A stated latest arrival applies to every flight, outbound and home.
+  - A flight whose arrival time is earlier than its departure time lands the next day. Legs carry clock times only.
+- **Replaced:** the same defaults for the first, third and fourth, until now open. No tie-break, and no rule for a flight that lands after midnight.
+- **Why:** the labels agree with the first. Under the other reading, one labelled request picks a different option. On a tie, refundable travel costs the company nothing more and is safer. The limit in C3 is judged on the whole estimate, so the choice in C5 is too. Every flight is the strictest reading of a latest arrival, and the same reading the development data uses for an earliest departure.
+- **Cost:** a latest arrival meant for one flight can exclude an option the employee would have taken, and push a request into an exception. `PreferenceConstraint` has no field for which flight is meant; adding one changes a frozen contract. Development has no tie, no latest arrival and no flight after midnight, so these readings are checked by unit tests and not by labels.
+- **Revisit if:** a reworded or adversarial world has a latest arrival meant for one flight, or a label disagrees with any of these.
+
 ---
 
 ## Open decisions
@@ -335,7 +358,6 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 
 | Question | Default | Ask by |
 | --- | --- | --- |
-| Lodging tax on a multi-night stay: per stay or per night? | Per stay | Day 10 |
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |
 | A requote equals the amount already requested | `no_action` | |
