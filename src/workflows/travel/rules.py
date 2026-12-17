@@ -5,7 +5,7 @@ The numbers in a rule come from PolicyParams, never from a literal here (D-08).
 """
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from core import records as r
 from core.contracts import PolicyParams, Usd
@@ -38,3 +38,14 @@ def itinerary(event: r.CalendarEvent, policy: PolicyParams) -> Itinerary:
         depart_date=event.day - timedelta(days=1) if early else event.day,
         return_date=event.day + timedelta(days=1) if late else event.day,
     )
+
+
+def _at(day: date, clock: time) -> datetime:
+    """A clock time on a day. Legs carry clock times only, so the day comes from the itinerary."""
+    return datetime.combine(day, clock)
+
+
+def fits(option: r.TravelOption, trip: Itinerary, event: r.CalendarEvent, policy: PolicyParams) -> bool:
+    """C4. The outbound arrives at least the policy's buffer before the event starts."""
+    buffer = timedelta(minutes=policy.arrival_buffer_minutes)
+    return _at(trip.depart_date, option.outbound.arrive) <= _at(event.day, event.start) - buffer
