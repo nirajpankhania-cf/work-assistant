@@ -390,3 +390,145 @@ name = "a node put again keeps the older record"
 file = "src/core/graph/sqlite_store.py"
 old = '''DO UPDATE SET type=excluded.type, props=excluded.props, raw=excluded.raw'''
 new = '''DO NOTHING'''
+
+# ---------- journal (§5.1, §5.5) ----------
+[[mutation]]
+name = "the confirmed-draft read returns a draft that was never confirmed"
+file = "src/core/journal.py"
+old = '''if not confirmed:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "the confirmed-draft read accepts a confirmation of another hash"
+file = "src/core/journal.py"
+old = ''' AND confirmations.service_hash = material_hash'''
+new = ''''''
+
+[[mutation]]
+name = "the confirmed-draft read ignores a hash mismatch"
+file = "src/core/journal.py"
+old = '''if mismatched:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a hash mismatch on an earlier draft does not stop the latest"
+file = "src/core/journal.py"
+old = '''WHERE any_draft.task_id = sealed_drafts.task_id'''
+new = '''WHERE any_draft.sealed_id = sealed_drafts.sealed_id'''
+
+[[mutation]]
+name = "the confirmed-draft read prefers an older confirmed draft over the latest"
+file = "src/core/journal.py"
+old = '''ORDER BY draft_attempt DESC LIMIT 1'''
+new = '''ORDER BY confirmations.sealed_id IS NOT NULL DESC, draft_attempt DESC LIMIT 1'''
+
+[[mutation]]
+name = "a second write intent replaces the first"
+file = "src/core/journal.py"
+old = '''        row = intent.model_dump(mode="json")'''
+new = '''        row = intent.model_dump(mode="json")
+        self._connection.execute("DELETE FROM write_intents WHERE task_id = ?", (row["task_id"],))'''
+
+[[mutation]]
+name = "a write intent is recorded in a journal created in a used folder"
+file = "src/core/journal.py"
+old = '''if self._no_writes:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a journal created in a used folder is not noticed"
+file = "src/core/journal.py"
+old = '''mark = _CREATED_IN_A_USED_FOLDER if used else _CREATED_IN_AN_EMPTY_FOLDER'''
+new = '''mark = _CREATED_IN_AN_EMPTY_FOLDER'''
+
+[[mutation]]
+name = "a Finder file in the state folder is taken for an earlier run"
+file = "src/core/journal.py"
+old = '''(*own, *IGNORED_FILES)'''
+new = '''own'''
+
+[[mutation]]
+name = "a lost journal's rollback file is not taken for an earlier run"
+file = "src/core/journal.py"
+old = '''if JOURNAL_FILE in left else ()'''
+new = '''if True else ()'''
+
+[[mutation]]
+name = "the rollback file of a journal whose creation was killed stops every write"
+file = "src/core/journal.py"
+old = '''own = (JOURNAL_FILE, f"{JOURNAL_FILE}-journal")'''
+new = '''own = (JOURNAL_FILE,)'''
+
+[[mutation]]
+name = "the no-writes mark is not kept in the file"
+file = "src/core/journal.py"
+old = '''PRAGMA user_version = {mark};'''
+new = '''PRAGMA user_version = {_CREATED_IN_AN_EMPTY_FOLDER};'''
+
+[[mutation]]
+name = "foreign keys are left off"
+file = "src/core/journal.py"
+old = '''PRAGMA foreign_keys = ON'''
+new = '''PRAGMA foreign_keys = OFF'''
+
+[[mutation]]
+name = "a journal left in WAL mode stays in WAL mode"
+file = "src/core/journal.py"
+old = '''    connection.execute("PRAGMA journal_mode = DELETE")
+'''
+new = ''''''
+
+[[mutation]]
+name = "a commit is not durable across a power cut"
+file = "src/core/journal.py"
+old = '''PRAGMA synchronous = EXTRA'''
+new = '''PRAGMA synchronous = FULL'''
+
+[[mutation]]
+name = "macOS is not made to flush the drive"
+file = "src/core/journal.py"
+old = '''PRAGMA fullfsync = ON'''
+new = '''PRAGMA fullfsync = OFF'''
+
+[[mutation]]
+name = "a repeated answer overwrites the stored one"
+file = "src/core/journal.py"
+old = '''ON CONFLICT (task_id, about) DO NOTHING'''
+new = '''ON CONFLICT (task_id, about) DO UPDATE SET answer_id = excluded.answer_id, text = excluded.text'''
+
+[[mutation]]
+name = "a repeated confirmation overwrites the stored one"
+file = "src/core/journal.py"
+old = '''ON CONFLICT (sealed_id) DO NOTHING'''
+new = '''ON CONFLICT (sealed_id) DO UPDATE SET confirmation_id = excluded.confirmation_id'''
+
+[[mutation]]
+name = "a refusal leaves as a raw sqlite error"
+file = "src/core/journal.py"
+old = '''except sqlite3.IntegrityError as error:'''
+new = '''except KeyError as error:'''
+
+[[mutation]]
+name = "a refusal carries the sqlite error, and its message, as its cause"
+file = "src/core/journal.py"
+old = '''        refusal = JournalRefused(table, _RULES.get(error.sqlite_errorname, "constraint"))'''
+new = '''        raise JournalRefused(table, _RULES.get(error.sqlite_errorname, "constraint")) from error'''
+
+[[mutation]]
+name = "a write intent after a hash mismatch is reported as a generic constraint"
+file = "src/core/journal.py"
+old = '''    "SQLITE_CONSTRAINT_TRIGGER": "hash_mismatch",
+'''
+new = ''''''
+
+[[mutation]]
+name = "a refused write leaves its transaction open"
+file = "src/core/journal.py"
+old = '''connection.execute("ROLLBACK")'''
+new = '''pass'''
+
+[[mutation]]
+name = "the write handle can also record the Liaison's rows"
+file = "src/core/journal.py"
+old = '''class WriteJournal(JournalReader):'''
+new = '''class WriteJournal(LiaisonJournal):'''
