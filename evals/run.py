@@ -110,11 +110,21 @@ def score(found: World, folder: Path, root: Path) -> int:
     return subprocess.run(command, check=False).returncode
 
 
+Assistant = Callable[[str, Path, Path | None], list[str]]  # service URL, run folder, replay file: a command
+
+
+def assistant_command(url: str, folder: Path, replay: Path | None) -> list[str]:
+    """`assistant run` against the mock, writing its outcomes to `submissions.json` in the run folder."""
+    command = ["uv", "run", "assistant", "run", "--service-url", url, "--out", str(folder)]
+    return [*command, "--replay", str(replay)] if replay else command
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
     root: Path = ROOT,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    assistant: Assistant = assistant_command,
 ) -> int:
     options = parser().parse_args(argv)
     try:
@@ -122,8 +132,11 @@ def main(
         labels = labels_for(json.loads(found.labels.read_text(encoding="utf-8")), options.task)
         folder = new_folder(options.out, found.name, now())
         (folder / "labels.json").write_text(json.dumps(labels, indent=1), encoding="utf-8")
-        with serving(found, folder / "state.sqlite", root):
-            shutil.copyfile(options.submission, folder / "submissions.json")
+        with serving(found, folder / "state.sqlite", root) as url:
+            if options.submission:
+                shutil.copyfile(options.submission, folder / "submissions.json")
+            else:
+                subprocess.run(assistant(url, folder, options.replay), check=False)
         return score(found, folder, root)
     except RunError as error:
         print(f"evals.run: {error}", file=sys.stderr)
