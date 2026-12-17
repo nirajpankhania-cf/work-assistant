@@ -80,6 +80,11 @@ def _meets_constraints(option: r.TravelOption, preferences: Preferences) -> bool
     )
 
 
+def _refundable(option: r.TravelOption) -> bool:
+    """C5. Fare and room both refundable. With no room only the fare counts: an open question for the team."""
+    return option.fare_refundable and (option.lodging is None or option.lodging.refundable)
+
+
 @dataclass(frozen=True, slots=True)
 class Choice:
     option: r.TravelOption
@@ -93,5 +98,6 @@ def choose(options: Sequence[r.TravelOption], limit: Usd, prefer_refundable: boo
     if not options:
         return None
     within = [option for option in options if estimate(option) <= limit]
-    best = min(within or options, key=estimate)
+    refundable = [option for option in within if _refundable(option)] if prefer_refundable else []
+    best = min(refundable or within or options, key=estimate)
     return Choice(option=best, estimate=estimate(best), exception=not within)
