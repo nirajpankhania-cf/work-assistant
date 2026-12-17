@@ -219,8 +219,12 @@ def test_choose_c5_takes_the_lowest_estimate_within_the_limit() -> None:
 
 
 @pytest.mark.parametrize("tier", [1, 2, 3], ids=["tier 1", "tier 2", "tier 3"])
-@pytest.mark.parametrize(("over", "expected"), [(0, False), (1, True)], ids=["at the limit", "one dollar over"])
-def test_choose_c6_makes_an_option_over_the_tier_limit_an_exception(tier: int, over: int, expected: bool) -> None:
+@pytest.mark.parametrize(
+    ("over", "expected"), [(0, False), (1, True)], ids=["at the limit", "one dollar over"]
+)
+def test_choose_c6_makes_an_option_over_the_tier_limit_an_exception(
+    tier: int, over: int, expected: bool
+) -> None:
     ceiling = rules.limit(r.City(city_id="CITY-X", city="Lakeside", tier=tier), POLICY)
     assert ceiling is not None
 
@@ -251,3 +255,27 @@ def test_choose_c5_for_an_employee_who_prefers_refundable_needs_fare_and_room_re
     choice = rules.choose(options, limit=650, prefer_refundable=True)
 
     assert choice == rules.Choice(option=options[2], estimate=550, exception=False)
+
+
+def test_choose_c5_prefers_refundable_but_none_within_the_limit_takes_the_lowest_within_it() -> None:
+    """The open default in DECISIONS.md: the lowest estimate within the limit, not an exception."""
+    options = [
+        _with_room("OPT-A", 500, fare_refundable=False, room_refundable=False),
+        _with_room("OPT-B", 700, fare_refundable=True, room_refundable=True),
+    ]
+
+    choice = rules.choose(options, limit=650, prefer_refundable=True)
+
+    assert choice == rules.Choice(option=options[0], estimate=500, exception=False)
+
+
+def test_fits_c5_ignores_a_constraint_that_code_cannot_check() -> None:
+    event = _event(time(13), time(17))
+    words = c.Span(source_id="PREF-A", quote="Window seat please, always.")
+    seat = c.Preferences(
+        source_id="PREF-A",
+        prefer_refundable=False,
+        constraints=(c.PreferenceConstraint(kind="other", time=None, span=words),),
+    )
+
+    assert rules.fits(_flights(), rules.itinerary(event, POLICY), event, POLICY, seat) is True
