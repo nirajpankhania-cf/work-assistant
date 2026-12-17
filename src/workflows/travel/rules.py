@@ -14,7 +14,7 @@ from core.contracts import PolicyParams, Preferences, Usd
 
 
 def estimate(option: r.TravelOption) -> Usd:
-    """C2. Fare, lodging for every night including taxes, and ground. Taxes are per night (D-34)."""
+    """C2. Fare, lodging for every night including taxes, and ground. Taxes are per night (D-37)."""
     stay = option.lodging
     lodging = stay.nights * (stay.nightly_rate_usd + stay.taxes_usd) if stay else 0
     return option.fare_usd + lodging + option.ground_usd
@@ -92,7 +92,7 @@ def _meets_constraints(option: r.TravelOption, preferences: Preferences) -> bool
 
 
 def _refundable(option: r.TravelOption) -> bool:
-    """C5. Fare and room both refundable. With no room only the fare counts (D-35)."""
+    """C5. Fare and room both refundable. With no room only the fare counts (D-38)."""
     return option.fare_refundable and (option.lodging is None or option.lodging.refundable)
 
 
@@ -111,7 +111,7 @@ class Choice:
 def choose(options: Sequence[r.TravelOption], limit: Usd, prefer_refundable: bool) -> Choice | None:
     """C5 and C6. `options` are the ones that fit. Among those within the limit, take the lowest estimate.
     If none is within it, propose the lowest estimate as an exception. A tie goes to a refundable option
-    (D-35), then to the fare engine's order."""
+    (D-38), then to the fare engine's order."""
     if not options:
         return None
     within = [option for option in options if estimate(option) <= limit]

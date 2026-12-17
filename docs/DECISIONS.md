@@ -50,8 +50,8 @@ Two facts drive most entries:
 | D-31 | 2026-12-17 | Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command | Accepted by Julian and Niraj. `pyproject.toml` not changed yet |
 | D-32 | 2026-12-17 | Records read from the service ignore an unknown field and warn on the trace; what we send stays strict | Accepted by Julian and Niraj |
 | D-33 | 2026-12-17 | A confirmation of another hash is kept, and every write of its task is refused | Accepted by Julian and Niraj |
-| D-34 | 2026-12-17 | Lodging taxes are counted for every night of a stay | Chosen by Julian. Niraj to confirm |
-| D-35 | 2026-12-17 | Five Travel readings where the policy is silent or loose | Chosen by Julian. Niraj to confirm |
+| D-37 | 2026-12-17 | Lodging taxes are counted for every night of a stay | Chosen by Julian. Niraj to confirm |
+| D-38 | 2026-12-17 | Five Travel readings where the policy is silent or loose | Chosen by Julian. Niraj to confirm |
 
 ---
 
@@ -329,7 +329,7 @@ Two facts drive most entries:
 - **Cost:** one bad hash ends the task, even if a new draft would have been sound. Nothing writes the row yet. The Liaison must.
 - **Revisit if:** a mismatch happens in a run.
 
-## D-34 Lodging taxes are counted for every night of a stay
+## D-37 Lodging taxes are counted for every night of a stay
 
 - **Chose:** the estimate is fare + nights × (nightly rate + lodging taxes) + ground. `taxes_usd` is read as the taxes on one night.
 - **Replaced:** the open default, which counted `taxes_usd` once per stay.
@@ -337,7 +337,7 @@ Two facts drive most entries:
 - **Cost:** if the service means `taxes_usd` as the total for the stay, every stay of two or more nights is overestimated by (nights − 1) × taxes. Near a limit that makes a request an exception wrongly. Development has only 0 or 1 night, so it cannot tell the readings apart: all 14 labelled travel requests match under both.
 - **Revisit if:** the assessors answer the open question the other way, or a reworded world has a stay of two or more nights with a label.
 
-## D-35 Five Travel readings where the policy is silent or loose
+## D-38 Five Travel readings where the policy is silent or loose
 
 - **Chose:**
   - A trip with no room counts as refundable when its fare is refundable.

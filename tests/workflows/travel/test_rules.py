@@ -255,7 +255,7 @@ def test_choose_c5_with_no_option_that_fits_chooses_nothing() -> None:
 
 
 def test_choose_c5_on_a_tie_in_estimate_takes_the_refundable_option() -> None:
-    """The policy names no tie-break. Julian chose the refundable option (D-35)."""
+    """The policy names no tie-break. Julian chose the refundable option (D-38)."""
     options = [_priced("OPT-A", 400), _priced("OPT-B", 400, refundable=True)]
 
     choice = rules.choose(options, limit=650, prefer_refundable=False)
