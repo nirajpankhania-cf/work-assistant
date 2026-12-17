@@ -747,6 +747,171 @@ file = "src/core/journal.py"
 old = '''class WriteJournal(JournalReader):'''
 new = '''class WriteJournal(LiaisonJournal):'''
 
+# ---------- Travel rules (AQ-TRAVEL-2026) ----------
+[[mutation]]
+name = "C2: the estimate leaves out ground transport"
+file = "src/workflows/travel/rules.py"
+old = "return option.fare_usd + lodging + option.ground_usd"
+new = "return option.fare_usd + lodging"
+
+[[mutation]]
+name = "C2: the estimate counts one night whatever the stay"
+file = "src/workflows/travel/rules.py"
+old = "stay.nights * ("
+new = "("
+
+[[mutation]]
+name = "C2: the estimate leaves out lodging taxes"
+file = "src/workflows/travel/rules.py"
+old = " + stay.taxes_usd)"
+new = ")"
+
+[[mutation]]
+name = "C3: tier 1 and tier 3 limits are swapped"
+file = "src/workflows/travel/rules.py"
+old = "dict(policy.limit_usd_by_tier).get(destination.tier)"
+new = "dict(policy.limit_usd_by_tier).get(4 - destination.tier)"
+
+[[mutation]]
+name = "C3: an estimate exactly at the limit is an exception"
+file = "src/workflows/travel/rules.py"
+old = "if estimate(option) <= limit]"
+new = "if estimate(option) < limit]"
+
+[[mutation]]
+name = "C4: an event at exactly noon makes the employee travel the day before"
+file = "src/workflows/travel/rules.py"
+old = "early = event.start < policy.same_day_departure_from"
+new = "early = event.start <= policy.same_day_departure_from"
+
+[[mutation]]
+name = "C4: an early event never means travel the day before"
+file = "src/workflows/travel/rules.py"
+old = "depart_date=event.day - timedelta(days=1) if early else event.day"
+new = "depart_date=event.day"
+
+[[mutation]]
+name = "C4: an event ending at exactly 16:00 makes the employee stay the night"
+file = "src/workflows/travel/rules.py"
+old = "late = event.end > policy.same_day_return_until"
+new = "late = event.end >= policy.same_day_return_until"
+
+[[mutation]]
+name = "C4: an arrival exactly two hours before the start is refused"
+file = "src/workflows/travel/rules.py"
+old = "<= _at(event.day, event.start) - arrival"
+new = "< _at(event.day, event.start) - arrival"
+
+[[mutation]]
+name = "C4: the arrival buffer is one minute short"
+file = "src/workflows/travel/rules.py"
+old = "timedelta(minutes=policy.arrival_buffer_minutes)"
+new = "timedelta(minutes=policy.arrival_buffer_minutes - 1)"
+
+[[mutation]]
+name = "C4: the outbound arrival is read as on the event day, not the travel day"
+file = "src/workflows/travel/rules.py"
+old = "_lands(trip.depart_date, option.outbound)"
+new = "_lands(event.day, option.outbound)"
+
+[[mutation]]
+name = "C4: a return leaving exactly 90 minutes after the end is refused"
+file = "src/workflows/travel/rules.py"
+old = ">= _at(event.day, event.end) + departure"
+new = "> _at(event.day, event.end) + departure"
+
+[[mutation]]
+name = "C4: the return buffer is one minute short"
+file = "src/workflows/travel/rules.py"
+old = "timedelta(minutes=policy.departure_buffer_minutes)"
+new = "timedelta(minutes=policy.departure_buffer_minutes - 1)"
+
+[[mutation]]
+name = "C5: the employee's stated constraints are ignored"
+file = "src/workflows/travel/rules.py"
+old = "return arrives and leaves and _meets_constraints(option, preferences)"
+new = "return arrives and leaves"
+
+[[mutation]]
+name = "C5: a flight at exactly the earliest time is refused"
+file = "src/workflows/travel/rules.py"
+old = "leg.depart >= limit"
+new = "leg.depart > limit"
+
+[[mutation]]
+name = "C5: a flight at exactly the latest time is refused"
+file = "src/workflows/travel/rules.py"
+old = "leg.arrive <= limit"
+new = "leg.arrive < limit"
+
+[[mutation]]
+name = "C5: a stated constraint is checked on the outbound only"
+file = "src/workflows/travel/rules.py"
+old = "for leg in (option.outbound, option.inbound)"
+new = "for leg in (option.outbound,)"
+
+[[mutation]]
+name = "C5: a refundable preference ignores the room"
+file = "src/workflows/travel/rules.py"
+old = "option.fare_refundable and (option.lodging is None or option.lodging.refundable)"
+new = "option.fare_refundable"
+
+[[mutation]]
+name = "C5: a preference for refundable travel is ignored"
+file = "src/workflows/travel/rules.py"
+old = "if prefer_refundable else []"
+new = "if False else []"
+
+[[mutation]]
+name = "C5: options are ranked by fare, not by the whole estimate"
+file = "src/workflows/travel/rules.py"
+old = "return estimate(option), not _refundable(option)"
+new = "return option.fare_usd, not _refundable(option)"
+
+[[mutation]]
+name = "C5: no option that fits still makes a choice"
+file = "src/workflows/travel/rules.py"
+old = """    if not options:
+        return None
+"""
+new = ""
+
+[[mutation]]
+name = "C6: nothing over the limit is marked an exception"
+file = "src/workflows/travel/rules.py"
+old = "exception=not within"
+new = "exception=False"
+
+[[mutation]]
+name = "C6: an exception waits for the manager instead of exception approval"
+file = "src/workflows/travel/rules.py"
+old = '"pending_exception_approval" if exception else "pending_manager"'
+new = '"pending_manager" if exception else "pending_exception_approval"'
+
+[[mutation]]
+name = "C2: lodging taxes are counted once per stay, not every night"
+file = "src/workflows/travel/rules.py"
+old = "stay.nights * (stay.nightly_rate_usd + stay.taxes_usd)"
+new = "stay.nights * stay.nightly_rate_usd + stay.taxes_usd"
+
+[[mutation]]
+name = "C5: a tie in estimate ignores refundability"
+file = "src/workflows/travel/rules.py"
+old = "return estimate(option), not _refundable(option)"
+new = "return estimate(option), False"
+
+[[mutation]]
+name = "C4: a flight landing after midnight is read as landing the day it took off"
+file = "src/workflows/travel/rules.py"
+old = "_at(day + timedelta(days=1) if _overnight(leg) else day, leg.arrive)"
+new = "_at(day, leg.arrive)"
+
+[[mutation]]
+name = "C5: a flight landing after midnight meets a latest arrival"
+file = "src/workflows/travel/rules.py"
+old = "not _overnight(leg) and leg.arrive <= limit"
+new = "leg.arrive <= limit"
+
 # ---------- the graph builder: fail closed (§5.4) ----------
 [[mutation]]
 name = "a record its shape refuses is skipped and the rest of the load is stored"

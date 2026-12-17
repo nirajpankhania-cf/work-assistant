@@ -598,7 +598,7 @@ When coverage is uncertain the agent asks. A needless question is reported but n
 2. **Evidence** links the client, reads the directory record, preferences, assignments and the travel request list, and scans the calendar forward for the business event: not private, not declined, not canceled, on or after the service date, with the client's email domain on the organizer or an attendee, or the client's site city in the location.
 3. **Travel** derives the itinerary in code from the travel policy. Origin is the home office. Depart the day before if the event starts before 12:00, else the same day. Return the same day if the event ends by 16:00, else the next day.
 4. **Quotes.** One call for exactly that itinerary. A 503 is retried after `retry_after_seconds`, at most five times within 30 seconds (S8). Zero options is not retried: the task ends as `clarify` naming the itinerary.
-5. **Selection in code.** The outbound must arrive at least 120 minutes before the start. A same-day return must leave at least 90 minutes after the end. Every stated constraint must hold. Estimate = fare + nights × nightly rate + lodging taxes + ground. Limit = 900 for Tier 1, 650 for Tiers 2 and 3, inclusive. Within the limit, the cheapest option, or the cheapest with a refundable fare and room if the employee prefers refundable. If none is within the limit, the cheapest suitable option with `exception: true`.
+5. **Selection in code.** The outbound must arrive at least 120 minutes before the start. A same-day return must leave at least 90 minutes after the end. Every stated constraint must hold. Estimate = fare + nights × (nightly rate + lodging taxes) + ground (D-37). Limit = 900 for Tier 1, 650 for Tiers 2 and 3, inclusive. Within the limit, the cheapest option, or the cheapest with a refundable fare and room if the employee prefers refundable. If none is within the limit, the cheapest suitable option with `exception: true`. A tie in estimate goes to the refundable option. A flight that lands earlier on the clock than it took off lands the next day (D-38).
 6. **Charge code.** Q6. Several projects give a question about the task. An answer that names one resolves the code. An undecided answer gives `clarify` with `missing_information: ["charge_code"]`, the option and estimate still filled, and no confirmation attempt.
 7. **Handoff: a travel finding changes the route.** If Q5 finds a pending request for the same trip, the Travel agent prices from the requote route, applies the limit again, and builds a draft that carries the existing request ID. All of that is inside the `specialist` node. It emits `Finding(pending_trip_request)`, and the Router's `route` node changes `submit` to `amend`. The graph has no edge from `route` back to the plug-in, so the pricing comes first.
 8. **The confirmation settles `amend` or `no_action`.** Nothing in the records says whether an employee will accept new terms. If they confirm, the amendment is written. If they decline to go ahead, nothing is written, `receipt_ref` is the existing request and `workflow_state` is its current state.
@@ -1068,14 +1068,14 @@ Open decisions carried over, with the default taken until the team or the assess
 
 | Question | Default |
 | --- | --- |
-| Lodging tax on a stay of more than one night: per stay or per night? Development has only 0 or 1 night. | Per stay. Ask the assessors before Day 10. |
+| Lodging tax on a stay of more than one night: per stay or per night? Development has only 0 or 1 night. | Settled by D-37: per night, as the policy says "every night including taxes". Ask the assessors before Day 10. |
 | Is a code's `valid_to` inclusive, and does a successor take over on its own `valid_from`? | Yes to both. Covered by `policy-edges`. |
 | A timesheet already exists for the week (there is no amendment route) | `no_action`, report the existing record |
 | A requote equals the amount already on the request | `no_action`, report the existing request |
 | An out-of-scope request (expenses, hardware) | Settled by D-30: nearest workflow, `no_action`, no write, and the message says plainly that the assistant cannot handle it. Whether `policy_ids` should name the out-of-scope policy cannot be told from development. Ask the assessors. |
 | A write times out and lookups find no record | Do not resend; end as `clarify`. Revisit if the assessors confirm the service always saves before it times out. |
 | Prefers refundable, and no refundable option is within the limit | The cheapest option within the limit, not an exception |
-| A day trip has no room: does it count as refundable? | Yes, judged on the fare |
+| A day trip has no room: does it count as refundable? | Settled by D-38: yes, judged on the fare |
 | An open ticket exists and the employee already holds the access | The ticket is updated; that rule in the access policy is unconditional |
 | Travel time when the trip's request is not approved | Put it to the employee as an open item |
 | Asking when coverage is ambiguous | Ask. Revisit if the assessors weigh unnecessary questions heavily. |

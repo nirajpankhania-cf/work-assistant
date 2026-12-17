@@ -85,12 +85,12 @@ These come from ARCHITECTURE.md section 10. Each could cost a request in the hol
 
 | Case | Our guess | Why it is uncertain |
 | --- | --- | --- |
-| A stay of two or more nights | Lodging tax counted per stay | Development only has 0 or 1 night |
+| A stay of two or more nights | Lodging tax counted for every night (D-37) | Development only has 0 or 1 night |
 | A timesheet already exists for the week | No action; report the existing one | The service has no route to amend a timesheet |
 | A requote returns the same amount | No action | No policy sentence covers it |
 | Expenses or hardware requests | Nearest workflow, no action, no write | We cannot tell which policy IDs the checker expects |
 | Prefers refundable, but none is within the limit | Cheapest within the limit | Could instead be read as an exception |
-| A day trip with no room | Counts as refundable if the fare is | Policy is silent |
+| A day trip with no room | Counts as refundable if the fare is (D-38) | Policy is silent |
 | Travel time for a trip that is not approved | Ask the employee | Policy is silent |
 | A write times out and no record is found afterwards | Do not resend; end as `clarify` | A real missed write is reported as unfinished |
 
