@@ -1,8 +1,19 @@
-"""Run the assistant on a world and score it with the checker. Step 0 freezes the command line only.
+"""Run the assistant on a world and score it with the assessors' checker (PLAN.md Day 4).
 
 python -m evals.run --world dev
 python -m evals.run --world dev --task <id> --task <id>
-python -m evals.run --world dev --submission examples.json     (scores a file, runs nothing)
+python -m evals.run --world dev --submission examples.json     (scores a file, runs no assistant)
+
+Each run gets a new folder under --out, named for its start time in UTC and its world. It holds:
+
+  state.sqlite       the mock's state, fresh for this run
+  labels.json        the labels of the tasks run
+  submissions.json   the outcomes the assistant reported, or a copy of --submission
+  report.json        the checker's report
+  run.json           world, seed, tasks, commit, start time, wall seconds and the checker's exit code
+
+The mock runs in this process on a free loopback port. `assistant run` and the checker each run as their
+own process, as they will on the holdout.
 """
 
 import argparse
