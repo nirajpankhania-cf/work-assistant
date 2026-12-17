@@ -10,20 +10,31 @@ import importlib.util
 import itertools
 import json
 import re
+from enum import Enum
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 
-from core.gateway.client import GET_ALLOWLIST, Route
+from core.contracts import Agent
+from core.gateway import client as gateway_client
+from core.gateway.client import GET_ALLOWLIST
+from core.ports.service import GET_ROUTES
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = ROOT / "tools" / "runtime.py"
 DATA = ROOT / "data" / "dev"
 ID = "{id}"
 # §2.3 names no agent for these. They are classified, and on no list.
-ON_NO_LIST = {"EMPLOYEE_SEARCH", "CLIENT", "PROJECT", "CODE", "CITY", "RESOURCE"}
+ON_NO_LIST = {
+    "/v1/employees",
+    "/v1/clients/{id}",
+    "/v1/projects/{id}",
+    "/v1/codes/{code}",
+    "/v1/cities/{id}",
+    "/v1/resources/{id}",
+}
 PEOPLE_ONLY = re.compile(r"approv|book|grant|decide", re.IGNORECASE)
 
 
@@ -117,7 +128,7 @@ def served(tmp_path_factory: pytest.TempPathFactory) -> set[str]:
 
 
 def _classified() -> set[str]:
-    return {re.sub(r"\{\w+\}", ID, route.value) for route in Route}
+    return {re.sub(r"\{\w+\}", ID, route) for route in GET_ROUTES}
 
 
 def _tail_ignored(shape: str) -> bool:
@@ -140,10 +151,29 @@ def test_path_with_an_ignored_tail_is_served_as_the_classified_route_before_it(s
 
 
 def test_route_that_section_2_3_gives_to_no_agent_is_on_no_list() -> None:
-    assert {route.name for route in set(Route) - set().union(*GET_ALLOWLIST.values())} == ON_NO_LIST
+    assert GET_ROUTES - set().union(*GET_ALLOWLIST.values()) == ON_NO_LIST
 
 
 def test_no_list_holds_an_approve_book_or_grant_route() -> None:
-    listed = {route.value for routes in GET_ALLOWLIST.values() for route in routes}
+    listed = set().union(*GET_ALLOWLIST.values())
 
     assert [template for template in listed if PEOPLE_ONLY.search(template)] == []
+
+
+# ---------- one list of agents, one list of routes ----------
+
+
+def test_gateway_defines_no_agent_or_route_enum_of_its_own() -> None:
+    own = [
+        name
+        for name, value in vars(gateway_client).items()
+        if isinstance(value, type) and issubclass(value, Enum) and value.__module__ == gateway_client.__name__
+    ]
+
+    assert own == []
+
+
+def test_allowlist_names_only_the_shared_agents_and_the_shared_routes() -> None:
+    listed = set().union(*GET_ALLOWLIST.values())
+
+    assert (set(GET_ALLOWLIST) - set(get_args(Agent)), listed - GET_ROUTES) == (set(), set())

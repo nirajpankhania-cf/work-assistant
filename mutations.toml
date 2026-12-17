@@ -22,7 +22,7 @@ new = "if False:"
 name = "an agent with no list is given the Evidence list"
 file = "src/core/gateway/client.py"
 old = "GET_ALLOWLIST.get(agent, frozenset())"
-new = "GET_ALLOWLIST.get(agent, GET_ALLOWLIST[Agent.EVIDENCE])"
+new = 'GET_ALLOWLIST.get(agent, GET_ALLOWLIST["evidence"])'
 
 # ---------- POST refusal (§5.6) ----------
 [[mutation]]
@@ -42,13 +42,13 @@ new = '''        return None  # type: ignore[return-value]'''
 [[mutation]]
 name = "an ID that is not one plain path segment is put in the path"
 file = "src/core/gateway/client.py"
-old = "if record_id is not None and not _is_plain_segment(record_id):"
+old = "if not _is_plain_segment(given_id):"
 new = "if False:"
 
 [[mutation]]
 name = "a record is fetched by an ID that no listing of the employee produced"
 file = "src/core/gateway/client.py"
-old = "if route in _OWN_RECORDS and record_id not in self._listed:"
+old = "if route in _OWN_RECORDS and given_id not in self._listed:"
 new = "if False:"
 
 [[mutation]]
@@ -66,8 +66,8 @@ new = "if True:"
 [[mutation]]
 name = "a listing is read without the task's employee in the query"
 file = "src/core/gateway/client.py"
-old = '''            params["employee_id"] = self._employee_id'''
-new = "            pass"
+old = '''params.setdefault("employee_id", self._employee_id)'''
+new = '''params.get("employee_id", self._employee_id)'''
 
 [[mutation]]
 name = "the gateway is bound to an ID that is not one plain path segment"
@@ -96,7 +96,86 @@ new = "return isinstance(value, str) and _PLAIN_SEGMENT.fullmatch(value) is not 
 [[mutation]]
 name = "a text that only looks like an agent gets that agent's list under another name"
 file = "src/core/gateway/client.py"
-old = "if not isinstance(agent, Agent):"
+old = "if type(agent) is not str or agent not in _AGENTS:"
+new = "if False:"
+
+# ---------- scope lock on a ServiceRead (§5.2) ----------
+[[mutation]]
+name = "a read names another employee in the id of an employee route"
+file = "src/core/gateway/client.py"
+old = "if given_id not in (None, self._employee_id):"
+new = "if False:"
+
+[[mutation]]
+name = "a read names another task in the id of the task route"
+file = "src/core/gateway/client.py"
+old = "if given_id not in (None, self._task_id):"
+new = "if False:"
+
+[[mutation]]
+name = "the queue, with every employee's request, is read through one task's handle"
+file = "src/core/gateway/client.py"
+old = "if route == _QUEUE_ROUTE:"
+new = "if False:"
+
+[[mutation]]
+name = "a read carries an id on a route that takes none"
+file = "src/core/gateway/client.py"
+old = "if given_id is not None:"
+new = "if False:"
+
+[[mutation]]
+name = "a read names another employee in the query"
+file = "src/core/gateway/client.py"
+old = "if named != self._employee_id:"
+new = "if False:"
+
+[[mutation]]
+name = "a query key the route does not take is sent"
+file = "src/core/gateway/client.py"
+old = " or key not in takes or key in params:"
+new = " or key in params:"
+
+[[mutation]]
+name = "a query key given twice is sent with its last value"
+file = "src/core/gateway/client.py"
+old = " or key not in takes or key in params:"
+new = " or key not in takes:"
+
+[[mutation]]
+name = "a query key that is sent as another text is accepted"
+file = "src/core/gateway/client.py"
+old = "if type(key) is not str or type(value) is not str or"
+new = "if type(value) is not str or"
+
+[[mutation]]
+name = "a query value that is sent as another text is accepted"
+file = "src/core/gateway/client.py"
+old = "if type(key) is not str or type(value) is not str or"
+new = "if type(key) is not str or"
+
+[[mutation]]
+name = "a route that looks up as one route and formats as another is accepted"
+file = "src/core/gateway/client.py"
+old = "if type(route) is not str or route not in GET_ROUTES:"
+new = "if route not in GET_ROUTES:"
+
+[[mutation]]
+name = "the text of a route that is not one is named in the refusal"
+file = "src/core/gateway/client.py"
+old = "if type(route) is not str or route not in GET_ROUTES:"
+new = "if type(route) is not str:"
+
+[[mutation]]
+name = "an id that is not text is compared, and its own error text reaches the caller"
+file = "src/core/gateway/client.py"
+old = "if given_id is not None and type(given_id) is not str:"
+new = "if False:"
+
+[[mutation]]
+name = "a query that is not pairs escapes as a plain Python error"
+file = "src/core/gateway/client.py"
+old = "if type(query) is not tuple or any(type(pair) is not tuple or len(pair) != 2 for pair in query):"
 new = "if False:"
 
 # ---------- headers (§2.3, S3) ----------
@@ -109,7 +188,7 @@ new = "headers={}"
 [[mutation]]
 name = "a call is sent without the agent's name"
 file = "src/core/gateway/client.py"
-old = '''headers={"X-Client": agent.value}'''
+old = '''headers={"X-Client": agent}'''
 new = "headers={}"
 
 # ---------- errors (§5.4) ----------
@@ -130,14 +209,57 @@ new = "if not isinstance(body, dict):"
 [[mutation]]
 name = "text no URL can carry escapes as a transport error that holds the text"
 file = "src/core/gateway/client.py"
-old = "except (httpx.HTTPError, httpx.InvalidURL, UnicodeError):"
-new = "except httpx.HTTPError:"
+old = "except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as lost:"
+new = "except httpx.HTTPError as lost:"
 
 [[mutation]]
 name = "a reply nested too deep to parse escapes as a RecursionError"
 file = "src/core/gateway/client.py"
 old = "except (ValueError, RecursionError):"
 new = "except ValueError:"
+
+# ---------- failure kinds (core/ports/service.py) ----------
+[[mutation]]
+name = "response text is carried in an error as the pause"
+file = "src/core/gateway/client.py"
+old = "retry_after=pause if whole else None"
+new = "retry_after=pause"
+
+[[mutation]]
+name = "a timeout is reported as a lost connection"
+file = "src/core/gateway/client.py"
+old = "timed_out = isinstance(lost, httpx.TimeoutException)"
+new = "timed_out = False"
+
+[[mutation]]
+name = "a record that is not there is reported as a refusal"
+file = "src/core/gateway/client.py"
+old = "if status == 404:"
+new = "if False:"
+
+[[mutation]]
+name = "a busy service is reported as a refusal"
+file = "src/core/gateway/client.py"
+old = 'return "unavailable" if status == 429 or status >= 500 else "refused"'
+new = 'return "refused"'
+
+[[mutation]]
+name = "a good status with no JSON object is reported as a refusal"
+file = "src/core/gateway/client.py"
+old = "if status < 300:"
+new = "if False:"
+
+[[mutation]]
+name = "text no URL can carry is reported as an outage, which a caller may retry"
+file = "src/core/gateway/client.py"
+old = "unsendable = not isinstance(lost, httpx.HTTPError)"
+new = "unsendable = False"
+
+[[mutation]]
+name = "a listing nested deeper than the interpreter recurses stops the read"
+file = "src/core/gateway/client.py"
+old = "            pending.extend(value.values())"
+new = "            [list(_own_record_ids(child, employee_id)) for child in value.values()]"
 
 # ---------- graph queries: every read is limited to one scope (§3.3, D-27) ----------
 # Killed by the contamination test and the oracle cross-check on a plain connection.

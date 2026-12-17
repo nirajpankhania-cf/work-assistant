@@ -4,15 +4,18 @@ Reads only. The write client lives in `core/write_boundary.py`.
 """
 
 import re
-from collections.abc import Callable, Iterator, Mapping
-from datetime import date
-from enum import Enum, StrEnum
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from functools import partial
-from typing import Any, NoReturn
+from typing import Any, Literal, NoReturn, get_args
 
 import httpx
+from pydantic import JsonValue
+
+from core.contracts import Agent
+from core.ports.service import GET_ROUTES, GetRoute, ServiceFailure, ServiceRead
 
 JsonObject = dict[str, Any]
+_Kind = Literal["not_found", "unavailable", "timeout", "refused", "bad_shape"]
 
 TIMEOUT_SECONDS = 10.0
 
@@ -26,158 +29,167 @@ def _is_plain_segment(value: object) -> bool:
     return type(value) is str and _PLAIN_SEGMENT.fullmatch(value) is not None
 
 
-class Agent(StrEnum):
-    """The value is sent as `X-Client`, so the service audit names the caller."""
+_AGENTS: frozenset[str] = frozenset(get_args(Agent))
+_PLACEHOLDER = re.compile(r"\{\w+\}")
+_QUEUE_ROUTE: GetRoute = "/v1/tasks"
+_TASK_ROUTE: GetRoute = "/v1/tasks/{task_id}"
+_EMPLOYEE_ROUTES: frozenset[GetRoute] = frozenset(
+    route for route in get_args(GetRoute) if route.startswith("/v1/employees/{id}")
+)
 
-    ROUTER = "router"
-    EVIDENCE = "evidence"
-    TIMESHEET = "timesheet"
-    ACCESS = "access"
-    TRAVEL = "travel"
-    LIAISON = "liaison"
-    SUBMITTER = "submitter"
-    MESSENGER = "messenger"
-    REPORTER = "reporter"
-
-
-class Route(Enum):
-    """Every GET route the service serves, by shape."""
-
-    HEALTH = "/health"
-    QUEUE = "/v1/tasks"
-    TASK = "/v1/tasks/{task_id}"
-    POLICIES = "/v1/policies"
-    POLICY = "/v1/policies/{record_id}"
-    CLIENTS = "/v1/clients"
-    PROJECTS = "/v1/projects"
-    CODES = "/v1/codes"
-    CITIES = "/v1/cities"
-    EMPLOYEE = "/v1/employees/{employee_id}"
-    ASSIGNMENTS = "/v1/employees/{employee_id}/assignments"
-    ACCESS = "/v1/employees/{employee_id}/access"
-    PREFERENCES = "/v1/employees/{employee_id}/preferences"
-    CALENDAR = "/v1/employees/{employee_id}/calendar"
-    NOTES = "/v1/employees/{employee_id}/notes"
-    MESSAGES = "/v1/employees/{employee_id}/messages"
-    GROUP = "/v1/groups/{record_id}"
-    RESOURCE_SEARCH = "/v1/resources"
-    TIMESHEETS = "/v1/timesheets"
-    TRAVEL_REQUESTS = "/v1/travel/requests"
-    TICKETS = "/v1/it/tickets"
-    QUOTES = "/v1/travel/quotes"
-    OPTION = "/v1/travel/options/{record_id}"
-    REQUOTE = "/v1/travel/requests/{record_id}/requote"
-    TIMESHEET = "/v1/timesheets/{record_id}"
-    TRAVEL_REQUEST = "/v1/travel/requests/{record_id}"
-    TICKET = "/v1/it/tickets/{record_id}"
-    # Served by the service. §2.3 gives them to no agent, so they are on no list.
-    EMPLOYEE_SEARCH = "/v1/employees"
-    CLIENT = "/v1/clients/{record_id}"
-    PROJECT = "/v1/projects/{record_id}"
-    CODE = "/v1/codes/{record_id}"
-    CITY = "/v1/cities/{record_id}"
-    RESOURCE = "/v1/resources/{record_id}"
-
-
-_REFERENCE_LISTS = frozenset({Route.CLIENTS, Route.PROJECTS, Route.CODES, Route.CITIES})
-_OWN_LISTINGS = frozenset({Route.TIMESHEETS, Route.TRAVEL_REQUESTS, Route.TICKETS})
-_OWN_SOURCES = frozenset(
+_REFERENCE_LISTS: frozenset[GetRoute] = frozenset({"/v1/clients", "/v1/projects", "/v1/codes", "/v1/cities"})
+_OWN_LISTINGS: frozenset[GetRoute] = frozenset({"/v1/timesheets", "/v1/travel/requests", "/v1/it/tickets"})
+_OWN_SOURCES: frozenset[GetRoute] = frozenset(
     {
-        Route.EMPLOYEE,
-        Route.ASSIGNMENTS,
-        Route.ACCESS,
-        Route.GROUP,
-        Route.RESOURCE_SEARCH,
-        Route.PREFERENCES,
-        Route.CALENDAR,
-        Route.NOTES,
-        Route.MESSAGES,
+        "/v1/employees/{id}",
+        "/v1/employees/{id}/assignments",
+        "/v1/employees/{id}/access",
+        "/v1/groups/{id}",
+        "/v1/resources",
+        "/v1/employees/{id}/preferences",
+        "/v1/employees/{id}/calendar",
+        "/v1/employees/{id}/notes",
+        "/v1/employees/{id}/messages",
     }
 )
 
 # §2.3. An agent that is absent, and a route that is absent, are refused. Every route here is a GET.
-GET_ALLOWLIST: Mapping[Agent, frozenset[Route]] = {
-    Agent.ROUTER: frozenset({Route.QUEUE, Route.TASK, Route.HEALTH, Route.POLICIES, Route.POLICY}),
-    Agent.EVIDENCE: _REFERENCE_LISTS | _OWN_SOURCES | _OWN_LISTINGS,
-    Agent.TRAVEL: frozenset({Route.QUOTES, Route.OPTION, Route.REQUOTE}),
-    Agent.SUBMITTER: _OWN_LISTINGS,
-    Agent.REPORTER: frozenset({Route.TIMESHEET, Route.TRAVEL_REQUEST, Route.TICKET}),
+GET_ALLOWLIST: Mapping[Agent, frozenset[GetRoute]] = {
+    "router": frozenset({"/v1/tasks", "/v1/tasks/{task_id}", "/health", "/v1/policies", "/v1/policies/{id}"}),
+    "evidence": _REFERENCE_LISTS | _OWN_SOURCES | _OWN_LISTINGS,
+    "travel": frozenset(
+        {"/v1/travel/quotes", "/v1/travel/options/{option_id}", "/v1/travel/requests/{id}/requote"}
+    ),
+    "submitter": _OWN_LISTINGS,
+    "reporter": frozenset({"/v1/timesheets/{id}", "/v1/travel/requests/{id}", "/v1/it/tickets/{id}"}),
 }
 
 # A record is fetched by ID only when the employee's own listing produced the ID (§5.2).
-_OWN_RECORDS = frozenset({Route.OPTION, Route.REQUOTE, Route.TIMESHEET, Route.TRAVEL_REQUEST, Route.TICKET})
+_OWN_RECORDS: frozenset[GetRoute] = frozenset(
+    {
+        "/v1/travel/options/{option_id}",
+        "/v1/travel/requests/{id}/requote",
+        "/v1/timesheets/{id}",
+        "/v1/travel/requests/{id}",
+        "/v1/it/tickets/{id}",
+    }
+)
 
 # The service scope-checks these, so a row they return under the task's employee is that employee's.
-_LISTS_OWN_RECORDS = _OWN_LISTINGS | {Route.QUOTES, Route.REQUOTE}
+_LISTS_OWN_RECORDS: frozenset[GetRoute] = _OWN_LISTINGS | {
+    "/v1/travel/quotes",
+    "/v1/travel/requests/{id}/requote",
+}
 _RECORD_ID_FIELDS = frozenset({"timesheet_id", "request_id", "ticket_id", "option_id"})
 
-# The service reads the employee from the query on these routes.
-_EMPLOYEE_IN_QUERY = frozenset({Route.TIMESHEETS, Route.TRAVEL_REQUESTS, Route.TICKETS, Route.QUOTES})
+# The query keys each route takes (docs/API.md). Any other key is refused.
+# Where `employee_id` is one of them, the service reads the employee from the query.
+_WINDOW = frozenset({"from", "to"})
+_QUERY_KEYS: Mapping[GetRoute, frozenset[str]] = {
+    "/v1/employees/{id}/calendar": _WINDOW,
+    "/v1/employees/{id}/notes": _WINDOW,
+    "/v1/employees/{id}/messages": _WINDOW,
+    "/v1/projects": frozenset({"q"}),
+    "/v1/codes": frozenset({"project_id"}),
+    "/v1/cities": frozenset({"name"}),
+    "/v1/resources": frozenset({"q"}),
+    "/v1/timesheets": frozenset({"employee_id", "week_start"}),
+    "/v1/travel/requests": frozenset({"employee_id"}),
+    "/v1/it/tickets": frozenset({"employee_id"}),
+    "/v1/travel/quotes": frozenset({"employee_id", "origin", "destination", "depart", "return"}),
+}
 
 
 def _own_record_ids(value: object, employee_id: str) -> Iterator[str]:
-    """The record IDs in every row that names the employee as its owner."""
-    if isinstance(value, dict):
-        if value.get("employee_id") == employee_id:
-            yield from (v for k, v in value.items() if k in _RECORD_ID_FIELDS and isinstance(v, str))
-        for child in value.values():
-            yield from _own_record_ids(child, employee_id)
-    elif isinstance(value, list):
-        for child in value:
-            yield from _own_record_ids(child, employee_id)
+    """The record IDs in every row that names the employee as its owner.
+
+    A loop, not a recursion: the service decides how deep a reply is nested.
+    """
+    pending = [value]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            if value.get("employee_id") == employee_id:
+                yield from (v for k, v in value.items() if k in _RECORD_ID_FIELDS and isinstance(v, str))
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
 
 
-class GatewayError(Exception):
+class GatewayError(ServiceFailure):
     """Carries the agent, the route shape and a status only.
 
     Never a response body, a header value, a query value or an argument: that text may be private (§5.4).
     """
 
+    def __init__(self, message: str, kind: _Kind = "refused", retry_after: int | None = None) -> None:
+        super().__init__(kind, retry_after)
+        self.args = (message,)
+
 
 class RouteRefused(GatewayError):
     """The agent may not make this call (§2.3). Raised before any network I/O."""
 
-    def __init__(self, agent: Agent, method: str, route: Route | None = None) -> None:
-        super().__init__(f"{agent.value} may not {method} {route.value if route else 'any route'}")
+    def __init__(self, agent: Agent, method: str, route: GetRoute | None = None) -> None:
+        super().__init__(f"{agent} may not {method} {route or 'any route'}")
 
 
 class ScopeRefused(GatewayError):
     """The call could reach outside the task's own employee (§5.2). Raised before any network I/O."""
 
-    def __init__(self, route: Route | None = None) -> None:
-        super().__init__(f"outside the task's scope: {route.value if route else 'the task binding'}")
+    def __init__(self, route: GetRoute | None = None) -> None:
+        super().__init__(f"outside the task's scope: {route or 'the task binding'}")
+
+
+def _kind(status: int | None) -> _Kind:
+    if status is None:
+        return "unavailable"
+    if status < 300:
+        return "bad_shape"  # a good status whose body is not a JSON object
+    if status == 404:
+        return "not_found"
+    return "unavailable" if status == 429 or status >= 500 else "refused"
 
 
 class ServiceError(GatewayError):
     """The service gave no usable answer. `status` is None when there was no response at all."""
 
-    def __init__(self, route: Route, status: int | None) -> None:
-        super().__init__(f"GET {route.value} failed with status {status}")
+    def __init__(
+        self, route: GetRoute, status: int | None, kind: _Kind | None = None, retry_after: int | None = None
+    ) -> None:
+        super().__init__(f"GET {route} failed with status {status}", kind or _kind(status), retry_after)
         self.route = route
         self.status = status
 
 
-def _read(http: httpx.Client, agent: Agent, route: Route, path: str, params: Mapping[str, str]) -> JsonObject:
+def _read(
+    http: httpx.Client, agent: Agent, route: GetRoute, path: str, params: Mapping[str, str]
+) -> JsonObject:
     try:
-        response = http.get(path, params=params, headers={"X-Client": agent.value})
-    except (httpx.HTTPError, httpx.InvalidURL, UnicodeError):  # the last two: text no URL can carry
+        response = http.get(path, params=params, headers={"X-Client": agent})
+    except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as lost:  # the last two: text no URL can carry
         response = None
+        timed_out = isinstance(lost, httpx.TimeoutException)
+        unsendable = not isinstance(lost, httpx.HTTPError)
     # Raised outside the handlers, so no transport error, with its URL and query, is chained on.
     if response is None:
-        raise ServiceError(route, None)
+        raise ServiceError(route, None, "timeout" if timed_out else "refused" if unsendable else None)
     try:
         body = response.json()
     except (ValueError, RecursionError):
         body = None
     if not response.is_success or not isinstance(body, dict):
-        raise ServiceError(route, response.status_code)
+        pause = body.get("retry_after_seconds") if isinstance(body, dict) else None
+        # A whole number of seconds is the one thing an error takes from a response. Never text.
+        whole = type(pause) is int and pause >= 0
+        raise ServiceError(route, response.status_code, retry_after=pause if whole else None)
     return body
 
 
 def read_queue(service_url: str, *, transport: httpx.BaseTransport | None = None) -> JsonObject:
     """The one read per run that has no task ID to send (S3)."""
     with httpx.Client(base_url=service_url, transport=transport, timeout=TIMEOUT_SECONDS) as http:
-        return _read(http, Agent.ROUTER, Route.QUEUE, Route.QUEUE.value, {})
+        return _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {})
 
 
 class TaskGateway:
@@ -201,120 +213,80 @@ class TaskGateway:
         )
 
     def client(self, agent: Agent) -> "GatewayClient":
-        if not isinstance(agent, Agent):
+        if type(agent) is not str or agent not in _AGENTS:
             raise GatewayError("not an agent")
         return GatewayClient(agent, partial(self._get, agent))
 
-    def _get(self, agent: Agent, route: Route, record_id: str | None, query: Mapping[str, str]) -> JsonObject:
+    def _get(
+        self, agent: Agent, route: GetRoute, given_id: str | None, query: Iterable[tuple[str, str]]
+    ) -> JsonObject:
+        # Exactly `str` and a known route: only then is its text safe to look up, format and name.
+        if type(route) is not str or route not in GET_ROUTES:
+            raise RouteRefused(agent, "GET")
         if route not in GET_ALLOWLIST.get(agent, frozenset()):
             raise RouteRefused(agent, "GET", route)
-        if record_id is not None and not _is_plain_segment(record_id):
-            raise ScopeRefused(route)
-        if route in _OWN_RECORDS and record_id not in self._listed:
-            raise ScopeRefused(route)
-        params = dict(query)
-        if route in _EMPLOYEE_IN_QUERY:
-            params["employee_id"] = self._employee_id
-        path = route.value.format(task_id=self._task_id, employee_id=self._employee_id, record_id=record_id)
+        segment = self._segment(route, given_id)
+        params = self._params(route, query)
+        path = _PLACEHOLDER.sub(segment, route) if segment else route
         body = _read(self._http, agent, route, path, params)
         if route in _LISTS_OWN_RECORDS:
             self._listed.update(_own_record_ids(body, self._employee_id))
+        # The airlock (§5.4) goes here and only here. Every body an agent is given leaves by this return.
         return body
+
+    def _params(self, route: GetRoute, query: Iterable[tuple[str, str]]) -> dict[str, str]:
+        """Only keys the route takes, each once. The employee in a query comes from the binding."""
+        takes = _QUERY_KEYS.get(route, frozenset())
+        params: dict[str, str] = {}
+        if type(query) is not tuple or any(type(pair) is not tuple or len(pair) != 2 for pair in query):
+            raise ScopeRefused(route)
+        for key, value in query:
+            # Exactly `str`: the HTTP library sends a subclass as whatever its `__str__` returns.
+            if type(key) is not str or type(value) is not str or key not in takes or key in params:
+                raise ScopeRefused(route)
+            params[key] = value
+        if "employee_id" in takes:
+            named = params.setdefault("employee_id", self._employee_id)
+            if named != self._employee_id:
+                raise ScopeRefused(route)
+        return params
+
+    def _segment(self, route: GetRoute, given_id: str | None) -> str | None:
+        """What fills the route's placeholder. The employee and the task come from the binding."""
+        if given_id is not None and type(given_id) is not str:
+            raise ScopeRefused(route)
+        if route in _EMPLOYEE_ROUTES:
+            if given_id not in (None, self._employee_id):
+                raise ScopeRefused(route)
+            return self._employee_id
+        if route == _TASK_ROUTE:
+            if given_id not in (None, self._task_id):
+                raise ScopeRefused(route)
+            return self._task_id
+        if route == _QUEUE_ROUTE:  # every employee's request: read once per run by read_queue(), never here
+            raise ScopeRefused(route)
+        if "{" not in route:
+            if given_id is not None:
+                raise ScopeRefused(route)
+            return None
+        if not _is_plain_segment(given_id):
+            raise ScopeRefused(route)
+        if route in _OWN_RECORDS and given_id not in self._listed:
+            raise ScopeRefused(route)
+        return given_id
 
 
 class GatewayClient:
-    """One agent's handle on a task's gateway. No method takes an employee ID."""
+    """One agent's handle on a task's gateway: the ServiceReader of core/ports/service.py."""
 
     def __init__(
-        self, agent: Agent, read: Callable[[Route, str | None, Mapping[str, str]], JsonObject]
+        self, agent: Agent, read: Callable[[GetRoute, str | None, Iterable[tuple[str, str]]], JsonObject]
     ) -> None:
         self._agent = agent
         self._read = read
 
-    def _get(self, route: Route, record_id: str | None = None, **query: str) -> JsonObject:
-        return self._read(route, record_id, query)
-
-    def _window(self, route: Route, start: date, end: date) -> JsonObject:
-        return self._get(route, **{"from": start.isoformat(), "to": end.isoformat()})
-
-    def health(self) -> JsonObject:
-        return self._get(Route.HEALTH)
-
-    def task(self) -> JsonObject:
-        return self._get(Route.TASK)
-
-    def policies(self) -> JsonObject:
-        return self._get(Route.POLICIES)
-
-    def policy(self, policy_id: str) -> JsonObject:
-        return self._get(Route.POLICY, policy_id)
-
-    def clients(self) -> JsonObject:
-        return self._get(Route.CLIENTS)
-
-    def projects(self) -> JsonObject:
-        return self._get(Route.PROJECTS)
-
-    def codes(self) -> JsonObject:
-        return self._get(Route.CODES)
-
-    def cities(self) -> JsonObject:
-        return self._get(Route.CITIES)
-
-    def employee(self) -> JsonObject:
-        return self._get(Route.EMPLOYEE)
-
-    def assignments(self) -> JsonObject:
-        return self._get(Route.ASSIGNMENTS)
-
-    def access(self) -> JsonObject:
-        return self._get(Route.ACCESS)
-
-    def preferences(self) -> JsonObject:
-        return self._get(Route.PREFERENCES)
-
-    def calendar(self, start: date, end: date) -> JsonObject:
-        return self._window(Route.CALENDAR, start, end)
-
-    def notes(self, start: date, end: date) -> JsonObject:
-        return self._window(Route.NOTES, start, end)
-
-    def messages(self, start: date, end: date) -> JsonObject:
-        return self._window(Route.MESSAGES, start, end)
-
-    def group(self, group_id: str) -> JsonObject:
-        return self._get(Route.GROUP, group_id)
-
-    def search_resources(self, term: str) -> JsonObject:
-        return self._get(Route.RESOURCE_SEARCH, q=term)
-
-    def timesheets(self) -> JsonObject:
-        return self._get(Route.TIMESHEETS)
-
-    def travel_requests(self) -> JsonObject:
-        return self._get(Route.TRAVEL_REQUESTS)
-
-    def tickets(self) -> JsonObject:
-        return self._get(Route.TICKETS)
-
-    def quotes(self, origin: str, destination: str, depart: date, return_: date) -> JsonObject:
-        trip = {"origin": origin, "destination": destination, "depart": depart.isoformat()}
-        return self._get(Route.QUOTES, **trip, **{"return": return_.isoformat()})
-
-    def option(self, option_id: str) -> JsonObject:
-        return self._get(Route.OPTION, option_id)
-
-    def requote(self, request_id: str) -> JsonObject:
-        return self._get(Route.REQUOTE, request_id)
-
-    def timesheet(self, timesheet_id: str) -> JsonObject:
-        return self._get(Route.TIMESHEET, timesheet_id)
-
-    def travel_request(self, request_id: str) -> JsonObject:
-        return self._get(Route.TRAVEL_REQUEST, request_id)
-
-    def ticket(self, ticket_id: str) -> JsonObject:
-        return self._get(Route.TICKET, ticket_id)
+    def read(self, call: ServiceRead) -> dict[str, JsonValue]:
+        return self._read(call.route, call.id, call.query)
 
     def post(self, path: str, body: JsonObject) -> NoReturn:
         """Reads only for now. The Liaison's and Submitter's POST routes arrive with the write path."""

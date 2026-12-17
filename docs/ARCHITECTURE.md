@@ -683,7 +683,7 @@ A framework adds one new way to get this wrong. LangGraph state is a shared reco
 - Graph rows are scoped by task. A personal row for another owner fails on insert. The store hands each task a reader that cannot see another task's scope (§3.3).
 - Record IDs are fetched only when the employee's own listing produced them.
 
-**Tests.** A fuzz test sends every client method a foreign employee ID and expects zero network calls. An adversarial world names a colleague and a colleague's request ID in the request. After every run the service audit shows zero scope violations.
+**Tests.** A fuzz test puts a foreign employee ID in every position of a `ServiceRead` (the id, a query value, a query key, the route) and sends it through the gateway's `read()` as every agent. Where the service would read that ID as an employee, the call raises with zero network calls. No request leaves the task's own employee. An adversarial world names a colleague and a colleague's request ID in the request. After every run the service audit shows zero scope violations.
 
 ### 5.3 Third-party instructions are evidence
 
