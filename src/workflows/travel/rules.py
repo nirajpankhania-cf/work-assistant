@@ -90,6 +90,8 @@ class Choice:
 def choose(options: Sequence[r.TravelOption], limit: Usd, prefer_refundable: bool) -> Choice | None:
     """C5 and C6. `options` are the ones that fit. Among those within the limit, take the lowest estimate.
     If none is within it, propose the lowest estimate as an exception."""
+    if not options:
+        return None
     within = [option for option in options if estimate(option) <= limit]
     best = min(within or options, key=estimate)
     return Choice(option=best, estimate=estimate(best), exception=not within)
