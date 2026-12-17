@@ -138,6 +138,21 @@ def test_fits_c4_needs_the_outbound_to_arrive_two_hours_before_the_start(
 
 
 @pytest.mark.parametrize(
+    ("arrive", "expected"),
+    [(time(7), True), (time(7, 1), False)],
+    ids=["lands 120 minutes before", "lands 119 minutes before"],
+)
+def test_fits_c4_counts_an_outbound_that_lands_after_midnight_as_arriving_the_next_day(
+    arrive: time, expected: bool
+) -> None:
+    """Legs carry clock times only. An arrival earlier than the departure is on the next day."""
+    event = _event(time(9), time(15))  # travels the day before, on an overnight flight
+    option = _flights(outbound=r.Leg(depart=time(23), arrive=arrive))
+
+    assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY, NO_PREFERENCES) is expected
+
+
+@pytest.mark.parametrize(
     ("end", "depart", "expected"),
     [
         (time(15), time(16, 30), True),
