@@ -1,6 +1,7 @@
 """The eval runner: a fresh mock, the assistant or a given submission, the real checker, one run folder."""
 
 import json
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -137,3 +138,37 @@ def test_assistant_command_runs_assistant_run_against_the_mock_into_the_folder(
     assert command == [
         "uv", "run", "assistant", "run", "--service-url", "http://127.0.0.1:9", "--out", "runs/x", *expected_tail
     ]  # fmt: skip
+
+
+
+# ---------- the run record ----------
+def _record(folder: Path) -> dict[str, object]:
+    record: dict[str, object] = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    return record
+
+
+def test_main_records_the_world_the_tasks_and_the_seed(tmp_path: Path) -> None:
+    _, folder = _score_the_worked_example(tmp_path)
+
+    record = _record(folder)
+
+    assert {key: record.get(key) for key in ("world", "tasks", "seed")} == {
+        "world": "dev",
+        "tasks": ["WA-D002"],
+        "seed": 0,
+    }
+
+
+def test_main_records_the_commit_it_ran(tmp_path: Path) -> None:
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
+    _, folder = _score_the_worked_example(tmp_path)
+
+    assert _record(folder)["commit"] == head.stdout.strip()
+
+
+def test_main_records_the_wall_time_of_the_run(tmp_path: Path) -> None:
+    _, folder = _score_the_worked_example(tmp_path)
+
+    seconds = _record(folder)["seconds"]
+
+    assert isinstance(seconds, float) and seconds > 0
