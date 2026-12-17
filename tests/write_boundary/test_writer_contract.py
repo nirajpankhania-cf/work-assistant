@@ -1,11 +1,11 @@
 """What a RecordWriter and its listings do, as the service's write() and all_records() do them.
 
-Driven through the `service` fixture, so a real writer can be added as a second parameter and pass the same
-tests. Each test arranges its own state file.
+Driven through the `service` fixture, on the stand-in and on the real writer: the gateway against the
+assessors' mock, which serves the stand-in's world (real.py). Each test arranges its own state file.
 """
 
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, suppress
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +13,13 @@ import pytest
 
 from core.contracts import WriteKind
 from core.ports.service import AcknowledgmentLost, ServiceFailure, ServiceRead
+from tests.write_boundary.real import RealService, real_service
 from tests.write_boundary.standin import StandIn, runtime, saved_writes, world
 from tests.write_boundary.world import DRAFTS, EMPLOYEE, KINDS, TASK
 from tests.write_boundary.writes import body, target
 
-MakeService = Callable[..., StandIn]
+Service = StandIn | RealService
+MakeService = Callable[..., Service]
 CREATES: tuple[WriteKind, ...] = ("timesheet_create", "travel_create", "ticket_create")
 LISTING_OF: dict[WriteKind, tuple[str, str, str]] = {
     "timesheet_create": ("/v1/timesheets", "timesheets", "timesheet_id"),
@@ -28,20 +30,24 @@ LISTING_OF: dict[WriteKind, tuple[str, str, str]] = {
 }
 
 
-def _listing(service: StandIn, kind: WriteKind) -> dict[str, dict[str, Any]]:
+def _listing(service: Service, kind: WriteKind) -> dict[str, dict[str, Any]]:
     route, key, id_field = LISTING_OF[kind]
     body = service.read(ServiceRead(route=route, query=(("employee_id", EMPLOYEE),)))  # type: ignore[arg-type]
     records: list[dict[str, Any]] = body[key]  # type: ignore[assignment]
     return {record[id_field]: record for record in records}
 
 
-@pytest.fixture(params=["stand-in"])
-def service(request: pytest.FixtureRequest, tmp_path: Path) -> MakeService:
-    def make(task_id: str = TASK, lost_ack: bool = False) -> StandIn:
-        faulty = frozenset({task_id} if lost_ack else ())
-        return StandIn(tmp_path / "service.sqlite", world(lost_ack=faulty), task_id, EMPLOYEE)
+@pytest.fixture(params=["stand-in", pytest.param("real", marks=pytest.mark.slow)])
+def service(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[MakeService]:
+    with ExitStack() as running:
 
-    return make
+        def make(task_id: str = TASK, lost_ack: bool = False) -> Service:
+            faults = world(lost_ack=frozenset({task_id} if lost_ack else ()))
+            if request.param == "real":
+                return running.enter_context(real_service(tmp_path, faults, task_id, EMPLOYEE))
+            return StandIn(tmp_path / "service.sqlite", faults, task_id, EMPLOYEE)
+
+        yield make
 
 
 # ---------- creates ----------
