@@ -13,6 +13,13 @@ WHERE c.scope='ref' AND c.valid_from <= :day AND (c.valid_to IS NULL OR c.valid_
               AND a.src=:employee AND a.dst=:project
               AND a.valid_from <= :day AND (a.valid_to IS NULL OR a.valid_to >= :day));
 
+-- name: Q1b
+SELECT c.dst AS code, r.request_id
+FROM v_travel_request r JOIN edges c ON c.scope=:task AND c.type='CHARGED_TO' AND c.src=r.request_id
+WHERE r.scope=:task AND r.state='approved'
+  AND r.depart_date <= :day AND r.return_date >= :day
+ORDER BY r.request_id;
+
 -- name: Q2a
 SELECT ev.event_id FROM v_event ev
 WHERE ev.scope=:task AND ev.day BETWEEN :monday AND :friday
@@ -65,3 +72,16 @@ ORDER BY r.request_id;
 SELECT t.timesheet_id, t.state FROM v_timesheet t
 WHERE t.scope=:task AND t.week_start=:monday
 ORDER BY t.timesheet_id;
+
+-- name: Q6
+SELECT DISTINCT p.src AS project_id
+FROM edges p JOIN edges a ON a.scope=:task AND a.type='ASSIGNED_TO' AND a.src=:employee AND a.dst=p.src
+WHERE p.scope='ref' AND p.type='FOR_CLIENT' AND p.dst=:client_id
+  AND a.valid_from <= :depart_date AND (a.valid_to IS NULL OR a.valid_to >= :return_date)
+ORDER BY project_id;
+
+-- name: Q7
+SELECT d.decision AS decision_id, d.claim, s.source_id, s.quote
+FROM v_decision d JOIN v_supported_by s ON s.scope=d.scope AND s.decision=d.decision
+WHERE d.scope=:task
+  AND EXISTS (SELECT 1 FROM nodes n WHERE n.id=s.source_id AND n.scope IN ('ref', :task));
