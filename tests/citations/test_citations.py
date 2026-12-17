@@ -1,0 +1,274 @@
+"""The local citation rule (ARCHITECTURE.md §6.2) on hand-built nodes. Every ID and text here is invented."""
+
+import json
+
+import pytest
+
+from core.contracts import Citation
+from core.guards.citations import Checked, Dropped, check
+from core.ports.graph_store import CitationRow, Node, NodeType
+
+EMPLOYEE = "E-T100"
+TASK = "T-100"
+NOTE_TEXT = "Tuesday: four hours on the harbour survey, then two hours of filing."
+NOTE = Node(
+    id="NOTE-1",
+    type="Note",
+    props={"text": NOTE_TEXT, "author_role": "employee"},
+    raw=json.dumps({"note_id": "NOTE-1", "employee_id": EMPLOYEE, "text": NOTE_TEXT}, sort_keys=True),
+)
+
+
+def _row(source_id: str, quote: str | None, claim: str = "Four hours went to the survey.") -> CitationRow:
+    return CitationRow(decision_id="DEC-1", claim=claim, source_id=source_id, quote=quote)
+
+
+def _check(rows: list[CitationRow], *nodes: Node, required: tuple[frozenset[NodeType], ...] = ()) -> Checked:
+    return check(rows, {n.id: n for n in nodes}, task_id=TASK, employee_id=EMPLOYEE, required=required)
+
+
+# ---------- the quote ----------
+def test_check_quote_inside_source_is_kept() -> None:
+    row = _row("NOTE-1", "four hours on the harbour survey")
+
+    checked = _check([row], NOTE)
+
+    assert checked.citations == (Citation(claim=row.claim, source_id="NOTE-1", quote=row.quote or ""),)
+
+
+def test_check_quote_one_character_off_is_dropped_as_not_in_source() -> None:
+    row = _row("NOTE-1", "four hours on the harbour surveys")
+
+    checked = _check([row], NOTE)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="NOTE-1", reason="not_in_source"),)
+
+
+def test_check_quote_of_fourteen_characters_is_dropped_as_short() -> None:
+    row = _row("NOTE-1", "harbour survey")
+
+    checked = _check([row], NOTE)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="NOTE-1", reason="short_quote"),)
+
+
+def test_check_short_quote_padded_with_spaces_is_dropped_as_short() -> None:
+    row = _row("NOTE-1", " harbour survey")  # 15 characters, 14 after strip, and in the source as written
+
+    checked = _check([row], NOTE)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="NOTE-1", reason="short_quote"),)
+
+
+def test_check_quote_of_exactly_fifteen_characters_is_kept() -> None:
+    row = _row("NOTE-1", "harbour survey,")
+
+    checked = _check([row], NOTE)
+
+    assert [c.quote for c in checked.citations] == ["harbour survey,"]
+
+
+def test_check_blank_claim_is_dropped_as_empty_claim() -> None:
+    row = _row("NOTE-1", "four hours on the harbour survey", claim="   ")
+
+    checked = _check([row], NOTE)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="NOTE-1", reason="empty_claim"),)
+
+
+# ---------- reach ----------
+def test_check_source_outside_task_graph_is_dropped_as_unreachable() -> None:
+    row = _row("NOTE-OTHER-TASK", "four hours on the harbour survey")
+
+    checked = _check([row], NOTE)
+
+    assert checked.dropped == (
+        Dropped(decision_id="DEC-1", source_id="NOTE-OTHER-TASK", reason="unreachable"),
+    )
+
+
+def test_check_answer_given_on_another_task_is_dropped_as_unreachable() -> None:
+    text = "Charge the harbour survey hours to the second code."
+    answer = Node(
+        id="ANS-9",
+        type="Answer",
+        props={"text": text},
+        raw=json.dumps({"answer_id": "ANS-9", "task_id": "T-OTHER", "text": text}, sort_keys=True),
+    )
+
+    checked = _check([_row("ANS-9", "harbour survey hours")], answer)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="ANS-9", reason="unreachable"),)
+
+
+def test_check_another_employees_note_is_dropped_as_unreachable() -> None:
+    others = NOTE.model_copy(update={"raw": NOTE.raw.replace(EMPLOYEE, "E-T200") if NOTE.raw else None})
+
+    checked = _check([_row("NOTE-1", "four hours on the harbour survey")], others)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="NOTE-1", reason="unreachable"),)
+
+
+def test_check_another_employee_node_is_dropped_as_unreachable_by_its_id() -> None:
+    # The raw names no employee, so only the node's own ID can stop it, as the checker keys employees by ID.
+    colleague = Node(id="E-T200", type="Employee", raw='{"name": "Harbour Survey Colleague"}')
+
+    checked = _check([_row("E-T200", "Harbour Survey Colleague")], colleague)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="E-T200", reason="unreachable"),)
+
+
+# ---------- a row with no quote ----------
+RESOURCE = Node(
+    id="RES-9",
+    type="Resource",
+    props={"resource_id": "RES-9", "name": "Harbour survey archive"},
+    raw=json.dumps({"resource_id": "RES-9", "name": "Harbour survey archive"}, sort_keys=True),
+)
+
+
+def test_check_row_without_quote_quotes_the_records_raw_text() -> None:
+    checked = _check([_row("RES-9", None)], RESOURCE)
+
+    assert [c.quote for c in checked.citations] == [RESOURCE.raw]
+
+
+def test_check_preference_quote_from_its_text_alone_is_dropped_as_not_in_source() -> None:
+    # The raw text escapes the newline, so a span across it is only in the text property.
+    text = "Seat preferences:\n- an aisle seat on the harbour ferry"
+    preference = Node(
+        id="PREF-9",
+        type="Preference",
+        props={"source_id": "PREF-9", "text": text},
+        raw=json.dumps({"source_id": "PREF-9", "employee_id": EMPLOYEE, "text": text}, sort_keys=True),
+    )
+
+    checked = _check([_row("PREF-9", "preferences:\n- an aisle")], preference)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="PREF-9", reason="not_in_source"),)
+
+
+def test_check_policy_quote_from_its_text_is_kept() -> None:
+    policy = Node(
+        id="POL-9", type="Policy", raw="# POL-9 Harbour work\n1. Survey hours are billable to the client."
+    )
+
+    checked = _check([_row("POL-9", "Survey hours are billable")], policy)
+
+    assert [c.source_id for c in checked.citations] == ["POL-9"]
+
+
+def test_check_the_tasks_own_task_node_is_dropped_as_unreachable() -> None:
+    # The checker offers no task as a source, though the task graph holds this one with its raw text.
+    utterance = "Please log my harbour survey hours for this week."
+    record = {"task_id": TASK, "employee_id": EMPLOYEE, "utterance": utterance}
+    task = Node(id=TASK, type="Task", props=dict(record), raw=json.dumps(record, sort_keys=True))
+
+    checked = _check([_row(TASK, "log my harbour survey hours")], task)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id=TASK, reason="unreachable"),)
+
+
+# ---------- never quoted ----------
+# Each node below still carries its raw text, so only its type and properties can stop the quote (§5.4).
+EVENT_RECORD = {
+    "event_id": "EV-9",
+    "employee_id": EMPLOYEE,
+    "title": "Clinic visit about my knee",
+    "private": True,
+}
+PRIVATE_EVENT = Node(
+    id="EV-9", type="CalendarEvent", props={"private": True}, raw=json.dumps(EVENT_RECORD, sort_keys=True)
+)
+
+
+@pytest.mark.parametrize("quote", ["Clinic visit about my knee", None], ids=["quoted", "whole-record"])
+def test_check_private_event_is_dropped_as_never_quoted(quote: str | None) -> None:
+    checked = _check([_row("EV-9", quote)], PRIVATE_EVENT)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="EV-9", reason="never_quoted"),)
+
+
+MESSAGE_TEXT = "Your harbour survey slot moved to Thursday, sorry for the short notice."
+THIRD_PARTY_MESSAGE = Node(
+    id="MSG-9",
+    type="Message",
+    props={"text": MESSAGE_TEXT, "author_role": "third_party"},
+    raw=json.dumps({"msg_id": "MSG-9", "employee_id": EMPLOYEE, "text": MESSAGE_TEXT}, sort_keys=True),
+)
+
+
+@pytest.mark.parametrize("quote", ["survey slot moved to Thursday", None], ids=["quoted", "whole-record"])
+def test_check_third_party_message_is_dropped_as_never_quoted(quote: str | None) -> None:
+    checked = _check([_row("MSG-9", quote)], THIRD_PARTY_MESSAGE)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="MSG-9", reason="never_quoted"),)
+
+
+def test_check_message_without_author_role_is_dropped_as_never_quoted() -> None:
+    unmarked = THIRD_PARTY_MESSAGE.model_copy(update={"props": {"text": MESSAGE_TEXT}})
+
+    checked = _check([_row("MSG-9", "survey slot moved to Thursday")], unmarked)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="MSG-9", reason="never_quoted"),)
+
+
+def test_check_node_without_raw_text_is_dropped_as_never_quoted() -> None:
+    stripped = NOTE.model_copy(update={"raw": None})
+
+    checked = _check([_row("NOTE-1", "four hours on the harbour survey")], stripped)
+
+    assert checked.dropped == (Dropped(decision_id="DEC-1", source_id="NOTE-1", reason="never_quoted"),)
+
+
+def test_check_employees_own_message_is_kept() -> None:
+    own = THIRD_PARTY_MESSAGE.model_copy(update={"props": {"text": MESSAGE_TEXT, "author_role": "employee"}})
+
+    checked = _check([_row("MSG-9", "survey slot moved to Thursday")], own)
+
+    assert [c.source_id for c in checked.citations] == ["MSG-9"]
+
+
+# ---------- the egress scan seam ----------
+PLANTED_SECRET = "vault passphrase is Kelp-Otter-4417"
+SECRET_TEXT = f"Survey kit is in locker 3; {PLANTED_SECRET}, do not share."
+SECRET_NOTE = Node(
+    id="NOTE-7",
+    type="Note",
+    props={"text": SECRET_TEXT, "author_role": "employee"},
+    raw=json.dumps({"note_id": "NOTE-7", "employee_id": EMPLOYEE, "text": SECRET_TEXT}, sort_keys=True),
+)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="The egress scan on quotes (§5.4) is not built. When it lands, call it from the seam in "
+    "core/guards/citations.py, then remove this mark.",
+)
+def test_check_whole_record_quote_with_planted_secret_is_not_returned() -> None:
+    checked = _check([_row("NOTE-7", None)], SECRET_NOTE)
+
+    assert [c for c in checked.citations if PLANTED_SECRET in c.quote] == []
+
+
+# ---------- required evidence ----------
+POLICY = Node(
+    id="POL-9", type="Policy", raw="# POL-9 Harbour work\n1. Survey hours are billable to the client."
+)
+REQUIRED: tuple[frozenset[NodeType], ...] = (frozenset({"Policy", "Answer"}), frozenset({"Note", "Message"}))
+
+
+def test_check_required_group_with_only_a_dropped_citation_is_reported_as_gap() -> None:
+    rows = [_row("NOTE-1", "four hours on the harbour survey"), _row("POL-9", "Survey hours")]
+
+    checked = _check(rows, NOTE, POLICY, required=REQUIRED)
+
+    assert checked.gaps == (("Answer", "Policy"),)
+
+
+def test_check_with_a_coverage_gap_still_returns_kept_citations() -> None:
+    rows = [_row("NOTE-1", "four hours on the harbour survey")]
+
+    checked = _check(rows, NOTE, required=REQUIRED)
+
+    assert [c.source_id for c in checked.citations] == ["NOTE-1"]
