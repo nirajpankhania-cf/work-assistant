@@ -71,11 +71,11 @@ _HOLDS: dict[str, Callable[[r.Leg, time], bool]] = {
 
 def _meets_constraints(option: r.TravelOption, preferences: Preferences) -> bool:
     """C5. The employee's stated personal constraints, on every flight. A constraint of kind "other" has no
-    time that code can check, so it is not applied here."""
+    time, so code cannot check it and it is not applied."""
     return all(
         _HOLDS[constraint.kind](leg, constraint.time)
         for constraint in preferences.constraints
-        if constraint.kind in _HOLDS and constraint.time is not None
+        if constraint.time is not None
         for leg in (option.outbound, option.inbound)
     )
 
@@ -99,5 +99,5 @@ def choose(options: Sequence[r.TravelOption], limit: Usd, prefer_refundable: boo
         return None
     within = [option for option in options if estimate(option) <= limit]
     refundable = [option for option in within if _refundable(option)] if prefer_refundable else []
-    best = min(refundable or within or options, key=estimate)
+    best = min(refundable or options, key=estimate)
     return Choice(option=best, estimate=estimate(best), exception=not within)
