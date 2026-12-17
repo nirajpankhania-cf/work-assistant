@@ -1,0 +1,266 @@
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "../../tests",
+    "--deselect", "tests/guards/test_mutations_file.py",
+    "--deselect", "tests/gateway/test_mutations_file.py",
+    "--deselect", "tests/graph/test_doc_sql.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "the employee is left out of a timesheet's hash"
+file = "../../src/core/guards/material.py"
+old = '''            "workflow": workflow,
+            "employee_id": str(draft.get("employee_id", "")),
+            "week_start"'''
+new = '''            "workflow": workflow,
+            "week_start"'''
+
+[[mutation]]
+name = "the week is left out of a timesheet's hash"
+file = "../../src/core/guards/material.py"
+old = '''            "week_start": str(draft.get("week_start", "")),'''
+new = ''
+
+[[mutation]]
+name = "the option is left out of a travel draft's hash"
+file = "../../src/core/guards/material.py"
+old = '''            "option_id": str(draft.get("option_id", "")),'''
+new = ''
+
+[[mutation]]
+name = "the estimate is left out of a travel draft's hash"
+file = "../../src/core/guards/material.py"
+old = '''            "estimate_usd": estimate,'''
+new = ''
+
+[[mutation]]
+name = "the charge code is left out of a travel draft's hash"
+file = "../../src/core/guards/material.py"
+old = '''            "charge_code": str(draft.get("charge_code", "")),'''
+new = ''
+
+[[mutation]]
+name = "the exception flag is left out of a travel draft's hash"
+file = "../../src/core/guards/material.py"
+old = '''            "exception": bool(draft.get("exception")),'''
+new = ''
+
+[[mutation]]
+name = "the access level is left out of an IT draft's hash"
+file = "../../src/core/guards/material.py"
+old = '''            "access_level": str(draft.get("access_level", "")),'''
+new = ''
+
+[[mutation]]
+name = "the existing ticket is left out of an IT draft's hash"
+file = "../../src/core/guards/material.py"
+old = '''            "existing_ticket": str(draft.get("existing_ticket") or ""),'''
+new = ''
+
+[[mutation]]
+name = "a field the employee never confirmed is hashed"
+file = "../../src/core/guards/material.py"
+old = '''        return {
+            "workflow": workflow,
+            "employee_id": str(draft.get("employee_id", "")),
+            "ticket_type"'''
+new = '''        return {
+            **draft,
+            "workflow": workflow,
+            "employee_id": str(draft.get("employee_id", "")),
+            "ticket_type"'''
+
+[[mutation]]
+name = "a missing text field is hashed as null, not empty"
+file = "../../src/core/guards/material.py"
+old = '''str(draft.get("queue", ""))'''
+new = '''draft.get("queue")'''
+
+[[mutation]]
+name = "a value of another type is hashed raw, not as its text"
+file = "../../src/core/guards/material.py"
+old = '''str(draft.get("resource_id", ""))'''
+new = '''draft.get("resource_id", "")'''
+
+[[mutation]]
+name = "a falsy request reference is hashed as its text, not empty"
+file = "../../src/core/guards/material.py"
+old = '''str(draft.get("request_id") or "")'''
+new = '''str(draft.get("request_id", ""))'''
+
+[[mutation]]
+name = "the exception flag is hashed raw, not as its truth"
+file = "../../src/core/guards/material.py"
+old = '''bool(draft.get("exception"))'''
+new = '''draft.get("exception")'''
+
+[[mutation]]
+name = "a bool estimate is accepted as an integer"
+file = "../../src/core/guards/material.py"
+old = '''if not isinstance(estimate, int) or isinstance(estimate, bool):'''
+new = '''if not isinstance(estimate, int):'''
+
+[[mutation]]
+name = "entries are hashed in the order given"
+file = "../../src/core/guards/material.py"
+old = '''sorted(total.items())'''
+new = '''total.items()'''
+
+[[mutation]]
+name = "an entry split in two hashes only its last part"
+file = "../../src/core/guards/material.py"
+old = '''total[key] = total.get(key, 0) + entry["minutes"]'''
+new = '''total[key] = entry["minutes"]'''
+
+[[mutation]]
+name = "a zero-minute entry is hashed"
+file = "../../src/core/guards/material.py"
+old = '''if minutes > 0'''
+new = '''if minutes >= 0'''
+
+[[mutation]]
+name = "a bool is accepted as entry minutes"
+file = "../../src/core/guards/material.py"
+old = '''            or isinstance(entry.get("minutes"), bool)
+'''
+new = ''
+
+[[mutation]]
+name = "a negative entry is accepted"
+file = "../../src/core/guards/material.py"
+old = '''            or entry["minutes"] < 0
+'''
+new = ''
+
+[[mutation]]
+name = "an entry whose code is not text is accepted"
+file = "../../src/core/guards/material.py"
+old = '''            or not isinstance(entry.get("code"), str)
+'''
+new = ''
+
+[[mutation]]
+name = "entries that are not a list are read as entries"
+file = "../../src/core/guards/material.py"
+old = '''    if not isinstance(entries, list):'''
+new = '''    if entries is None:'''
+
+[[mutation]]
+name = "a draft that is not an object gets past the first check"
+file = "../../src/core/guards/material.py"
+old = '''    if not isinstance(draft, dict):'''
+new = '''    if draft is None:'''
+
+[[mutation]]
+name = "a refusal is a ValueError, which pydantic wraps with the input"
+file = "../../src/core/guards/material.py"
+old = '''class MaterialRefused(Exception):'''
+new = '''class MaterialRefused(ValueError):'''
+
+[[mutation]]
+name = "the hash refusal keeps the encoder's error, which quotes the draft"
+file = "../../src/core/guards/material.py"
+old = '''        refusal = MaterialRefused("not_utf8")'''
+new = '''        raise MaterialRefused("not_utf8")'''
+
+[[mutation]]
+name = "non-ASCII text is hashed as escapes"
+file = "../../src/core/guards/material.py"
+old = '''ensure_ascii=False'''
+new = '''ensure_ascii=True'''
+
+[[mutation]]
+name = "keys are hashed in the order the material lists them"
+file = "../../src/core/guards/material.py"
+old = '''sort_keys=True'''
+new = '''sort_keys=False'''
+
+[[mutation]]
+name = "the hash text has spaces the service does not write"
+file = "../../src/core/guards/material.py"
+old = '''separators=(",", ":")'''
+new = '''separators=(", ", ": ")'''
+
+[[mutation]]
+name = "a timesheet create hashes the payload's workflow"
+file = "../../src/core/guards/material.py"
+old = '''material({**payload, "workflow": "timesheet"})'''
+new = '''material({"workflow": "timesheet", **payload})'''
+
+[[mutation]]
+name = "a travel create hashes the payload's request"
+file = "../../src/core/guards/material.py"
+old = '''material({**payload, "workflow": "travel", "request_id": ""})'''
+new = '''material({**payload, "workflow": "travel"})'''
+
+[[mutation]]
+name = "an amendment hashes the payload's request, not the path's"
+file = "../../src/core/guards/material.py"
+old = '''                    "request_id": record_id,'''
+new = ''
+
+[[mutation]]
+name = "an amendment hashes the payload's employee, not the stored one"
+file = "../../src/core/guards/material.py"
+old = '''                    "employee_id": request["employee_id"],'''
+new = ''
+
+[[mutation]]
+name = "an amendment with no charge code hashes none, not the stored one"
+file = "../../src/core/guards/material.py"
+old = '''payload.get("charge_code", request["charge_code"])'''
+new = '''payload.get("charge_code", "")'''
+
+[[mutation]]
+name = "an amendment's empty charge code falls back to the stored one"
+file = "../../src/core/guards/material.py"
+old = '''payload.get("charge_code", request["charge_code"])'''
+new = '''payload.get("charge_code") or request["charge_code"]'''
+
+[[mutation]]
+name = "a ticket create hashes the payload's ticket"
+file = "../../src/core/guards/material.py"
+old = '''material({**payload, "workflow": "it", "existing_ticket": ""})'''
+new = '''material({**payload, "workflow": "it"})'''
+
+[[mutation]]
+name = "a comment hashes the payload's access level, not the stored ticket's"
+file = "../../src/core/guards/material.py"
+old = '''                    "access_level": ticket["access_level"],'''
+new = '''                    "access_level": payload.get("access_level"),'''
+
+[[mutation]]
+name = "a comment hashes the payload's ticket, not the path's"
+file = "../../src/core/guards/material.py"
+old = '''                    "existing_ticket": record_id,'''
+new = '''                    "existing_ticket": payload.get("existing_ticket"),'''
+
+[[mutation]]
+name = "an empty stored record is hashed"
+file = "../../src/core/guards/material.py"
+old = '''    if stored is None or not stored.body:'''
+new = '''    if stored is None:'''
+
+[[mutation]]
+name = "the seal writes extras of another kind"
+file = "../../src/core/guards/preflight.py"
+old = '''    sealed = SealedDraft('''
+new = '''    sealed = SealedDraft.model_construct('''
+
+[[mutation]]
+name = "every seal is attempt one"
+file = "../../src/core/guards/preflight.py"
+old = '''    attempt = len(journal.sealed_drafts(task_id)) + 1'''
+new = '''    attempt = 1'''
+
+[[mutation]]
+name = "the sealed ID leaves out the task"
+file = "../../src/core/guards/preflight.py"
+old = '''sealed_id=f"{task_id}/draft-{attempt}",'''
+new = '''sealed_id=f"draft-{attempt}",'''
+
+[[mutation]]
+name = "the seal stores a hash that is not the draft's"
+file = "../../src/core/guards/preflight.py"
+old = '''        material_hash=material_hash(material(draft.model_dump(mode="json"))),'''
+new = '''        material_hash=material_hash(material({**draft.model_dump(mode="json"), "employee_id": ""})),'''
