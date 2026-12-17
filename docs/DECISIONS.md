@@ -56,6 +56,7 @@ Two facts drive most entries:
 | D-37 | 2026-12-17 | Lodging taxes are counted for every night of a stay | Chosen by Julian. Niraj to confirm |
 | D-38 | 2026-12-17 | Five Travel readings where the policy is silent or loose | Chosen by Julian. Niraj to confirm |
 | D-39 | 2026-12-17 | The gateway's only POSTs are two handles, and a write is sent once | Chosen by Niraj. Julian to review the guard code |
+| D-41 | 2026-12-17 | The checks before the first confirmation are one function, and it is the only way to seal | Chosen by Niraj. Julian to review the guard code |
 
 ---
 
@@ -387,6 +388,14 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-17. On loopback a peer that read nothing and one that read every byte both raise `ReadError`, so the error class cannot show whether a write arrived. With one class, removing one agent check let 8 of 9 agents post and mypy accepted a specialist that posts. With three handles, none of 72 mutations let a reader post and mypy refused it. On the mock a lost acknowledgment made one request and left one row.
 - **Cost:** a write that never arrived after the connection was made is reported as lost and is not resent (D-07). A task that resumes with an empty listing cannot confirm or write until the listings are read again. The gateway does not check the service's own rules, such as question length. The secret cut on answer text is not built. One marked seam in `_ask` and a strict `xfail` test wait for the airlock.
 - **Revisit if:** the airlock merges, the service adds a POST route, or the write boundary needs a key the table does not list.
+
+## D-41 The checks before the first confirmation are one function, and it is the only way to seal
+
+- **Chose:** `check_and_seal` in `guards/preflight.py` runs the checks of §5.6 and then seals. It returns `Checked` (the sealed row and any check that did not run) or `Refused` (the check and the field, never a value from the draft). The draft and its extras are read again through their contracts. A code exists if it is a `Code` node. An option is quoted if it is an `Option` node of the task that holds that option's record. The estimate rule is passed in by the composition root, because the kernel imports no plug-in. A test fails if another module under `src/` names `seal`.
+- **Replaced:** `seal()` called directly, and the list in §5.6 with no code behind it. The other candidate returned a pass value for the caller to hand to a seal.
+- **Why:** measured on 2026-12-17. Of the caller mistakes tried, the one-function shape left one that seals an unchecked draft and the two-step shape left four, and mypy accepted all of them. `seal()` alone wrote a draft built around its contract, and every later read of that task's drafts then failed. All 39 labelled development drafts pass unchanged. On the mock each refused draft was declined or answered 400.
+- **Cost:** the Travel agent must store each quote as an `Option` node of its task, or every travel draft is refused. The port cannot tell the task's scope from the reference scope, so a reference node of the right type passes. The scan is not built: one marked seam and a strict `xfail` test wait for it. IT drafts have no check here. An estimate rule or a graph that raises still raises out of the function, and any contract error from the seal is reported as a schema refusal.
+- **Revisit if:** the egress scan merges, the Travel agent stores quotes another way, or a check on IT drafts is wanted.
 
 ---
 
