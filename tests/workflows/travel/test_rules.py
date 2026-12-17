@@ -204,8 +204,9 @@ def test_fits_c5_refuses_a_flight_that_departs_before_the_employees_earliest_tim
         (_flights(inbound=r.Leg(depart=time(20), arrive=time(21))), True),
         (_flights(inbound=r.Leg(depart=time(20), arrive=time(21, 1))), False),
         (_flights(outbound=r.Leg(depart=time(20), arrive=time(21, 1))), False),
+        (_flights(inbound=r.Leg(depart=time(20), arrive=time(0, 30))), False),
     ],
-    ids=["home at the latest time", "home a minute late", "outbound a minute late"],
+    ids=["home at the latest time", "home a minute late", "outbound a minute late", "home after midnight"],
 )
 def test_fits_c5_refuses_a_flight_that_arrives_after_the_employees_latest_time(
     option: r.TravelOption, expected: bool
