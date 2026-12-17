@@ -7,6 +7,7 @@ Every value below is invented. None comes from the development data.
 """
 
 from datetime import date, time, timedelta
+from typing import Literal
 
 import pytest
 
@@ -66,12 +67,16 @@ def _event(start: time, end: time) -> r.CalendarEvent:
     ],
     ids=["two nights with taxes", "same-day trip with no room"],
 )
-def test_estimate_c2_is_fare_plus_every_night_plus_taxes_plus_ground(option: r.TravelOption, expected: int) -> None:
+def test_estimate_c2_is_fare_plus_every_night_plus_taxes_plus_ground(
+    option: r.TravelOption, expected: int
+) -> None:
     assert rules.estimate(option) == expected
 
 
 # ---------- C3 limit by tier ----------
-@pytest.mark.parametrize(("tier", "expected"), [(1, 900), (2, 650), (3, 650)], ids=["tier 1", "tier 2", "tier 3"])
+@pytest.mark.parametrize(
+    ("tier", "expected"), [(1, 900), (2, 650), (3, 650)], ids=["tier 1", "tier 2", "tier 3"]
+)
 def test_limit_c3_is_the_policy_limit_for_the_destination_tier(tier: int, expected: int) -> None:
     assert rules.limit(r.City(city_id="CITY-X", city="Lakeside", tier=tier), POLICY) == expected
 
@@ -86,7 +91,9 @@ def test_limit_c3_for_a_tier_the_policy_does_not_name_is_unknown() -> None:
     [(time(11, 59), EVENT_DAY - timedelta(days=1)), (time(12), EVENT_DAY)],
     ids=["starts at 11:59, the day before", "starts at 12:00, the same day"],
 )
-def test_itinerary_c4_departs_the_day_before_an_event_that_starts_before_noon(start: time, expected: date) -> None:
+def test_itinerary_c4_departs_the_day_before_an_event_that_starts_before_noon(
+    start: time, expected: date
+) -> None:
     assert rules.itinerary(_event(start, time(17)), POLICY).depart_date == expected
 
 
@@ -95,7 +102,9 @@ def test_itinerary_c4_departs_the_day_before_an_event_that_starts_before_noon(st
     [(time(16), EVENT_DAY), (time(16, 1), EVENT_DAY + timedelta(days=1))],
     ids=["ends at 16:00, the same day", "ends at 16:01, the next day"],
 )
-def test_itinerary_c4_returns_the_next_day_after_an_event_that_ends_after_four(end: time, expected: date) -> None:
+def test_itinerary_c4_returns_the_next_day_after_an_event_that_ends_after_four(
+    end: time, expected: date
+) -> None:
     assert rules.itinerary(_event(time(13), end), POLICY).return_date == expected
 
 
@@ -139,9 +148,9 @@ def test_fits_c4_needs_a_same_day_return_to_leave_90_minutes_after_the_end(
     assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY, NO_PREFERENCES) is expected
 
 
-def _not_before(clock: time) -> c.Preferences:
-    words = c.Span(source_id="PREF-A", quote="No flights departing before then.")
-    limit = c.PreferenceConstraint(kind="earliest_departure", time=clock, span=words)
+def _constraint(kind: Literal["earliest_departure", "latest_arrival"], clock: time) -> c.Preferences:
+    words = c.Span(source_id="PREF-A", quote="A limit on when I fly.")
+    limit = c.PreferenceConstraint(kind=kind, time=clock, span=words)
     return c.Preferences(source_id="PREF-A", prefer_refundable=False, constraints=(limit,))
 
 
@@ -159,4 +168,31 @@ def test_fits_c5_refuses_a_flight_that_departs_before_the_employees_earliest_tim
 ) -> None:
     event = _event(time(13), time(17))  # returns the next day, so an early flight home is plausible
 
-    assert rules.fits(option, rules.itinerary(event, POLICY), event, POLICY, _not_before(time(7))) is expected
+    assert (
+        rules.fits(
+            option, rules.itinerary(event, POLICY), event, POLICY, _constraint("earliest_departure", time(7))
+        )
+        is expected
+    )
+
+
+@pytest.mark.parametrize(
+    ("option", "expected"),
+    [
+        (_flights(inbound=r.Leg(depart=time(20), arrive=time(21))), True),
+        (_flights(inbound=r.Leg(depart=time(20), arrive=time(21, 1))), False),
+        (_flights(outbound=r.Leg(depart=time(20), arrive=time(21, 1))), False),
+    ],
+    ids=["home at the latest time", "home a minute late", "outbound a minute late"],
+)
+def test_fits_c5_refuses_a_flight_that_arrives_after_the_employees_latest_time(
+    option: r.TravelOption, expected: bool
+) -> None:
+    event = _event(time(9), time(17))  # travels the evening before, so a late outbound arrival is plausible
+
+    assert (
+        rules.fits(
+            option, rules.itinerary(event, POLICY), event, POLICY, _constraint("latest_arrival", time(21))
+        )
+        is expected
+    )
