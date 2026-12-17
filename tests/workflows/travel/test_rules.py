@@ -279,3 +279,12 @@ def test_fits_c5_ignores_a_constraint_that_code_cannot_check() -> None:
     )
 
     assert rules.fits(_flights(), rules.itinerary(event, POLICY), event, POLICY, seat) is True
+
+
+@pytest.mark.parametrize(
+    ("exception", "expected"),
+    [(False, "pending_manager"), (True, "pending_exception_approval")],
+    ids=["within the limit", "an exception"],
+)
+def test_waiting_state_c6_is_the_manager_or_exception_approval(exception: bool, expected: str) -> None:
+    assert rules.waiting_state(exception) == expected
