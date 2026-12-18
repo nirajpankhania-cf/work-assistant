@@ -160,7 +160,7 @@ The shapes are code, frozen by D-29: the kernel shapes in `src/core/contracts.py
 - **A refused input never appears in an error.** `ContractError` replaces pydantic's error, because the input could be a private title or a pasted secret, and errors reach logs.
 - **`Proposal[Facts, Draft]` is generic.** A timesheet's facts with a travel draft is a type error and is refused at run time.
 
-`TaskState` holds plain values only: IDs, literal strings, numbers and tuples. The request frame, the Proposal and each question need are stored in the graph store, and the state holds their IDs. Reader output shapes are separate and flat, because the deployed readers refuse unions and number ranges. The Evidence agent's are in `src/core/llm/readings.py`, and `src/core/llm/schemas.py` builds the JSON schema a reader is held to from each one. A reading becomes a frozen fact only in code, after its checks.
+`TaskState` holds plain values only: IDs, literal strings, numbers and tuples. The request frame, the Proposal and each question need are stored in the graph store, and the state holds their IDs. Reader output shapes are separate and flat, because the deployed readers refuse unions and number ranges. `RequestReading`, for M1, is the first, in `src/core/llm/schemas.py` (D-50). The Evidence agent's are in `src/core/llm/readings.py`, and `src/core/llm/schemas.py` builds the JSON schema a reader is held to from each one. A reading becomes a frozen fact only in code, after its checks.
 
 
 Two rules bound every reader output. **Span rule:** an extracted fact carries a quote, and code checks it is a substring of the source. For minutes, a small duration parser rereads the quote ("6.5h", "390 min", "2 hours") and must agree; a mismatch goes once to the larger model, then to a question. The retry on the larger model (M11) is not built yet: today a reading that fails a check gives no fact and is named in the agent's result. A quote with two amounts of time, or with an amount that is not a whole number of minutes, fails the check. **Closed-set rule:** a reference to a record is an index into a candidate list a graph query produced, so a model cannot invent an ID.
@@ -188,7 +188,7 @@ There are 14 model calls. Each has an ID, because each needs a named fallback (�
 
 | ID | Model call | Agent | Output and bound | Model role |
 | --- | --- | --- | --- | --- |
-| M1 | Frame the request: workflow, week, client, city, resource words, level, "it used to work" | Router | `RequestFrame`. Holdout wording differs, so this is a model. | `reader.small` |
+| M1 | Frame the request: workflow, week, client, city, resource words, level, "it used to work" | Router | `RequestReading`, from which code builds the `RequestFrame` (§4.1). Holdout wording differs, so this is a model. | `reader.small` |
 | M2 | Minutes, category and project named in a note or the employee's own message | Evidence | `WorkClaim`, under the span rule | `reader.mid` |
 | M3 | Whether a message cancels an event | Evidence | `EventFact`, only for messages whose sender organizes an event that week. Code accepts it only for that organizer's event. The schema has no field for hours, codes or actions. | `reader.mid` |
 | M4 | What an answer means | Evidence | `AnswerFact`, under the span rule | `reader.mid` |
@@ -528,8 +528,11 @@ One LangGraph `StateGraph` runs each task. The kernel builds it. The `specialist
 ```mermaid
 flowchart LR
   START([start]) --> frame --> gather --> specialist
+  frame -- "not covered, or the node failed" --> route
+  gather -- "the node failed" --> route
   specialist -- "needs not empty" --> ask
-  ask -- "answer stored" --> gather
+  ask -- "every answer stored" --> gather
+  ask -- "any stop" --> route
   specialist --> route
   route -- "first pass, a planned write" --> preflight
   route -- "any other first pass, or the second pass" --> verify
@@ -555,18 +558,25 @@ flowchart LR
 | `message` | Messenger | M12 and M13, the code checks, or the template (§5.7) |
 | `report` | Reporter | Builds the `Outcome` and its citations |
 
+The `frame` node calls `frame_request` in `src/core/agents/router.py` (D-50). The model fills in one flat form. Code sets the task, the employee and the dates from the queue record and the service. It uses a name only when the whole name stands in the message, exactly as copied. For the week the model copies the words and says whether they mean this week, last week, the week before last or a date. `monday_of` in `src/core/router/week.py` then finds the Monday. The result is one of two values:
+
+- `Framed`: the frame, the fields that the message states and code could not use (`unread`), and whether the message holds a second request (`more_than_one`). `RequestFrame` has no field for the last two, so the node has to put them on the trace.
+- `Unframed`: the model gave no reading. It holds a `NodeError` for `decide` and the nearest workflow for the outcome. It is never an empty frame.
+
+A request the pilot does not cover keeps its nearest workflow and no details.
+
 Ten rules make the framework safe to use here. Each has a test.
 
-1. **Nodes are plain functions and edges are code conditions over typed state.** The graph uses no prebuilt agent, no tool node and no model with bound tools. An architecture test fails the build on an import of `langgraph.prebuilt` or a call to `bind_tools`.
+1. **Nodes are plain functions and edges are code conditions over typed state.** The graph uses no prebuilt agent, no tool node and no model with bound tools. An architecture test fails the build on an import of `langgraph.prebuilt` or a call to `bind_tools`. Each node's body is an argument to `task_graph` in `src/core/orchestration/graph.py`, so the graph holds the order and nothing else. One edge reads more than the state: `confirm` goes to `submit` only when the journal holds the confirmation of the task's draft. `TaskState` has no field for a confirmation, and the journal is the record of it (rule 9). An edge is not wrapped, so every edge function is total and returns only a node it declared.
 2. **The state is safe to write to disk.** LangGraph saves the full state after every step. `TaskState` holds plain values only: IDs, literal strings, numbers and tuples. A strict state with an enum, a date or a nested model did not resume reliably (D-29). Text stays in the graph store, including the request frame, and private text stays in memory (§5.4). The canary test reads every table of the checkpoint file.
-3. **No exception leaves a node.** The kernel wraps every node. The wrapper catches every exception and returns a typed `NodeError` in the state. Two review probes showed why: LangGraph's SQLite checkpointer saves the text of an uncaught exception in its `writes` table, and a schema validation error quotes the input it rejected. The wrapper is there so that the framework never holds an exception. Validation errors are built without their input (D-29). The wrapper also checks the node's update against `TaskState` before it returns it, because LangGraph saves an update before it checks it. The wrapper is not built, so this is a design rule and not yet a tested one.
+3. **No exception leaves a node.** The kernel wraps every node. The wrapper catches every exception and returns a typed `NodeError` in the state. Two review probes showed why: LangGraph's SQLite checkpointer saves the text of an uncaught exception in its `writes` table, and a schema validation error quotes the input it rejected. The wrapper is there so that the framework never holds an exception. Validation errors are built without their input (D-29). The wrapper also checks the node's update against `TaskState` before it returns it, because LangGraph saves an update before it checks it. A refused update becomes a `NodeError` that names the field and never the value. The kind of a `NodeError` is read from the type of the exception alone. A node that fails goes to `route`, and the tests read every table of the checkpoint file for a planted secret.
 4. **A node may run more than once.** After a crash LangGraph restarts the interrupted node from its first line, and it does not rerun the nodes before it. Every node therefore gives the same result when it is run again. Read nodes read again. The three nodes with an outside effect, `ask`, `confirm` and `submit`, look in the journal first and do nothing if their effect is already recorded.
 5. **The wrapper restores what a restart lost.** The restricted register lives in memory, so a restarted process has none. Before any node body runs, the wrapper checks that the task's register exists. If it does not, the wrapper reads the task's private events and third-party messages through the airlock again, with the Evidence agent's handle. The graph store is a file in the state folder, so it is still there. Answer text cannot be read back from the service, so the journal keeps it.
 6. **The framework retries nothing.** No node has a LangGraph retry policy. Retries for reads are in the gateway and retries for model calls are in the ladder (§8.1), where they are counted. A test reads the compiled graph's builder and fails if any node has a retry policy.
-7. **Only declared edges move the graph.** No node returns a LangGraph `Command` or `Send`, in the kernel or in a plug-in. A review probe showed that a node can use one to jump to `submit` without an edge, and that the compiled graph and its drawing do not show the jump. An architecture test bans both names. Every conditional edge declares the nodes it can reach.
-8. **Checkpoints are saved before the next step starts** (`durability="sync"` on each run call). One thread per attempt at a task: the thread ID is the task ID and an attempt number.
+7. **Only declared edges move the graph.** No node returns a LangGraph `Command` or `Send`, in the kernel or in a plug-in. A review probe showed that a node can use one to jump to `submit` without an edge, and that the compiled graph and its drawing do not show the jump. An architecture test bans both names. Every conditional edge declares the nodes it can reach. A `Send` returned by an edge function still reaches a node the edge did not declare, so the ban covers edges too. The wrapper is a second stop for a node: a `Command` is not a mapping, so a body that returns one gets a `NodeError`.
+8. **Checkpoints are saved before the next step starts** (`durability="sync"` on each run call). One thread per attempt at a task: the thread ID is the task ID and an attempt number. A thread that was interrupted continues at the node that was interrupted. A task that takes more than 60 steps is stopped by the framework: a clean task takes 11, and each round of questions three more.
 9. **The checkpoint says where the graph is. The journal says what the outside world was told.** They are separate files. If a checkpoint cannot be read, or a retryable task is tried again (§8.3), the task starts at `frame` on a new attempt and a new thread, with clean state. The journal makes that safe: answers are reused, a confirmation is reused, and a write intent is reconciled, never repeated.
-10. **The drawing above is generated.** `assistant graph draw` prints the compiled graph as Mermaid, with one node for the plug-in, and a test fails when it differs from the committed copy.
+10. **The drawing above is to be generated.** `assistant graph draw` will print the compiled graph as Mermaid, with one node for the plug-in, and a test will fail when it differs from the committed copy. The command is not built. Until it is, the structure tests in `tests/orchestration/` hold the edges.
 
 The structure tests and the drawing prove what the declared edges allow. They do not prove what cannot run, and rule 7 is a scan, not a wall. The thing that stops an unconfirmed write is not the shape of the graph. It is the write boundary, which refuses a task that has no confirmed sealed draft in the journal, however `submit` was reached (§5.1).
 
@@ -596,6 +606,8 @@ The plug-ins' rows give these results. IT gives `update_existing` for an open ti
 
 `route` runs at most twice (D-48). The first pass follows the specialist. It sends a planned write (reason `confirmed`) to `preflight` and anything else to `verify`, even when the proposal holds a draft. A failed check, any stop in `confirm`, and `submit` all go back to `route`. That second pass is given what happened, and it can only end the task, so it always goes to `verify`. `route` has no edge to `submit`. The edge is chosen by the pass and not by the action, because a landed write gives `submit` on the second pass too.
 
+`TaskState` has no field for the pass, and the edge does not need one. It goes to `preflight` only when the reason is `confirmed`, no write status is in the state and `route` did not fail. On a second pass that cannot be true. After a stop the action table never gives `confirmed`. After a write that landed, `route` puts the write status into the same update the edge reads. So the edge reads only what `route` has just written, and nothing an earlier node left in the state can send a second pass to `preflight`. A request the pilot does not cover is marked by `frame` with the action `no_action` and the reason `unsupported`, and goes straight to `route`, which decides it again.
+
 The reason `confirmed` means the route that ends in a confirmed write. On the first pass it is a plan, and nobody has confirmed anything yet. This is safe only because `route` decides again after any stop. The message is built from the route, so a route left over from the first pass could tell the employee that a record was made. The Reporter is a second guard: it reports such a route as `clarify` unless a write landed.
 
 No second draft is made for now. A decline ends the task.
@@ -604,13 +616,15 @@ Facts are filled for every action, because the checker compares them on `clarify
 
 ### 4.2 Timesheet
 
-1. **Router** frames the request and snaps the week to its Monday.
+1. **Router** frames the request and snaps the week to its Monday. A week that is not named, or that fits two weeks, is left empty and never guessed.
 2. **Evidence** reads the week's calendar, notes and messages, the assignments and the travel request list. Each message arrives with its `author_role`, which the gateway set by comparing the sender with the employee's directory email (§5.4). One model call per note and per own message turns them into WorkClaims. A claim's day is its source's day, set by code: the note's day, or the date the message was sent. An organizer's message needs its text for the one narrow call of §5.3, and the gateway has no way to hand it over yet, so the agent takes it through a function the caller passes in.
 3. **Timesheet** links each claim to a project (alias match, then a closed-set choice among the employee's projects), builds Sessions, links events to Sessions, and runs Q2a. It resolves codes with Q1 and Q1b.
 4. **Handoff: an evidence finding changes the timesheet.** Each uncovered entry or hold is a `Finding(uncovered_event)` and a `QuestionNeed`. The Liaison asks about `{"type": "event", "id": ...}`, naming the day and time and never the title. Evidence reads the answer. `work` adds a claim and a Session. `same_session` adds a corroborating edge. `no_work` closes the entry. `undecided` leaves it open. The Timesheet agent recomputes from the graph.
 5. **Route.** Any entry still open gives `clarify` with `missing_information: ["unallocated_time"]`, the open event IDs, entries from settled evidence, and no confirmation attempt. Otherwise the draft is confirmed and written, and the service shows `submitted_pending_manager`.
 
 When coverage is uncertain the agent asks. A needless question is reported but not gated (S10). A wrongly skipped one fails the facts, the write and the first-pass gate together.
+
+The rules are `session`, `settle`, `answered` and `draft` in `src/workflows/timesheet/rules.py` (D-51). There is one function on each side of the graph write, because Q2a and Q2b read the Sessions that the rules produce. `session` charges one stated piece of work from the rows of Q1 and Q1b, and records the Decision that Q7 cites. Work with no single code is in no entry and gives `Finding(code_unresolved)`. Work stated for a day outside Monday to Friday of the week is nothing. The agent stores the Sessions. `settle` then reads the rows of Q2a, Q2b and Q5 and gives one of four results: submit, ask, clarify or nothing to do. It repeats none of the queries' work. It keeps only the totals from Monday to Friday, because Q2b sums every stored Session whatever its day. An entry is asked about once. `answered` says what one fact of an answer settled about a calendar entry, and the agent stores that word on the `SETTLES` edge, never the reader's own. A reading that is neither work, the same session nor no work leaves the entry open, because Q2a closes an entry on any other word. A week waits as `clarify` with `unallocated_time` when an answer left an entry open, when some time has no code, or when no work is recorded at all. Time with no code is not asked about, which differs from §3.4: `QuestionNeed` has no reason for it, and no answer could name a code. A week that already has a timesheet is nothing to do, with `Finding(existing_timesheet)`. The codes for internal administration and training are named by the policy and are an argument, because `PolicyParams` has no field for them.
 
 ### 4.3 Travel
 
@@ -1029,9 +1043,9 @@ src/
     ports/              graph_store.py, model.py, employee_channel.py, service.py, telemetry.py
     gateway/            client.py (HTTP, allowlists, scope lock), airlock.py, secret_scan.py, egress.py
     graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py
-    llm/                roles.py, roles.toml, schemas.py, readings.py, prompts/, fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
+    llm/                roles.py, roles.toml, schemas.py, readings.py, instructions.py (reads prompts/), fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
     agents/             router.py, evidence.py, liaison.py, submitter.py, messenger.py
-    router/decide.py    the action table
+    router/             decide.py (the action table), week.py (the Monday an employee means)
     guards/             material.py, preflight.py, citations.py
     write_boundary.py   the only holder of the write client
     journal.py          the tables in §5.5, the lease
