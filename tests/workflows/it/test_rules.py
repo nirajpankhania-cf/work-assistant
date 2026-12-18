@@ -10,6 +10,8 @@ Every value below is invented. None comes from the development data.
 from datetime import time
 from typing import Any
 
+import pytest
+
 from core import contracts as c
 from core.ports.graph_store import AccessRow, OwnerRow
 from workflows.it.rules import Case, Ruling, settle
@@ -48,3 +50,28 @@ def test_access_not_held_is_requested_from_the_owners_queue() -> None:
     assert settle(_case(), POLICY) == Ruling(
         "access_request", _facts("read", "access_request", "Owner queue"), cites=(RESOURCE,)
     )
+
+
+def test_read_held_does_not_cover_a_need_for_edit() -> None:
+    ruling = settle(_case(needed="edit", access=(READ,)), POLICY)
+
+    assert (ruling.result, ruling.facts.access_level) == ("access_request", "edit")
+
+
+# ---------- C2 and C5: access held and never used ----------
+@pytest.mark.parametrize("history", ["never_tried", "never_had"])
+@pytest.mark.parametrize(
+    ("needed", "held"),
+    [("read", READ), ("edit", EDIT), ("read", EDIT)],
+    ids=["read covers read", "edit covers edit", "edit covers read"],
+)
+def test_access_held_and_never_used_needs_no_ticket(needed: str, held: AccessRow, history: str) -> None:
+    assert settle(_case(needed=needed, access=(held,), history=history), POLICY) == Ruling(
+        "nothing_to_do", _facts(needed), cites=(RESOURCE, held.source_id)
+    )
+
+
+def test_only_the_grants_that_cover_the_need_are_cited() -> None:
+    ruling = settle(_case(needed="edit", access=(EDIT, READ, EDIT), history="never_tried"), POLICY)
+
+    assert ruling.cites == (RESOURCE, "GRANT-E")
