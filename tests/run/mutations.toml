@@ -1,0 +1,117 @@
+# Negative controls for the wiring of one task: each breaks one thing src/core/run/ owes, and a test must fail.
+# Most of these tests run on the live mock and are slow, so this file is run by hand and is not part of CI:
+#   uv run python scripts/mutation_check.py tests/run/mutations.toml
+# The runner refuses a file with uncommitted changes, so commit first or run it in a scratch clone.
+test_command = [
+    "uv", "run", "pytest", "-x", "-q", "-p", "no:cacheprovider", "-m", "slow or not slow",
+    "../../tests/run", "../../tests/write_boundary/test_boundary_for.py",
+    "--deselect", "tests/run/test_mutations_file.py",
+]
+timeout_seconds = 600
+
+# ---------- the write does not read the state (§5.1) ----------
+[[mutation]]
+name = "the write is made for the task the state names"
+file = "../../src/core/run/task.py"
+old = '''    def _submit(self, _state: TaskState) -> Update:
+        result = self._boundary.commit(self._task_id)'''
+new = '''    def _submit(self, _state: TaskState) -> Update:
+        result = self._boundary.commit(_state.task_id)'''
+
+[[mutation]]
+name = "the edge from confirm to submit does not ask the journal"
+file = "../../src/core/run/task.py"
+old = '''        except NotConfirmed:
+            return False
+        return True'''
+new = '''        except NotConfirmed:
+            return True
+        return True'''
+
+# ---------- the edge out of route (D-48) ----------
+[[mutation]]
+name = "route does not write the status of a landed write, so the edge sees a first pass again"
+file = "../../src/core/run/task.py"
+old = '''        "write_status": write.status if write is not None else None,'''
+new = '''        "write_status": None,'''
+
+# ---------- what stops a task reaches route ----------
+[[mutation]]
+name = "a decline, a closed channel or a mismatch in confirm is not handed to route"
+file = "../../src/core/run/task.py"
+old = '''        if not isinstance(reply, Confirmation):
+            self._stopped = reply
+        return {}'''
+new = '''        return {}'''
+
+[[mutation]]
+name = "a frame of another task is taken"
+file = "../../src/core/run/task.py"
+old = '''        if (frame.task_id, frame.employee_id) != (self._task_id, self._employee_id):'''
+new = '''        if False:'''
+
+# ---------- what the composition root owes (D-40, D-43) ----------
+[[mutation]]
+name = "a check that did not run is read as a pass"
+file = "../../src/core/run/task.py"
+old = '''        if checked.not_run:'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "preflight is not given the estimate rule"
+file = "../../src/core/run/task.py"
+old = '''            self._agents.estimate,
+        )'''
+new = '''            None,
+        )'''
+
+[[mutation]]
+name = "the reference load is given no day, so a policy not yet in force is read as in force"
+file = "../../src/core/run/task.py"
+old = '''self._builder.load_reference(self._on)'''
+new = '''self._builder.load_reference(None)'''
+
+[[mutation]]
+name = "the reference load reads policies through the Evidence agent's handle"
+file = "../../src/core/run/task.py"
+old = '''            policy_reader=gateway.client("router"),'''
+new = '''            policy_reader=gateway.client("evidence"),'''
+
+[[mutation]]
+name = "the journal is opened after the graph store, in a folder that already holds a file"
+file = "../../src/core/run/task.py"
+old = '''    journal = open_journal(settings.state_folder)
+    store = SqliteGraphStore(settings.state_folder / GRAPH_FILE)'''
+new = '''    settings.state_folder.mkdir(parents=True, exist_ok=True)
+    store = SqliteGraphStore(settings.state_folder / GRAPH_FILE)
+    journal = open_journal(settings.state_folder)'''
+
+# ---------- one outcome, whatever the graph does ----------
+[[mutation]]
+name = "a failure of the framework leaves the run with no outcome"
+file = "../../src/core/run/task.py"
+old = '''        with suppress(Exception):
+            run_to_end('''
+new = '''        with suppress():
+            run_to_end('''
+
+[[mutation]]
+name = "a graph that ended with no report is given no outcome"
+file = "../../src/core/run/task.py"
+old = '''        ended = Ended(self._task_id, self._employee_id, _UNFRAMED, (), write=self._write, error=failed)
+        return self._reporter.report(ended)'''
+new = '''        ended = Ended(self._task_id, self._employee_id, _UNFRAMED, (), write=self._write, error=failed)
+        raise RuntimeError(ended)'''
+
+# ---------- the one place a write boundary is built ----------
+[[mutation]]
+name = "a boundary is built with writes on, whatever the setting says"
+file = "../../src/core/write_boundary.py"
+old = '''        writes_enabled=writes_enabled,
+        now=now,
+        wait=wait,
+    )'''
+new = '''        writes_enabled=True,
+        now=now,
+        wait=wait,
+    )'''

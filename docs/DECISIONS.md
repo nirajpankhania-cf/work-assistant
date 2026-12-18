@@ -66,6 +66,7 @@ Two facts drive most entries:
 | D-47 | 2026-12-18 | The action table takes one value for what happened, and a landed write is reported by its sealed draft | Chosen by Julian. Niraj to confirm |
 | D-48 | 2026-12-18 | Every stop goes back to `route`, which runs at most twice, and `confirmed` names the planned write too | Chosen by Niraj and Julian |
 | D-49 | 2026-12-18 | An open ticket is left alone when the access is held and was never used | Chosen by Niraj and Julian |
+| D-50 | 2026-12-18 | The task graph asks the journal before the write, and the wiring holds what the state cannot | Chosen by Niraj |
 
 ---
 
@@ -483,6 +484,14 @@ Two facts drive most entries:
 - **Cost:** no development request has this case, so only the policy text supports it. The IT plug-in must not report an `open_ticket` finding here, because the Reporter would then name that ticket as the record of a `no_action`.
 - **Also settled:** two owners who start on the same day should end as `clarify`. The rules already do that when they are given no owner, and Q4 has to report the tie first, which Niraj will propose. A request that does not state the level stays `clarify`. Measured on 2026-12-18, the mock's employee answers a question about the level with a sentence that names none, on each of three requests, and the checker counts the question as unnecessary.
 - **Revisit if:** the assessors read clause 6 as applying to every open ticket.
+
+## D-50 The task graph asks the journal before the write, and the wiring holds what the state cannot
+
+- **Chose:** the edge from `confirm` to `submit` asks the journal for a confirmed draft, because `TaskState` has no field for it. The edge out of `route` tells its pass from `write_status` (§4.1). What stopped a task is held in memory between its node and `route`. A write boundary is built only by `boundary_for` in `write_boundary.py`. The state holds a sealed ID with `|` where the journal has `/`. If the graph ends without `report`, `run_task` asks the Reporter for the outcome.
+- **Replaced:** the open point of D-48 on how `route` knows its pass, and the hand wiring in `tests/joined/wiring.py` as the only wiring.
+- **Why:** `TaskState` is frozen, and each of these works with the fields it has. A probe showed that `Command` and `Send` bypass declared edges, so the journal check and the write boundary must not depend on the path.
+- **Cost:** a restart between `submit` and the second `route` loses the event held in memory, and the second process then routes with no event. The `|` form is a second spelling of one ID. `verify` and `message` are empty nodes.
+- **Revisit if:** `TaskState` is reopened (add a field for the stop and widen the ID pattern), or the Messenger needs the record's state before `report`.
 
 ## Open decisions
 

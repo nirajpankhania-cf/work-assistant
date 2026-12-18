@@ -6,14 +6,14 @@ else: never the graph state, never a resend.
 
 from collections.abc import Callable
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import JsonValue
 
 from core.agents.submitter import find_change, list_records, still_quoted, target_of
-from core.contracts import ContractError, SealedDraft, WriteKind, WriteResult
+from core.contracts import Agent, ContractError, SealedDraft, WriteKind, WriteResult
 from core.guards.material import MaterialRefused, Stored, material, material_hash, write_material
-from core.journal import JournalRefused, NotConfirmed, WriteIntent, WriteJournal
+from core.journal import Journal, JournalRefused, NotConfirmed, WriteIntent, WriteJournal
 from core.ports.service import AcknowledgmentLost, RecordWriter, ServiceFailure, ServiceReader
 
 LOOKUPS = 3  # how many times a lost write is looked for before it is reported as uncertain
@@ -161,3 +161,30 @@ class WriteBoundary:
                 self._journal.record_receipt(sealed.task_id, recovered)
                 return recovered
         return WriteResult(status="uncertain")
+
+
+class _TaskGateway(Protocol):
+    """What one task's gateway hands the boundary: the Submitter's reader and the writer."""
+
+    def client(self, agent: Agent) -> ServiceReader: ...
+
+    def record_writer(self) -> RecordWriter: ...
+
+
+def boundary_for(
+    gateway: _TaskGateway,
+    journal: Journal,
+    *,
+    writes_enabled: bool,
+    now: Callable[[], datetime],
+    wait: Callable[[int], None],
+) -> WriteBoundary:
+    """One task's boundary, built here so that no other module names the writer (§5.1)."""
+    return WriteBoundary(
+        journal.for_submitter(),
+        gateway.client("submitter"),
+        gateway.record_writer(),
+        writes_enabled=writes_enabled,
+        now=now,
+        wait=wait,
+    )

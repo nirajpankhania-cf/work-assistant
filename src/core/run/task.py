@@ -1,0 +1,400 @@
+"""One task, from its queue record to its outcome (ARCHITECTURE.md §4.1): the composition root for a task.
+
+`run_task` builds the gateway, the journal, the graph store and its builder, the Liaison, the write boundary
+and the Reporter, and runs the task graph over the node bodies below. What the kernel does not build is
+handed in as `Agents`: the Router's reading of the request, the plug-ins, the policy numbers and the models.
+
+What a node hands the next is in the graph store, and TaskState holds its ID. What stopped a task is held
+here, in memory, until `route` reads it: TaskState has no field for it.
+"""
+
+import json
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from core.agents.liaison import Liaison
+from core.contracts import (
+    Agent,
+    Confirmation,
+    ContractError,
+    NodeError,
+    PolicyParams,
+    Proposal,
+    RequestFrame,
+    RouteDecision,
+    SealedDraft,
+    TimesheetIntent,
+    Workflow,
+    WriteKind,
+    WriteResult,
+)
+from core.gateway.client import TaskGateway
+from core.graph.build import GraphBuilder, ReadFailed, Source
+from core.graph.sqlite_store import SqliteGraphStore
+from core.guards.preflight import Estimate, Refused, check_and_seal
+from core.journal import Journal, NotConfirmed, open_journal
+from core.orchestration.graph import Bodies, TaskGraphBuilder, Update, run_to_end, task_graph
+from core.orchestration.registry import EvidenceRead, SpecialistInput, WorkflowSpec
+from core.orchestration.state import TaskState
+from core.ports.graph_store import Node, TaskGraph
+from core.ports.model import ModelPort
+from core.ports.service import GetRoute, ServiceFailure
+from core.records import Answer
+from core.report.outcome import Ended, Report, Reporter
+from core.router.decide import Event, NotCovered, WriteEnded, decide
+from core.write_boundary import WriteBoundary, boundary_for
+
+Received = Mapping[str, Any]
+GRAPH_FILE = "graph.sqlite"
+# Where the graph is. The journal says what the world was told (rule 9).
+CHECKPOINT_FILE = "checkpoints.sqlite"
+# The agent whose handle a plug-in's specialist reads through (§2.3).
+_SPECIALISTS: Mapping[Workflow, Agent] = {"timesheet": "timesheet", "travel": "travel", "it": "access"}
+_SOURCES: Mapping[GetRoute, Source] = {
+    "/v1/employees/{id}/calendar": "calendar",
+    "/v1/employees/{id}/notes": "notes",
+    "/v1/employees/{id}/messages": "messages",
+}
+# The outcome of a task whose request was never framed needs a workflow, and nothing names one.
+_UNFRAMED: Workflow = "it"
+
+
+@dataclass(frozen=True, slots=True)
+class Agents:
+    """What the kernel is handed and does not build."""
+
+    frame: Callable[[Received], RequestFrame]  # the Router's reading of the request (M1)
+    specs: Mapping[Workflow, WorkflowSpec[Any, Any]]  # as `load_specs` returned them
+    policy: PolicyParams  # the Router's reading of the policies in force (M8)
+    models: ModelPort
+    estimate: Estimate | None = None  # the Travel plug-in's rule, which preflight is owed (D-40)
+
+
+@dataclass(frozen=True, slots=True)
+class Settings:
+    service_url: str
+    state_folder: Path
+    on: date  # the day the run works for. A policy that takes effect after it is not in force (D-43).
+    writes_enabled: bool
+    now: Callable[[], datetime]
+    wait: Callable[[int], None]
+    run_attempt: int = 1
+    connect: Callable[[str, str, str], TaskGateway] = TaskGateway
+
+
+def run_task(task: Received, agents: Agents, settings: Settings) -> Report:
+    """Runs one task to its one outcome. `task` is the request as the queue gave it."""
+    with task_run(task, agents, settings) as running:
+        return running.run(running.graph())
+
+
+@contextmanager
+def task_run(task: Received, agents: Agents, settings: Settings) -> Iterator["TaskRun"]:
+    """The parts of one task, held open for one run of its graph."""
+    task_id, employee_id = str(task["task_id"]), str(task["employee_id"])
+    gateway = settings.connect(settings.service_url, task_id, employee_id)
+    # The journal first: one made in a folder that already holds a file takes no write intent.
+    journal = open_journal(settings.state_folder)
+    store = SqliteGraphStore(settings.state_folder / GRAPH_FILE)
+    try:
+        yield TaskRun(task, agents, settings, gateway, journal, store)
+    finally:
+        store.close()
+        journal.close()
+
+
+class TaskRun:
+    """The parts of one task, and what its nodes do with them."""
+
+    def __init__(
+        self,
+        task: Received,
+        agents: Agents,
+        settings: Settings,
+        gateway: TaskGateway,
+        journal: Journal,
+        store: SqliteGraphStore,
+    ) -> None:
+        self._record, self._agents, self._on = task, agents, settings.on
+        self._start = TaskState(
+            task_id=str(task["task_id"]),
+            employee_id=str(task["employee_id"]),
+            run_attempt=settings.run_attempt,
+        )
+        self._checkpoints = settings.state_folder / CHECKPOINT_FILE
+        self._task_id, self._employee_id = str(task["task_id"]), str(task["employee_id"])
+        self._gateway, self._journal = gateway, journal
+        self._graph: TaskGraph = store.task(self._task_id, self._employee_id)
+        # The policy routes are the Router's alone (§2.3), so the builder reads them through its handle.
+        self._builder = GraphBuilder(
+            gateway.client("evidence"),
+            store,
+            self._task_id,
+            self._employee_id,
+            policy_reader=gateway.client("router"),
+        )
+        self._boundary: WriteBoundary = boundary_for(
+            gateway, journal, writes_enabled=settings.writes_enabled, now=settings.now, wait=settings.wait
+        )
+        self._reporter = Reporter(self._graph, journal.for_drafts(), gateway.client("reporter"))
+        self._loaded = False  # the gateway of this process has made the task's reads
+        self._stopped: Event = None  # what stopped the task, for `route`
+        self._write: WriteResult | None = None
+        self.reported: Report | None = None
+
+    def bodies(self) -> Bodies:
+        return Bodies(
+            frame=self._frame,
+            gather=self._gather,
+            specialist=self._specialist,
+            ask=self._ask,
+            route=self._route,
+            preflight=self._preflight,
+            confirm=self._confirm,
+            submit=self._submit,
+            verify=_nothing_yet,
+            message=_nothing_yet,
+            report=self._report,
+        )
+
+    def graph(self, bodies: Bodies | None = None) -> TaskGraphBuilder:
+        return task_graph(bodies or self.bodies(), is_confirmed=self._is_confirmed)
+
+    def run(self, graph: TaskGraphBuilder) -> Report:
+        """Runs the graph to the task's one outcome, whatever the graph does."""
+        # The framework's own failures: its step limit, or a checkpoint file it cannot use.
+        with suppress(Exception):
+            run_to_end(graph, self._checkpoints, self._start)
+        if self.reported is not None:
+            return self.reported
+        failed = NodeError(node="graph", kind="bug")
+        ended = Ended(self._task_id, self._employee_id, _UNFRAMED, (), write=self._write, error=failed)
+        return self._reporter.report(ended)
+
+    # ---------- the nodes ----------
+    def _frame(self, _state: TaskState) -> Update:
+        frame = self._agents.frame(self._record)
+        if (frame.task_id, frame.employee_id) != (self._task_id, self._employee_id):
+            raise ContractError("a frame of another task")  # both come from the queue record, never a model
+        frame_id = f"{self._task_id}:frame"
+        self._graph.put_node(Node(id=frame_id, type="RequestFrame", props=frame.model_dump(mode="json")))
+        update: dict[str, object] = {"workflow": frame.intent.workflow, "frame_id": frame_id}
+        if frame.unsupported is not None:
+            self._stopped = NotCovered()
+            update |= {"action": "no_action", "reason": "unsupported"}  # the edge to `route` reads this
+        return update
+
+    def _gather(self, state: TaskState) -> Update:
+        if self._loaded:  # after a question: the answer is in the graph, and nothing else has changed
+            return {}
+        reference = _read(self._builder.load_reference(self._on))
+        _read(self._builder.load_task(self._record, reference))
+        spec, frame = self._spec(state), self._frame_of(state)
+        for first, last, sources in _windows(frame, spec.evidence_plan):
+            _read(self._builder.load_window(first, last, sources))
+        # SEAM (§4.1): the Evidence agent reads the loaded text into claims here (M2 to M5). It is not built.
+        self._loaded = True
+        return {}
+
+    def _specialist(self, state: TaskState) -> Update:
+        spec = self._spec(state)
+        given = SpecialistInput(
+            frame=self._frame_of(state),
+            policy=self._agents.policy,
+            graph=self._graph,
+            service=self._gateway.client(_SPECIALISTS[spec.name]),
+            models=self._agents.models,
+        )
+        # Read again through the plug-in's own shapes: a proposal built around them stops here.
+        proposal = _proposal_shape(spec).model_validate_json(spec.specialist(given).model_dump_json())
+        proposal_id = f"{self._task_id}:proposal"
+        self._graph.put_node(Node(id=proposal_id, type="Proposal", props=proposal.model_dump(mode="json")))
+        answered = self._journal.reader().answer_for
+        # A need whose answer is journaled is not asked again. If it is still a need, `route` ends the task.
+        unasked = tuple(n.about.key for n in proposal.needs if answered(self._task_id, n.about) is None)
+        return {"proposal_id": proposal_id, "need_ids": unasked}
+
+    def _ask(self, state: TaskState) -> Update:
+        liaison = self._liaison(state)
+        for need in (n for n in self._proposal_of(state).needs if n.about.key in state.need_ids):
+            reply = liaison.ask(need)
+            if not isinstance(reply, Answer):
+                self._stopped = reply
+                return {}  # the needs stay in the state, which is the stop
+            told = {"answer_id": reply.answer_id, "about": need.about.key, "text": reply.text}
+            self._graph.put_node(Node(id=reply.answer_id, type="Answer", props={**told}, raw=reply.text))
+        return {"need_ids": ()}
+
+    def _route(self, state: TaskState) -> Update:
+        spec = self._agents.specs.get(state.workflow) if state.workflow is not None else None
+        rows = spec.action_rows if spec is not None else ()
+        proposal = self._proposal_of(state) if state.proposal_id is not None else None
+        stopped = self._stopped or _error_in(state)
+        return routed(decide(rows, proposal, stopped), stopped)
+
+    def _preflight(self, state: TaskState) -> Update:
+        proposal = self._proposal_of(state)
+        if proposal.draft is None or proposal.write_extras is None:
+            raise ContractError("a planned write with no draft")
+        checked = check_and_seal(
+            self._journal.for_drafts(),
+            self._graph,
+            self._task_id,
+            proposal.draft,
+            proposal.write_extras,
+            self._agents.estimate,
+        )
+        if isinstance(checked, Refused):
+            self._stopped = checked
+            return {"sealed_id": None}
+        if checked.not_run:  # a check that did not run is not a pass (D-40). The sealed row is never shown.
+            self._stopped = Refused(check=checked.not_run[0], field=None)
+            return {"sealed_id": None}
+        return {"sealed_id": in_state(checked.sealed.sealed_id)}
+
+    def _confirm(self, state: TaskState) -> Update:
+        reply = self._liaison(state).confirm(self._sealed(state))
+        if not isinstance(reply, Confirmation):
+            self._stopped = reply
+        return {}
+
+    def _submit(self, _state: TaskState) -> Update:
+        result = self._boundary.commit(self._task_id)  # the write does not read the state (§5.1)
+        kind = self._sealed_kind()
+        self._write = result
+        self._stopped = (
+            WriteEnded(kind=kind, result=result) if kind else NodeError(node="submit", kind="refused")
+        )
+        return {"write_status": result.status, "receipt_ref": result.record_id}
+
+    def _report(self, state: TaskState) -> Update:
+        self.reported = self._reporter.report(self._ended(state))
+        return {}
+
+    # ---------- what the nodes share ----------
+    def _is_confirmed(self) -> bool:
+        """The journal's word, by the task ID this process was given. The write boundary asks the same."""
+        try:
+            self._journal.reader().confirmed_draft(self._task_id)
+        except NotConfirmed:
+            return False
+        return True
+
+    def _ended(self, state: TaskState) -> Ended:
+        workflow = state.workflow or _UNFRAMED
+        spec = self._agents.specs.get(workflow)
+        return Ended(
+            task_id=self._task_id,
+            employee_id=self._employee_id,
+            workflow=workflow,
+            required_evidence=spec.required_evidence if spec is not None else (),
+            route=_route_in(state),
+            proposal=self._proposal_of(state) if state.proposal_id is not None else None,
+            write=self._write,
+            error=_error_in(state),
+        )
+
+    def _spec(self, state: TaskState) -> WorkflowSpec[Any, Any]:
+        if state.workflow is None:
+            raise ContractError("no workflow in the state")
+        return self._agents.specs[state.workflow]
+
+    def _frame_of(self, state: TaskState) -> RequestFrame:
+        return RequestFrame.model_validate_json(json.dumps(self._graph.node(state.frame_id or "").props))
+
+    def _proposal_of(self, state: TaskState) -> Proposal[Any, Any]:
+        props = self._graph.node(state.proposal_id or "").props
+        return _proposal_shape(self._spec(state)).model_validate_json(json.dumps(props))
+
+    def _liaison(self, state: TaskState) -> Liaison:
+        decline_map = self._spec(state).decline_map
+        return Liaison(self._task_id, self._journal.for_liaison(), self._gateway.channel(), decline_map)
+
+    def _sealed(self, state: TaskState) -> SealedDraft:
+        drafts = self._journal.reader().sealed_drafts(self._task_id)
+        [sealed] = [draft for draft in drafts if in_state(draft.sealed_id) == state.sealed_id]
+        return sealed
+
+    def _sealed_kind(self) -> WriteKind | None:
+        """The kind of the draft the write was for: the confirmed one, or else the last one sealed."""
+        reader = self._journal.reader()
+        try:
+            return reader.confirmed_draft(self._task_id).write_extras.kind
+        except (NotConfirmed, ContractError):
+            drafts = reader.sealed_drafts(self._task_id)
+            return drafts[-1].write_extras.kind if drafts else None
+
+
+def _nothing_yet(_state: TaskState) -> Update:
+    """`verify` and `message`. The Reporter reads the record's state inside `report` (D-41), and the
+    Messenger is not built, so the Reporter uses its last resort."""
+    return {}
+
+
+def routed(decision: RouteDecision, stopped: Event) -> Update:
+    """What `route` writes. The write's status is written here too, so the edge out of `route` reads only
+    what this update holds (D-48)."""
+    write = stopped.result if isinstance(stopped, WriteEnded) else None
+    return {
+        "action": decision.action,
+        "reason": decision.reason,
+        "missing": decision.missing,
+        "changed_from": decision.changed_from,
+        "changed_by_finding": decision.changed_by_finding,
+        "write_status": write.status if write is not None else None,
+        "receipt_ref": write.record_id if write is not None else None,
+    }
+
+
+def in_state(sealed_id: str) -> str:
+    """A sealed ID as TaskState takes it. Preflight builds `<task>/draft-<n>` and the state allows no `/`.
+    Neither is ours to change, and a task ID holds neither character, so nothing is lost."""
+    return sealed_id.replace("/", "|")
+
+
+def _read[LoadedT](loaded: LoadedT | ReadFailed) -> LoadedT:
+    if isinstance(loaded, ReadFailed):
+        raise ServiceFailure(loaded.kind, loaded.retry_after)
+    return loaded
+
+
+def _windows(
+    frame: RequestFrame, plan: tuple[EvidenceRead, ...]
+) -> list[tuple[date, date, tuple[Source, ...]]]:
+    """The days and the sources to read for this request (§3.2). The week of a timesheet is one window."""
+    week = tuple(_SOURCES[read.route] for read in plan if read.window == "request_week")
+    if any(read.window not in ("none", "request_week") for read in plan):
+        raise NotImplementedError("a window the Evidence agent picks")
+    if not week or not isinstance(frame.intent, TimesheetIntent) or frame.intent.week_start is None:
+        return []
+    return [(frame.intent.week_start, frame.intent.week_start + timedelta(days=6), week)]
+
+
+def _proposal_shape(spec: WorkflowSpec[Any, Any]) -> type[Proposal[Any, Any]]:
+    shape: type[Proposal[Any, Any]] = Proposal[spec.facts_schema, spec.draft_schema]  # type: ignore[name-defined]
+    return shape
+
+
+def _error_in(state: TaskState) -> NodeError | None:
+    if state.error_node is None or state.error_kind is None:
+        return None
+    return NodeError(node=state.error_node, kind=state.error_kind, field=state.error_field)
+
+
+def _route_in(state: TaskState) -> RouteDecision | None:
+    if state.action is None or state.reason is None:
+        return None
+    try:
+        return RouteDecision(
+            action=state.action,
+            reason=state.reason,
+            missing=state.missing,
+            changed_from=state.changed_from,
+            changed_by_finding=state.changed_by_finding,
+        )
+    except ContractError:  # a state that no route of ours wrote
+        return None
