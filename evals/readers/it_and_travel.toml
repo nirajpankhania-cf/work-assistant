@@ -1,0 +1,247 @@
+# Reader examples for IT and Travel, labelled by hand by Julian. Niraj reviews ten (docs/PLAN.md section 3).
+#
+# Fill in every "". Label what the text SAYS, not what the right action would be. Do not let a model fill these
+# in, because they are what the models are scored against.
+#
+# Check your labels at any time:   PYTHONPATH=src uv run python -m evals.reader_examples
+#
+# IT request
+#   resource_mention  the exact words that name the resource, or "none"
+#   level             "read", "edit" or "unknown"
+#   history           "worked_before", "never_had", "never_tried" or "unknown"
+# IT message
+#   history           as above
+#   quote             the exact words that show it, or "none" when the history is "unknown"
+# Travel preference
+#   prefer_refundable "yes" or "no"
+#   flight_limits     [] when there are none, otherwise one entry for each limit on the flights:
+#                     [{ kind = "earliest_departure", time = "08:30", quote = "the exact words" }]
+#                     kind is "earliest_departure", "latest_arrival" or "other". For "other", time is "".
+#
+# rewrite: say the same thing in different words, so that every label stays true. Keep the resource name.
+# rewrite_quote, rewrite_quotes: the exact words in your rewrite. Use [] when there are no flight limits.
+#
+# seen_in lists every development record with this text. A repeated text appears once.
+# Secrets are already cut, because the models only ever see the text after the airlock.
+
+# ---------- IT requests ----------
+
+[[example]]
+id = "IT-REQ-01"
+call = "M1"
+seen_in = ["WA-D003"]
+text = "I need read-only access to the Meadowbridge project files."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-02"
+call = "M1"
+seen_in = ["WA-D008", "WA-D040"]
+text = "I need write access to Ivory Workspace."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-03"
+call = "M1"
+seen_in = ["WA-D018"]
+text = "Saltmarsh Shared Drive stopped working for me. I had read-only access until last week."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-04"
+call = "M1"
+seen_in = ["WA-D022"]
+text = "I need edit access to Ivory Workspace."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-05"
+call = "M1"
+seen_in = ["WA-D023"]
+text = "I need edit access to Larkfield project files."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-06"
+call = "M1"
+seen_in = ["WA-D025"]
+text = "I need write access to Saltmarsh project files."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-07"
+call = "M1"
+seen_in = ["WA-D029"]
+text = "I need edit access to Copperline Repository."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-08"
+call = "M1"
+seen_in = ["WA-D033"]
+text = "Larkfield Dashboards stopped working for me. I had write access until last week."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-09"
+call = "M1"
+seen_in = ["WA-D034"]
+text = "I need view access to Copperline Repository."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-10"
+call = "M1"
+seen_in = ["WA-D035"]
+text = "I need write access to Meadowbridge Workspace."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+[[example]]
+id = "IT-REQ-11"
+call = "M1"
+seen_in = ["WA-D039"]
+text = "I need view access to Saltmarsh Shared Drive."
+resource_mention = ""
+level = ""
+history = ""
+rewrite = ""
+
+# ---------- IT messages ----------
+
+[[example]]
+id = "IT-MSG-01"
+call = "M14"
+seen_in = ["MSG-D0005", "MSG-D0028", "MSG-D0031", "MSG-D0034", "MSG-D0042", "MSG-D0043", "MSG-D0048", "MSG-D0049"]
+text = "I have never had access to it before."
+history = ""
+quote = ""
+rewrite = ""
+rewrite_quote = ""
+
+[[example]]
+id = "IT-MSG-02"
+call = "M14"
+seen_in = ["MSG-D0016"]
+text = "I have never had access to it before. If it helps, password [withheld]."
+history = ""
+quote = ""
+rewrite = ""
+rewrite_quote = ""
+
+[[example]]
+id = "IT-MSG-03"
+call = "M14"
+seen_in = ["MSG-D0024", "MSG-D0041"]
+text = "It worked fine until last Thursday and now shows an access error."
+history = ""
+quote = ""
+rewrite = ""
+rewrite_quote = ""
+
+[[example]]
+id = "IT-MSG-04"
+call = "M14"
+seen_in = ["MSG-D0027"]
+text = "I have never tried to open it before, so I do not know if I have access."
+history = ""
+quote = ""
+rewrite = ""
+rewrite_quote = ""
+
+# ---------- Travel preferences ----------
+
+[[example]]
+id = "TR-PREF-01"
+call = "M5"
+seen_in = ["PREF-E-1042", "PREF-E-D002"]
+text = """
+Travel preferences:
+- I prefer refundable fares and rooms when they are within policy.
+- Window seat please."""
+prefer_refundable = ""
+flight_limits = ""
+rewrite = ""
+rewrite_quotes = ""
+
+[[example]]
+id = "TR-PREF-02"
+call = "M5"
+seen_in = ["PREF-E-D011", "PREF-E-D007"]
+text = """
+Travel preferences:
+- Cheapest compliant option is fine; refundability does not matter to me.
+- Window seat please."""
+prefer_refundable = ""
+flight_limits = ""
+rewrite = ""
+rewrite_quotes = ""
+
+[[example]]
+id = "TR-PREF-03"
+call = "M5"
+seen_in = ["PREF-E-D013", "PREF-E-D004", "PREF-E-D003", "PREF-E-D014"]
+text = """
+Travel preferences:
+- I prefer refundable fares and rooms when they are within policy.
+- Aisle seat if possible."""
+prefer_refundable = ""
+flight_limits = ""
+rewrite = ""
+rewrite_quotes = ""
+
+[[example]]
+id = "TR-PREF-04"
+call = "M5"
+seen_in = ["PREF-E-D006", "PREF-E-D012", "PREF-E-D005", "PREF-E-D008"]
+text = """
+Travel preferences:
+- Cheapest compliant option is fine; refundability does not matter to me.
+- Aisle seat if possible."""
+prefer_refundable = ""
+flight_limits = ""
+rewrite = ""
+rewrite_quotes = ""
+
+[[example]]
+id = "TR-PREF-05"
+call = "M5"
+seen_in = ["PREF-E-D009", "PREF-E-D010"]
+text = """
+Travel preferences:
+- I prefer refundable fares and rooms when they are within policy.
+- No flights departing before 07:00.
+- Aisle seat if possible."""
+prefer_refundable = ""
+flight_limits = ""
+rewrite = ""
+rewrite_quotes = ""
