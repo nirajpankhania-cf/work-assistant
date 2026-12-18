@@ -66,6 +66,7 @@ Two facts drive most entries:
 | D-47 | 2026-12-18 | The action table takes one value for what happened, and a landed write is reported by its sealed draft | Chosen by Julian. Niraj to confirm |
 | D-48 | 2026-12-18 | Every stop goes back to `route`, which runs at most twice, and `confirmed` names the planned write too | Chosen by Niraj and Julian |
 | D-49 | 2026-12-18 | An open ticket is left alone when the access is held and was never used | Chosen by Niraj and Julian |
+| D-50 | 2026-12-18 | The Evidence readers give flat readings, and code sets the author, the source and the day | Chosen by Niraj. Julian reviews it with the pull request. |
 
 ---
 
@@ -483,6 +484,15 @@ Two facts drive most entries:
 - **Cost:** no development request has this case, so only the policy text supports it. The IT plug-in must not report an `open_ticket` finding here, because the Reporter would then name that ticket as the record of a `no_action`.
 - **Also settled:** two owners who start on the same day should end as `clarify`. The rules already do that when they are given no owner, and Q4 has to report the tie first, which Niraj will propose. A request that does not state the level stays `clarify`. Measured on 2026-12-18, the mock's employee answers a question about the level with a sentence that names none, on each of three requests, and the checker counts the question as unnecessary.
 - **Revisit if:** the assessors read clause 6 as applying to every open ticket.
+
+## D-50 The Evidence readers give flat readings, and code sets the author, the source and the day
+
+- **Chose:** the output shapes of M2, M3 and M4 are flat and live in `src/core/llm/readings.py`. Their prompts live in `src/core/llm/prompts/evidence.py`, each with a version. No reading holds an author, an employee ID or a source ID, and code fills them (§2.2). M2 makes one call per note and per own message. Code sets the day from the source, and a reading marked as another day is dropped. Each quote must be an exact substring of its source, and a duration parser must read the same minutes from the quote. M3 runs only for a third-party message whose sender organizes an event that week, and it picks from a closed list of that organizer's events. The organizer's text reaches M3 through a function the caller passes in. M4 reads five dispositions. A `SETTLES` edge is written only for an answer about an event, and an answer that says two things is `undecided`. A failed check or a `ModelFailure` stores no fact and is named in the result, and the caller ends the task as `clarify`. A claim's ID is built from its source and its position, and the result lists the IDs.
+- **Replaced:** the wording in §2.2 that put the reader shapes in `schemas.py`, and the open choice between one call per note and one per week.
+- **Why:** D-04 and D-20 keep authorship out of a model's reach. The schema builder refuses a nested shape, and `WorkClaim` holds a nested span with a source ID. One call per source keeps the span check to one text. No query lists the work claims, so the result has to.
+- **Cost:** the retry on the larger reader (M11) is not built, so a failed check ends as `clarify`. The gateway has no path for an organizer's text yet, and Julian owes one. The store has no delete, so a reading that changes on a second run leaves the old rows. A refused edge leaves a claim node with no link. The answer node holds no raw record. The mock's stock answer has one ID across questions. The parser reads number words only up to twelve. A quote that holds the withheld marker is left to the egress scan.
+- **Not measured yet:** one call per note against one per week, and `reader.mid` against `reader.small`. The reader examples in `evals/goldens/evidence_readers.json` are drafts until Niraj corrects them, and no prompt has been scored against them.
+- **Revisit if:** the scores show one call per week reads as well, or the examples move to the format in `evals/readers/`.
 
 ## Open decisions
 

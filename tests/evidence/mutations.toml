@@ -1,0 +1,106 @@
+# The Evidence agent (§2.2, §5.3). Each entry breaks one rule on purpose. The fast suite must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/evidence/mutations.toml
+# The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/evidence", "--deselect", "tests/evidence/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+# ---------- the authorship rule ----------
+[[mutation]]
+name = "a third party's message is put to the reader of work"
+file = "../../src/core/agents/evidence.py"
+old = '''        if message.author_role != "employee":'''
+new = '''        if False:'''
+
+# ---------- the span check ----------
+[[mutation]]
+name = "a work claim is kept though its quote is not in the source"
+file = "../../src/core/agents/evidence.py"
+old = '''    if not is_quoted_from(quote, text):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "an answer's fact is kept though its quote is not in the answer"
+file = "../../src/core/agents/evidence.py"
+old = '''    if not is_quoted_from(reading.quote, answer.text):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "an empty quote passes the span check"
+file = "../../src/core/agents/evidence.py"
+old = '''    return bool(quote.strip()) and quote in source'''
+new = '''    return quote in source'''
+
+# ---------- the duration check ----------
+[[mutation]]
+name = "a work claim is kept though its minutes disagree with its quote"
+file = "../../src/core/agents/evidence.py"
+old = '''    if minutes_stated(quote) != minutes:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "an answer's work is kept though its minutes disagree with its quote"
+file = "../../src/core/agents/evidence.py"
+old = '''    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "a quote with two amounts of time is read as the first"
+file = "../../src/core/agents/evidence.py"
+old = '''    if len(found) != 1:'''
+new = '''    if not found:'''
+
+[[mutation]]
+name = "a fraction of a minute is turned into a whole one"
+file = "../../src/core/agents/evidence.py"
+old = '''    return int(total) if total.is_integer() and total > 0 else None'''
+new = '''    return int(total) if total > 0 else None'''
+
+[[mutation]]
+name = "work the text puts on another day is stored on the source's day"
+file = "../../src/core/agents/evidence.py"
+old = '''            "another_day" if reading.another_day else _work_refused(reading.quote, reading.minutes, text)'''
+new = '''            _work_refused(reading.quote, reading.minutes, text)'''
+
+# ---------- the organizer rule ----------
+[[mutation]]
+name = "a sender may cancel an event that another person organizes"
+file = "../../src/core/agents/evidence.py"
+old = '''        own = [each for each in events if each.organizer == message.sender]'''
+new = '''        own = list(events)'''
+
+[[mutation]]
+name = "a message from someone who organizes no event is put to a reader"
+file = "../../src/core/agents/evidence.py"
+old = '''        if message.author_role == "third_party" and own:'''
+new = '''        if message.author_role == "third_party":'''
+
+# ---------- a failed reader is not evidence ----------
+[[mutation]]
+name = "a reader that failed is read as nothing found"
+file = "../../src/core/agents/evidence.py"
+old = '''        found.unread.append(Unread(call_id=call.call_id, source_id=source_id, reason="model_failure"))
+        return None'''
+new = '''        return None'''
+
+# ---------- answers ----------
+[[mutation]]
+name = "an answer that says two different things settles the entry as the first"
+file = "../../src/core/agents/evidence.py"
+old = '''said[0] if len(set(said)) == 1 else "undecided" if said else None'''
+new = '''said[0] if said else None'''
+
+[[mutation]]
+name = "an answer about the request is stored as settling a calendar entry"
+file = "../../src/core/agents/evidence.py"
+old = '''    if disposition is not None and about.type == "event":'''
+new = '''    if disposition is not None:'''
+
+# ---------- a step can run twice ----------
+[[mutation]]
+name = "a claim gets a new ID on every run"
+file = "../../src/core/agents/evidence.py"
+old = '''        claim_id = f"claim:{source_id}:{position}"'''
+new = '''        claim_id = f"claim:{source_id}:{position}:{id(found)}"'''
