@@ -75,3 +75,10 @@ def test_only_the_grants_that_cover_the_need_are_cited() -> None:
     ruling = settle(_case(needed="edit", access=(EDIT, READ, EDIT), history="never_tried"), POLICY)
 
     assert ruling.cites == (RESOURCE, "GRANT-E")
+
+
+# ---------- C4: access held that stopped working ----------
+def test_held_access_that_worked_before_is_an_incident_for_the_service_desk() -> None:
+    assert settle(_case(access=(READ,), history="worked_before"), POLICY) == Ruling(
+        "incident", _facts("read", "incident", "Desk"), cites=(RESOURCE, "GROUP-R")
+    )
