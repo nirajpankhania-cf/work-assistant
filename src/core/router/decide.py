@@ -31,6 +31,12 @@ WRITES: Mapping[WriteKind, Action] = {
     "ticket_create": "submit",
     "ticket_comment": "update_existing",
 }
+# The findings that can lead to an action the request alone did not suggest.
+_CAUSES: Mapping[Action, frozenset[str]] = {
+    "update_existing": frozenset({"open_ticket"}),
+    "amend": frozenset({"pending_trip_request"}),
+    "no_action": frozenset({"holds_access", "pending_trip_request", "existing_timesheet"}),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +73,20 @@ def decide(
     event: Event = None,
     first: Action | None = None,
 ) -> RouteDecision:
+    """Total: every task gets one decision. `first` is the action the request alone suggested."""
+    decided = _decide(rows, proposal, event)
+    if proposal is None or first is None or decided.action == first or decided.reason == "unsupported":
+        return decided
+    causes = _CAUSES.get(decided.action, frozenset())
+    cause = next((finding.finding_id for finding in proposal.findings if finding.kind in causes), None)
+    if cause is None:
+        return decided
+    return RouteDecision(
+        action=decided.action, reason=decided.reason, changed_from=first, changed_by_finding=cause
+    )
+
+
+def _decide(rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None, event: Event) -> RouteDecision:
     if told := _already_told(event):
         return told
     if isinstance(event, NotCovered):
