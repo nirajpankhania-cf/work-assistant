@@ -571,16 +571,29 @@ The structure tests and the drawing prove what the declared edges allow. They do
 
 A task with a write intent and no receipt reconciles against the system of record before anything else (§5.5).
 
-The Router's action table, in `src/core/router/decide.py`, is built from the rows each plug-in registers. First match wins.
+The Router's action table is `decide` in `src/core/router/decide.py` (D-47). It takes the plug-in's rows, the proposal, and one value for what has happened to the task. The kernel's rows cover what a proposal cannot show. The plug-in's own rows come last. First match wins.
 
-| Condition | Action | `workflow_state` | `receipt_ref` |
+| | Condition | Action | Reason |
 | --- | --- | --- | --- |
-| A blocker remains after questions (`unallocated_time` or `charge_code`) | `clarify` | `draft` | empty |
-| IT: an open ticket exists for the resource | `update_existing` | read back from the ticket | the ticket |
-| IT: the employee holds the level and has never used it | `no_action` | `no_request` | empty |
-| Travel: a pending request for the trip exists, or the request asks for a change | `amend` if confirmed, `no_action` if the employee withholds | read back | the request |
-| Draft confirmed and written | `submit` | read back | the new record |
-| Declined as not ready, a budget ran out, a fallback ended without an answer, or any internal failure before a write | `clarify` | `draft` | empty |
+| 1 | The write landed, or was found by lookup | the sealed draft's own: `submit`, `amend` or `update_existing` | `confirmed` |
+| 1 | The write is uncertain | `clarify` | `write_uncertain` |
+| 1 | The service confirmed another hash | `clarify` | `hash_mismatch` |
+| 2 | The pilot does not cover the request | `no_action` | `unsupported` |
+| 3 | A blocker remains, or a question about a missing item was not settled | `clarify`, with the item | `blocked` |
+| 4 | The employee withholds a change to an existing trip | `no_action` | `withheld` |
+| 5 | Declined, or a second draft was refused | `clarify` | `not_ready` or `declined` |
+| 5 | Our budget or the service's cap ran out | `clarify` | `budget_spent` |
+| 5 | A dependency failed, the employee channel did not respond, or the write boundary could not make its reads | `clarify` | `dependency_down` |
+| 5 | A node ran out of time | `clarify` | `time_limit` |
+| 5 | Writes are off, or the journal takes none | `clarify` | `writes_disabled` |
+| 5 | A check refused the draft, the draft could not be shown, or anything else failed | `clarify` | `internal_failure` |
+| 6 | A question was asked and its answer settled nothing | `clarify` | `history_unsettled` or `record_unresolved` |
+| 7 | The plug-in's first matching row | the row's | the row's |
+| 8 | No row matches, a row raises, or a row names another write than the draft | `clarify` | `internal_failure` |
+
+The plug-ins' rows give these results. IT gives `update_existing` for an open ticket and `no_action` for access that is held and was never used. Travel gives `amend` for a pending request. The `workflow_state` and `receipt_ref` are the Reporter's work (§6.1).
+
+`route` has to run again whenever something stops the task, and after `submit`. Before the confirmation the table gives the planned write with the reason `confirmed`, because the contract has no other reason for it. The Reporter reports such a route as `clarify` unless a write landed. The message is built from the route, so a route that was not refreshed could still tell the employee that a record was made. The drawing above has no edge for a closed channel, a spent budget or a write that did not land, and none from `route` back to the specialist for a second draft. These are open questions in DECISIONS.md.
 
 Facts are filled for every action, because the checker compares them on `clarify` and `no_action` too.
 

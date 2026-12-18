@@ -63,6 +63,7 @@ Two facts drive most entries:
 | D-44 | 2026-12-18 | One ask to a model ends in a valid reading or one failure, inside 60 seconds | Chosen by Julian. Niraj to confirm |
 | D-45 | 2026-12-18 | The IT rules are one function over the rows of Q3, Q4 and Q5, and they guess nothing | Chosen by Julian. Niraj to confirm |
 | D-46 | 2026-12-18 | The write boundary makes the gateway's reads itself, and a refusal is not a lost reply | Chosen by Niraj. Julian to review |
+| D-47 | 2026-12-18 | The action table takes one value for what happened, and a landed write is reported by its sealed draft | Chosen by Julian. Niraj to confirm |
 
 ---
 
@@ -454,6 +455,14 @@ Two facts drive most entries:
 
 ---
 
+## D-47 The action table takes one value for what happened, and a landed write is reported by its sealed draft
+
+- **Chose:** `decide` in `src/core/router/decide.py` (§4.1). It takes the plug-in's rows, the proposal, one event and the Router's first reading. The event is one value of the type the Liaison, the preflight checks, the write boundary or a node already returns, or nothing. The kernel's rows run first and the plug-in's last. An event that says the employee's yes is journaled comes before everything, so a hash mismatch or an uncertain write is reported even when a later proposal has a blocker. The action of a landed write comes from the kind of the sealed draft and not from the proposal. A plug-in row that names another write than the draft is refused. Whatever a row raises ends as `internal_failure`, and the error is not read or logged.
+- **Replaced:** the six rows of §4.1, which had no row for an unsupported request, a hash mismatch, an uncertain write, a closed channel, disabled writes or a failure of the table itself. The other candidate for the input was one record with an optional field for each event.
+- **Why:** measured on 2026-12-18. The record allows 1,024 combinations of its ten fields, of which 11 mean something, and mypy accepted a version that forgot an event. The single value allows only the 11, and mypy refused the same omission. After a crash the specialist runs again and can find the ticket the task has just written. Taking the action from that proposal would report a `submit` as `update_existing`. All 103,350 combinations tried give one valid decision and break no rule. The routes for the 44 development requests pass the checker's route and status checks, and 17 deliberate breaks are each caught by a test.
+- **Cost:** the task graph has to call `route` again after anything that stops the task and after `submit`. `TaskState` keeps the status of a write and not the reason for a refusal, so the `submit` node has to route before it drops the result. Three events have no reason of their own and end as `internal_failure`: a draft that could not be shown, an amendment that is already present, and an option that is no longer quoted.
+- **Revisit if:** the open questions about the route before the confirmation, the second draft or a withheld new request are answered another way.
+
 ## Open decisions
 
 Defaults we have taken until the team or the assessors say otherwise. The full list with reasons is in ARCHITECTURE.md section 10. Move a row into the log above when it is settled.
@@ -464,6 +473,10 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | What does a refused sign-in or a missing deployment report? (added 2026-12-18) | Answered 2026-12-18 by Julian and Niraj: a new kind in `FailureKind`, `not_configured` (D-44). | closed |
 | Are model recordings committed? (added 2026-12-18) | Answered 2026-12-18 by Julian: no. A reply can quote the employee, and the repository is public. Each person makes their own or shares them privately. | closed |
 | What happens to an IT request the policy does not settle? (added 2026-12-18) | Answered 2026-12-18 by Julian: the five defaults in D-45. None raises a second ticket or guesses a level or an owner. Niraj's expected answers for the policy-edge cases are still to come. | closed |
+| What is reported when the employee withholds consent on a new request? (added 2026-12-18) | `clarify`, reason `declined`. Only a change to an existing trip gives `no_action` (D-47). | Julian, before M10 |
+| Does a route before the confirmation need its own reason? (added 2026-12-18) | It gives the planned write with the reason `confirmed`, and the Reporter holds it back. A new reason changes `contracts.py`, and the Reporter has to change with it: today it would report the planned write as done. | Julian and Niraj, before the task graph on Day 6 |
+| Which edges does the task graph add for a stopped task and for a second draft? (added 2026-12-18) | Every stop goes back to `route`. No second draft is made, because the specialist is not told what was declined. | Niraj, before the task graph on Day 6 |
+| Which reason does an IT request with no known level or owner get? (added 2026-12-18) | `record_unresolved`, from a `resource_unresolved` finding. The message tells the two apart by the facts. | Julian, before the IT plug-in on Day 6 |
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |
 | A requote equals the amount already requested | `no_action` | |
