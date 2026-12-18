@@ -38,11 +38,14 @@ class Ruling:
 
 def settle(case: Case, policy: PolicyParams) -> Ruling:
     """One result for every case (§4.4)."""
-    if case.tickets:  # C6, before the access: a second ticket is never raised
+    grants = () if case.needed == "unknown" else _grants(case)
+    never_used = bool(grants) and case.history in ("never_tried", "never_had")
+    # C6, before the access: a second ticket is never raised. C6 stands in for a ticket that would be raised,
+    # and C5 raises none, so access held and never used needs no comment either (D-49).
+    if case.tickets and not never_used:
         return _on_open_tickets(case)
     if case.needed == "unknown":
         return _clarify(case, "level")
-    grants = _grants(case)
     if not grants:
         return _request(case)
     cites = (case.resource_id, *grants)
