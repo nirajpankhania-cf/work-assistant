@@ -82,6 +82,14 @@ def test_main_with_a_submission_that_does_not_exist_starts_no_run_and_returns_2(
     assert (code, (tmp_path / "runs").exists()) == (2, False)
 
 
+def test_main_with_a_recording_that_does_not_exist_starts_no_run_and_returns_2(tmp_path: Path) -> None:
+    argv = ["--world", "dev", "--out", str(tmp_path / "runs"), "--replay", str(tmp_path / "none.jsonl")]
+
+    code = run.main(argv, assistant=lambda url, folder, replay: [sys.executable, "-c", ""])
+
+    assert (code, (tmp_path / "runs").exists()) == (2, False)
+
+
 def test_main_with_a_submission_returns_the_checkers_exit_code(tmp_path: Path) -> None:
     # A fresh state holds no write and no confirmation, so the write gates fail and the checker returns 1.
     code, _ = _score_the_worked_example(tmp_path)
