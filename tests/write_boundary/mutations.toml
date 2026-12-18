@@ -40,12 +40,20 @@ old = '''        try:
             return Refusal(reason=_INTENT_REFUSALS.get(refused.rule, "intent_refused"))
         try:
             receipt = self._writer.post(sealed.write_extras.kind, target or None, body)
-        except (AcknowledgmentLost, ServiceFailure):
+        except (AcknowledgmentLost, ServiceFailure) as failed:
+            # A refusal is an answer, from the gateway before the network or from the service before it
+            # saves: nothing landed, so there is nothing to look up. Any other failure may follow a save.
+            if isinstance(failed, ServiceFailure) and failed.kind == "refused":
+                return Refusal(reason="write_refused")
             return self._look_up(sealed, before)
 '''
 new = '''        try:
             receipt = self._writer.post(sealed.write_extras.kind, target or None, body)
-        except (AcknowledgmentLost, ServiceFailure):
+        except (AcknowledgmentLost, ServiceFailure) as failed:
+            # A refusal is an answer, from the gateway before the network or from the service before it
+            # saves: nothing landed, so there is nothing to look up. Any other failure may follow a save.
+            if isinstance(failed, ServiceFailure) and failed.kind == "refused":
+                return Refusal(reason="write_refused")
             return self._look_up(sealed, before)
         try:
             self._journal.record_write_intent(intent)
@@ -56,9 +64,9 @@ new = '''        try:
 [[mutation]]
 name = "a lost acknowledgment is answered by sending the write again"
 file = "../../src/core/write_boundary.py"
-old = '''        except (AcknowledgmentLost, ServiceFailure):
+old = '''                return Refusal(reason="write_refused")
             return self._look_up(sealed, before)'''
-new = '''        except (AcknowledgmentLost, ServiceFailure):
+new = '''                return Refusal(reason="write_refused")
             receipt = self._writer.post(sealed.write_extras.kind, target or None, body)'''
 
 [[mutation]]
@@ -169,3 +177,83 @@ name = "a listing body of the wrong shape is read as a listing"
 file = "../../src/core/agents/submitter.py"
 old = '''        if not _is_text(record_id) or record_id in found:'''
 new = '''        if not isinstance(record_id, str):'''
+
+# ---------- a new process: the reads the gateway needs (D-46) ----------
+[[mutation]]
+name = "a travel write's quotes are read again only after the write intent is journaled"
+file = "../../src/core/write_boundary.py"
+old = '''        # Before the intent: once it is journaled, a later commit only looks up (D-46).
+        try:
+            if not still_quoted(self._reader, sealed):
+                return Refusal(reason="option_not_quoted")
+        except ServiceFailure:
+            return Refusal(reason="quotes_unavailable")
+        before = tuple(sorted(listing))
+        intent = WriteIntent(task_id=task_id, sealed_id=sealed.sealed_id, started=self._now(), before=before)
+        try:
+            self._journal.record_write_intent(intent)
+        except JournalRefused as refused:
+            return Refusal(reason=_INTENT_REFUSALS.get(refused.rule, "intent_refused"))
+'''
+new = '''        before = tuple(sorted(listing))
+        intent = WriteIntent(task_id=task_id, sealed_id=sealed.sealed_id, started=self._now(), before=before)
+        try:
+            self._journal.record_write_intent(intent)
+        except JournalRefused as refused:
+            return Refusal(reason=_INTENT_REFUSALS.get(refused.rule, "intent_refused"))
+        # Before the intent: once it is journaled, a later commit only looks up (D-46).
+        try:
+            if not still_quoted(self._reader, sealed):
+                return Refusal(reason="option_not_quoted")
+        except ServiceFailure:
+            return Refusal(reason="quotes_unavailable")
+'''
+
+[[mutation]]
+name = "a travel write goes out though its quotes could not be read"
+file = "../../src/core/write_boundary.py"
+old = '''        except ServiceFailure:
+            return Refusal(reason="quotes_unavailable")'''
+new = '''        except ServiceFailure:
+            pass'''
+
+[[mutation]]
+name = "an option the quotes no longer offer is written"
+file = "../../src/core/write_boundary.py"
+old = '''            if not still_quoted(self._reader, sealed):'''
+new = '''            if still_quoted(self._reader, sealed) is None:'''
+
+[[mutation]]
+name = "an option quoted for another employee counts as quoted"
+file = "../../src/core/agents/submitter.py"
+old = '''        and option.get("employee_id") == draft.employee_id
+'''
+new = ''''''
+
+[[mutation]]
+name = "a new trip's quotes are not read again before its write"
+file = "../../src/core/agents/submitter.py"
+old = '''            call = ServiceRead(route="/v1/travel/quotes", query=itinerary)
+'''
+new = '''            return True
+'''
+
+[[mutation]]
+name = "an amendment's requote is not read again before its write"
+file = "../../src/core/agents/submitter.py"
+old = '''            call = ServiceRead(route="/v1/travel/requests/{id}/requote", id=draft.request_id)
+'''
+new = '''            return True
+'''
+
+[[mutation]]
+name = "a write that was refused is looked up as a lost reply"
+file = "../../src/core/write_boundary.py"
+old = '''            if isinstance(failed, ServiceFailure) and failed.kind == "refused":'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "a post that failed without a refusal is read as refused and never looked up"
+file = "../../src/core/write_boundary.py"
+old = '''            if isinstance(failed, ServiceFailure) and failed.kind == "refused":'''
+new = '''            if isinstance(failed, ServiceFailure):'''

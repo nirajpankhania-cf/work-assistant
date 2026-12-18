@@ -17,6 +17,8 @@ import pytest
 from core.contracts import Confirmation, Declined, HashMismatch
 from core.guards.material import material, material_hash
 from core.journal import JOURNAL_FILE
+from core.ports.service import ServiceFailure
+from core.write_boundary import payload
 from tests.contracts.support import WORLD
 from tests.joined.cases import CASES, Case, changed
 from tests.joined.mock import Mock
@@ -206,3 +208,25 @@ def test_commit_of_a_sealed_row_changed_after_the_confirmation_is_refused(
 def test_confirmed_is_a_confirmation_before_any_tamper(task: Joined) -> None:
     # Sanity check of the arrangement above: without a tamper the same draft is confirmed.
     assert isinstance(task.confirm(task.seal()), Confirmation)
+
+
+# ---------- the gateway's own check of a write's option, behind the write boundary's ----------
+def test_amendment_to_another_employees_option_sent_past_the_write_boundary_never_reaches_the_service(
+    mock: Mock, state_folder: Path
+) -> None:
+    # The service does not check who an amendment's option was quoted for, so the gateway must (D-39).
+    # The write boundary refuses this first, so the writer is called directly, as a broken boundary would.
+    case = CASES["travel_amend"]
+    theirs = next(
+        option["option_id"]
+        for options in WORLD["quotes"].values()
+        for option in options
+        if option["employee_id"] != case.employee_id
+    )
+    with joined(mock.url, case, state_folder) as task:
+        body = {**payload(task.seal(), "CNF-00001"), "option_id": theirs}
+
+        with pytest.raises(ServiceFailure):
+            task.gateway.record_writer().post("travel_amend", case.draft.request_id, body)  # type: ignore[union-attr]
+
+    assert (mock.writes(), mock.events()) == ([], [])

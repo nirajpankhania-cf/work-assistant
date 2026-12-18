@@ -1,13 +1,23 @@
 """The Submitter's read side (ARCHITECTURE.md §5.5). It holds no writer.
 
-It lists the employee's records in the draft's system, and tells whether a listing shows the change a write
-would make. The write boundary uses both: before it posts, and after a lost acknowledgment.
+It lists the employee's records in the draft's system, tells whether a listing shows the change a write
+would make, and reads a travel write's quotes again. The write boundary uses the first two before it posts
+and after a lost acknowledgment, and the third before it posts.
 """
 
 from collections.abc import Collection, Mapping
 from typing import Any, NamedTuple, TypeGuard
 
-from core.contracts import CommentExtras, Draft, ITDraft, SealedDraft, TravelDraft, Workflow
+from core.contracts import (
+    AmendmentExtras,
+    CommentExtras,
+    Draft,
+    ITDraft,
+    SealedDraft,
+    TravelDraft,
+    TripExtras,
+    Workflow,
+)
 from core.guards.material import MaterialRefused, material
 from core.ports.service import GetRoute, ServiceFailure, ServiceRead, ServiceReader, WriteReceipt
 
@@ -48,6 +58,36 @@ def list_records(reader: ServiceReader, draft: Draft) -> Records:
             raise ServiceFailure("bad_shape")
         found[record_id] = record
     return found
+
+
+def still_quoted(reader: ServiceReader, sealed: SealedDraft) -> bool:
+    """Reads again, from the sealed row alone, the quotes that offer the option a travel write names, and
+    tells whether they still offer it to the employee. A new process's gateway lets the write through only
+    after this read (D-39, D-46). True for a write that names no option. Raises ServiceFailure."""
+    match sealed.material, sealed.write_extras:
+        case TravelDraft() as draft, TripExtras() as trip:
+            itinerary = (
+                ("employee_id", draft.employee_id),
+                ("origin", trip.origin_city),
+                ("destination", trip.destination_city),
+                ("depart", trip.depart_date.isoformat()),
+                ("return", trip.return_date.isoformat()),
+            )
+            call = ServiceRead(route="/v1/travel/quotes", query=itinerary)
+        case TravelDraft() as draft, AmendmentExtras():
+            # The gateway reads a requote only of a request it has listed: list_records comes first.
+            call = ServiceRead(route="/v1/travel/requests/{id}/requote", id=draft.request_id)
+        case _:
+            return True
+    options = reader.read(call).get("options")
+    if not isinstance(options, list):
+        raise ServiceFailure("bad_shape")
+    return any(
+        isinstance(option, dict)
+        and option.get("option_id") == draft.option_id
+        and option.get("employee_id") == draft.employee_id
+        for option in options
+    )
 
 
 def target_of(draft: Draft) -> str:
