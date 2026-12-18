@@ -102,10 +102,8 @@ class _Said:
 
     def monday(self, copied: str | None, kind: WeekKind | None, said_on: date) -> date | None:
         words = self.words("week", copied)
-        if words is None:
-            return None
-        monday = monday_of(words, kind, said_on) if kind else None
-        if monday is None:
+        monday = monday_of(words, kind, said_on) if words and kind else None
+        if monday is None and "week" not in self.unread and (copied or kind):
             self.unread.append("week")
         return monday
 
