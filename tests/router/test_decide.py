@@ -13,6 +13,7 @@ from tests.router.rows import (
     TRAVEL_ROWS,
     AnyProposal,
     finding,
+    need,
     nothing_drafted,
     ticket,
     trip,
@@ -100,3 +101,20 @@ def test_decide_on_a_row_that_names_another_write_than_the_draft_is_an_internal_
     action: Any, proposal: AnyProposal
 ) -> None:
     assert decide((_untrue_row(action, "confirmed"),), proposal) == _route("clarify", "internal_failure")
+
+
+# ---------- something is still missing ----------
+@pytest.mark.parametrize(
+    ("proposal", "missing"),
+    [
+        (nothing_drafted(blockers=("charge_code",)), ("charge_code",)),
+        (nothing_drafted(needs=(need("hold", "unallocated_time"),)), ("unallocated_time",)),
+        (
+            nothing_drafted(blockers=("charge_code",), needs=(need("charge_code", "charge_code"),)),
+            ("charge_code",),
+        ),
+    ],
+    ids=["blocker", "question_not_settled", "both_name_it_once"],
+)
+def test_decide_with_an_item_missing_is_blocked_and_names_it(proposal: AnyProposal, missing: Any) -> None:
+    assert decide(TRAVEL_ROWS, proposal) == _route("clarify", "blocked", missing=missing)
