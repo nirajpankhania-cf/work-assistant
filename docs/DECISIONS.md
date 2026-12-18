@@ -441,9 +441,9 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 
 | Question | Default | Ask by |
 | --- | --- | --- |
-| Which file may import `httpx` for model calls? (added 2026-12-18) | None yet. The transport is an argument, and the prototype is in `tests/llm/` (D-44). | before the Evidence agent, Day 6 |
-| What does a refused sign-in or a missing deployment report? (added 2026-12-18) | `server_error`, because `FailureKind` is frozen and has no word for it (D-44) | before the Evidence agent, Day 6 |
-| Are model recordings committed? (added 2026-12-18) | No. A reply can quote the employee, and the repository is public. | before the reader examples |
+| Which file may import `httpx` for model calls? (added 2026-12-18) | None yet. The transport is an argument, and the prototype is in `tests/llm/` (D-44). Proposed: one named file, `src/core/llm/providers/http_transport.py`. Julian agreed on 2026-12-18. Waiting for Niraj. | before the Evidence agent, Day 6 |
+| What does a refused sign-in or a missing deployment report? (added 2026-12-18) | `server_error`, because `FailureKind` is frozen and has no word for it (D-44). Proposed: a new kind, `not_configured`, for a 401, 403, 404 or no sign-in. Julian agreed on 2026-12-18. Waiting for Niraj. | before the Evidence agent, Day 6 |
+| Are model recordings committed? (added 2026-12-18) | Answered 2026-12-18 by Julian: no. A reply can quote the employee, and the repository is public. Each person makes their own or shares them privately. | closed |
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |
 | A requote equals the amount already requested | `no_action` | |
