@@ -8,9 +8,11 @@ and listed in `unread`, and a model that gives no answer is an `Unframed` and no
 from dataclasses import dataclass
 from datetime import date
 
-from core.contracts import NodeError, RequestFrame, Workflow
-from core.ports.model import ModelPort
+from core.contracts import NodeError, RequestFrame, TimesheetIntent, Workflow
+from core.llm.schemas import RequestReading
+from core.ports.model import ModelCall, ModelPort
 from core.records import Task
+from core.router.week import monday_of
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,4 +31,20 @@ class Unframed:
 
 
 def frame_request(task: Task, as_of: date, models: ModelPort) -> Framed | Unframed:
-    raise NotImplementedError
+    reading = models.ask(_call(task), RequestReading).output
+    week = None
+    if reading.week_words and reading.week_is:
+        week = monday_of(reading.week_words, reading.week_is, task.received_at.date())
+    return Framed(
+        RequestFrame(
+            task_id=task.task_id,
+            employee_id=task.employee_id,
+            received_at=task.received_at,
+            as_of=as_of,
+            intent=TimesheetIntent(week_start=week),
+        )
+    )
+
+
+def _call(task: Task) -> ModelCall:
+    return ModelCall(call_id="M1", role="reader.small", prompt_version="v1", input=task.utterance)
