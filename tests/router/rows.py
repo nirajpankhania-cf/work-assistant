@@ -3,13 +3,13 @@
 They show that the table can hold each workflow. The real rows belong to the plug-ins.
 """
 
-from typing import Any, get_args
+from datetime import date
+from typing import Any
 
 from core import contracts as c
 from core.orchestration.registry import ActionRow
 
 type AnyProposal = c.Proposal[Any, Any]
-FINDING_KINDS = get_args(c.Finding.model_fields["kind"].annotation)
 
 
 def found(proposal: AnyProposal, *kinds: str) -> bool:
@@ -99,7 +99,7 @@ def trip(request_id: str = "", **fields: Any) -> AnyProposal:
         charge_code="X-1",
         exception=False,
     )
-    day = c.date(2026, 7, 6)
+    day = date(2026, 7, 6)
     facts = c.TravelFacts(
         request_ref=request_id,
         depart_date=day,

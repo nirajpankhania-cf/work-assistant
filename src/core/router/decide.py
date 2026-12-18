@@ -11,4 +11,8 @@ from core.orchestration.registry import ActionRow
 
 
 def decide(rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None) -> RouteDecision:
+    if proposal is not None:
+        for row in rows:
+            if row.when(proposal):
+                return RouteDecision(action=row.action, reason=row.reason)
     raise NotImplementedError
