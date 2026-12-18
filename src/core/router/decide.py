@@ -66,6 +66,8 @@ def decide(
 ) -> RouteDecision:
     if told := _already_told(event):
         return told
+    if isinstance(event, NotCovered):
+        return RouteDecision(action="no_action", reason="unsupported")
     if missing := _missing(proposal, event):
         return RouteDecision(action="clarify", reason="blocked", missing=missing)
     planned = _planned(rows, proposal)
