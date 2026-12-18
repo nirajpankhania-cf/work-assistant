@@ -50,19 +50,26 @@ _WORDS: dict[Workflow, frozenset[str]] = {
     ),
 }
 
+_EMPTY: dict[Workflow, TimesheetIntent | TravelIntent | ITIntent] = {
+    "timesheet": TimesheetIntent(week_start=None),
+    "travel": TravelIntent(kind="new"),  # the shape has no "neither"
+    "it": ITIntent(resource_mention=None, level="unknown", history="unknown"),
+}
+
 
 def frame_request(task: Task, as_of: date, models: ModelPort) -> Framed | Unframed:
     try:
         reading = models.ask(_call(task), RequestReading).output
     except ModelFailure as failure:
         return Unframed(NodeError(node="frame", kind=_ERRORS[failure.kind]), _nearest(task.utterance))
-    said = _Said(task.utterance)
+    covered, said = reading.coverage == "covered", _Said(task.utterance)
     frame = RequestFrame(
         task_id=task.task_id,
         employee_id=task.employee_id,
         received_at=task.received_at,
         as_of=as_of,
-        intent=_intent(reading, said, task.received_at.date()),
+        intent=_intent(reading, said, task.received_at.date()) if covered else _EMPTY[reading.workflow],
+        unsupported=None if reading.coverage == "covered" else reading.coverage,
     )
     return Framed(frame, tuple(said.unread))
 
