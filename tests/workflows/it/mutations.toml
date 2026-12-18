@@ -1,0 +1,106 @@
+# The IT access rules (§4.4). Each entry breaks one rule on purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/workflows/it/mutations.toml
+# The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../../tests/workflows/it", "--deselect", "tests/workflows/it/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "edit access does not include read"
+file = "../../../src/workflows/it/rules.py"
+old = '''else ("read", "edit")'''
+new = '''else ("read",)'''
+
+[[mutation]]
+name = "read access is enough for a need to edit"
+file = "../../../src/workflows/it/rules.py"
+old = '''("edit",) if case.needed == "edit" else ("read", "edit")'''
+new = '''("read", "edit")'''
+
+[[mutation]]
+name = "the access is looked at before the open ticket"
+file = "../../../src/workflows/it/rules.py"
+old = '''    if case.tickets:  # C6'''
+new = '''    if case.tickets and not _grants(case):  # C6'''
+
+[[mutation]]
+name = "an open ticket is ignored"
+file = "../../../src/workflows/it/rules.py"
+old = '''    if case.tickets:  # C6'''
+new = '''    if False:  # C6'''
+
+[[mutation]]
+name = "an incident goes to the owner"
+file = "../../../src/workflows/it/rules.py"
+old = '''"incident", policy.service_desk_queue'''
+new = '''"incident", case.owner.queue if case.owner else ""'''
+
+[[mutation]]
+name = "an access request goes to the service desk"
+file = "../../../src/workflows/it/rules.py"
+old = '''"access_request", case.owner.queue'''
+new = '''"access_request", "Desk"'''
+
+[[mutation]]
+name = "unknown history is treated as worked before"
+file = "../../../src/workflows/it/rules.py"
+old = '''case "worked_before":  # C4'''
+new = '''case "worked_before" | "unknown":  # C4'''
+
+[[mutation]]
+name = "access never used is raised as an incident"
+file = "../../../src/workflows/it/rules.py"
+old = '''case "worked_before":  # C4'''
+new = '''case "worked_before" | "never_tried":  # C4'''
+
+[[mutation]]
+name = "a question is asked again after its answer"
+file = "../../../src/workflows/it/rules.py"
+old = '''"clarify" if case.asked else "ask"'''
+new = '''"ask"'''
+
+[[mutation]]
+name = "the comment takes the level asked for"
+file = "../../../src/workflows/it/rules.py"
+old = '''access_level=ticket.access_level,'''
+new = '''access_level=ticket.access_level if case.needed == "unknown" else case.needed,'''
+
+[[mutation]]
+name = "the comment goes to the owner's queue"
+file = "../../../src/workflows/it/rules.py"
+old = '''queue=ticket.queue,'''
+new = '''queue=case.owner.queue if case.owner else "",'''
+
+[[mutation]]
+name = "the first of several tickets is taken"
+file = "../../../src/workflows/it/rules.py"
+old = '''meant = case.tickets if len(case.tickets) == 1 else at_level'''
+new = '''meant = case.tickets[:1]'''
+
+[[mutation]]
+name = "an unknown level is guessed as read"
+file = "../../../src/workflows/it/rules.py"
+old = '''    if case.needed == "unknown":
+        return _clarify(case, "level")
+'''
+new = ''''''
+
+[[mutation]]
+name = "the grant that decided is not cited"
+file = "../../../src/workflows/it/rules.py"
+old = '''cites = (case.resource_id, *grants)'''
+new = '''cites = (case.resource_id,)'''
+
+[[mutation]]
+name = "a grant too weak for the need is cited"
+file = "../../../src/workflows/it/rules.py"
+old = ''' if row.level in enough))'''
+new = ''') if any(r.level in enough for r in case.access) else ()'''
+
+[[mutation]]
+name = "the draft loses the ticket it comments on"
+file = "../../../src/workflows/it/rules.py"
+old = '''existing_ticket=facts.existing_ticket,'''
+new = '''existing_ticket="",'''
