@@ -52,3 +52,28 @@ def test_frame_of_a_timesheet_takes_who_and_when_from_the_task() -> None:
         as_of=AS_OF,
         intent=TimesheetIntent(week_start=date(2031, 3, 3)),
     )
+
+
+# ---------- the other two workflows ----------
+def test_frame_of_a_trip_holds_its_names() -> None:
+    reading = {**TRAVEL, "client": "Tarnfield Foods"}
+
+    assert _framed("A trip to Lisbon for Tarnfield Foods", reading).frame.intent == TravelIntent(
+        kind="new", client_mention="Tarnfield Foods", city_mention="Lisbon"
+    )
+
+
+def test_frame_of_a_trip_change_holds_its_reference() -> None:
+    reading = {**TRAVEL, "travel_kind": "change", "city": None, "request_ref": "TR-7741"}
+
+    assert _framed("TR-7741 costs more now", reading).frame.intent == TravelIntent(
+        kind="change", request_ref_mention="TR-7741"
+    )
+
+
+def test_frame_of_an_access_request_holds_the_level_and_the_history() -> None:
+    reading = {**ACCESS, "level": "edit", "history": "never_tried"}
+
+    assert _framed("Edit on the Pinewell wiki. I never tried it.", reading).frame.intent == ITIntent(
+        resource_mention="Pinewell wiki", level="edit", history="never_tried"
+    )
