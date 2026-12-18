@@ -4,7 +4,9 @@ from typing import Any
 
 import pytest
 
-from core.contracts import RouteDecision
+from core.agents.liaison import BudgetReached, Closed, NotShown, SecondDraftRefused
+from core.contracts import Declined, NodeError, RouteDecision
+from core.guards.preflight import Refused
 from core.orchestration.registry import ActionRow
 from core.router.decide import decide
 from tests.router.rows import (
@@ -18,6 +20,25 @@ from tests.router.rows import (
     ticket,
     trip,
 )
+
+EVENTS: dict[str, tuple[Any, Any]] = {
+    "declined_not_ready": (Declined(sealed_id="S-1", reading="not_ready"), "not_ready"),
+    "declined_a_field": (Declined(sealed_id="S-1", reading="field_wrong", fields=("queue",)), "declined"),
+    "declined_private_detail": (Declined(sealed_id="S-1", reading="private_detail"), "declined"),
+    "declined_unknown": (Declined(sealed_id="S-1", reading="unknown"), "declined"),
+    "second_draft_refused": (SecondDraftRefused(sealed_id="S-1", reason="no_field_named"), "declined"),
+    "questions_spent": (BudgetReached(budget="questions"), "budget_spent"),
+    "confirmations_spent": (BudgetReached(budget="confirmations"), "budget_spent"),
+    "service_cap": (Closed(kind="cap_reached"), "budget_spent"),
+    "no_response": (Closed(kind="no_response"), "dependency_down"),
+    "draft_not_shown": (NotShown(sealed_id="S-1"), "internal_failure"),
+    "draft_failed_a_check": (Refused(check="estimate", field="estimate_usd"), "internal_failure"),
+    "node_dependency_down": (NodeError(node="gather", kind="dependency_down"), "dependency_down"),
+    "node_timeout": (NodeError(node="gather", kind="timeout"), "time_limit"),
+    "node_bad_shape": (NodeError(node="gather", kind="bad_shape"), "internal_failure"),
+    "node_refused": (NodeError(node="gather", kind="refused"), "internal_failure"),
+    "node_bug": (NodeError(node="gather", kind="bug"), "internal_failure"),
+}
 
 
 def _route(action: Any, reason: Any, **fields: Any) -> RouteDecision:
@@ -118,3 +139,31 @@ def test_decide_on_a_row_that_names_another_write_than_the_draft_is_an_internal_
 )
 def test_decide_with_an_item_missing_is_blocked_and_names_it(proposal: AnyProposal, missing: Any) -> None:
     assert decide(TRAVEL_ROWS, proposal) == _route("clarify", "blocked", missing=missing)
+
+
+# ---------- the task stopped before a write ----------
+@pytest.mark.parametrize(("event", "reason"), EVENTS.values(), ids=EVENTS.keys())
+def test_decide_on_a_task_that_stopped_before_a_write_clarifies_with_its_reason(
+    event: Any, reason: Any
+) -> None:
+    assert decide(IT_ROWS, ticket(), event) == _route("clarify", reason)
+
+
+OUTAGES = ("node_dependency_down", "node_timeout", "no_response")
+
+
+@pytest.mark.parametrize("name", OUTAGES)
+def test_decide_on_a_question_that_failed_to_reach_the_employee_reports_the_failure(name: str) -> None:
+    # The employee did not leave it open, so it is not "blocked", which is never tried again (§8.3).
+    event, reason = EVENTS[name]
+
+    assert decide(TRAVEL_ROWS, nothing_drafted(needs=(need("charge_code", "charge_code"),)), event) == _route(
+        "clarify", reason
+    )
+
+
+@pytest.mark.parametrize("event", [event for event, _ in EVENTS.values()], ids=EVENTS.keys())
+def test_decide_on_a_blocker_reports_it_whatever_else_stopped_the_task(event: Any) -> None:
+    decided = decide(TRAVEL_ROWS, nothing_drafted(blockers=("charge_code",)), event)
+
+    assert decided == _route("clarify", "blocked", missing=("charge_code",))
