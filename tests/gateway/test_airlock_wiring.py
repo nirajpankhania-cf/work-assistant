@@ -62,8 +62,7 @@ def _paths(service: RecordingService) -> list[str]:
 
 def _message_text(gateway: TaskGateway) -> object:
     body = gateway.client("evidence").read(ServiceRead(route=MESSAGES, query=WEEK))
-    [message] = body["messages"]  # type: ignore[misc]
-    return message["text"]  # type: ignore[index, call-overload]
+    return body["messages"][0]["text"]  # type: ignore[index, call-overload]
 
 
 # ---------- reads ----------
@@ -104,10 +103,20 @@ def test_read_queue_holds_no_secret(service: RecordingService) -> None:
 
 
 # ---------- whose message it is ----------
-def test_read_messages_before_the_employee_record_reads_the_address_itself(
+def test_read_messages_before_the_employee_record_reads_the_address_after_them(
     service: RecordingService, gateway: TaskGateway
 ) -> None:
-    assert (_message_text(gateway), _paths(service)) == ("At the pier until noon.", ["", "/messages"])
+    assert (_message_text(gateway), _paths(service)) == ("At the pier until noon.", ["/messages", ""])
+
+
+def test_read_messages_with_none_in_the_window_makes_no_other_read(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    service.reply(f"{OWN_PATH}/messages", body={"messages": []})
+
+    gateway.client("evidence").read(ServiceRead(route=MESSAGES, query=WEEK))
+
+    assert _paths(service) == ["/messages"]
 
 
 def test_read_messages_asks_for_the_address_as_the_agent_that_reads_them(
