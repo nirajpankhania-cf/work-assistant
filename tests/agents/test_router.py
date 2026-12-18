@@ -129,3 +129,48 @@ def test_frame_with_no_week_named_holds_no_week_and_lists_nothing() -> None:
     found = _framed("My timesheet please", {**TIMESHEET, "week_words": None, "week_is": None})
 
     assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=None), ())
+
+
+# ---------- the model gives no reading ----------
+@pytest.mark.parametrize(
+    ("failure", "kind"),
+    [
+        ("timeout", "dependency_down"),
+        ("throttled", "dependency_down"),
+        ("server_error", "dependency_down"),
+        ("skipped", "dependency_down"),
+        ("not_configured", "dependency_down"),
+        ("content_filter", "refused"),
+        ("bad_schema", "bad_shape"),
+    ],
+    ids=str,
+)
+def test_frame_with_no_reading_is_an_error_and_never_an_empty_frame(failure: FailureKind, kind: Any) -> None:
+    found = frame_request(_task("My timesheet please"), AS_OF, Model(failure))
+
+    assert found == Unframed(NodeError(node="frame", kind=kind), nearest="timesheet")
+
+
+@pytest.mark.parametrize(
+    ("utterance", "nearest"),
+    [
+        ("Please send my HOURS in", "timesheet"),
+        ("Flights and a hotel for the 20th", "travel"),
+        ("No permission to open the folder", "it"),
+        ("Can you help me?", "timesheet"),
+    ],
+    ids=["timesheet", "travel", "it", "no_word_matches"],
+)
+def test_frame_with_no_reading_names_the_workflow_whose_words_match_most(
+    utterance: str, nearest: str
+) -> None:
+    # The safe default for an open question: the Router holds the words, not the plug-ins.
+    found = frame_request(_task(utterance), AS_OF, Model("timeout"))
+
+    assert isinstance(found, Unframed) and found.nearest == nearest
+
+
+def test_frame_with_no_reading_repeats_nothing_of_the_message(caplog: pytest.LogCaptureFixture) -> None:
+    found = frame_request(_task(f"My timesheet, {CANARY}"), AS_OF, Model("bad_schema"))
+
+    assert CANARY not in repr(found) + caplog.text
