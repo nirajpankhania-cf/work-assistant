@@ -47,9 +47,12 @@ def decide(
 ) -> RouteDecision:
     if missing := _missing(proposal, event):
         return RouteDecision(action="clarify", reason="blocked", missing=missing)
+    planned = _planned(rows, proposal)
+    if isinstance(event, Declined) and event.reading == "withholds" and planned.action == "amend":
+        return RouteDecision(action="no_action", reason="withheld")
     if event is not None:
         return _clarify(_stopped(event))
-    return _planned(rows, proposal)
+    return planned
 
 
 def _stopped(
