@@ -113,24 +113,22 @@ _PLAIN = re.compile(
     r"|(?:[\w-]+\.)+(?:example|com|org|net)"
 )
 # Words with a number written straight after them.
-_NUMBERED = frozenset(
-    """
+_NUMBERED_WORDS = """
     annex appendix batch block building chapter covid draft figure floor group issue iteration level
     meeting module option phase quarter release report revision round route section session sprint stage
     table track version windows workstream zone
-    """.split()
-)
+"""
+_NUMBERED = frozenset(_NUMBERED_WORDS.split())
 # What follows "the password is" when no password does.
-_NOT_A_VALUE = frozenset(
-    """
+_NOT_A_VALUE_WORDS = """
     a about again all already also always an and any at being broken but by correct different due empty
     fine for from gone good here how i in incorrect invalid is it its just kept lost me missing my
     needed never no not now of off ok old on only or our out password please required reset safe same
     secure sent set shared so somewhere still stored strong that the their then there this to too
     unchanged unknown until up valid very weak what when where which with within without working wrong
     you your
-    """.split()
-)
+"""
+_NOT_A_VALUE = frozenset(_NOT_A_VALUE_WORDS.split())
 
 
 _JOINING = frozenset(

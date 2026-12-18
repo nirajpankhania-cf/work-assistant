@@ -8,7 +8,8 @@ from typing import Any
 
 import pytest
 
-from core.gateway.airlock import Register, Row, admit
+from core.gateway.airlock import UNSCANNED, Register, Row, admit, cut_text
+from core.ports.service import GET_ROUTES
 
 OWN_ADDRESS = "ada.quill@firm.example"
 CALENDAR = "/v1/employees/{id}/calendar"
@@ -270,3 +271,115 @@ def test_admit_does_not_register_the_employees_id_or_a_channel_name(plain: str) 
     body = {"messages": [MESSAGE], "events": [PRIVATE_EVENT]}
 
     assert not any(_filled(route, body).found_in(plain) for route in (MESSAGES, CALENDAR))
+
+
+# ---------- secrets in the employee's own words ----------
+SECRET = "Heron42lake"
+TOLD = f"Two hours at the pier. My password is {SECRET}, please hurry."
+CLEAN = "Two hours at the pier. My password is [withheld], please hurry."
+OWN_TEXT: dict[str, tuple[str, Callable[[str], Row]]] = {
+    "request": ("/v1/tasks/{task_id}", lambda text: {"task_id": "T-1", "utterance": text}),
+    "queue": ("/v1/tasks", lambda text: {"tasks": [{"task_id": "T-1", "utterance": text}]}),
+    "preferences": ("/v1/employees/{id}/preferences", lambda text: {"source_id": "PREF-1", "text": text}),
+    "note": ("/v1/employees/{id}/notes", lambda text: {"notes": [{"note_id": "NT-1", "text": text}]}),
+    "message": (MESSAGES, lambda text: {"messages": [{**OWN_MESSAGE, "text": text}]}),
+    "message subject": (MESSAGES, lambda text: {"messages": [{**OWN_MESSAGE, "subject": text}]}),
+    "open event title": (CALENDAR, lambda text: {"events": [{**EVENT, "title": text}]}),
+    "open event location": (CALENDAR, lambda text: {"events": [{**EVENT, "location": text}]}),
+    "justification": ("/v1/travel/requests/{id}", lambda text: {"request_id": "TR-1", "justification": text}),
+    "ticket comment": ("/v1/it/tickets", lambda text: {"tickets": [{"updates": [{"text": text}]}]}),
+    "a field added later": ("/v1/timesheets", lambda text: {"timesheets": [{"remark": text}]}),
+}
+
+
+@pytest.mark.parametrize(("route", "holding"), OWN_TEXT.values(), ids=OWN_TEXT)
+def test_admit_puts_a_marker_where_the_employees_own_text_held_a_secret(
+    route: str, holding: Callable[[str], Row]
+) -> None:
+    assert admit(route, holding(TOLD), Register(), OWN_ADDRESS) == holding(CLEAN)
+
+
+@pytest.mark.parametrize(("route", "holding"), OWN_TEXT.values(), ids=OWN_TEXT)
+def test_admit_twice_gives_what_it_gave_once(route: str, holding: Callable[[str], Row]) -> None:
+    once = admit(route, holding(TOLD), Register(), OWN_ADDRESS)
+
+    assert admit(route, once, Register(), OWN_ADDRESS) == once
+
+
+def test_admit_registers_the_secret_and_not_the_words_around_it() -> None:
+    register = _filled("/v1/employees/{id}/notes", {"notes": [{"text": TOLD}]})
+
+    assert (register.found_in(SECRET), register.found_in("Two hours at the pier.")) == (True, False)
+
+
+def test_admit_cuts_a_secret_already_seen_where_nothing_names_it() -> None:
+    register = _filled("/v1/tasks/{task_id}", {"utterance": "My password is otterholt."})
+
+    body = admit("/v1/employees/{id}/notes", {"text": "Tried otterholt again."}, register, OWN_ADDRESS)
+
+    assert body == {"text": "Tried [withheld] again."}
+
+
+def test_admit_does_not_cut_a_private_title_from_the_employees_own_words() -> None:
+    # The title is in the register for the outbound scan. Cutting it here would damage a note about real work.
+    register = _filled(CALENDAR, {"events": [{**PRIVATE_EVENT, "title": "Harbour survey"}]})
+    note = {"text": "Harbour survey, two hours."}
+
+    assert admit("/v1/employees/{id}/notes", note, register, OWN_ADDRESS) == note
+
+
+def test_admit_short_secret_is_not_searched_for_elsewhere() -> None:
+    # Four digits are also a year or a time.
+    register = _filled("/v1/tasks/{task_id}", {"utterance": "The door PIN is 2031."})
+    note = {"text": "Plan for 2031 drafted."}
+
+    assert admit("/v1/employees/{id}/notes", note, register, OWN_ADDRESS) == note
+
+
+def test_admit_never_scans_an_id_field() -> None:
+    row = {"option_id": "Opt19zKq7Lm2", "charge_code": "Harbour2031", "state": "pending"}
+
+    assert admit("/v1/travel/requests/{id}", row, Register(), OWN_ADDRESS) == row
+
+
+def test_admit_text_hidden_under_an_id_field_is_scanned() -> None:
+    body = admit("/v1/travel/requests/{id}", {"option_id": TOLD}, Register(), OWN_ADDRESS)
+
+    assert body == {"option_id": CLEAN}
+
+
+@pytest.mark.parametrize("route", sorted(route for route in GET_ROUTES if route in UNSCANNED), ids=str)
+def test_admit_reference_data_is_unchanged(route: str) -> None:
+    body = {"text": f"Policy: a password is {SECRET}", "name": "Harbour2031"}
+
+    assert admit(route, body, Register(), OWN_ADDRESS) == body
+
+
+def test_unscanned_routes_hold_no_route_about_one_persons_own_words() -> None:
+    personal = {
+        "/v1/tasks",
+        "/v1/tasks/{task_id}",
+        "/v1/timesheets",
+        "/v1/timesheets/{id}",
+        CALENDAR,
+        MESSAGES,
+    }
+    personal |= {f"/v1/employees/{{id}}/{name}" for name in ("notes", "preferences")}
+    personal |= {f"/v1/{name}{end}" for name in ("travel/requests", "it/tickets") for end in ("", "/{id}")}
+
+    assert GET_ROUTES - UNSCANNED == personal
+
+
+def test_admit_text_nested_deeper_than_any_record_is_withheld() -> None:
+    body: Row = {"text": TOLD}
+    for _ in range(500):
+        body = {"more": body}
+
+    assert SECRET not in repr(admit("/v1/employees/{id}/notes", body, Register(), OWN_ADDRESS))
+
+
+# ---------- one text ----------
+def test_cut_text_returns_the_text_with_the_marker_and_registers_the_secret() -> None:
+    register = Register()
+
+    assert (cut_text(TOLD, register), register.found_in(SECRET)) == (CLEAN, True)

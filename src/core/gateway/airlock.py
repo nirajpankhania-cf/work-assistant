@@ -130,3 +130,9 @@ _ROWS: Mapping[str, tuple[str, Callable[[Row, str | None], Row | None]]] = {
     "/v1/employees/{id}/calendar": ("events", _event),
     "/v1/employees/{id}/messages": ("messages", _message),
 }
+
+UNSCANNED: frozenset[str] = frozenset()
+
+
+def cut_text(text: str, register: Register) -> str:
+    return text
