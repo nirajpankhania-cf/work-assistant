@@ -263,3 +263,10 @@ def test_admit_registers_a_row_it_withholds(row: object) -> None:
 
 def test_admit_registers_what_it_cuts_beside_the_rows() -> None:
     assert _filled(CALENDAR, {"events": "Fertility clinic"}).found_in("Fertility clinic")
+
+
+@pytest.mark.parametrize("plain", ["E-1", "email"], ids=str)
+def test_admit_does_not_register_the_employees_id_or_a_channel_name(plain: str) -> None:
+    body = {"messages": [MESSAGE], "events": [PRIVATE_EVENT]}
+
+    assert not any(_filled(route, body).found_in(plain) for route in (MESSAGES, CALENDAR))
