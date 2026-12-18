@@ -37,4 +37,22 @@ class Ruling:
 
 
 def settle(case: Case, policy: PolicyParams) -> Ruling:
-    raise NotImplementedError
+    """One result for every case (§4.4)."""
+    return _request(case)
+
+
+def _request(case: Case) -> Ruling:
+    """C3. Access not held is requested from the owner on the date of the request."""
+    assert case.owner is not None
+    facts = _facts(case, "access_request", case.owner.queue)
+    return Ruling("access_request", facts, cites=(case.resource_id,))
+
+
+def _facts(case: Case, ticket_type: Literal["access_request", "incident", "none"], queue: str) -> ITFacts:
+    return ITFacts(
+        resource_id=case.resource_id,
+        access_level=None if case.needed == "unknown" else case.needed,
+        ticket_type=ticket_type,
+        queue=queue,
+        existing_ticket="",
+    )
