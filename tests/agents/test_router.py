@@ -131,6 +131,15 @@ def test_frame_with_no_week_named_holds_no_week_and_lists_nothing() -> None:
     assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=None), ())
 
 
+@pytest.mark.parametrize("copied", ["TR-77", "R-7741"], ids=str)
+def test_frame_leaves_out_a_reference_cut_in_the_middle(copied: str) -> None:
+    reading = {**TRAVEL, "travel_kind": "change", "city": None, "request_ref": copied}
+
+    found = _framed("TR-7741 costs more now", reading)
+
+    assert (found.frame.intent, found.unread) == (TravelIntent(kind="change"), ("request_ref",))
+
+
 # ---------- the model gives no reading ----------
 @pytest.mark.parametrize(
     ("failure", "kind"),
