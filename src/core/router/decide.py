@@ -6,7 +6,7 @@ Pure: no HTTP, model, clock, file or journal, and no plug-in is imported. A plug
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from core.contracts import Action, Proposal, RouteDecision, RouteReason, WriteKind
+from core.contracts import Action, MissingItem, Proposal, RouteDecision, RouteReason, WriteKind
 from core.orchestration.registry import ActionRow
 
 WRITES: Mapping[WriteKind, Action] = {
@@ -19,7 +19,16 @@ WRITES: Mapping[WriteKind, Action] = {
 
 
 def decide(rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None) -> RouteDecision:
+    if missing := _missing(proposal):
+        return RouteDecision(action="clarify", reason="blocked", missing=missing)
     return _planned(rows, proposal)
+
+
+def _missing(proposal: Proposal[Any, Any] | None) -> tuple[MissingItem, ...]:
+    if proposal is None:
+        return ()
+    unsettled = (need.field for need in proposal.needs if need.field is not None)
+    return tuple(dict.fromkeys((*proposal.blockers, *unsettled)))
 
 
 def _planned(rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None) -> RouteDecision:
