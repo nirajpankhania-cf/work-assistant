@@ -6,7 +6,18 @@ Pure: no HTTP, model, clock, file or journal, and no plug-in is imported. A plug
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from core.contracts import Action, MissingItem, Proposal, RouteDecision, RouteReason, WriteKind
+from core.agents.liaison import BudgetReached, Closed, NotShown, SecondDraftRefused
+from core.contracts import (
+    Action,
+    Declined,
+    MissingItem,
+    NodeError,
+    Proposal,
+    RouteDecision,
+    RouteReason,
+    WriteKind,
+)
+from core.guards.preflight import Refused
 from core.orchestration.registry import ActionRow
 
 WRITES: Mapping[WriteKind, Action] = {
@@ -18,15 +29,52 @@ WRITES: Mapping[WriteKind, Action] = {
 }
 
 
-def decide(rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None) -> RouteDecision:
-    if missing := _missing(proposal):
+# How the task stands when it is routed. None: the specialist has proposed, and nothing has stopped it.
+Event = (
+    NodeError
+    | Refused  # by a check before the first confirmation
+    | Declined
+    | SecondDraftRefused
+    | BudgetReached
+    | Closed
+    | NotShown
+    | None
+)
+
+
+def decide(
+    rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None, event: Event = None
+) -> RouteDecision:
+    if missing := _missing(proposal, event):
         return RouteDecision(action="clarify", reason="blocked", missing=missing)
+    if event is not None:
+        return _clarify(_stopped(event))
     return _planned(rows, proposal)
 
 
-def _missing(proposal: Proposal[Any, Any] | None) -> tuple[MissingItem, ...]:
+def _stopped(
+    event: NodeError | Refused | Declined | SecondDraftRefused | BudgetReached | Closed | NotShown,
+) -> RouteReason:
+    match event:
+        case NodeError(kind="dependency_down") | Closed(kind="no_response"):
+            return "dependency_down"
+        case NodeError(kind="timeout"):
+            return "time_limit"
+        case BudgetReached() | Closed():  # Closed: the service's own cap
+            return "budget_spent"
+        case Declined(reading="not_ready"):
+            return "not_ready"
+        case Declined() | SecondDraftRefused():
+            return "declined"
+        case NodeError() | Refused() | NotShown():
+            return "internal_failure"
+
+
+def _missing(proposal: Proposal[Any, Any] | None, event: Event) -> tuple[MissingItem, ...]:
     if proposal is None:
         return ()
+    if isinstance(event, NodeError) or event == Closed(kind="no_response"):
+        return proposal.blockers  # the question may not have reached the employee, so its item is not settled
     unsettled = (need.field for need in proposal.needs if need.field is not None)
     return tuple(dict.fromkeys((*proposal.blockers, *unsettled)))
 
