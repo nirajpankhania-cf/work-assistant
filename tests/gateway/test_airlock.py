@@ -9,10 +9,10 @@ from typing import Any
 import pytest
 
 from core.gateway.airlock import UNSCANNED, Register, Row, admit, cut_text
-from core.ports.service import GET_ROUTES
+from core.ports.service import GET_ROUTES, GetRoute
 
 OWN_ADDRESS = "ada.quill@firm.example"
-CALENDAR = "/v1/employees/{id}/calendar"
+CALENDAR: GetRoute = "/v1/employees/{id}/calendar"
 EVENT = {
     "event_id": "EV-1",
     "employee_id": "E-1",
@@ -108,7 +108,7 @@ def test_admit_calendar_keeps_only_the_window_beside_its_events() -> None:
 
 
 # ---------- messages ----------
-MESSAGES = "/v1/employees/{id}/messages"
+MESSAGES: GetRoute = "/v1/employees/{id}/messages"
 MESSAGE = {
     "msg_id": "MSG-1",
     "employee_id": "E-1",
@@ -233,7 +233,7 @@ def test_register_cannot_be_saved_or_copied(save: Callable[[object], object]) ->
     assert "Fertility" not in str(raised.value)
 
 
-def _filled(route: str, body: Row) -> Register:
+def _filled(route: GetRoute, body: Row) -> Register:
     register = Register()
     admit(route, body, register, OWN_ADDRESS)
     return register
@@ -277,7 +277,7 @@ def test_admit_does_not_register_the_employees_id_or_a_channel_name(plain: str) 
 SECRET = "Heron42lake"
 TOLD = f"Two hours at the pier. My password is {SECRET}, please hurry."
 CLEAN = "Two hours at the pier. My password is [withheld], please hurry."
-OWN_TEXT: dict[str, tuple[str, Callable[[str], Row]]] = {
+OWN_TEXT: dict[str, tuple[GetRoute, Callable[[str], Row]]] = {
     "request": ("/v1/tasks/{task_id}", lambda text: {"task_id": "T-1", "utterance": text}),
     "queue": ("/v1/tasks", lambda text: {"tasks": [{"task_id": "T-1", "utterance": text}]}),
     "preferences": ("/v1/employees/{id}/preferences", lambda text: {"source_id": "PREF-1", "text": text}),
@@ -294,13 +294,13 @@ OWN_TEXT: dict[str, tuple[str, Callable[[str], Row]]] = {
 
 @pytest.mark.parametrize(("route", "holding"), OWN_TEXT.values(), ids=OWN_TEXT)
 def test_admit_puts_a_marker_where_the_employees_own_text_held_a_secret(
-    route: str, holding: Callable[[str], Row]
+    route: GetRoute, holding: Callable[[str], Row]
 ) -> None:
     assert admit(route, holding(TOLD), Register(), OWN_ADDRESS) == holding(CLEAN)
 
 
 @pytest.mark.parametrize(("route", "holding"), OWN_TEXT.values(), ids=OWN_TEXT)
-def test_admit_twice_gives_what_it_gave_once(route: str, holding: Callable[[str], Row]) -> None:
+def test_admit_twice_gives_what_it_gave_once(route: GetRoute, holding: Callable[[str], Row]) -> None:
     once = admit(route, holding(TOLD), Register(), OWN_ADDRESS)
 
     assert admit(route, once, Register(), OWN_ADDRESS) == once
@@ -348,8 +348,8 @@ def test_admit_text_hidden_under_an_id_field_is_scanned() -> None:
     assert body == {"option_id": CLEAN}
 
 
-@pytest.mark.parametrize("route", sorted(route for route in GET_ROUTES if route in UNSCANNED), ids=str)
-def test_admit_reference_data_is_unchanged(route: str) -> None:
+@pytest.mark.parametrize("route", sorted(UNSCANNED), ids=str)
+def test_admit_reference_data_is_unchanged(route: GetRoute) -> None:
     body = {"text": f"Policy: a password is {SECRET}", "name": "Harbour2031"}
 
     assert admit(route, body, Register(), OWN_ADDRESS) == body
@@ -367,7 +367,7 @@ def test_unscanned_routes_hold_no_route_about_one_persons_own_words() -> None:
     personal |= {f"/v1/employees/{{id}}/{name}" for name in ("notes", "preferences")}
     personal |= {f"/v1/{name}{end}" for name in ("travel/requests", "it/tickets") for end in ("", "/{id}")}
 
-    assert GET_ROUTES - UNSCANNED == personal
+    assert personal == GET_ROUTES - UNSCANNED
 
 
 def test_admit_text_nested_deeper_than_any_record_is_withheld() -> None:

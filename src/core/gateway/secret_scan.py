@@ -84,7 +84,8 @@ _SHORT_CODE = re.compile(
     r"(?<![\w-])[*#]?(?:\d{3,10}|(?=[A-Z]*\d)[A-Z0-9]{4,12}(?:-[A-Z0-9]{4,12})*)[*#]?(?![\w-]|[:.]\d)"
 )
 _STATED_NUMBER = re.compile(
-    r"(?:\b(?:is|was|shows?|showed|said|says|reads|sent)|[:=])\s+([*#]?(?:\d{3}[ -]\d{3}|\d{4,8})[*#]?)(?![\w-])",
+    r"(?:\b(?:is|was|shows?|showed|said|says|reads|sent)|[:=])\s+"
+    r"([*#]?(?:\d{3}[ -]\d{3}|\d{4,8})[*#]?)(?![\w-])",
     re.I,
 )
 _QUOTED_WORDS = re.compile(r"""(?<!\w)["'`\u201c\u2018]((?:[a-z]+\s+){2,7}[a-z]+)["'`\u201d\u2019](?!\w)""")
@@ -125,7 +126,8 @@ _NOT_A_VALUE_WORDS = """
     fine for from gone good here how i in incorrect invalid is it its just kept lost me missing my
     needed never no not now of off ok old on only or our out password please required reset safe same
     secure sent set shared so somewhere still stored strong that the their then there this to too
-    unchanged unknown until up valid very weak what when where which with within without working wrong
+    unchanged unknown until up valid very weak what when where which with withheld within without working
+    wrong
     you your
 """
 _NOT_A_VALUE = frozenset(_NOT_A_VALUE_WORDS.split())

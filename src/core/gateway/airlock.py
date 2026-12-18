@@ -1,13 +1,23 @@
-"""The airlock: what of a body may leave the gateway (ARCHITECTURE.md §5.4).
+"""The airlock: what of a body may leave the gateway (ARCHITECTURE.md §5.3, §5.4).
 
-Pure functions over one response body. No HTTP, clock, model or file.
+Pure functions over one response body. No HTTP, clock, model or file. The only thing they change is the
+register they are given. A row of an unexpected shape is withheld, never passed through.
+
+Not built here: the spans that M9 flags would join `secret_spans` in `cut_text`, and the one narrow model call
+on an organizer's message (§5.3) would need that message's text, which today stops in `_message`.
 """
 
 import re
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any, NoReturn
 
+from core.gateway.secret_scan import Span, secret_spans
+from core.ports.service import GetRoute
+
 Row = dict[str, Any]
+WITHHELD = "[withheld]"  # visible, so that a quote across a cut cannot pass for the source's own text
+_DEEPEST = 12  # no record is nested half as deep
+_LONG_ENOUGH = 6  # a shorter secret is also a year, a time or a word
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _TIME = re.compile(r"[0-9]{2}:[0-9]{2}(:[0-9]{2})?")
@@ -22,14 +32,28 @@ class Register:
     It shows a count, never a value, and it cannot be copied or saved.
     """
 
-    __slots__ = ("_cut",)
+    __slots__ = ("_cut", "_secrets")
 
     def __init__(self) -> None:
         self._cut: set[str] = set()
+        self._secrets: set[str] = set()
 
     def add(self, text: str) -> None:
         if text.strip():  # a blank is in every output
             self._cut.add(text)
+
+    def add_secret(self, text: str) -> None:
+        self.add(text)
+        if len(text) >= _LONG_ENOUGH:
+            self._secrets.add(text)
+
+    def secrets_in(self, text: str) -> list[Span]:
+        """Where a secret already cut from one source stands in another."""
+        return [
+            found.span()
+            for secret in self._secrets
+            for found in re.finditer(rf"(?<!\w){re.escape(secret)}(?!\w)", text)
+        ]
 
     def found_in(self, outbound: str) -> bool:
         return any(text in outbound for text in self._cut)
@@ -41,11 +65,56 @@ class Register:
         raise TypeError("the restricted register is never saved")
 
 
-def admit(route: str, body: Row, register: Register, own_address: str | None) -> Row:
+def admit(route: GetRoute, body: Row, register: Register, own_address: str | None) -> Row:
     """The body an agent may see. What is cut from it goes to the register."""
-    if route not in _ROWS:
+    if route in UNSCANNED:
         return body
-    key, keep = _ROWS[route]
+    admitted = _admit_rows(*_ROWS[route], body, register, own_address) if route in _ROWS else body
+    cleaned: Row = _clean(admitted, register)
+    return cleaned
+
+
+def cut_text(text: str, register: Register) -> str:
+    """The employee's own words with a marker in place of each secret."""
+    cleaned, last = "", 0
+    for start, end in sorted([*secret_spans(text), *register.secrets_in(text)]):
+        if end > last:
+            cleaned += text[last : max(start, last)] + (WITHHELD if start >= last else "")
+            register.add_secret(text[start:end])
+            last = end
+    return cleaned + text[last:]
+
+
+def _clean(value: Any, register: Register, depth: int = 0) -> Any:
+    """The value with every text in it cut. IDs, dates and states are left alone, if they look like one."""
+    if depth > _DEEPEST:
+        for text in _strings(value):
+            register.add(text)
+        return None
+    if isinstance(value, str):
+        return cut_text(value, register)
+    if isinstance(value, list):
+        return [_clean(item, register, depth + 1) for item in value]
+    if isinstance(value, dict):
+        return {
+            name: item if name in _NOT_TEXT and _has_no_space(item) else _clean(item, register, depth + 1)
+            for name, item in value.items()
+        }
+    return value
+
+
+def _has_no_space(value: object) -> bool:
+    return isinstance(value, str) and not re.search(r"\s", value)
+
+
+def _admit_rows(
+    key: str,
+    keep: Callable[[Row, str | None], Row | None],
+    body: Row,
+    register: Register,
+    own_address: str | None,
+) -> Row:
+    """The body with each row reduced to what `keep` lets through, and nothing else but its window."""
     admitted: Row = {name: body[name] for name in _WINDOW if _fits(_ID, body.get(name))}
     rows = body.get(key)
     if isinstance(rows, list):
@@ -126,13 +195,63 @@ _PRIVATE_EVENT = {
     "status": _FLAG,
 }
 _THIRD_PARTY_MESSAGE = {"msg_id": _ID, "sent_at": _MOMENT, "from": _ADDRESS}
-_ROWS: Mapping[str, tuple[str, Callable[[Row, str | None], Row | None]]] = {
+_ROWS: Mapping[GetRoute, tuple[str, Callable[[Row, str | None], Row | None]]] = {
     "/v1/employees/{id}/calendar": ("events", _event),
     "/v1/employees/{id}/messages": ("messages", _message),
 }
-
-UNSCANNED: frozenset[str] = frozenset()
-
-
-def cut_text(text: str, register: Register) -> str:
-    return text
+# Company and fare data: nobody's private words. A route that is not here is scanned.
+UNSCANNED: frozenset[GetRoute] = frozenset(
+    {
+        "/health",
+        "/v1/employees",
+        "/v1/employees/{id}",
+        "/v1/employees/{id}/assignments",
+        "/v1/employees/{id}/access",
+        "/v1/groups/{id}",
+        "/v1/clients",
+        "/v1/clients/{id}",
+        "/v1/projects",
+        "/v1/projects/{id}",
+        "/v1/codes",
+        "/v1/codes/{code}",
+        "/v1/cities",
+        "/v1/cities/{id}",
+        "/v1/resources",
+        "/v1/resources/{id}",
+        "/v1/travel/quotes",
+        "/v1/travel/options/{option_id}",
+        "/v1/travel/requests/{id}/requote",
+        "/v1/policies",
+        "/v1/policies/{id}",
+    }
+)
+# Fields that hold an ID, a date or a state. One that holds a space is text after all, and is scanned.
+_NOT_TEXT = frozenset(
+    {
+        *("task_id", "employee_id", "source_id", "note_id", "msg_id", "event_id", "request_id", "option_id"),
+        *("ticket_id", "resource_id", "timesheet_id", "code", "charge_code", "ticket_type", "access_level"),
+        *(
+            "day",
+            "start",
+            "end",
+            "from",
+            "to",
+            "sent_at",
+            "received_at",
+            "opened_at",
+            "submitted_at",
+            "amended_at",
+        ),
+        *(
+            "at",
+            "week_start",
+            "depart_date",
+            "return_date",
+            "organizer",
+            "channel",
+            "response",
+            "status",
+            "state",
+        ),
+    }
+)
