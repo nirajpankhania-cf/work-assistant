@@ -4,8 +4,8 @@ Pure functions over one response body. No HTTP, clock, model or file.
 """
 
 import re
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Callable, Iterator, Mapping
+from typing import Any, NoReturn
 
 Row = dict[str, Any]
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
@@ -17,20 +17,66 @@ _FLAG = re.compile(r"[a-z][a-z_]{0,19}")
 
 
 class Register:
-    pass
+    """The strings the airlock cut from one task's sources, in memory only (§5.4).
+
+    It shows a count, never a value, and it cannot be copied or saved.
+    """
+
+    __slots__ = ("_cut",)
+
+    def __init__(self) -> None:
+        self._cut: set[str] = set()
+
+    def add(self, text: str) -> None:
+        if text.strip():  # a blank is in every output
+            self._cut.add(text)
+
+    def found_in(self, outbound: str) -> bool:
+        return any(text in outbound for text in self._cut)
+
+    def __repr__(self) -> str:
+        return f"<Register: {len(self._cut)} withheld>"
+
+    def __reduce__(self) -> NoReturn:
+        raise TypeError("the restricted register is never saved")
 
 
 def admit(route: str, body: Row, register: Register, own_address: str | None) -> Row:
-    """The body an agent may see."""
+    """The body an agent may see. What is cut from it goes to the register."""
     if route not in _ROWS:
         return body
     key, keep = _ROWS[route]
-    admitted = {name: body[name] for name in _WINDOW if _fits(_ID, body.get(name))}
-    if key in body:
-        rows = body[key] if isinstance(body[key], list) else []
-        kept = (keep(row, own_address) for row in rows if isinstance(row, dict))
-        admitted[key] = [row for row in kept if row is not None]
+    admitted: Row = {name: body[name] for name in _WINDOW if _fits(_ID, body.get(name))}
+    rows = body.get(key)
+    if isinstance(rows, list):
+        kept = [(row, keep(row, own_address) if isinstance(row, dict) else None) for row in rows]
+        admitted[key] = [after for _, after in kept if after is not None]
+        for before, after in kept:
+            _register_cut(before, after, register, own_address)
+    elif key in body:
+        admitted[key] = []
+        _register_cut(rows, None, register, own_address)
     return admitted
+
+
+def _register_cut(before: object, after: object, register: Register, own_address: str | None) -> None:
+    kept = {*_strings(after), own_address}
+    for text in _strings(before):
+        if text not in kept:
+            register.add(text)
+
+
+def _strings(value: object) -> Iterator[str]:
+    """Every string value. A loop, not a recursion: the service decides how deep a body is nested."""
+    pending = [value]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
 
 
 def _event(row: Row, own_address: str | None) -> Row | None:
