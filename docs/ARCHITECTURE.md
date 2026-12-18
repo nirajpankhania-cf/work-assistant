@@ -160,10 +160,10 @@ The shapes are code, frozen by D-29: the kernel shapes in `src/core/contracts.py
 - **A refused input never appears in an error.** `ContractError` replaces pydantic's error, because the input could be a private title or a pasted secret, and errors reach logs.
 - **`Proposal[Facts, Draft]` is generic.** A timesheet's facts with a travel draft is a type error and is refused at run time.
 
-`TaskState` holds plain values only: IDs, literal strings, numbers and tuples. The request frame, the Proposal and each question need are stored in the graph store, and the state holds their IDs. Reader output schemas are separate, flat shapes in `src/core/llm/schemas.py`, because the deployed readers refuse unions and number ranges. `RequestReading`, for M1, is the first (D-50).
+`TaskState` holds plain values only: IDs, literal strings, numbers and tuples. The request frame, the Proposal and each question need are stored in the graph store, and the state holds their IDs. Reader output shapes are separate and flat, because the deployed readers refuse unions and number ranges. `RequestReading`, for M1, is the first, in `src/core/llm/schemas.py` (D-50). The Evidence agent's are in `src/core/llm/readings.py`, and `src/core/llm/schemas.py` builds the JSON schema a reader is held to from each one. A reading becomes a frozen fact only in code, after its checks.
 
 
-Two rules bound every reader output. **Span rule:** an extracted fact carries a quote, and code checks it is a substring of the source. For minutes, a small duration parser rereads the quote ("6.5h", "390 min", "2 hours") and must agree; a mismatch goes once to the larger model, then to a question. **Closed-set rule:** a reference to a record is an index into a candidate list a graph query produced, so a model cannot invent an ID.
+Two rules bound every reader output. **Span rule:** an extracted fact carries a quote, and code checks it is a substring of the source. For minutes, a small duration parser rereads the quote ("6.5h", "390 min", "2 hours") and must agree; a mismatch goes once to the larger model, then to a question. The retry on the larger model (M11) is not built yet: today a reading that fails a check gives no fact and is named in the agent's result. A quote with two amounts of time, or with an amount that is not a whole number of minutes, fails the check. **Closed-set rule:** a reference to a record is an index into a candidate list a graph query produced, so a model cannot invent an ID.
 
 One rule bounds the writer output. **Fact-sheet rule:** the writer types no ID, number, date, state or name. It places named slots, and code fills each slot with a phrase from the `MessageBrief` (§5.7).
 
@@ -617,7 +617,7 @@ Facts are filled for every action, because the checker compares them on `clarify
 ### 4.2 Timesheet
 
 1. **Router** frames the request and snaps the week to its Monday. A week that is not named, or that fits two weeks, is left empty and never guessed.
-2. **Evidence** reads the week's calendar, notes and messages, the assignments and the travel request list. Each message arrives with its `author_role`, which the gateway set by comparing the sender with the employee's directory email (§5.4). One model call turns notes and the employee's own messages into WorkClaims.
+2. **Evidence** reads the week's calendar, notes and messages, the assignments and the travel request list. Each message arrives with its `author_role`, which the gateway set by comparing the sender with the employee's directory email (§5.4). One model call per note and per own message turns them into WorkClaims. A claim's day is its source's day, set by code: the note's day, or the date the message was sent. An organizer's message needs its text for the one narrow call of §5.3, and the gateway has no way to hand it over yet, so the agent takes it through a function the caller passes in.
 3. **Timesheet** links each claim to a project (alias match, then a closed-set choice among the employee's projects), builds Sessions, links events to Sessions, and runs Q2a. It resolves codes with Q1 and Q1b.
 4. **Handoff: an evidence finding changes the timesheet.** Each uncovered entry or hold is a `Finding(uncovered_event)` and a `QuestionNeed`. The Liaison asks about `{"type": "event", "id": ...}`, naming the day and time and never the title. Evidence reads the answer. `work` adds a claim and a Session. `same_session` adds a corroborating edge. `no_work` closes the entry. `undecided` leaves it open. The Timesheet agent recomputes from the graph.
 5. **Route.** Any entry still open gives `clarify` with `missing_information: ["unallocated_time"]`, the open event IDs, entries from settled evidence, and no confirmation attempt. Otherwise the draft is confirmed and written, and the service shows `submitted_pending_manager`.
@@ -1043,7 +1043,7 @@ src/
     ports/              graph_store.py, model.py, employee_channel.py, service.py, telemetry.py
     gateway/            client.py (HTTP, allowlists, scope lock), airlock.py, secret_scan.py, egress.py
     graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py
-    llm/                roles.py, roles.toml, schemas.py, instructions.py (reads prompts/), fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
+    llm/                roles.py, roles.toml, schemas.py, readings.py, instructions.py (reads prompts/), fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
     agents/             router.py, evidence.py, liaison.py, submitter.py, messenger.py
     router/             decide.py (the action table), week.py (the Monday an employee means)
     guards/             material.py, preflight.py, citations.py

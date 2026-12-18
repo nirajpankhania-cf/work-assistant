@@ -1,0 +1,45 @@
+"""What a reader model may say (ARCHITECTURE.md §2.2). Flat shapes: the deployments refuse a tagged union.
+
+No shape here holds an author, an employee ID or a source ID. Code fills those in (D-04, D-20), and turns
+a reading into the frozen fact of `core.contracts` only after its checks have passed.
+"""
+
+from typing import Literal
+
+from core.contracts import Count, Minutes, Shape, Text, WorkCategory
+
+
+class WorkReading(Shape):
+    """M2: one piece of work a note or the employee's own message states."""
+
+    quote: Text  # the words that state it, with exactly one amount of time
+    minutes: Minutes
+    category: WorkCategory
+    project_mention: Text | None
+    destination_mention: Text | None
+    another_day: bool  # the text puts this work on a day other than its source's
+
+
+class WorkReadings(Shape):
+    claims: tuple[WorkReading, ...]
+
+
+class CancelReading(Shape):
+    """M3: all that an organizer's message can say. No field for hours, codes or actions (§5.3)."""
+
+    kind: Literal["cancellation", "none"]
+    event_index: Count | None  # a position in the list of that organizer's events
+
+
+class AnswerReading(Shape):
+    """M4: one thing an answer about a calendar entry states."""
+
+    disposition: Literal["work", "same_session", "no_work", "undecided", "generic"]
+    minutes: Minutes | None
+    category: WorkCategory | None
+    project_mention: Text | None
+    quote: Text
+
+
+class AnswerReadings(Shape):
+    facts: tuple[AnswerReading, ...]

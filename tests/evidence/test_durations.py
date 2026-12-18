@@ -1,0 +1,57 @@
+"""The duration parser that rereads a quote (ARCHITECTURE.md §2.2, the span rule)."""
+
+from core.agents.evidence import minutes_stated
+
+# ---------- minutes_stated ----------
+
+
+def test_minutes_stated_decimal_hours_gives_minutes() -> None:
+    assert minutes_stated("6.5h on the harbour survey") == 390
+
+
+def test_minutes_stated_whole_minutes_gives_them() -> None:
+    assert minutes_stated("390 min on the harbour survey") == 390
+
+
+def test_minutes_stated_hours_as_a_word_gives_minutes() -> None:
+    assert minutes_stated("2 hours of filing") == 120
+
+
+def test_minutes_stated_hours_then_bare_minutes_adds_them() -> None:
+    assert minutes_stated("1h30 on the survey") == 90
+
+
+def test_minutes_stated_no_duration_gives_none() -> None:
+    assert minutes_stated("worked on the harbour survey at 10:00") is None
+
+
+def test_minutes_stated_two_durations_gives_none() -> None:
+    assert minutes_stated("6h on the survey; 2 hours of filing") is None
+
+
+def test_minutes_stated_hours_as_a_number_word_gives_minutes() -> None:
+    assert minutes_stated("Two hours of filing") == 120
+
+
+def test_minutes_stated_an_hour_and_a_half_gives_ninety() -> None:
+    assert minutes_stated("an hour and a half on the survey") == 90
+
+
+def test_minutes_stated_half_an_hour_gives_thirty() -> None:
+    assert minutes_stated("half an hour of filing") == 30
+
+
+def test_minutes_stated_a_number_and_a_half_hours_adds_the_half() -> None:
+    assert minutes_stated("two and a half hours of filing") == 150
+
+
+def test_minutes_stated_a_fraction_of_a_minute_gives_none() -> None:
+    assert minutes_stated("0.33h of filing") is None
+
+
+def test_minutes_stated_a_time_of_day_is_not_a_duration() -> None:
+    assert minutes_stated("back at 9 am for 2 hours") == 120
+
+
+def test_minutes_stated_hours_then_minutes_with_units_adds_them() -> None:
+    assert minutes_stated("1 hour and 30 minutes on the survey") == 90
