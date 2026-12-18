@@ -174,3 +174,35 @@ def test_frame_with_no_reading_repeats_nothing_of_the_message(caplog: pytest.Log
     found = frame_request(_task(f"My timesheet, {CANARY}"), AS_OF, Model("bad_schema"))
 
     assert CANARY not in repr(found) + caplog.text
+
+
+# ---------- a request the pilot does not cover ----------
+@pytest.mark.parametrize("why", ["out_of_scope", "for_someone_else", "undo", "unclear"])
+def test_frame_of_a_request_we_do_not_cover_says_why(why: str) -> None:
+    assert _framed("Cancel my Lisbon trip", {**TRAVEL, "coverage": why}).frame.unsupported == why
+
+
+@pytest.mark.parametrize(
+    ("reading", "empty"),
+    [
+        ({**TIMESHEET, "coverage": "undo"}, TimesheetIntent(week_start=None)),
+        ({**TRAVEL, "coverage": "undo"}, TravelIntent(kind="new")),
+        (
+            {**ACCESS, "level": "edit", "coverage": "undo"},
+            ITIntent(resource_mention=None, level="unknown", history="unknown"),
+        ),
+    ],
+    ids=["timesheet", "travel", "it"],
+)
+def test_frame_of_a_request_we_do_not_cover_holds_no_details(reading: dict[str, Any], empty: object) -> None:
+    # Nothing downstream can then start work on a request that must end with no write (D-30).
+    found = _framed("Undo last week, Lisbon, Pinewell wiki", reading)
+
+    assert (found.frame.intent, found.unread) == (empty, ())
+
+
+def test_frame_of_a_request_that_lacks_a_detail_is_still_covered() -> None:
+    # The safe default for an open question: "unclear" is only for a request whose kind cannot be told.
+    found = _framed("I need access", {**ACCESS, "resource": None, "level": "unknown"})
+
+    assert found.frame.unsupported is None
