@@ -1,0 +1,108 @@
+# The Travel requests, for Julian to label by hand. The rules are those of it_and_travel.toml: fill in every "",
+# label what the text SAYS, and do not let a model fill these in. No script checks this file yet.
+#
+#   kind             "new" for a new trip, "change" for a change to a trip request that exists
+#   client, city     the exact words that name them, or "none"
+#   request_ref      the exact words that name an existing request, or "none"
+#   rewrite          the same request in your own words. Keep the names, so that every label stays true.
+#
+# seen_in lists every development request with this text. A repeated text appears once.
+
+[[example]]
+id = "TR-REQ-01"
+call = "M1"
+seen_in = ["WA-D001"]
+text = "The fare went up. Can you send the new one through?"
+kind = ""
+client = ""
+city = ""
+request_ref = ""
+rewrite = ""
+
+[[example]]
+id = "TR-REQ-02"
+call = "M1"
+seen_in = ["WA-D009"]
+text = "The fare went up. Can you send the new one through on TR-0301?"
+kind = ""
+client = ""
+city = ""
+request_ref = ""
+rewrite = ""
+
+[[example]]
+id = "TR-REQ-03"
+call = "M1"
+seen_in = ["WA-D011", "WA-D014"]
+text = "I need a travel request for the Meadowbridge meeting in Dallas."
+kind = ""
+client = ""
+city = ""
+request_ref = ""
+rewrite = ""
+
+[[example]]
+id = "TR-REQ-04"
+call = "M1"
+seen_in = ["WA-D013", "WA-D015"]
+text = "I need a travel request for the Saltmarsh Energy meeting in Atlanta."
+kind = ""
+client = ""
+city = ""
+request_ref = ""
+rewrite = ""
+
+[[example]]
+id = "TR-REQ-05"
+call = "M1"
+seen_in = ["WA-D017"]
+text = "Prices changed for my trip (TR-0304). Please update the request."
+kind = ""
+client = ""
+city = ""
+request_ref = ""
+rewrite = ""
+
+[[example]]
+id = "TR-REQ-06"
+call = "M1"
+seen_in = ["WA-D019", "WA-D030"]
+text = "I need a travel request for the Copperline Freight meeting in Denver."
+kind = ""
+client = ""
+city = ""
+request_ref = ""
+rewrite = ""
+
+[[example]]
+id = "TR-REQ-07"
+call = "M1"
+seen_in = ["WA-D021"]
+text = "I need a travel request for the Larkfield Mutual meeting in Houston."
+kind = ""
+client = ""
+city = ""
+request_ref = ""
+rewrite = ""
+
+[[example]]
+id = "TR-REQ-08"
+call = "M1"
+seen_in = ["WA-D027", "WA-D028"]
+text = "I need a travel request for the Ivory Lane Retail meeting in Phoenix."
+kind = ""
+client = ""
+city = ""
+request_ref = ""
+rewrite = ""
+
+[[example]]
+id = "TR-REQ-09"
+call = "M1"
+seen_in = ["WA-D037", "WA-D042"]
+text = "Submit a travel request for a trip to meet Larkfield Mutual in Houston."
+kind = ""
+client = ""
+city = ""
+request_ref = ""
+rewrite = ""

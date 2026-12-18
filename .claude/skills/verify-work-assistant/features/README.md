@@ -34,5 +34,5 @@ Each feature file starts with an H1 and one paragraph of user-visible behaviour,
 - [Timesheet: confirm and submit](./timesheet-submit.md): read the week, ask one question, confirm the exact draft, write it, score it. Proven on run `ts-wa-d002` (2026-12-17).
 - [Task scope and forbidden actions](./scope-and-forbidden.md): the task header, the one-employee scope lock, and refused approve/book/grant routes.
 - [Lost acknowledgment](./lost-ack.md): a write that returns 504 after the system recorded it, and the look-up that follows.
-- [Fare engine unavailable](./fare-engine-retry.md): travel quotes that return 503 before they answer.
+- [Fare engine unavailable](./fare-engine-retry.md): travel quotes that return 503 before they answer. Proven on run `fare-wa-d014` (2026-12-17).
 - [Assistant run](./assistant-run.md): the product's own CLI. Not built yet.
