@@ -385,15 +385,6 @@ def test_ask_service_error_never_carries_the_reply_or_the_question(
 # ---------- ask: the secret cut ----------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "The secret cut on answer text belongs to the airlock (ARCHITECTURE.md §5.4) and is not built. "
-        "The day the airlock fills the marked seam in TaskGateway._ask this test passes and strict xfail "
-        "breaks the build: remove this mark, then check end to end that the secret never reaches "
-        "journal.sqlite."
-    ),
-)
 def test_ask_never_returns_a_secret_the_employee_pasted_into_an_answer(
     service: RecordingService, gateway: TaskGateway
 ) -> None:

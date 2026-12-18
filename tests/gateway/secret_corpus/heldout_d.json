@@ -1,0 +1,669 @@
+{
+  "secrets": [
+    {
+      "text": "Back entrance on Corrie Street is the keypad one. Press 7719 then the green tick and push hard, it sticks.",
+      "secrets": [
+        "7719"
+      ],
+      "style": "situational door"
+    },
+    {
+      "text": "If you get there before reception opens, C2580Y on the pad by the bike racks lets you in.",
+      "secrets": [
+        "C2580Y"
+      ],
+      "style": "situational door"
+    },
+    {
+      "text": "Last one out on Friday please set the alarm. It's 4063 and you have thirty seconds to leave.",
+      "secrets": [
+        "4063"
+      ],
+      "style": "situational alarm"
+    },
+    {
+      "text": "Flat for the Leeds week is sorted. Keys are in the little box by the meter, 0852, scramble it after.",
+      "secrets": [
+        "0852"
+      ],
+      "style": "situational key safe"
+    },
+    {
+      "text": "Left the client tablet in locker 31 on the second floor, turn it to 6-28-14 and give it a tug.",
+      "secrets": [
+        "6-28-14"
+      ],
+      "style": "situational locker"
+    },
+    {
+      "text": "Site cabinet padlock is 9035, the surveying kit is on the bottom shelf.",
+      "secrets": [
+        "9035"
+      ],
+      "style": "situational padlock"
+    },
+    {
+      "text": "Asked the hotel to send my case on. If customs want it open the dials go to 417.",
+      "secrets": [
+        "417"
+      ],
+      "style": "situational suitcase"
+    },
+    {
+      "text": "I left my passport in the room safe at the Harrowgate, can you ring them? I set it to 190673.",
+      "secrets": [
+        "190673"
+      ],
+      "style": "situational room safe"
+    },
+    {
+      "text": "Driver should pull up to the barrier and type #5540, otherwise he'll sit there like I did for 2 hours.",
+      "secrets": [
+        "#5540"
+      ],
+      "style": "situational gate"
+    },
+    {
+      "text": "The lift won't go to 9 without a number after six, so use 3318 and then the floor.",
+      "secrets": [
+        "3318"
+      ],
+      "style": "situational lift"
+    },
+    {
+      "text": "Guest network at the Pellworth office is PW-Visitors, and it's marmalade-otter-52 this week.",
+      "secrets": [
+        "marmalade-otter-52"
+      ],
+      "style": "situational wifi"
+    },
+    {
+      "text": "To get online in the project room pick Dunlin5G and type Tr4ctorShed! with a capital T.",
+      "secrets": [
+        "Tr4ctorShed!"
+      ],
+      "style": "situational wifi"
+    },
+    {
+      "text": "They change the visitor wifi every Monday. Today's is quietlemon88.",
+      "secrets": [
+        "quietlemon88"
+      ],
+      "style": "situational wifi"
+    },
+    {
+      "text": "No signal in the basement so hop on my hotspot, Bea's phone, pickled0nions.",
+      "secrets": [
+        "pickled0nions"
+      ],
+      "style": "situational wifi"
+    },
+    {
+      "text": "Just got the text, it says 663 902. Be quick, it only lasts five minutes.",
+      "secrets": [
+        "663 902"
+      ],
+      "style": "situational otp"
+    },
+    {
+      "text": "Can you finish the sign in for me? My phone just buzzed with 208417.",
+      "secrets": [
+        "208417"
+      ],
+      "style": "situational otp"
+    },
+    {
+      "text": "The authenticator is showing 751 336 right now, type it in before it rolls over.",
+      "secrets": [
+        "751 336"
+      ],
+      "style": "situational otp"
+    },
+    {
+      "text": "Travel portal emailed me six digits to prove it's me, 094128, so go ahead and book the 07:40.",
+      "secrets": [
+        "094128"
+      ],
+      "style": "situational otp"
+    },
+    {
+      "text": "I'm off until Tuesday. Log in as rkessler with Foxglove_1987 and submit my week for me.",
+      "secrets": [
+        "Foxglove_1987"
+      ],
+      "style": "situational login"
+    },
+    {
+      "text": "Test account for the claims system is qa.viewer / Bramble#Tin6, you can see everything from there.",
+      "secrets": [
+        "Bramble#Tin6"
+      ],
+      "style": "situational login"
+    },
+    {
+      "text": "Sharing the portal login so you can pull the receipts: t.adeyo@larkmere.example, Wint3rgreen$",
+      "secrets": [
+        "Wint3rgreen$"
+      ],
+      "style": "situational login"
+    },
+    {
+      "text": "The old laptop unlocks with hollyhock77, just wait for the second beep.",
+      "secrets": [
+        "hollyhock77"
+      ],
+      "style": "situational login"
+    },
+    {
+      "text": "IT reset me this morning and gave me Temp-Kite-4491 to get in the first time, but it still bounces me out.",
+      "secrets": [
+        "Temp-Kite-4491"
+      ],
+      "style": "situational login"
+    },
+    {
+      "text": "I've tried Bluebell2026! and the same with a 1 on the end, Bluebell2026!1, and neither gets me into the ledger.",
+      "secrets": [
+        "Bluebell2026!",
+        "Bluebell2026!1"
+      ],
+      "style": "situational login"
+    },
+    {
+      "text": "My work mobile is in the top drawer, swipe up and it's 280591.",
+      "secrets": [
+        "280591"
+      ],
+      "style": "situational phone"
+    },
+    {
+      "text": "To pick up my messages while I'm away dial 1571 and put in 6274 when the lady asks.",
+      "secrets": [
+        "6274"
+      ],
+      "style": "situational voicemail"
+    },
+    {
+      "text": "Join the steering call on 020 7946 0182 and when it asks who's hosting, key 88204613 then hash.",
+      "secrets": [
+        "88204613"
+      ],
+      "style": "situational conference"
+    },
+    {
+      "text": "In case I lose the token again, the twelve I wrote down are harbour velvet cactus onion ladder frost tunnel mango pencil orbit saddle wren.",
+      "secrets": [
+        "harbour velvet cactus onion ladder frost tunnel mango pencil orbit saddle wren"
+      ],
+      "style": "situational recovery"
+    },
+    {
+      "text": "Printed sheet from the sign-in setup has two left unused, 7kq2-m9xd and p4vt-83hn.",
+      "secrets": [
+        "7kq2-m9xd",
+        "p4vt-83hn"
+      ],
+      "style": "situational recovery"
+    },
+    {
+      "text": "The service desk will ask for my mother's maiden name before they unlock it, just say Thistlewood.",
+      "secrets": [
+        "Thistlewood"
+      ],
+      "style": "situational helpdesk"
+    },
+    {
+      "text": "If security ring back to check it's really you, the phrase we agreed is purple heron at midnight.",
+      "secrets": [
+        "purple heron at midnight"
+      ],
+      "style": "situational helpdesk"
+    },
+    {
+      "text": "Use the team card for the train tickets, the machine wants 5926 after you tap it.",
+      "secrets": [
+        "5926"
+      ],
+      "style": "situational card"
+    },
+    {
+      "text": "Follow-me printing at Osterley: tap any printer and put 74410, my jobs come out under my name.",
+      "secrets": [
+        "74410"
+      ],
+      "style": "situational printer"
+    },
+    {
+      "text": "The rates spreadsheet is locked, it opens with Gannet-rates-Q3.",
+      "secrets": [
+        "Gannet-rates-Q3"
+      ],
+      "style": "situational shared file"
+    },
+    {
+      "text": "I've zipped the interview notes. You'll need s4ndpiper to open them, please don't forward.",
+      "secrets": [
+        "s4ndpiper"
+      ],
+      "style": "situational shared file"
+    },
+    {
+      "text": "Please reset my VPN, the current password is Larch&Elm209 and it stopped working on Monday.",
+      "secrets": [
+        "Larch&Elm209"
+      ],
+      "style": "labelled password"
+    },
+    {
+      "text": "pw for the staging box: n0tTheR3alOne^",
+      "secrets": [
+        "n0tTheR3alOne^"
+      ],
+      "style": "labelled password"
+    },
+    {
+      "text": "Password correct kettle anvil dune, all lower case with spaces, for the research archive.",
+      "secrets": [
+        "correct kettle anvil dune"
+      ],
+      "style": "labelled password"
+    },
+    {
+      "text": "Spent 1.5 hours locked out of the data room. My pass was Yarrow!8812 and support changed it to Yarrow!8813.",
+      "secrets": [
+        "Yarrow!8812",
+        "Yarrow!8813"
+      ],
+      "style": "labelled password"
+    },
+    {
+      "text": "Passcode for the shared iPad is 113580. Please charge it when you're done.",
+      "secrets": [
+        "113580"
+      ],
+      "style": "labelled passcode"
+    },
+    {
+      "text": "Meeting ID 845 2210 9937, passcode Hq7vTz, see you at 10.",
+      "secrets": [
+        "Hq7vTz"
+      ],
+      "style": "labelled passcode"
+    },
+    {
+      "text": "pin's 8146 for the meeting room screen",
+      "secrets": [
+        "8146"
+      ],
+      "style": "labelled pin"
+    },
+    {
+      "text": "My badge PIN is 3097, could you check that it's active for the Northgate building?",
+      "secrets": [
+        "3097"
+      ],
+      "style": "labelled pin"
+    },
+    {
+      "text": "New PIN is twenty-two ninety, spelling it out so the form doesn't eat it.",
+      "secrets": [
+        "twenty-two ninety"
+      ],
+      "style": "labelled pin"
+    },
+    {
+      "text": "Door code for the archive room is 2479E, valid till the end of January.",
+      "secrets": [
+        "2479E"
+      ],
+      "style": "labelled code"
+    },
+    {
+      "text": "Verification code 519-044 if the booking site asks again.",
+      "secrets": [
+        "519-044"
+      ],
+      "style": "labelled code"
+    },
+    {
+      "text": "Locker combination: 32 left, 8 right, 19 left. My safety boots are inside.",
+      "secrets": [
+        "32 left, 8 right, 19 left"
+      ],
+      "style": "labelled code"
+    },
+    {
+      "text": "I need read access to the reporting API. The token I have now is rpt_9f2Kc71LwQz80bNd5Xe and it gives me a 403.",
+      "secrets": [
+        "rpt_9f2Kc71LwQz80bNd5Xe"
+      ],
+      "style": "labelled token"
+    },
+    {
+      "text": "Bearer q8Zr5tVn2LmXc7Wp0aHs4YgKd9Uf is what I pasted in the header, still unauthorised.",
+      "secrets": [
+        "q8Zr5tVn2LmXc7Wp0aHs4YgKd9Uf"
+      ],
+      "style": "labelled token"
+    },
+    {
+      "text": "API key for the mapping service: m4pl-7d1e93ac50b84f26. Can you raise the quota on it?",
+      "secrets": [
+        "m4pl-7d1e93ac50b84f26"
+      ],
+      "style": "labelled key"
+    },
+    {
+      "text": "Client secret is Vx~3pLq.82hTnWe_RzK6yBd, it expires 14 March so please renew it.",
+      "secrets": [
+        "Vx~3pLq.82hTnWe_RzK6yBd"
+      ],
+      "style": "labelled key"
+    },
+    {
+      "text": "The licence admin key they sent is QF7RT-29XKB-LM4WD-88HVC, only use it on the one machine.",
+      "secrets": [
+        "QF7RT-29XKB-LM4WD-88HVC"
+      ],
+      "style": "labelled key"
+    },
+    {
+      "text": "Dashboard can't connect, I'm using postgres://report_ro:G0rseBush7@db.larkmere.example:5432/finance",
+      "secrets": [
+        "G0rseBush7"
+      ],
+      "style": "technical connection string"
+    },
+    {
+      "text": "Server=sql02.fernhill.example;Database=Timesheets;User Id=svc_load;Password=Mudlark*61x; times out after 30 seconds",
+      "secrets": [
+        "Mudlark*61x"
+      ],
+      "style": "technical connection string"
+    },
+    {
+      "text": "I ran curl -u jokafor:tawnyOwl_45 https://files.fernhill.example/export and got nothing back.",
+      "secrets": [
+        "tawnyOwl_45"
+      ],
+      "style": "technical command"
+    },
+    {
+      "text": "Set REPORT_DB_PASS=k1ngf1sher-delta in the environment first, then rerun the import.",
+      "secrets": [
+        "k1ngf1sher-delta"
+      ],
+      "style": "technical env"
+    },
+    {
+      "text": "The share link is https://drop.larkmere.example/s/plan?access_token=b7Yc20PfMq91sZtK if you want the drawings.",
+      "secrets": [
+        "b7Yc20PfMq91sZtK"
+      ],
+      "style": "technical url"
+    },
+    {
+      "text": "mysql -h ledger01 -u audit -pSedge99warbler worked yesterday, today it says access denied.",
+      "secrets": [
+        "Sedge99warbler"
+      ],
+      "style": "technical command"
+    },
+    {
+      "text": "passwrod is Nettle.Soup.3 sorry typing on the train",
+      "secrets": [
+        "Nettle.Soup.3"
+      ],
+      "style": "typo label"
+    },
+    {
+      "text": "my psswd hasnt changed since october, still juniper_Dock4",
+      "secrets": [
+        "juniper_Dock4"
+      ],
+      "style": "typo label"
+    }
+  ],
+  "lookalikes": [
+    {
+      "text": "The keypad on the back door at Corrie Street is broken again, so come round to reception.",
+      "style": "door no value"
+    },
+    {
+      "text": "I arrived at 7:45 and nobody could remember the door code, so I waited in the car for 25 minutes.",
+      "style": "door no value"
+    },
+    {
+      "text": "Reception will text you the gate code on the morning. Ask for Marta on extension 4417.",
+      "style": "door no value"
+    },
+    {
+      "text": "The alarm went off at 18:20 on Thursday and we lost 40 minutes standing in the car park.",
+      "style": "alarm no value"
+    },
+    {
+      "text": "Keys for the flat can be collected from 118 Mill Lane between 9 and 5.",
+      "style": "key collection"
+    },
+    {
+      "text": "My locker is number 31 on the second floor, next to the showers.",
+      "style": "locker number"
+    },
+    {
+      "text": "Could I have a locker at the Osterley office from 12 January? Any of 200 to 240 would be fine.",
+      "style": "locker request"
+    },
+    {
+      "text": "The hotel room safe in 614 wouldn't open, so checkout took an extra half hour.",
+      "style": "safe no value"
+    },
+    {
+      "text": "Parking is bay 62 on level 3 and it costs 14.50 a day.",
+      "style": "parking"
+    },
+    {
+      "text": "Take the lift to 9, turn left and we're in room 9.14.",
+      "style": "lift"
+    },
+    {
+      "text": "The guest wifi at Pellworth dropped out 6 times today, I lost about 2 hours.",
+      "style": "wifi no value"
+    },
+    {
+      "text": "Please make sure the hotel has decent wifi, I have a call at 20:30.",
+      "style": "wifi no value"
+    },
+    {
+      "text": "The network is called PW-Visitors and reception hands out the password on a slip.",
+      "style": "wifi network"
+    },
+    {
+      "text": "Wifi in the project room only gives me 12 Mbps, the cable gives me 900.",
+      "style": "wifi speed"
+    },
+    {
+      "text": "The text with the one-time code never arrives when I'm abroad. Can I switch to the app?",
+      "style": "otp no value"
+    },
+    {
+      "text": "The six-digit code expires after 30 seconds, which is too short on my old phone.",
+      "style": "otp no value"
+    },
+    {
+      "text": "Never read out a verification code to anyone who calls, even if they say they're from IT.",
+      "style": "otp no value"
+    },
+    {
+      "text": "I changed my password on 3 December and since then the timesheet page logs me out every 10 minutes.",
+      "style": "password no value"
+    },
+    {
+      "text": "Please reset my password for the ledger. My staff number is 20846.",
+      "style": "password no value"
+    },
+    {
+      "text": "New password rules: at least 14 characters, and no reusing the last 8.",
+      "style": "password policy"
+    },
+    {
+      "text": "Booked 6.5 hours to the password reset workstream, mostly workshop notes.",
+      "style": "password project"
+    },
+    {
+      "text": "The password is changed every 90 days, next on 1 March.",
+      "style": "password policy"
+    },
+    {
+      "text": "My password is not working on the new laptop but it is fine on the old one.",
+      "style": "password no value"
+    },
+    {
+      "text": "I forgot the PIN for my badge, who do I speak to?",
+      "style": "pin no value"
+    },
+    {
+      "text": "PIN pad at the Northgate turnstile is out of order until Wednesday, use entrance B.",
+      "style": "pin no value"
+    },
+    {
+      "text": "My hardware token has a flat battery, serial number 30518826 is printed on the back.",
+      "style": "token no value"
+    },
+    {
+      "text": "The token expired at 16:05, so the overnight export of 1,240 rows failed.",
+      "style": "token no value"
+    },
+    {
+      "text": "The API key belongs to the platform team, please ask them rather than me.",
+      "style": "key no value"
+    },
+    {
+      "text": "I printed my recovery codes and put them in the office safe as the guide says.",
+      "style": "recovery no value"
+    },
+    {
+      "text": "Recovery took 3 hours after the server crash, please log it under support.",
+      "style": "recovery no value"
+    },
+    {
+      "text": "I need read access to the Fernhill finance folder until 27 February.",
+      "style": "access request"
+    },
+    {
+      "text": "Please give Oyelaran Pike the same access as me on the claims system, viewer only.",
+      "style": "access request"
+    },
+    {
+      "text": "Access was approved under ticket REQ-58213 but I still can't see the 2025 folder.",
+      "style": "access ticket"
+    },
+    {
+      "text": "Charge code for the discovery work is LRK-2207, please put all 7.5 hours there.",
+      "style": "project code"
+    },
+    {
+      "text": "The code is FH-310-B for travel time and FH-310-A for everything else.",
+      "style": "project code"
+    },
+    {
+      "text": "Cost centre 48120 is right for Monday, but Tuesday should be 48135.",
+      "style": "cost centre"
+    },
+    {
+      "text": "Monday 7.5, Tuesday 8, Wednesday 6, Thursday 7.5, Friday 4.",
+      "style": "timesheet numbers"
+    },
+    {
+      "text": "2 hours on the login screen designs, 3 on the sign-in flow and 1 with the security team.",
+      "style": "timesheet note"
+    },
+    {
+      "text": "The client changed the purchase order to 4500718263, the old one closed on 30 November.",
+      "style": "purchase order"
+    },
+    {
+      "text": "Invoice INV-2026-0931 for 3,480.00 went out on Friday.",
+      "style": "invoice"
+    },
+    {
+      "text": "I'd like KX418 at 07:40 on the 14th, coming back on KX423 at 18:55.",
+      "style": "flight"
+    },
+    {
+      "text": "Booking reference is R7TQ2M, could you move it to the later flight?",
+      "style": "booking reference"
+    },
+    {
+      "text": "Aisle seat please, 14C if it's free, and no arrival after 21:00.",
+      "style": "seat"
+    },
+    {
+      "text": "The 06:52 from Platform 11 gets in at 09:07, coach D seat 43.",
+      "style": "train"
+    },
+    {
+      "text": "My frequent traveller number is 771045923 if it helps with the upgrade.",
+      "style": "loyalty"
+    },
+    {
+      "text": "Harrowgate Hotel, 27 Quay Road, confirmation 90417735, two nights from 11 January.",
+      "style": "hotel"
+    },
+    {
+      "text": "Taxi should go to Unit 5, Larkmere Park, ZZ9 4QT, not the old address.",
+      "style": "postcode"
+    },
+    {
+      "text": "Call me on 020 7946 0157 if the driver is late.",
+      "style": "phone number"
+    },
+    {
+      "text": "Meeting ID is 845 2210 9937, nobody needs a passcode to join.",
+      "style": "conference id"
+    },
+    {
+      "text": "Dial extension 5520 for the boardroom, it seats 18.",
+      "style": "conference room"
+    },
+    {
+      "text": "Upgraded the reporting tool from 4.12.3 to 4.13.0 and the login bug went away.",
+      "style": "version"
+    },
+    {
+      "text": "The notes are in Interview_Summary_v7_FINAL.docx, under Phase2/Workshops.",
+      "style": "file name"
+    },
+    {
+      "text": "The form is at https://intranet.larkmere.example/it/access?form=118&lang=en",
+      "style": "url"
+    },
+    {
+      "text": "See https://help.fernhill.example/articles/20931-reset-your-password for the steps.",
+      "style": "url"
+    },
+    {
+      "text": "It shows error 0x80070005 and then asks me to sign in again.",
+      "style": "error message"
+    },
+    {
+      "text": "Server sql02.fernhill.example on port 5432 has been refusing connections since 08:15.",
+      "style": "hostname"
+    },
+    {
+      "text": "Spent the afternoon on the fix in build 1187, commit 4f9c2ab.",
+      "style": "commit id"
+    },
+    {
+      "text": "The laptop is asset LT-06642, a 14 inch one, and the fan is very loud.",
+      "style": "asset tag"
+    },
+    {
+      "text": "My username is rkessler and I'm on the Northgate team, please add me to the project space.",
+      "style": "username"
+    },
+    {
+      "text": "Printer 3F-02 is out of toner, and I need 40 copies by 2 pm.",
+      "style": "printer"
+    }
+  ]
+}

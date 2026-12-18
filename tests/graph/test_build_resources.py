@@ -1,4 +1,4 @@
-"""Storing a resource a search found (§3.2, §3.4 Q4, D-42): the node, its former names and its dated owners.
+"""Storing a resource a search found (§3.2, §3.4 Q4, D-43): the node, its former names and its dated owners.
 
 The store is real, on a file in the test's own temporary folder. Nothing here reads the service: the
 search is the caller's, and the builder is handed the record.
@@ -170,7 +170,7 @@ def test_store_resource_given_a_record_its_shape_refuses_raises_record_refused_a
     assert s.rows(graph_path) == ([], [])
 
 
-# ---------- who stores a resource: the reference scope, not the task's (D-42) ----------
+# ---------- who stores a resource: the reference scope, not the task's (D-43) ----------
 
 ANOTHER_RESOURCE: s.Json = {
     **s.RESOURCE,

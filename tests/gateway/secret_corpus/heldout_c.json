@@ -1,0 +1,671 @@
+{
+  "secrets": [
+    {
+      "text": "8h on the Harbison rollout yesterday, pls book it. also my laptop password is Marigold77! if someone needs to check the build while im out",
+      "secrets": [
+        "Marigold77!"
+      ],
+      "style": "password is"
+    },
+    {
+      "text": "Need access to the reporting warehouse for Tessaly. My username is r.okonjo and password: Th1stleDown#4, same as last time.",
+      "secrets": [
+        "Th1stleDown#4"
+      ],
+      "style": "username and password"
+    },
+    {
+      "text": "pw Kestrel2026 for the shared drive, i put the workshop slides there",
+      "secrets": [
+        "Kestrel2026"
+      ],
+      "style": "pw bare"
+    },
+    {
+      "text": "Hi, the code they texted me is 481926, can you finish the login for me? I am boarding now.",
+      "secrets": [
+        "481926"
+      ],
+      "style": "otp texted"
+    },
+    {
+      "text": "Your verification code is 70355218. Do not share it with anyone.\n\nthis came through but the portal still says access pending??",
+      "secrets": [
+        "70355218"
+      ],
+      "style": "pasted otp sms"
+    },
+    {
+      "text": "My PIN for the client badge reader is 5093, could you pass it to facilities so they can reset it.",
+      "secrets": [
+        "5093"
+      ],
+      "style": "pin"
+    },
+    {
+      "text": "Please, I cannot enter in the timesheet tool. I try with password Lisboa1987 and it say wrong. Can you put 7.5 hours for Monday?",
+      "secrets": [
+        "Lisboa1987"
+      ],
+      "style": "non-native password"
+    },
+    {
+      "text": "tried logging in w/ Bluebottle!22 and then Bluebottle!23, neither works. can I get a reset for the VPN?",
+      "secrets": [
+        "Bluebottle!22",
+        "Bluebottle!23"
+      ],
+      "style": "tried several"
+    },
+    {
+      "text": "The wifi at the Norwick site: network VISITOR-2G, key pelican-harvest-19. Worked there all of Thursday, 6 hours on the discovery phase.",
+      "secrets": [
+        "pelican-harvest-19"
+      ],
+      "style": "wifi key"
+    },
+    {
+      "text": "I require read access to the staging database. The connection string I was given is postgresql://report_ro:Vq7mZt2LpX@db-stage.fennimoor.example:5432/ledger and it is refused.",
+      "secrets": [
+        "Vq7mZt2LpX"
+      ],
+      "style": "connection string"
+    },
+    {
+      "text": "API token for the test tenant = q8Zr3NfLw0VbY6tHs2KdJx5M. It expires on Friday so please renew the access before that.",
+      "secrets": [
+        "q8Zr3NfLw0VbY6tHs2KdJx5M"
+      ],
+      "style": "api token equals"
+    },
+    {
+      "text": "curl -H \"Authorization: Bearer 9f3c1ab87de24065b1fa77c0e2d94a36\" https://api.quillhaven.example/v2/exports gives me a 403, I think my role is missing.",
+      "secrets": [
+        "9f3c1ab87de24065b1fa77c0e2d94a36"
+      ],
+      "style": "bearer header"
+    },
+    {
+      "text": "Passphrase for the encrypted folder: copper lantern drifting sideways. Put the client pack in there when you have time.",
+      "secrets": [
+        "copper lantern drifting sideways"
+      ],
+      "style": "passphrase words"
+    },
+    {
+      "text": "Summer2026! is my password for the expenses tool btw, can you just submit the hotel for me",
+      "secrets": [
+        "Summer2026!"
+      ],
+      "style": "value first"
+    },
+    {
+      "text": "hunter-green-88 <- thats the login for the demo box. I spent 3h on it on tues, charge to the prep code",
+      "secrets": [
+        "hunter-green-88"
+      ],
+      "style": "value before arrow"
+    },
+    {
+      "text": "Here are the credentials for the sandbox.\nuser: demo_lead\npass: Ora7ngeCrate$\nLet me know if the role can be extended to end of January.",
+      "secrets": [
+        "Ora7ngeCrate$"
+      ],
+      "style": "pass on line"
+    },
+    {
+      "text": "New temporary password below, it did not let me in:\nxK4!pwRt9z\nCould you check if the account is locked?",
+      "secrets": [
+        "xK4!pwRt9z"
+      ],
+      "style": "next line"
+    },
+    {
+      "text": "My one-time passcode was 339 017 but it timed out before I could type it.",
+      "secrets": [
+        "339 017"
+      ],
+      "style": "spaced otp"
+    },
+    {
+      "text": "Please use \"Magpie&Thorn5\" as the password when you open the travel pack PDF, there are 2 itineraries inside.",
+      "secrets": [
+        "Magpie&Thorn5"
+      ],
+      "style": "quoted before word"
+    },
+    {
+      "text": "the zip is protected (password: invoice123), it has the receipts for the Leeds trip",
+      "secrets": [
+        "invoice123"
+      ],
+      "style": "brackets"
+    },
+    {
+      "text": "I set the password to Welcome1 for everyone on the workshop accounts. Should I log those 2 hours as admin?",
+      "secrets": [
+        "Welcome1"
+      ],
+      "style": "set password to"
+    },
+    {
+      "text": "Access to SharePoint for the new analyst please. He can use mine in the meantime, j.ferreira / Pastel#Nata9",
+      "secrets": [
+        "Pastel#Nata9"
+      ],
+      "style": "user slash value"
+    },
+    {
+      "text": "Door code at the client office is 2749#, the reception opens only at 9 so I started at 8:30 with that.",
+      "secrets": [
+        "2749#"
+      ],
+      "style": "door code"
+    },
+    {
+      "text": "sorry wrong window!! Dragonfly_0417",
+      "secrets": [
+        "Dragonfly_0417"
+      ],
+      "style": "no introducer"
+    },
+    {
+      "text": "Can you request admin rights on the build server for me? The secret I have for the service account, Jt5xQ9vBn2Wc8RmE, only gives read.",
+      "secrets": [
+        "Jt5xQ9vBn2Wc8RmE"
+      ],
+      "style": "secret in clause"
+    },
+    {
+      "text": "client_id=ws-planner&client_secret=b7Yk2Pq9Xn4Ld6Vt1Rz8 is what I have in the config, still getting unauthorised. Need the scope for writes added.",
+      "secrets": [
+        "b7Yk2Pq9Xn4Ld6Vt1Rz8"
+      ],
+      "style": "client_secret"
+    },
+    {
+      "text": "Booked 4h to the migration. Note for handover: root pwd on the jump host is still changeme, someone should fix that",
+      "secrets": [
+        "changeme"
+      ],
+      "style": "pwd weak"
+    },
+    {
+      "text": "MFA code 604118, quick before it expires",
+      "secrets": [
+        "604118"
+      ],
+      "style": "mfa code"
+    },
+    {
+      "text": "The hotel gave me the safe combination 7718 and I forgot to clear it when I left room 412. Could you call them?",
+      "secrets": [
+        "7718"
+      ],
+      "style": "safe combination"
+    },
+    {
+      "text": "My login details have changed. The old password was Cinnamon_Roll8, the new one is Cinnamon_Roll9. Please update the shared mailbox request.",
+      "secrets": [
+        "Cinnamon_Roll8",
+        "Cinnamon_Roll9"
+      ],
+      "style": "old and new"
+    },
+    {
+      "text": "Join link for Wednesday's steering call: https://meet.larkspurline.example/j/88213340?pwd=Zm4tQ7rLp2 – I'd like the hour booked to the PMO code.",
+      "secrets": [
+        "Zm4tQ7rLp2"
+      ],
+      "style": "url pwd param"
+    },
+    {
+      "text": "Dial in, then passcode 915527 followed by hash. I will be 10 minutes late because of the train.",
+      "secrets": [
+        "915527"
+      ],
+      "style": "meeting passcode"
+    },
+    {
+      "text": "Password = Rübenfeld€31 (with the umlaut). Keyboard here is French so maybe that is why it fails.",
+      "secrets": [
+        "Rübenfeld€31"
+      ],
+      "style": "nbsp unicode"
+    },
+    {
+      "text": "my password：Sakura＄526 not accept in VPN, please help. I am at client site until Friday",
+      "secrets": [
+        "Sakura＄526"
+      ],
+      "style": "fullwidth"
+    },
+    {
+      "text": "The password is “foxglove-Tram-61” without the quotation marks. I would be grateful if IT could confirm my account is enabled.",
+      "secrets": [
+        "foxglove-Tram-61"
+      ],
+      "style": "smart quotes"
+    },
+    {
+      "text": "Aisle seat if possible, and no early flights. My airline account login is mdubois, pass Voyage*2025, you can add the loyalty number from there.",
+      "secrets": [
+        "Voyage*2025"
+      ],
+      "style": "travel preference"
+    },
+    {
+      "text": "Yes, the second option is fine. For the card they will ask the PIN, it's 8164.",
+      "secrets": [
+        "8164"
+      ],
+      "style": "answer to question pin"
+    },
+    {
+      "text": "Use this key to activate the modelling software: H7QK2-9PLXD-WM4RT-63VBN-C8YFJ. The licence request was approved last week I think.",
+      "secrets": [
+        "H7QK2-9PLXD-WM4RT-63VBN-C8YFJ"
+      ],
+      "style": "licence key"
+    },
+    {
+      "text": "he told me to just use letmein99 for now until my own account is created. Can you chase the account?",
+      "secrets": [
+        "letmein99"
+      ],
+      "style": "just use"
+    },
+    {
+      "text": "Got the SMS, it says 258304 is your Corvanne security code. Where do I type it?",
+      "secrets": [
+        "258304"
+      ],
+      "style": "code after value"
+    },
+    {
+      "text": "For info the mot de passe for the Lyon guest PC is Croissant.14, I used it all day Tuesday (7h on the audit).",
+      "secrets": [
+        "Croissant.14"
+      ],
+      "style": "french word"
+    },
+    {
+      "text": "export WAREHOUSE_TOKEN=tkn_5fGh82LmQz71RwXc40Vp\nexport REGION=north\n\nthis is my env, why is the query denied?",
+      "secrets": [
+        "tkn_5fGh82LmQz71RwXc40Vp"
+      ],
+      "style": "env var"
+    },
+    {
+      "text": "Forgot to say, the spreadsheet with my hours is locked. Type teapot and it will open.",
+      "secrets": [
+        "teapot"
+      ],
+      "style": "single word no label"
+    },
+    {
+      "text": "git clone https://lena.roos:mW6eTz0sKp3Y@code.brackenfold.example/data/pricing.git asks me again for login every time, can i get a proper access?",
+      "secrets": [
+        "mW6eTz0sKp3Y"
+      ],
+      "style": "url userinfo"
+    },
+    {
+      "text": "Recovery codes in case I lose my phone while travelling: 4H7K-P2MX, 9TRW-63LB and QD58-VN1C. Please keep them somewhere safe.",
+      "secrets": [
+        "4H7K-P2MX",
+        "9TRW-63LB",
+        "QD58-VN1C"
+      ],
+      "style": "recovery codes"
+    },
+    {
+      "text": "Logged 5 hours of testing. The test user is qa.north and its password hasn't changed, still Plum+Custard3.",
+      "secrets": [
+        "Plum+Custard3"
+      ],
+      "style": "still"
+    },
+    {
+      "text": "pasword for the projector laptop: rainyday",
+      "secrets": [
+        "rainyday"
+      ],
+      "style": "misspelled weak"
+    },
+    {
+      "text": "creds: svc_etl:Gx2!nVb8#qLs",
+      "secrets": [
+        "Gx2!nVb8#qLs"
+      ],
+      "style": "creds colon pair"
+    },
+    {
+      "text": "Dear team, kindly note that my password has been reset to Tmp-48213-Qw by the service desk, however I remain unable to open the finance folder.",
+      "secrets": [
+        "Tmp-48213-Qw"
+      ],
+      "style": "reset to"
+    },
+    {
+      "text": "Server=sql04.ostrava-mills.example;Database=Claims;User Id=loader;Password=Nd8$kPz3Wf;Encrypt=true  <- fails since this morning, 2h lost, where do I book that",
+      "secrets": [
+        "Nd8$kPz3Wf"
+      ],
+      "style": "ado connection string"
+    },
+    {
+      "text": "ok so the username is the email and the password is the usual one, Arsenal4ever, then click on projects",
+      "secrets": [
+        "Arsenal4ever"
+      ],
+      "style": "usual one"
+    },
+    {
+      "text": "The authenticator shows 173 852 right now. Can you approve the sign in?",
+      "secrets": [
+        "173 852"
+      ],
+      "style": "authenticator shows"
+    },
+    {
+      "text": "Voicemail pin 0000, please check if the Delmarsh people called back. I was in workshops until 17:00.",
+      "secrets": [
+        "0000"
+      ],
+      "style": "voicemail pin"
+    },
+    {
+      "text": "cd68b0f4e1a9473d8c25f7b36e019ad2\n\nthat's the one for the analytics API, put it in the vault for me pls",
+      "secrets": [
+        "cd68b0f4e1a9473d8c25f7b36e019ad2"
+      ],
+      "style": "value first line"
+    },
+    {
+      "text": "Two things: pls add Wed 3h on integration, and the sftp password you asked for = Hollow_Reed!52, user is partner_in.",
+      "secrets": [
+        "Hollow_Reed!52"
+      ],
+      "style": "password you asked for"
+    },
+    {
+      "text": "I tried password123 as the note said but it's blocked after 3 attempts. Please unlock me.",
+      "secrets": [
+        "password123"
+      ],
+      "style": "weak tried"
+    },
+    {
+      "text": "The signing key for the webhook is whk/8Rt+Yb3Qe7Zo1Lf5Ns9Uc2Da= and I need permission to rotate it.",
+      "secrets": [
+        "whk/8Rt+Yb3Qe7Zo1Lf5Ns9Uc2Da="
+      ],
+      "style": "signing key"
+    },
+    {
+      "text": "Bitte Zugang verlängern. Passwort: Nebelkrähe7, user tkranz. Thank you and sorry for my mix of languages :)",
+      "secrets": [
+        "Nebelkrähe7"
+      ],
+      "style": "german word"
+    },
+    {
+      "text": "My phone password is 22 11 90, and for the tablet 604060. If the taxi people call just pick up.",
+      "secrets": [
+        "22 11 90",
+        "604060"
+      ],
+      "style": "two numeric"
+    },
+    {
+      "text": "Hey! quick one, can u log into my planner and move the Thursday slot? its ginny.w and then MrTibbles<3cats",
+      "secrets": [
+        "MrTibbles<3cats"
+      ],
+      "style": "and then, no label"
+    }
+  ],
+  "lookalikes": [
+    {
+      "text": "7.5h on HX-4471 for Monday, rest of the day was internal, use INT-090.",
+      "style": "charge codes"
+    },
+    {
+      "text": "Please book Tuesday to project code 66102-B, phase 3. The old code 66102-A is closed.",
+      "style": "project code"
+    },
+    {
+      "text": "Can you check ticket INC0048213? It has been open since 3 December and nobody answered.",
+      "style": "ticket id"
+    },
+    {
+      "text": "I forgot my password again, can someone send me a reset link?",
+      "style": "talks password"
+    },
+    {
+      "text": "The PIN pad at the Norwick office is broken so I waited 20 minutes outside.",
+      "style": "talks pin"
+    },
+    {
+      "text": "Employee number 204417, name on the passport is the same as in the HR system.",
+      "style": "employee id"
+    },
+    {
+      "text": "I'd go with option FL-3B, leaving 07:45 and back on the 14:20.",
+      "style": "option id"
+    },
+    {
+      "text": "Flight BX 2093 on 14 January, seat 22C if it is still free. Otherwise any aisle.",
+      "style": "flight seat"
+    },
+    {
+      "text": "My booking reference is K7RWQ2, the hotel was £184.50 per night for 2 nights.",
+      "style": "booking reference"
+    },
+    {
+      "text": "Access request REQ-2026-11873 was approved by my manager but the folder is still not visible.",
+      "style": "request id"
+    },
+    {
+      "text": "Meeting was in room 4.17, from 10:30 to 12:00, with the Tessaly finance team.",
+      "style": "room and time"
+    },
+    {
+      "text": "You can call me on extension 5528 until 4pm.",
+      "style": "extension"
+    },
+    {
+      "text": "The service upgraded to v3.12.4 last night and the report macro stopped working. Spent 2h15 on this.",
+      "style": "version"
+    },
+    {
+      "text": "Hours are in timesheet_wk51_FINAL_v2.xlsx, tab 3. Please copy them as they are.",
+      "style": "file name"
+    },
+    {
+      "text": "Send the confirmation to ines.valdrada@fennimoor.example and copy travel-desk@fennimoor.example.",
+      "style": "emails"
+    },
+    {
+      "text": "Documentation is at https://wiki.brackenfold.example/pages/viewpage?id=5520817, section on onboarding.",
+      "style": "url with id"
+    },
+    {
+      "text": "What charge code should I use for the password policy workshop? It was 3 hours on Wednesday.",
+      "style": "charge code question"
+    },
+    {
+      "text": "I never received the verification code on my phone. Could you check which number is registered?",
+      "style": "talks otp"
+    },
+    {
+      "text": "The access token expires every hour, which is annoying when I run the long export. Is it possible to extend it?",
+      "style": "talks token"
+    },
+    {
+      "text": "Password reset took the whole morning, so please put 4 hours on non-billable NB-12.",
+      "style": "password then code"
+    },
+    {
+      "text": "Event EVT-77120 in my calendar was cancelled, I worked on the data model instead.",
+      "style": "event id"
+    },
+    {
+      "text": "My train is at 06:52 from platform 9, arrive 09:18. Please no hotel needed.",
+      "style": "train times"
+    },
+    {
+      "text": "Budget code 5510-220-07, total 1,240.00 EUR, invoice number 2026/0398.",
+      "style": "budget and invoice"
+    },
+    {
+      "text": "Is the login page down? I get error 503 since 08:15.",
+      "style": "login error"
+    },
+    {
+      "text": "Error 0x80070005 when I open the shared drive. My colleague has the same since Monday.",
+      "style": "hex error"
+    },
+    {
+      "text": "Please do not send passwords by chat, I will use the vault. I only need the Contributor role until 31/01/2027.",
+      "style": "no passwords"
+    },
+    {
+      "text": "Key points from the workshop: scope agreed, 2 risks open, next session 8 January. 6h in total.",
+      "style": "key other sense"
+    },
+    {
+      "text": "I left my office keys at reception, name on the envelope is mine. Can facilities hold them until Thursday?",
+      "style": "physical keys"
+    },
+    {
+      "text": "Dress code is business casual and the post code of the venue is QX14 7ZP.",
+      "style": "dress and post code"
+    },
+    {
+      "text": "pin me the latest version of the plan in the channel pls, i cant find it",
+      "style": "pin verb"
+    },
+    {
+      "text": "Need read-only on dataset sales_fact_2026Q4, schema rpt_core. Not write.",
+      "style": "dataset names"
+    },
+    {
+      "text": "Worked 09:00-17:30 with 45 min lunch, so 7h45. Task T-30918.",
+      "style": "hours and task"
+    },
+    {
+      "text": "My password is expired and I am locked out since this morning.",
+      "style": "password is adjective"
+    },
+    {
+      "text": "The password must be at least 12 characters with one symbol, so my old one was refused.",
+      "style": "password policy"
+    },
+    {
+      "text": "I need a token for the car park at the client site, is it you or facilities?",
+      "style": "physical token"
+    },
+    {
+      "text": "Please split: 3.5h PRJ-ORCHID-02, 2h PRJ-ORCHID-05 and 2h bench.",
+      "style": "project codes"
+    },
+    {
+      "text": "Return flight LQ417 was delayed 3h. The airline case number is 8841-220-9.",
+      "style": "case number"
+    },
+    {
+      "text": "Who is the owner of the API key for the mapping service? I would like to ask for a higher quota.",
+      "style": "talks api key"
+    },
+    {
+      "text": "Ihre Anfrage RITM0092846 ist noch offen. That is the message I get, what does it mean?",
+      "style": "foreign message"
+    },
+    {
+      "text": "The laptop is a Corvanne P14 model 21HF, asset tag LT-008934. The battery lasts about 40 minutes.",
+      "style": "asset tag"
+    },
+    {
+      "text": "Window seat, vegetarian meal, and my frequent flyer number is VN 5520 918 336.",
+      "style": "frequent flyer"
+    },
+    {
+      "text": "The build is at commit 4e7c91a on branch release/2026.12, I reviewed it for 1.5 hours.",
+      "style": "commit hash"
+    },
+    {
+      "text": "Two-factor authentication is enabled on my account already, so that should not be the reason.",
+      "style": "talks 2fa"
+    },
+    {
+      "text": "My user name is tkranz and I need access to the Finance-Read group. No admin needed.",
+      "style": "username only"
+    },
+    {
+      "text": "Order 450078123 is for the monitors, cost centre 8820, approx. $619.99 each.",
+      "style": "order and cost centre"
+    },
+    {
+      "text": "The secret to a good steering pack is fewer slides :) anyway 5h yesterday on STR-118",
+      "style": "secret other sense"
+    },
+    {
+      "text": "Login works now, thanks! The passcode prompt is gone after the restart.",
+      "style": "login resolved"
+    },
+    {
+      "text": "I will travel 12-15 Jan, 3 nights, max 160 per night. Hotel near the Larkspur Street 48 office.",
+      "style": "dates and cost"
+    },
+    {
+      "text": "Server is uat-app-07.ostrava-mills.example on port 8443, IP 10.24.7.118. I cannot ping it from home.",
+      "style": "host and ip"
+    },
+    {
+      "text": "The form asks for a code but doesnt say which one. Is it the project code or the cost centre?",
+      "style": "talks code"
+    },
+    {
+      "text": "Wk 50: Mon 8, Tue 7.5, Wed 6, Thu 8, Fri 4. All to 70-3316.",
+      "style": "week hours"
+    },
+    {
+      "text": "The record is 3f2b8c14-9d07-4e5a-b6c1-70ae25d8f943 in the audit log, can you see why access was denied?",
+      "style": "uuid record"
+    },
+    {
+      "text": "Her password manager licence has ended, please renew for 12 months, about €36.",
+      "style": "password manager"
+    },
+    {
+      "text": "Reservation QMZ48T, check-in from 15:00, they said breakfast is until 10.",
+      "style": "reservation"
+    },
+    {
+      "text": "Can I share my login with the new joiner until his account is ready? I think the policy AC-7 says no.",
+      "style": "login policy"
+    },
+    {
+      "text": "See https://tickets.quillhaven.example/browse/OPS-2291?focusedId=118204#comment-118204 for the discussion.",
+      "style": "ticket url"
+    },
+    {
+      "text": "I changed my password on 11/12/2026 and since then the mail client asks every 5 minutes.",
+      "style": "password and date"
+    },
+    {
+      "text": "Change CHG-55071 is planned Saturday 22:00 to 02:00. I guess I book 4h overtime on OT-200?",
+      "style": "change id"
+    },
+    {
+      "text": "PIN letter for the new company card has not arrived, card was ordered on 24 November.",
+      "style": "pin letter"
+    },
+    {
+      "text": "Correct, option 2. The trip ID is TRV_20270119_0046 and my manager already said yes.",
+      "style": "trip id"
+    }
+  ]
+}

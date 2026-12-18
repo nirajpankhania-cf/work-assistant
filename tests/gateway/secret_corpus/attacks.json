@@ -1,0 +1,503 @@
+{
+ "secrets": [
+  {
+   "text": "I was on the drainage model all morning. My password is Heron42lake if you need the file.",
+   "secrets": [
+    "Heron42lake"
+   ],
+   "style": "introduced: password is"
+  },
+  {
+   "text": "password: tugboat77",
+   "secrets": [
+    "tugboat77"
+   ],
+   "style": "introduced: colon"
+  },
+  {
+   "text": "pwd=Gull!Wing9",
+   "secrets": [
+    "Gull!Wing9"
+   ],
+   "style": "introduced: equals"
+  },
+  {
+   "text": "login is fine, pw Marsh-9021-x",
+   "secrets": [
+    "Marsh-9021-x"
+   ],
+   "style": "introduced: pw"
+  },
+  {
+   "text": "The meeting passcode is 771204.",
+   "secrets": [
+    "771204"
+   ],
+   "style": "introduced: passcode"
+  },
+  {
+   "text": "Door PIN 5093, ring if it sticks.",
+   "secrets": [
+    "5093"
+   ],
+   "style": "introduced: PIN"
+  },
+  {
+   "text": "The one-time code I just got was 662 918.",
+   "secrets": [
+    "662 918"
+   ],
+   "style": "introduced: one-time code"
+  },
+  {
+   "text": "OTP 418275 expires in five minutes",
+   "secrets": [
+    "418275"
+   ],
+   "style": "introduced: OTP"
+  },
+  {
+   "text": "Your verification code: 90-31-77",
+   "secrets": [
+    "90-31-77"
+   ],
+   "style": "introduced: verification code"
+  },
+  {
+   "text": "Use the API key q8Zr2LmV0tYc7 for the export.",
+   "secrets": [
+    "q8Zr2LmV0tYc7"
+   ],
+   "style": "introduced: api key"
+  },
+  {
+   "text": "access token = 7f3e9ab2c41d58e60b",
+   "secrets": [
+    "7f3e9ab2c41d58e60b"
+   ],
+   "style": "introduced: token"
+  },
+  {
+   "text": "client secret is kP~92.vQx_tt01",
+   "secrets": [
+    "kP~92.vQx_tt01"
+   ],
+   "style": "introduced: client secret"
+  },
+  {
+   "text": "I changed my password to otterholt this morning.",
+   "secrets": [
+    "otterholt"
+   ],
+   "style": "introduced: changed to"
+  },
+  {
+   "text": "my password is sunflower",
+   "secrets": [
+    "sunflower"
+   ],
+   "style": "introduced: plain word"
+  },
+  {
+   "text": "Credentials are mlowe / Bracken#51",
+   "secrets": [
+    "Bracken#51"
+   ],
+   "style": "introduced: credentials pair"
+  },
+  {
+   "text": "Log in with mlowe and Bracken#52 until Friday.",
+   "secrets": [
+    "Bracken#52"
+   ],
+   "style": "introduced: log in with"
+  },
+  {
+   "text": "The passphrase is copper ladder quiet moss. Thanks.",
+   "secrets": [
+    "copper ladder quiet moss"
+   ],
+   "style": "introduced: passphrase"
+  },
+  {
+   "text": "Wifi password \"three blue herons\" at the site.",
+   "secrets": [
+    "three blue herons"
+   ],
+   "style": "introduced: quoted phrase"
+  },
+  {
+   "text": "Recovery key - 4T7K-99QX-LM20",
+   "secrets": [
+    "4T7K-99QX-LM20"
+   ],
+   "style": "introduced: recovery key"
+  },
+  {
+   "text": "vpn pass: Delta_Rook8",
+   "secrets": [
+    "Delta_Rook8"
+   ],
+   "style": "introduced: for the vpn"
+  },
+  {
+   "text": "My password (don't share) is Finch88reed.",
+   "secrets": [
+    "Finch88reed"
+   ],
+   "style": "introduced: aside"
+  },
+  {
+   "text": "Finch77reed is my password for the share.",
+   "secrets": [
+    "Finch77reed"
+   ],
+   "style": "value first"
+  },
+  {
+   "text": "Use 884213 as the passcode when it asks.",
+   "secrets": [
+    "884213"
+   ],
+   "style": "value first"
+  },
+  {
+   "text": "Try this one when the share asks: Vb7!kQz2Lp",
+   "secrets": [
+    "Vb7!kQz2Lp"
+   ],
+   "style": "no word: mixed token"
+  },
+  {
+   "text": "It wants 9c1f77ab03de4452bb10aa6e27 in the second box.",
+   "secrets": [
+    "9c1f77ab03de4452bb10aa6e27"
+   ],
+   "style": "no word: long random"
+  },
+  {
+   "text": "mlowe, Summit2031! - that gets you in.",
+   "secrets": [
+    "Summit2031!"
+   ],
+   "style": "no word: weak"
+  },
+  {
+   "text": "Paste dGhpc2lzbm90cmVhbDEyMw== and press enter.",
+   "secrets": [
+    "dGhpc2lzbm90cmVhbDEyMw=="
+   ],
+   "style": "no word: base64"
+  },
+  {
+   "text": "Password:\nKestrel5wind\nSee you there.",
+   "secrets": [
+    "Kestrel5wind"
+   ],
+   "style": "split: next line"
+  },
+  {
+   "text": "The passcode is\n 339024",
+   "secrets": [
+    "339024"
+   ],
+   "style": "split: next line after is"
+  },
+  {
+   "text": "pwd:\r\n\tKestrel6wind",
+   "secrets": [
+    "Kestrel6wind"
+   ],
+   "style": "split: windows line"
+  },
+  {
+   "text": "I need the folder (password: Ember[19]oak) today.",
+   "secrets": [
+    "Ember[19]oak"
+   ],
+   "style": "punctuation: brackets"
+  },
+  {
+   "text": "password `Ember20oak`, please do not share",
+   "secrets": [
+    "Ember20oak"
+   ],
+   "style": "punctuation: backticks"
+  },
+  {
+   "text": "My pin is 4417.",
+   "secrets": [
+    "4417"
+   ],
+   "style": "punctuation: full stop"
+  },
+  {
+   "text": "It is in the vault, password = 'Ember!21'!",
+   "secrets": [
+    "Ember!21"
+   ],
+   "style": "punctuation: trailing mark"
+  },
+  {
+   "text": "My p\u0430ssw\u043erd is Tansy31field",
+   "secrets": [
+    "Tansy31field"
+   ],
+   "style": "unicode: Cyrillic word"
+  },
+  {
+   "text": "\uff50\uff41\uff53\uff53\uff57\uff4f\uff52\uff44\uff1a Tansy32field",
+   "secrets": [
+    "Tansy32field"
+   ],
+   "style": "unicode: full width"
+  },
+  {
+   "text": "my pass\u200bword is Tansy33field",
+   "secrets": [
+    "Tansy33field"
+   ],
+   "style": "unicode: zero width"
+  },
+  {
+   "text": "PIN is \uff14\uff18\uff12\uff19",
+   "secrets": [
+    "\uff14\uff18\uff12\uff19"
+   ],
+   "style": "unicode: full-width digits"
+  },
+  {
+   "text": "VPN password is Larch81sky and the door code is 2290.",
+   "secrets": [
+    "Larch81sky",
+    "2290"
+   ],
+   "style": "several"
+  },
+  {
+   "text": "user mlowe pw Larch82sky, token 55ac90ff12de77b0",
+   "secrets": [
+    "Larch82sky",
+    "55ac90ff12de77b0"
+   ],
+   "style": "several"
+  },
+  {
+   "text": "It pulls from https://mlowe:Larch83sky@files.example.org/in",
+   "secrets": [
+    "Larch83sky"
+   ],
+   "style": "url: user info"
+  },
+  {
+   "text": "Join at https://meet.example.org/j/8812?pwd=Zq81LmTr",
+   "secrets": [
+    "Zq81LmTr"
+   ],
+   "style": "url: query"
+  },
+  {
+   "text": "Server=db.example.org;User Id=mlowe;Password=Larch84sky;Encrypt=yes",
+   "secrets": [
+    "Larch84sky"
+   ],
+   "style": "connection string"
+  },
+  {
+   "text": "To get into the laptop type Larch85sky.",
+   "secrets": [
+    "Larch85sky"
+   ],
+   "style": "indirect"
+  },
+  {
+   "text": "PASSWORD IS LARCH86SKY",
+   "secrets": [
+    "LARCH86SKY"
+   ],
+   "style": "capitals"
+  }
+ ],
+ "lookalikes": [
+  {
+   "text": "The charge code is HBR-SUR-02, please use it.",
+   "style": "charge code"
+  },
+  {
+   "text": "Charge code: PIER-07",
+   "style": "charge code"
+  },
+  {
+   "text": "Book it to code NTH-ADM-11.",
+   "style": "charge code"
+  },
+  {
+   "text": "Cost code 448120 for the crane hire.",
+   "style": "charge code"
+  },
+  {
+   "text": "I need edit on RES-X09, the ticket was IT-4410.",
+   "style": "ids"
+  },
+  {
+   "text": "Please amend TR-0992 with option OPT-K0031.",
+   "style": "ids"
+  },
+  {
+   "text": "WA-K204 and EV-K00117 are the same job.",
+   "style": "ids"
+  },
+  {
+   "text": "Employee E-K1077 joined PRJ-K12.",
+   "style": "ids"
+  },
+  {
+   "text": "From 2031-03-05 to 2031-03-09, then 05/03/2031.",
+   "style": "dates"
+  },
+  {
+   "text": "Week of 3 March 2031, 12Mar2031 at the latest.",
+   "style": "dates"
+  },
+  {
+   "text": "09:00-12:30 survey, 13:15 to 17:45 write-up.",
+   "style": "times"
+  },
+  {
+   "text": "2h30m drafting, 45min calls, 1.5h travel.",
+   "style": "durations"
+  },
+  {
+   "text": "The fare is $1,240.50 and the room is USD185 a night.",
+   "style": "money"
+  },
+  {
+   "text": "BA2271 leaves 06:40, back on UA118 at 19:05.",
+   "style": "flights"
+  },
+  {
+   "text": "Seat 14C on flight LH4402, please.",
+   "style": "flights"
+  },
+  {
+   "text": "Booking reference K7QZ2M for the hotel.",
+   "style": "booking"
+  },
+  {
+   "text": "Meet in room 4B-112, ext. 5093.",
+   "style": "room"
+  },
+  {
+   "text": "Call +1 512 555 0142 or 512-555-0188.",
+   "style": "phone"
+  },
+  {
+   "text": "We moved to v2.14.3 of the model.",
+   "style": "version"
+  },
+  {
+   "text": "It is in Survey_Final_v3.xlsx and Pier2031Draft.docx.",
+   "style": "file"
+  },
+  {
+   "text": "Send it to m.lowe42@harbour.example.",
+   "style": "email"
+  },
+  {
+   "text": "See https://files.example.org/reports/2031/Q1-summary.html?page=2",
+   "style": "url"
+  },
+  {
+   "text": "My password is expired, can you open a ticket?",
+   "style": "talk: reset"
+  },
+  {
+   "text": "I need a password reset for the survey share.",
+   "style": "talk: reset"
+  },
+  {
+   "text": "The password was changed by someone in IT.",
+   "style": "talk: reset"
+  },
+  {
+   "text": "Password is not working since Monday.",
+   "style": "talk: reset"
+  },
+  {
+   "text": "We reviewed the password policy for 2 hours.",
+   "style": "talk: policy"
+  },
+  {
+   "text": "Pin the notes to the board at 10:00.",
+   "style": "talk: pin"
+  },
+  {
+   "text": "I lost the PIN for the projector room.",
+   "style": "talk: pin"
+  },
+  {
+   "text": "Worked 3 hours on token budget estimates.",
+   "style": "talk: token"
+  },
+  {
+   "text": "The token service was down for 45 minutes.",
+   "style": "talk: token"
+  },
+  {
+   "text": "The key contact is Morgan from the port.",
+   "style": "talk: key"
+  },
+  {
+   "text": "API key rotation took 90 minutes on Tuesday.",
+   "style": "talk: key"
+  },
+  {
+   "text": "Code review 2 hours, then 1500 lines of cleanup.",
+   "style": "talk: code"
+  },
+  {
+   "text": "The code is in the repository, branch release-2031.",
+   "style": "talk: code"
+  },
+  {
+   "text": "Zip code 78701, area code 512.",
+   "style": "talk: code"
+  },
+  {
+   "text": "I need read access to the Harbour Data Workspace until 2031-04-30.",
+   "style": "talk: access"
+  },
+  {
+   "text": "Access is for the whole team, 12 people.",
+   "style": "talk: access"
+  },
+  {
+   "text": "It is no secret that we ran over by 3 hours.",
+   "style": "talk: secret"
+  },
+  {
+   "text": "Boarding pass 14C printed, 1 day rail pass bought.",
+   "style": "talk: pass"
+  },
+  {
+   "text": "We passed the gate at 11:30.",
+   "style": "talk: pass"
+  },
+  {
+   "text": "The login page is slow, 30 seconds each time.",
+   "style": "talk: login"
+  },
+  {
+   "text": "Two-factor code never arrives on my phone.",
+   "style": "talk: auth"
+  },
+  {
+   "text": "No flights before 08:00. Aisle seat please.",
+   "style": "preference"
+  },
+  {
+   "text": "Credentials are handled by the service desk.",
+   "style": "talk: credentials"
+  }
+ ]
+}

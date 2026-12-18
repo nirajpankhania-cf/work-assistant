@@ -1,4 +1,4 @@
-"""The policies in the reference scope (§2.4, §3.2, D-42): one node each, with a status read by code.
+"""The policies in the reference scope (§2.4, §3.2, D-43): one node each, with a status read by code.
 
 The reader is scripted. The store is real, on a file in the test's own temporary folder.
 """

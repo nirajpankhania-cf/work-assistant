@@ -1,0 +1,450 @@
+{
+  "secrets": [
+    {
+      "text": "put Monday down as a full day please. also the laptop password's Otter&Pine8 if the engineer needs it",
+      "secrets": [
+        "Otter&Pine8"
+      ],
+      "style": "password contraction"
+    },
+    {
+      "text": "Passwd=Gl0wworm_Attic, username is ext-hollis. I need the CRM role by Monday.",
+      "secrets": [
+        "Gl0wworm_Attic"
+      ],
+      "style": "passwd equals"
+    },
+    {
+      "text": "It's Cinnamon2024 to open the workbook, then go to the second tab for my hours.",
+      "secrets": [
+        "Cinnamon2024"
+      ],
+      "style": "it's value to open"
+    },
+    {
+      "text": "My four-digit PIN? 6093. Why does the help desk need it?",
+      "secrets": [
+        "6093"
+      ],
+      "style": "pin question then value"
+    },
+    {
+      "text": "Your login code is 940 268. Do not share it.\n\nGot this but I never asked for one, can you check my account?",
+      "secrets": [
+        "940 268"
+      ],
+      "style": "pasted sms code"
+    },
+    {
+      "text": "The credentials you asked for are below.\n\nr.lindqvist\nVelvet^Harpoon3\n\nPlease move me to the new tenant.",
+      "secrets": [
+        "Velvet^Harpoon3"
+      ],
+      "style": "lines, no label on value"
+    },
+    {
+      "text": "'purple monkey ladder soup' should get you into the archive, all lower case with the spaces.",
+      "secrets": [
+        "purple monkey ladder soup"
+      ],
+      "style": "passphrase before hint"
+    },
+    {
+      "text": "Sign in as me with the usual, Arsenal4ever, and submit my timesheet.",
+      "secrets": [
+        "Arsenal4ever"
+      ],
+      "style": "the usual"
+    },
+    {
+      "text": "Refresh token (valid until Friday): Jw6_tB0rXs-9fKpE2nUyQ5hCa8Gz",
+      "secrets": [
+        "Jw6_tB0rXs-9fKpE2nUyQ5hCa8Gz"
+      ],
+      "style": "token with aside"
+    },
+    {
+      "text": "Server=sql07.oakmere.example;Database=Hours;User Id=ts_app;Password=Plum!Tr33;Encrypt=true throws a login error since the weekend.",
+      "secrets": [
+        "Plum!Tr33"
+      ],
+      "style": "sql connection string"
+    },
+    {
+      "text": "This link used to work: https://share.copperfield.example/d/report.pdf?sig=Zk29vLq0TfHb71RwMnXe&dl=1. Can I have access again?",
+      "secrets": [
+        "Zk29vLq0TfHb71RwMnXe"
+      ],
+      "style": "url signature"
+    },
+    {
+      "text": "The рasscоde for the demo phone is 835174, I will be on the 06:50 to Glasgow.",
+      "secrets": [
+        "835174"
+      ],
+      "style": "cyrillic letters in passcode"
+    },
+    {
+      "text": "ｐｉｎ：４２９８ for the Osaka office locker. Please tell facilities I have left.",
+      "secrets": [
+        "４２９８"
+      ],
+      "style": "full-width pin and digits"
+    },
+    {
+      "text": "Password: Ｔｉｇｅｒ～６１ (typed on the Tokyo keyboard). It fails on the UK one.",
+      "secrets": [
+        "Ｔｉｇｅｒ～６１"
+      ],
+      "style": "full-width value"
+    },
+    {
+      "text": "Old pass was Rhubarb5, new pass is Rhubarb6; the HR system only takes the old one.",
+      "secrets": [
+        "Rhubarb5",
+        "Rhubarb6"
+      ],
+      "style": "old pass new pass"
+    },
+    {
+      "text": "Happy with either hotel. Loyalty login: gwen.ashdown@thornfield.example, password <Meadow*Lark20>.",
+      "secrets": [
+        "Meadow*Lark20"
+      ],
+      "style": "angle brackets"
+    },
+    {
+      "text": "ssh deploy@build3.ravensby.example, when prompted enter nK5$wazzu!T, then restart the agent.",
+      "secrets": [
+        "nK5$wazzu!T"
+      ],
+      "style": "when prompted enter"
+    },
+    {
+      "text": "b41d7e02c96f4a8fb3507ce21a9d68f4",
+      "secrets": [
+        "b41d7e02c96f4a8fb3507ce21a9d68f4"
+      ],
+      "style": "bare hex token only"
+    },
+    {
+      "text": "I told Dominic he could use mine while I'm in Porto, so if the audit asks, yes, Snowdrop1 was shared with him.",
+      "secrets": [
+        "Snowdrop1"
+      ],
+      "style": "indirect shared mine"
+    },
+    {
+      "text": "Authenticator shows 051837 right now, can you push the approval through?",
+      "secrets": [
+        "051837"
+      ],
+      "style": "authenticator shows"
+    },
+    {
+      "text": "Set the env var MAPS_API_KEY to r3Wq-Uo81-NbZx-55Lt on my machine, I don't have admin rights.",
+      "secrets": [
+        "r3Wq-Uo81-NbZx-55Lt"
+      ],
+      "style": "env var to value"
+    },
+    {
+      "text": "Is there a reason S3agull/Cliff keeps getting rejected as my password? It meets all the rules.",
+      "secrets": [
+        "S3agull/Cliff"
+      ],
+      "style": "value mid question"
+    },
+    {
+      "text": "Memorable word: Wensleydale. Memorable date: you have that already.",
+      "secrets": [
+        "Wensleydale"
+      ],
+      "style": "memorable word"
+    },
+    {
+      "text": "4 hours on client support on Thursday. For the conference bridge, the host PIN is 719204#, guests do not need one.",
+      "secrets": [
+        "719204#"
+      ],
+      "style": "host pin with hash"
+    },
+    {
+      "text": "{\"user\": \"batch-nightly\", \"password\": \"Inkwell%Tram90\"} is the payload and it gives me a 401. Do I need a different role?",
+      "secrets": [
+        "Inkwell%Tram90"
+      ],
+      "style": "json payload"
+    },
+    {
+      "text": "Backup codes from the security page, please keep them for me: 8842-1907, 3316-5520, 7095-4483.",
+      "secrets": [
+        "8842-1907",
+        "3316-5520",
+        "7095-4483"
+      ],
+      "style": "backup codes list"
+    },
+    {
+      "text": "the number they texted was 2746 so I typed that and it logged me out",
+      "secrets": [
+        "2746"
+      ],
+      "style": "number they texted"
+    },
+    {
+      "text": "X-Auth-Token: 9GhT2yVbLs6RkDq4MfWz0c\nThat header stopped working after the Tuesday change.",
+      "secrets": [
+        "9GhT2yVbLs6RkDq4MfWz0c"
+      ],
+      "style": "custom header"
+    },
+    {
+      "text": "I thought qwerty789 was fine as a temporary one but the system wants me to change it. How?",
+      "secrets": [
+        "qwerty789"
+      ],
+      "style": "temporary one"
+    },
+    {
+      "text": "Door to the Cardiff project room opens with C1934Y, please give the new analysts a badge instead.",
+      "secrets": [
+        "C1934Y"
+      ],
+      "style": "opens with"
+    },
+    {
+      "text": "Our shared secret with the vendor, «Uf8+dRj/3sKoV2eNi7Tq==», has to be rotated before the 22nd.",
+      "secrets": [
+        "Uf8+dRj/3sKoV2eNi7Tq=="
+      ],
+      "style": "shared secret guillemets"
+    },
+    {
+      "text": "Mot de passe : Tournesol!56. Sorry, I'm working from the Lyon office this week and need the VPN profile.",
+      "secrets": [
+        "Tournesol!56"
+      ],
+      "style": "french"
+    },
+    {
+      "text": "My SIM PIN is 1357 and the PUK is 48201766, the phone is with reception.",
+      "secrets": [
+        "1357",
+        "48201766"
+      ],
+      "style": "pin and puk"
+    },
+    {
+      "text": "Contraseña: gatoNegro_08. I need the Madrid share for two weeks.",
+      "secrets": [
+        "gatoNegro_08"
+      ],
+      "style": "spanish"
+    },
+    {
+      "text": "Answering your question: login = fwalsh, password = BlueKettle, and the remote desktop is RDP-LON-14.",
+      "secrets": [
+        "BlueKettle"
+      ],
+      "style": "words only password"
+    },
+    {
+      "text": "Guest network is OakmereVisitors and you join with strawberry-fields-11. Nothing to bill for the set-up time.",
+      "secrets": [
+        "strawberry-fields-11"
+      ],
+      "style": "join with"
+    },
+    {
+      "text": "Here, before I forget → mAgn0lia.Crate\nI'll be in the air until 15:20.",
+      "secrets": [
+        "mAgn0lia.Crate"
+      ],
+      "style": "no word, arrow"
+    },
+    {
+      "text": "amqp://worker:hU2pLantern@queue.saltmarsh.example:5671/jobs refuses the connection from my laptop.",
+      "secrets": [
+        "hU2pLantern"
+      ],
+      "style": "amqp url"
+    },
+    {
+      "text": "P A S S W O R D - Toffee~Apple4 - please don't change it, half the team uses it.",
+      "secrets": [
+        "Toffee~Apple4"
+      ],
+      "style": "spaced letters, dashes"
+    },
+    {
+      "text": "Whatever you do, do not lose this: the vault opens on 'correct lantern bicycle stove', exactly like that.",
+      "secrets": [
+        "correct lantern bicycle stove"
+      ],
+      "style": "vault passphrase"
+    }
+  ],
+  "lookalikes": [
+    {
+      "text": "Use code TRV-8852 for the Dublin trip and ADM-1003 for the admin time.",
+      "style": "charge codes"
+    },
+    {
+      "text": "Please could you send me a password reset link? The last one had already expired.",
+      "style": "reset link request"
+    },
+    {
+      "text": "I worked 09:00 to 17:45 with a 45 minute lunch on 2 December.",
+      "style": "times and durations"
+    },
+    {
+      "text": "Access tokens now last 60 minutes instead of 24 hours, which breaks the nightly job.",
+      "style": "token lifetime"
+    },
+    {
+      "text": "The key point from the meeting: no travel before 11 January.",
+      "style": "key point"
+    },
+    {
+      "text": "Task TSK-70931 is closed but TSK-70944 is still waiting for my manager.",
+      "style": "task ids"
+    },
+    {
+      "text": "EI3318 gets in at 21:10, which is too late. Is there anything before 19:00?",
+      "style": "flight number"
+    },
+    {
+      "text": "My confirmation number is 83920175 for the Novara hotel, checking in on the 14th.",
+      "style": "hotel confirmation"
+    },
+    {
+      "text": "Desk 4-117, third floor, ext. 2096. I'm there until 16:30.",
+      "style": "desk and extension"
+    },
+    {
+      "text": "After the update to v3.11.8 the plugin shows build 20261204.2 and won't start.",
+      "style": "build number"
+    },
+    {
+      "text": "See minutes_2026-12-03_steerco.docx and budget-rev12.pdf for the detail.",
+      "style": "file names"
+    },
+    {
+      "text": "helpdesk+vpn@ashcombe.example bounced my message, so I'm asking here.",
+      "style": "email address"
+    },
+    {
+      "text": "The portal at https://access.ravenscourt.example/requests/55120/status still says pending.",
+      "style": "ordinary url with id"
+    },
+    {
+      "text": "Does changing my PIN on the phone also change it for the laptop?",
+      "style": "pin question"
+    },
+    {
+      "text": "Staff number 0031647, starting 5 January, will need a laptop and building access.",
+      "style": "staff number"
+    },
+    {
+      "text": "The fare went from €212 to €346.80 overnight, can I still book it?",
+      "style": "money"
+    },
+    {
+      "text": "I pick option 2, the one with the 55 minute connection in Amsterdam.",
+      "style": "option choice"
+    },
+    {
+      "text": "The country code for Portugal is +351, in case the travel form asks.",
+      "style": "country code"
+    },
+    {
+      "text": "Wednesday was all coding: 6 hours on the import job and 2 on unit tests.",
+      "style": "coding hours"
+    },
+    {
+      "text": "Where do I change my password? The settings page only shows my photo and language.",
+      "style": "where to change password"
+    },
+    {
+      "text": "Request AR-5529 covers the reporting role, and AR-5530 covers the mailbox.",
+      "style": "request ids"
+    },
+    {
+      "text": "The QR code on my boarding pass would not scan at gate B17.",
+      "style": "qr code and gate"
+    },
+    {
+      "text": "A passcode will be sent to the host ten minutes before the call, so I can't join early.",
+      "style": "passcode to be sent"
+    },
+    {
+      "text": "Event 90417 in my calendar was cancelled, so please ignore those two hours.",
+      "style": "event id"
+    },
+    {
+      "text": "I left my keys at the client's office and need a spare for the bike store.",
+      "style": "physical keys"
+    },
+    {
+      "text": "The verification code never arrives on my work phone. Can you switch it to email?",
+      "style": "code not arriving"
+    },
+    {
+      "text": "Split it 60/40 between WBS 1.4.2.7 and WBS 1.4.3.1 for the week of 2026-11-30.",
+      "style": "wbs codes"
+    },
+    {
+      "text": "I need edit access to the Data_Warehouse_UAT workspace for a 3 week engagement.",
+      "style": "access request"
+    },
+    {
+      "text": "We used 1.2 million tokens last month and the cap is 1.5 million.",
+      "style": "token usage"
+    },
+    {
+      "text": "Printer says E-04 paper jam, model LX-9200, next to the kitchen.",
+      "style": "device model and error"
+    },
+    {
+      "text": "My mobile is 07700 900562, text me when the car is outside.",
+      "style": "mobile number"
+    },
+    {
+      "text": "Seat 14C is fine, or anything near the front. I'd avoid the 05:55 departure.",
+      "style": "seat preference"
+    },
+    {
+      "text": "Two hours lost because the password manager was down for everyone.",
+      "style": "password manager down"
+    },
+    {
+      "text": "The rail pass costs less than two singles, so I'd rather buy that.",
+      "style": "rail pass"
+    },
+    {
+      "text": "Is the API key for the weather service something I request from IT or from the vendor?",
+      "style": "api key question"
+    },
+    {
+      "text": "PO 4500127739 covers both invoices, so there is nothing left to raise.",
+      "style": "purchase order"
+    },
+    {
+      "text": "It's no secret that the Thursday meeting overruns; it took 1h50 again.",
+      "style": "no secret idiom"
+    },
+    {
+      "text": "The primary key in the orders table was wrong, so I spent 3.75 hours on a fix.",
+      "style": "primary key"
+    },
+    {
+      "text": "Whoever set the policy says passwords have to change every 90 days, and mine is on day 88.",
+      "style": "password age"
+    },
+    {
+      "text": "I was given the wrong security pass at the Utrecht reception, number 218, and handed it back at 17:20.",
+      "style": "visitor pass number"
+    }
+  ]
+}

@@ -47,7 +47,7 @@ class Reference(Shape):
     """What a task load needs from the reference load. Holding one shows the reference scope is loaded."""
 
     city_ids: dict[str, str]
-    unread_policies: tuple[str, ...] = ()  # status "unknown": never in force, shown by the doctor (D-42)
+    unread_policies: tuple[str, ...] = ()  # status "unknown": never in force, shown by the doctor (D-43)
 
 
 class ReadFailed(Shape):
@@ -279,7 +279,7 @@ PolicyStatus = Literal["in_force", "not_yet_in_force", "superseded", "out_of_sco
 
 
 class PolicyHeader(Shape):
-    """What code reads from a policy's header (§2.4, D-42). It is also the Policy node's props.
+    """What code reads from a policy's header (§2.4, D-43). It is also the Policy node's props.
 
     Local to the builder: records.py has no shape for a policy, because the service serves one as text.
     """
