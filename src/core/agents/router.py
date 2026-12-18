@@ -5,12 +5,14 @@ the names that stand in the message. It never guesses: a name or a week that can
 and listed in `unread`, and a model that gives no answer is an `Unframed` and not an empty frame.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import date
+from typing import Literal
 
 from core.contracts import ITIntent, NodeError, RequestFrame, TimesheetIntent, TravelIntent, Workflow
 from core.llm.schemas import RequestReading
-from core.ports.model import ModelCall, ModelPort
+from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
 from core.records import Task
 from core.router.week import WeekKind, monday_of
 
@@ -30,8 +32,30 @@ class Unframed:
     nearest: Workflow  # only so that the outcome names a workflow
 
 
+_ERRORS: dict[FailureKind, Literal["dependency_down", "refused", "bad_shape"]] = {
+    "timeout": "dependency_down",  # the model was slow. The node's own time limit is another error.
+    "throttled": "dependency_down",
+    "server_error": "dependency_down",
+    "skipped": "dependency_down",
+    "not_configured": "dependency_down",
+    "content_filter": "refused",
+    "bad_schema": "bad_shape",
+}
+# Used only when the model gives no reading, to name a workflow in an outcome that does nothing.
+_WORDS: dict[Workflow, frozenset[str]] = {
+    "timesheet": frozenset(["timesheet", "timesheets", "hours", "week"]),
+    "travel": frozenset(["travel", "trip", "flight", "flights", "fare", "fares", "hotel", "book", "booking"]),
+    "it": frozenset(
+        ["access", "permission", "permissions", "login", "folder", "drive", "repository", "wiki"]
+    ),
+}
+
+
 def frame_request(task: Task, as_of: date, models: ModelPort) -> Framed | Unframed:
-    reading = models.ask(_call(task), RequestReading).output
+    try:
+        reading = models.ask(_call(task), RequestReading).output
+    except ModelFailure as failure:
+        return Unframed(NodeError(node="frame", kind=_ERRORS[failure.kind]), _nearest(task.utterance))
     said = _Said(task.utterance)
     frame = RequestFrame(
         task_id=task.task_id,
@@ -86,3 +110,9 @@ def _intent(reading: RequestReading, said: _Said, said_on: date) -> TimesheetInt
 
 def _call(task: Task) -> ModelCall:
     return ModelCall(call_id="M1", role="reader.small", prompt_version="v1", input=task.utterance)
+
+
+def _nearest(message: str) -> Workflow:
+    """The workflow with the most of its words in the message. The first one when none has any."""
+    said = set(re.findall(r"[a-z]+", message.lower()))
+    return max(_WORDS, key=lambda workflow: len(_WORDS[workflow] & said))
