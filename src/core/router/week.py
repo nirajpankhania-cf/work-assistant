@@ -51,9 +51,7 @@ def _days(words: str, said_on: date) -> Iterator[date]:
     """Every day the words can be read as."""
     for year, month, day in _ISO.findall(words):
         yield from _day(day, int(month), year, said_on)
-    for first, second, year in _SLASHED.findall(
-        words
-    ):  # written day first in some places, month first in others
+    for first, second, year in _SLASHED.findall(words):  # day first or month first
         yield from _day(first, int(second), year, said_on)
         yield from _day(second, int(first), year, said_on)
     for pattern in _NAMED:

@@ -49,9 +49,7 @@ _ERRORS: dict[FailureKind, Literal["dependency_down", "refused", "bad_shape"]] =
 _WORDS: dict[Workflow, frozenset[str]] = {
     "timesheet": frozenset(["timesheet", "timesheets", "hours", "week"]),
     "travel": frozenset(["travel", "trip", "flight", "flights", "fare", "fares", "hotel", "book", "booking"]),
-    "it": frozenset(
-        ["access", "permission", "permissions", "login", "folder", "drive", "repository", "wiki"]
-    ),
+    "it": frozenset(["access", "permission", "permissions", "login", "folder", "drive"]),
 }
 
 _EMPTY: dict[Workflow, Intent] = {

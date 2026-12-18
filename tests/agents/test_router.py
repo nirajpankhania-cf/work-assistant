@@ -161,9 +161,7 @@ def test_frame_with_no_reading_is_an_error_and_never_an_empty_frame(failure: Fai
     ],
     ids=["timesheet", "travel", "it", "no_word_matches"],
 )
-def test_frame_with_no_reading_names_the_workflow_whose_words_match_most(
-    utterance: str, nearest: str
-) -> None:
+def test_frame_with_no_reading_names_the_nearest_workflow(utterance: str, nearest: str) -> None:
     # The safe default for an open question: the Router holds the words, not the plug-ins.
     found = frame_request(_task(utterance), AS_OF, Model("timeout"))
 
