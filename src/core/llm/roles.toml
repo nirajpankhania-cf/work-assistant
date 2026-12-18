@@ -1,0 +1,15 @@
+# The deployment each reader role calls unless a setting names another (D-25, docs/INFRASTRUCTURE.md §3).
+# The writer and the checker have no default: the writer is chosen by the bake-off (D-24).
+# From the smallest model to the largest. A role that fails moves on to the next one down this list (§8.1).
+
+["reader.small"]
+deployment = "claude-haiku-5-5"
+setting = "ASSISTANT_MODEL_READER_SMALL"
+
+["reader.mid"]
+deployment = "claude-sonnet-5-5"
+setting = "ASSISTANT_MODEL_READER_MID"
+
+["reader.large"]
+deployment = "claude-opus-5-5"
+setting = "ASSISTANT_MODEL_READER_LARGE"
