@@ -159,11 +159,13 @@ def _event(row: Row, own_address: str | None) -> Row | None:
 
 
 def _message(row: Row, own_address: str | None) -> Row | None:
-    """The row if the employee sent it. Text that is None marks a third party's, here and nowhere else."""
+    """The row as `records.Message` reads it. The author is decided here and nowhere else."""
     if _is_own(row.get("from"), own_address) and isinstance(row.get("text"), str):
-        return row
+        return {**row, "sender": row["from"], "author_role": "employee"}
     kept = _only(row, _THIRD_PARTY_MESSAGE)
-    return None if kept is None else {**kept, "text": None}
+    if kept is None:
+        return None
+    return {**kept, "sender": row["from"], "author_role": "third_party", "text": None}
 
 
 def _is_own(sender: object, own_address: str | None) -> bool:
@@ -248,6 +250,8 @@ _NOT_TEXT = frozenset(
             "depart_date",
             "return_date",
             "organizer",
+            "sender",
+            "author_role",
             "channel",
             "response",
             "status",
