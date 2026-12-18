@@ -20,4 +20,19 @@ class HttpxTransport:
         self._http = httpx.Client(follow_redirects=False)
 
     def __call__(self, url: str, headers: dict[str, str], body: bytes, timeout: float) -> HttpAnswer:
-        raise NotImplementedError
+        kind = "server_error"
+        deadline = time.monotonic() + timeout
+        try:
+            with self._http.stream("POST", url, headers=headers, content=body, timeout=timeout) as answer:
+                read = bytearray()
+                for piece in answer.iter_bytes():
+                    read += piece
+                    if time.monotonic() > deadline:
+                        raise httpx.ReadTimeout("")
+                return HttpAnswer(answer.status_code, dict(answer.headers), bytes(read))
+        except httpx.TimeoutException:
+            kind = "timeout"
+        except (httpx.HTTPError, httpx.InvalidURL):
+            pass
+        # Raised outside the handlers, so no httpx error, with its URL, is chained on.
+        raise NoAnswer("timeout" if kind == "timeout" else "server_error")

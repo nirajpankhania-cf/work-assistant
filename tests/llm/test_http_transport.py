@@ -44,7 +44,8 @@ def _trickle(connection: socket.socket) -> None:
 
 
 def _silent(connection: socket.socket) -> None:
-    connection.recv(1)  # until the caller gives up and closes
+    while connection.recv(65536):  # until the caller gives up and closes
+        pass
 
 
 def _post(url: str, timeout: float = 5.0) -> object:
