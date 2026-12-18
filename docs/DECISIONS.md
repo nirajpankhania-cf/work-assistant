@@ -511,10 +511,10 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |
 | A requote equals the amount already requested | `no_action` | |
-| Two requests in one sentence (added 2026-12-17) | The first is handled. The Router records that there is a second one, and the employee is still not told (D-30, D-50). Telling them needs a field in `MessageBrief`. | Julian and Niraj, Day 6 |
-| A timesheet request that names no week (added 2026-12-18) | No week is guessed, so it ends as `clarify` (D-50). The time policy does not say which week is meant. | Julian, Day 6 |
-| Who holds the words that name a workflow when M1 fails? (added 2026-12-18) | The Router (D-50). `WorkflowSpec` has no field for them and is frozen. | Julian and Niraj, Day 6 |
-| When is a request `unclear`? (added 2026-12-18) | Only when its kind cannot be told, or it is not in English. A missing detail is a normal `clarify` (D-50). | Julian, Day 6 |
+| Two requests in one sentence (added 2026-12-17) | The first is handled. The Router records that there is a second one, and the employee is still not told (D-30, D-50). Julian wants the employee told, which needs a field in `MessageBrief`. | Niraj, Day 6 |
+| A timesheet request that names no week (added 2026-12-18) | Answered 2026-12-18 by Julian: no week is guessed, so it ends as `clarify` (D-50). The time policy does not say which week is meant. | closed |
+| Who holds the words that name a workflow when M1 fails? (added 2026-12-18) | The Router (D-50). `WorkflowSpec` has no field for them and is frozen. Julian agrees. | Niraj, Day 6 |
+| When is a request `unclear`? (added 2026-12-18) | Answered 2026-12-18 by Julian: only when its kind cannot be told, or it is not in English. A missing detail is a normal `clarify` (D-50). | closed |
 | Prefers refundable, none within the limit | Cheapest within the limit, not an exception | |
 | An open ticket exists and the employee already holds the access | Answered 2026-12-18 by Niraj and Julian: update the ticket, unless the access was never used. Then nothing to do (D-49). | closed |
 | Two owners of a resource start on the same day (added 2026-12-18) | Q4 returns the one listed first, and the request goes to that queue. It should report the tie, so that the rules end as `clarify` (D-49). | Niraj proposes the change to Q4 |
