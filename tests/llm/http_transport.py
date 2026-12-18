@@ -21,6 +21,7 @@ class HttpxTransport:
 
     def close(self) -> None:
         """Hang up. A connection is kept open between calls, so whoever built this closes it."""
+        self._http.close()
 
     def __call__(self, url: str, headers: dict[str, str], body: bytes, timeout: float) -> HttpAnswer:
         kind = "server_error"

@@ -7,6 +7,7 @@ import json
 import os
 import socket
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Literal
 
@@ -60,10 +61,15 @@ class Tap:
         self.raw.append(json.loads(answer.body))
         return answer
 
+    def close(self) -> None:
+        self._http.close()
+
 
 @pytest.fixture(scope="module")
-def tap() -> Tap:
-    return Tap()
+def tap() -> Iterator[Tap]:
+    tap = Tap()
+    yield tap
+    tap.close()
 
 
 @pytest.fixture(scope="module")
