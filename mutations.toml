@@ -25,6 +25,13 @@ file = "src/core/gateway/client.py"
 old = "GET_ALLOWLIST.get(agent, frozenset())"
 new = 'GET_ALLOWLIST.get(agent, GET_ALLOWLIST["evidence"])'
 
+[[mutation]]
+name = "the Submitter is given a Travel read the write boundary does not need"
+file = "src/core/gateway/client.py"
+old = '''    "submitter": _OWN_LISTINGS | {"/v1/travel/quotes", "/v1/travel/requests/{id}/requote"},'''
+new = '''    "submitter": _OWN_LISTINGS
+    | {"/v1/travel/quotes", "/v1/travel/requests/{id}/requote", "/v1/travel/options/{option_id}"},'''
+
 # ---------- POST refusal (§5.6) ----------
 [[mutation]]
 name = "a POST leaves the process"

@@ -32,6 +32,7 @@ TRIP = {"origin": "Austin", "destination": "New York", "depart": "2026-07-13", "
 RECORD_READS: list[tuple[Agent, GetRoute, str]] = [
     ("travel", "/v1/travel/options/{option_id}", "OPT-D0001"),
     ("travel", "/v1/travel/requests/{id}/requote", "TR-0315"),
+    ("submitter", "/v1/travel/requests/{id}/requote", "TR-0315"),
     ("reporter", "/v1/timesheets/{id}", "TS-0058"),
     ("reporter", "/v1/travel/requests/{id}", "TR-0315"),
     ("reporter", "/v1/it/tickets/{id}", "IT-1901"),
@@ -58,7 +59,13 @@ ON_A_LIST: dict[Agent, set[str]] = {
         "/v1/it/tickets",
     },
     "travel": {"/v1/travel/quotes", "/v1/travel/options/{option_id}", "/v1/travel/requests/{id}/requote"},
-    "submitter": {"/v1/timesheets", "/v1/travel/requests", "/v1/it/tickets"},
+    "submitter": {
+        "/v1/timesheets",
+        "/v1/travel/requests",
+        "/v1/it/tickets",
+        "/v1/travel/quotes",
+        "/v1/travel/requests/{id}/requote",
+    },
     "reporter": {"/v1/timesheets/{id}", "/v1/travel/requests/{id}", "/v1/it/tickets/{id}"},
 }
 OFF_EVERY_LIST = [
@@ -181,6 +188,18 @@ def test_option_named_by_the_employees_own_request_is_read(
     client_for("travel").read(_call("/v1/travel/options/{option_id}", "OPT-D0001"))
 
     assert service.calls[-1].url.path == "/v1/travel/options/OPT-D0001"
+
+
+def test_requote_of_a_request_the_submitters_own_listing_produced_is_read(
+    service: RecordingService, client_for: ClientFor
+) -> None:
+    # The write boundary redoes this read on a new process, so the gateway knows the option it writes.
+    service.reply("/v1/travel/requests", body={"requests": [OWN_REQUEST]})
+    client_for("submitter").read(_call("/v1/travel/requests"))
+
+    client_for("submitter").read(_call("/v1/travel/requests/{id}/requote", "TR-0315"))
+
+    assert service.calls[-1].url.path == "/v1/travel/requests/TR-0315/requote"
 
 
 def test_record_listed_under_another_employee_is_still_refused(

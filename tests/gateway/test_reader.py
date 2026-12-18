@@ -67,6 +67,7 @@ READS: list[tuple[Agent, GetRoute, str | None, Query, str, dict[str, str]]] = [
     ("submitter", "/v1/timesheets", None, (), "/v1/timesheets", OWN),
     ("submitter", "/v1/travel/requests", None, (), "/v1/travel/requests", OWN),
     ("submitter", "/v1/it/tickets", None, (("employee_id", EMPLOYEE_ID),), "/v1/it/tickets", OWN),
+    ("submitter", "/v1/travel/quotes", None, TRIP, "/v1/travel/quotes", {**dict(TRIP), **OWN}),
 ]
 
 
@@ -154,6 +155,7 @@ def test_read_with_an_id_on_a_route_that_takes_none_is_refused_before_any_networ
         ("evidence", "/v1/groups/{id}"),
         ("travel", "/v1/travel/options/{option_id}"),
         ("travel", "/v1/travel/requests/{id}/requote"),
+        ("submitter", "/v1/travel/requests/{id}/requote"),
         ("reporter", "/v1/timesheets/{id}"),
         ("reporter", "/v1/travel/requests/{id}"),
         ("reporter", "/v1/it/tickets/{id}"),
@@ -176,6 +178,7 @@ EMPLOYEE_IN_QUERY: list[tuple[Agent, GetRoute]] = [
     ("evidence", "/v1/travel/requests"),
     ("evidence", "/v1/it/tickets"),
     ("submitter", "/v1/timesheets"),
+    ("submitter", "/v1/travel/quotes"),
     ("travel", "/v1/travel/quotes"),
 ]
 FOREIGN = ("employee_id", FOREIGN_EMPLOYEE_ID)
