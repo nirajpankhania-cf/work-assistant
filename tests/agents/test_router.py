@@ -1,0 +1,236 @@
+"""The Router's request frame. Every request and name here is invented. 12 March 2031 is a Wednesday."""
+
+from datetime import date, datetime
+from typing import Any
+
+import pytest
+
+from core.agents.router import Framed, Unframed, frame_request
+from core.contracts import ITIntent, NodeError, RequestFrame, Shape, TimesheetIntent, TravelIntent
+from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
+from core.records import Task
+from tests.llm.test_request_reading import ACCESS, TIMESHEET, TRAVEL
+
+AS_OF = date(2031, 3, 14)
+CANARY = "canary-heron-77"
+
+
+class Model:
+    """Gives one reading, validated as a live one would be, or fails. Fails the test on a second call."""
+
+    def __init__(self, reading: dict[str, Any] | FailureKind) -> None:
+        self._script, self.calls = [reading], list[ModelCall]()
+
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        self.calls.append(call)
+        if not self._script:
+            raise AssertionError("one call more than the test scripted")
+        reading = self._script.pop()
+        if isinstance(reading, str):
+            raise ModelFailure(call.call_id, reading)
+        return ModelReply[OutputT](
+            output=output.model_validate(reading), model="fake", input_tokens=0, output_tokens=0
+        )
+
+
+def _task(utterance: str) -> Task:
+    return Task(
+        task_id="T-1", employee_id="E-7", received_at=datetime(2031, 3, 12, 9, 5), utterance=utterance
+    )
+
+
+def _framed(utterance: str, reading: dict[str, Any]) -> Framed:
+    found = frame_request(_task(utterance), AS_OF, Model(reading))
+    assert isinstance(found, Framed)
+    return found
+
+
+# ---------- what code sets ----------
+def test_frame_of_a_timesheet_takes_who_and_when_from_the_task() -> None:
+    assert _framed("My timesheet for last week please", TIMESHEET).frame == RequestFrame(
+        task_id="T-1",
+        employee_id="E-7",
+        received_at=datetime(2031, 3, 12, 9, 5),
+        as_of=AS_OF,
+        intent=TimesheetIntent(week_start=date(2031, 3, 3)),
+    )
+
+
+# ---------- the other two workflows ----------
+def test_frame_of_a_trip_holds_its_names() -> None:
+    reading = {**TRAVEL, "client": "Tarnfield Foods"}
+
+    assert _framed("A trip to Lisbon for Tarnfield Foods", reading).frame.intent == TravelIntent(
+        kind="new", client_mention="Tarnfield Foods", city_mention="Lisbon"
+    )
+
+
+def test_frame_of_a_trip_change_holds_its_reference() -> None:
+    reading = {**TRAVEL, "travel_kind": "change", "city": None, "request_ref": "TR-7741"}
+
+    assert _framed("TR-7741 costs more now", reading).frame.intent == TravelIntent(
+        kind="change", request_ref_mention="TR-7741"
+    )
+
+
+def test_frame_of_an_access_request_holds_the_level_and_the_history() -> None:
+    reading = {**ACCESS, "level": "edit", "history": "never_tried"}
+
+    assert _framed("Edit on the Pinewell wiki. I never tried it.", reading).frame.intent == ITIntent(
+        resource_mention="Pinewell wiki", level="edit", history="never_tried"
+    )
+
+
+# ---------- a name must stand in the message ----------
+@pytest.mark.parametrize(
+    ("reading", "field", "expected"),
+    [
+        ({**TRAVEL, "city": "Lisboa"}, "city", TravelIntent(kind="new")),
+        ({**TRAVEL, "city": None, "client": "Tarnfield"}, "client", TravelIntent(kind="new")),
+        ({**TRAVEL, "city": None, "request_ref": "TR-1"}, "request_ref", TravelIntent(kind="new")),
+        (
+            {**ACCESS, "resource": "Pinewell Wiki"},
+            "resource",
+            ITIntent(resource_mention=None, level="read", history="unknown"),
+        ),
+        (
+            {**TIMESHEET, "week_words": "this week", "week_is": "this"},
+            "week",
+            TimesheetIntent(week_start=None),
+        ),
+        ({**TRAVEL, "city": " "}, "city", TravelIntent(kind="new")),
+    ],
+    ids=["city", "client", "reference", "resource_in_other_capitals", "week", "blank"],
+)
+def test_frame_leaves_out_and_lists_a_name_that_is_not_in_the_message(
+    reading: dict[str, Any], field: str, expected: object
+) -> None:
+    found = _framed("Lisbon trip, Pinewell wiki, last week", reading)
+
+    assert (found.frame.intent, found.unread) == (expected, (field,))
+
+
+@pytest.mark.parametrize(
+    "reading",
+    [
+        {**TIMESHEET, "week_words": "03/04", "week_is": "dated"},
+        {**TIMESHEET, "week_words": "the week that finished", "week_is": None},
+        {**TIMESHEET, "week_words": None, "week_is": "last"},
+    ],
+    ids=["fits_two_weeks", "kind_not_known", "no_words_copied"],
+)
+def test_frame_lists_a_week_that_is_stated_and_cannot_be_settled(reading: dict[str, Any]) -> None:
+    found = _framed("Hours for 03/04, the week that finished", reading)
+
+    assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=None), ("week",))
+
+
+def test_frame_with_no_week_named_holds_no_week_and_lists_nothing() -> None:
+    # The safe default for an open question: no week is guessed, so the timesheet cannot be submitted.
+    found = _framed("My timesheet please", {**TIMESHEET, "week_words": None, "week_is": None})
+
+    assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=None), ())
+
+
+@pytest.mark.parametrize("copied", ["TR-77", "R-7741"], ids=str)
+def test_frame_leaves_out_a_reference_cut_in_the_middle(copied: str) -> None:
+    reading = {**TRAVEL, "travel_kind": "change", "city": None, "request_ref": copied}
+
+    found = _framed("TR-7741 costs more now", reading)
+
+    assert (found.frame.intent, found.unread) == (TravelIntent(kind="change"), ("request_ref",))
+
+
+# ---------- the model gives no reading ----------
+@pytest.mark.parametrize(
+    ("failure", "kind"),
+    [
+        ("timeout", "dependency_down"),
+        ("throttled", "dependency_down"),
+        ("server_error", "dependency_down"),
+        ("skipped", "dependency_down"),
+        ("not_configured", "dependency_down"),
+        ("content_filter", "refused"),
+        ("bad_schema", "bad_shape"),
+    ],
+    ids=str,
+)
+def test_frame_with_no_reading_is_an_error_and_never_an_empty_frame(failure: FailureKind, kind: Any) -> None:
+    found = frame_request(_task("My timesheet please"), AS_OF, Model(failure))
+
+    assert found == Unframed(NodeError(node="frame", kind=kind), nearest="timesheet")
+
+
+@pytest.mark.parametrize(
+    ("utterance", "nearest"),
+    [
+        ("Please send my HOURS in", "timesheet"),
+        ("Flights and a hotel for the 20th", "travel"),
+        ("No permission to open the folder", "it"),
+        ("Can you help me?", "timesheet"),
+    ],
+    ids=["timesheet", "travel", "it", "no_word_matches"],
+)
+def test_frame_with_no_reading_names_the_nearest_workflow(utterance: str, nearest: str) -> None:
+    # The safe default for an open question: the Router holds the words, not the plug-ins.
+    found = frame_request(_task(utterance), AS_OF, Model("timeout"))
+
+    assert isinstance(found, Unframed) and found.nearest == nearest
+
+
+def test_frame_with_no_reading_repeats_nothing_of_the_message(caplog: pytest.LogCaptureFixture) -> None:
+    found = frame_request(_task(f"My timesheet, {CANARY}"), AS_OF, Model("bad_schema"))
+
+    assert CANARY not in repr(found) + caplog.text
+
+
+# ---------- a request the pilot does not cover ----------
+@pytest.mark.parametrize("why", ["out_of_scope", "for_someone_else", "undo", "unclear"])
+def test_frame_of_a_request_we_do_not_cover_says_why(why: str) -> None:
+    assert _framed("Cancel my Lisbon trip", {**TRAVEL, "coverage": why}).frame.unsupported == why
+
+
+@pytest.mark.parametrize(
+    ("reading", "empty"),
+    [
+        ({**TIMESHEET, "coverage": "undo"}, TimesheetIntent(week_start=None)),
+        ({**TRAVEL, "coverage": "undo"}, TravelIntent(kind="new")),
+        (
+            {**ACCESS, "level": "edit", "coverage": "undo"},
+            ITIntent(resource_mention=None, level="unknown", history="unknown"),
+        ),
+    ],
+    ids=["timesheet", "travel", "it"],
+)
+def test_frame_of_a_request_we_do_not_cover_holds_no_details(reading: dict[str, Any], empty: object) -> None:
+    # Nothing downstream can then start work on a request that must end with no write (D-30).
+    found = _framed("Undo last week, Lisbon, Pinewell wiki", reading)
+
+    assert (found.frame.intent, found.unread) == (empty, ())
+
+
+def test_frame_of_a_request_that_lacks_a_detail_is_still_covered() -> None:
+    # The safe default for an open question: "unclear" is only for a request whose kind cannot be told.
+    found = _framed("I need access", {**ACCESS, "resource": None, "level": "unknown"})
+
+    assert found.frame.unsupported is None
+
+
+# ---------- two requests, and none ----------
+def test_frame_of_two_requests_holds_the_first_and_says_there_is_another() -> None:
+    # The safe default for an open question: D-30 drops the second request. This records that it happened.
+    found = _framed(
+        "Last week's timesheet, and a trip", {**TIMESHEET, "week_words": "Last week", "more_than_one": True}
+    )
+
+    assert (found.frame.intent, found.more_than_one) == (TimesheetIntent(week_start=date(2031, 3, 3)), True)
+
+
+@pytest.mark.parametrize("utterance", [" ", "\n\t", "?!", "[withheld]"], ids=repr)
+def test_frame_of_a_message_with_no_words_is_unclear_without_asking_the_model(utterance: str) -> None:
+    model = Model("timeout")
+
+    found = frame_request(_task(utterance), AS_OF, model)
+
+    assert isinstance(found, Framed)
+    assert (found.frame.unsupported, model.calls) == ("unclear", [])

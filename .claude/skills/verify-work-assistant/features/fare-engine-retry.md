@@ -27,3 +27,4 @@ Preconditions:
 - City names are plain names (`New York`). URL-encode spaces as `%20`.
 - Wrong dates return `200` with no options, not an error. An empty list is not a fare-engine fault.
 - The counter is per itinerary and per state. A reused state answers `200` at once and hides the fault.
+- The service does not enforce `retry_after_seconds`. Calls about 70 ms apart each count as one failure (run `fare-wa-d014`). A test against this service cannot prove that the client waits.

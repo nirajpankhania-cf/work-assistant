@@ -1,0 +1,104 @@
+# The Router's request frame (§2.4, M1). Each entry breaks one rule on purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/agents/mutations.toml
+# The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/agents/test_router.py", "../../tests/router/test_week.py",
+    "../../tests/llm/test_request_reading.py", "../../tests/llm/test_instructions.py",
+    "../../tests/contracts/test_contracts.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "a copied name is used without looking for it in the message"
+file = "../../src/core/agents/router.py"
+old = '''(copied.strip() and _stands_in(self._message, copied))'''
+new = '''copied.strip()'''
+
+[[mutation]]
+name = "a name cut in the middle passes"
+file = "../../src/core/agents/router.py"
+old = '''return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", message) is not None'''
+new = '''return words in message'''
+
+[[mutation]]
+name = "a name that cannot be used is left out silently"
+file = "../../src/core/agents/router.py"
+old = '''        self.unread.append(field)
+        return None'''
+new = '''        return None'''
+
+[[mutation]]
+name = "a model failure becomes an empty frame"
+file = "../../src/core/agents/router.py"
+old = '''        return Unframed(NodeError(node="frame", kind=_ERRORS[failure.kind]), _nearest(task.utterance))'''
+new = '''        return Framed(_frame(task, as_of, _EMPTY[_nearest(task.utterance)]))'''
+
+[[mutation]]
+name = "a reply in the wrong shape is reported as an outage"
+file = "../../src/core/agents/router.py"
+old = '''"bad_schema": "bad_shape"'''
+new = '''"bad_schema": "dependency_down"'''
+
+[[mutation]]
+name = "the employee is not the one in the queue record"
+file = "../../src/core/agents/router.py"
+old = '''employee_id=task.employee_id'''
+new = '''employee_id=task.task_id'''
+
+[[mutation]]
+name = "the model is asked who the employee is"
+file = "../../src/core/llm/schemas.py"
+old = '''    more_than_one: bool
+'''
+new = '''    more_than_one: bool
+    employee_id: str | None = None
+'''
+
+[[mutation]]
+name = "a dated week is not moved to its Monday"
+file = "../../src/core/router/week.py"
+old = '''    return day - timedelta(days=day.weekday())'''
+new = '''    return day'''
+
+[[mutation]]
+name = "a date that fits two weeks takes one of them"
+file = "../../src/core/router/week.py"
+old = '''return mondays.pop() if len(mondays) == 1 else None'''
+new = '''return min(mondays) if mondays else None'''
+
+[[mutation]]
+name = "a week counts back from the service date"
+file = "../../src/core/agents/router.py"
+old = '''_intent(reading, said, task.received_at.date())'''
+new = '''_intent(reading, said, date(as_of.year - 1, 1, 1))'''
+
+[[mutation]]
+name = "a field of another workflow is accepted"
+file = "../../src/core/llm/schemas.py"
+old = '''                    require(getattr(self, field) is None, f"{field} belongs to another workflow")'''
+new = '''                    pass'''
+
+[[mutation]]
+name = "a skipped choice is accepted"
+file = "../../src/core/llm/schemas.py"
+old = '''                require(getattr(self, field) is not None, f"{field} is missing")'''
+new = '''                pass'''
+
+[[mutation]]
+name = "a request we do not cover is treated as a normal one"
+file = "../../src/core/agents/router.py"
+old = '''    if reading.coverage != "covered":'''
+new = '''    if reading.coverage == "never":'''
+
+[[mutation]]
+name = "a second request is not recorded"
+file = "../../src/core/agents/router.py"
+old = '''tuple(said.unread), reading.more_than_one)'''
+new = '''tuple(said.unread))'''
+
+[[mutation]]
+name = "a message with no words goes to the model"
+file = "../../src/core/agents/router.py"
+old = '''    if not re.search(r"\w", task.utterance.replace(WITHHELD, "")):'''
+new = '''    if not task.utterance:'''
