@@ -41,3 +41,18 @@ def test_reading_with_a_field_of_another_workflow_is_refused_by_name(
 ) -> None:
     with pytest.raises(ContractError, match=f"{field} belongs to another workflow"):
         RequestReading.model_validate(reading)
+
+
+@pytest.mark.parametrize(
+    ("reading", "field"),
+    [
+        ({**TRAVEL, "travel_kind": None}, "travel_kind"),
+        ({**ACCESS, "level": None}, "level"),
+        ({**ACCESS, "history": None}, "history"),
+    ],
+    ids=["new_or_change", "level", "history"],
+)
+def test_reading_that_skips_a_choice_is_refused_by_name(reading: dict[str, Any], field: str) -> None:
+    # "unknown" is an answer. A blank is not, and must not be read as one.
+    with pytest.raises(ContractError, match=f"{field} is missing"):
+        RequestReading.model_validate(reading)
