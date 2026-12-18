@@ -47,6 +47,8 @@ _SLOTS: dict[Workflow, tuple[str, ...]] = {
     "it": ("resource", "level", "history"),
 }
 
+_CHOICES: dict[Workflow, tuple[str, ...]] = {"travel": ("travel_kind",), "it": ("level", "history")}
+
 
 class RequestReading(Shape):
     """What M1 reads in a request. One flat form for the three workflows, so most of it is null.
@@ -73,4 +75,6 @@ class RequestReading(Shape):
             for workflow, fields in _SLOTS.items():
                 for field in fields if workflow != self.workflow else ():
                     require(getattr(self, field) is None, f"{field} belongs to another workflow")
+            for field in _CHOICES.get(self.workflow, ()):
+                require(getattr(self, field) is not None, f"{field} is missing")
         return self
