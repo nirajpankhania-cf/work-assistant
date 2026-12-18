@@ -39,7 +39,7 @@ class Ruling:
 def settle(case: Case, policy: PolicyParams) -> Ruling:
     """One result for every case (§4.4)."""
     if case.tickets:  # C6, before the access: a second ticket is never raised
-        return _update(case, case.tickets[0])
+        return _on_open_tickets(case)
     grants = _grants(case)
     if not grants:
         return _request(case)
@@ -51,6 +51,15 @@ def settle(case: Case, policy: PolicyParams) -> Ruling:
             return Ruling("nothing_to_do", _facts(case, "none", ""), cites)
         case "unknown":
             return _ask(case, cites, "history_unknown")
+
+
+def _on_open_tickets(case: Case) -> Ruling:
+    """Of several, the only one at the level needed. The policy is silent, so otherwise the employee says."""
+    at_level = [ticket for ticket in case.tickets if ticket.access_level == case.needed]
+    meant = case.tickets if len(case.tickets) == 1 else at_level
+    if len(meant) == 1:
+        return _update(case, meant[0])
+    return _ask(case, (case.resource_id, *(ticket.ticket_id for ticket in case.tickets)), "which_record")
 
 
 def _update(case: Case, ticket: TicketRow) -> Ruling:
