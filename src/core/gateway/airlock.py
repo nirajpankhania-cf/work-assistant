@@ -67,14 +67,14 @@ def _register_cut(before: object, after: object, register: Register, own_address
 
 
 def _strings(value: object) -> Iterator[str]:
-    """Every string value. A loop, not a recursion: the service decides how deep a body is nested."""
+    """Every string that could be private. A loop, not a recursion: the service decides how deep a body is."""
     pending = [value]
     while pending:
         value = pending.pop()
         if isinstance(value, str):
             yield value
         elif isinstance(value, dict):
-            pending.extend(value.values())
+            pending.extend(v for k, v in value.items() if not (k in _NOT_PRIVATE and _fits(_ID, v)))
         elif isinstance(value, list):
             pending.extend(value)
 
@@ -115,6 +115,7 @@ def _fits(shape: re.Pattern[str], value: object) -> bool:
     return isinstance(value, str) and shape.fullmatch(value) is not None
 
 
+_NOT_PRIVATE = {"employee_id", "channel"}  # in many outputs, so a registered one would block them
 _WINDOW = ("employee_id", "from", "to")
 _PRIVATE_EVENT = {
     "event_id": _ID,
