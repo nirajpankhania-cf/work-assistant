@@ -3,11 +3,18 @@
 from collections.abc import Callable, Mapping
 from typing import Protocol
 
-from core.contracts import Shape
-from core.llm.providers.azure_foundry import Answer, Failed, Prompt
-from core.ports.model import CallId, ModelCall, ModelReply, Role
+from core.contracts import ContractError, Shape
+from core.llm.providers.azure_foundry import Answer, Failed, Prompt, Turn
+from core.llm.roles import chain
+from core.llm.schemas import output_schema
+from core.ports.model import CallId, FailureKind, ModelCall, ModelFailure, ModelReply, Role
 
-TOTAL_SECONDS = 60.0
+TOTAL_SECONDS = 60.0  # for one ask, with every retry, wait and model in it
+_WAITS = (1.0, 2.0)  # before the first and the second retry on one model
+_DEAD_AFTER, _SKIPPED_FOR = 5, 60.0  # calls in a row with no service, then seconds without trying
+# A number outside its limits is what the model read, not a slip. Told that 0 minutes is refused, it
+# answered 1 in 5 of 8 tries (measured 2026-12-18), so a limit is never repaired.
+_LIMITS = ("greater_than", "less_than", "multiple_of")
 
 
 class UnknownPrompt(LookupError):
@@ -29,6 +36,63 @@ class Ladder:
     ) -> None:
         self._provider, self._roles, self._prompts = provider, roles, prompts
         self._clock, self._sleep = clock, sleep
+        self._silent_in_a_row, self._skip_until = 0, float("-inf")
 
     def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
-        raise NotImplementedError
+        """One valid reading, or one ModelFailure. Never an empty reading in place of a failure."""
+        instructions = self._prompts.get((call.call_id, call.prompt_version))
+        if instructions is None:
+            raise UnknownPrompt(f"{call.call_id} {call.prompt_version}")
+        schema, deadline = output_schema(output), self._clock() + TOTAL_SECONDS
+        failure: FailureKind = "skipped"
+        for deployment in chain(call.role, self._roles):
+            turns: tuple[Turn, ...] = (Turn("user", call.input),)
+            repaired, waits = False, iter(_WAITS)
+            while self._may_call(deadline):
+                sent = self._provider.send(Prompt(deployment, instructions, turns, schema), deadline)
+                self._count(sent)
+                if isinstance(sent, Answer):
+                    read = _validated(output, sent.text)
+                    if not isinstance(read, str):
+                        return ModelReply[OutputT](
+                            output=read,
+                            model=deployment,
+                            input_tokens=sent.input_tokens,
+                            output_tokens=sent.output_tokens,
+                        )
+                    failure = "bad_schema"
+                    if repaired or any(limit in read for limit in _LIMITS):
+                        break
+                    turns, repaired = (*turns, *_repair(sent.text, read)), True
+                    continue
+                failure = sent.kind
+                if sent.then == "stop":
+                    raise ModelFailure(call.call_id, failure)
+                wait = next(waits, None) if sent.then == "retry" else None
+                if wait is None or self._clock() + max(wait, sent.wait) >= deadline:
+                    break
+                if self._may_call(deadline):
+                    self._sleep(max(wait, sent.wait))
+        raise ModelFailure(call.call_id, failure)
+
+    def _may_call(self, deadline: float) -> bool:
+        return self._clock() < deadline and self._clock() >= self._skip_until
+
+    def _count(self, sent: Answer | Failed) -> None:
+        """Any answer, even a refusal or a 429, shows the provider is alive."""
+        silent = isinstance(sent, Failed) and sent.then == "retry" and sent.kind != "throttled"
+        self._silent_in_a_row = self._silent_in_a_row + 1 if silent else 0
+        if self._silent_in_a_row >= _DEAD_AFTER:
+            self._skip_until = self._clock() + _SKIPPED_FOR
+
+
+def _validated[OutputT: Shape](output: type[OutputT], text: str) -> OutputT | str:
+    """The reading, or the rule it broke. A refusal names fields and rules and never repeats a value."""
+    try:
+        return output.model_validate_json(text)
+    except ContractError as broken:
+        return str(broken)
+
+
+def _repair(text: str, rule: str) -> tuple[Turn, Turn]:
+    return Turn("assistant", text), Turn("user", f"That answer was refused: {rule}. Answer again so it fits.")

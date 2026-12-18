@@ -10,7 +10,6 @@ from tests.llm.fakes import (
     CALL,
     CANARY,
     ENDPOINT,
-    GOOD,
     WRONG_DAY,
     Reading,
     Setup,
@@ -175,7 +174,7 @@ def test_ask_after_an_expired_token_sends_the_new_one() -> None:
 def test_ask_with_no_sign_in_makes_no_call() -> None:
     setup = Setup(tokens=Tokens(CredentialUnavailableError(message=f"{CANARY} tenant")))
 
-    with pytest.raises(ModelFailure, match="^M2: server_error$"):
+    with pytest.raises(ModelFailure, match=r"^M2: server_error$"):
         setup.ask()
 
     assert setup.wire.sent == []
@@ -194,7 +193,7 @@ def test_ask_the_largest_model_has_no_next_one() -> None:
 def test_ask_a_role_with_no_deployment_is_skipped_with_no_call() -> None:
     setup = Setup()
 
-    with pytest.raises(ModelFailure, match="^M2: skipped$"):
+    with pytest.raises(ModelFailure, match=r"^M2: skipped$"):
         setup.ask(role="writer")
 
 
