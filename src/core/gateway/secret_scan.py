@@ -24,7 +24,7 @@ _LOOKALIKES = str.maketrans(
 _PASSWORD = (
     r"pass[\s_-]?(?:word|phrase|key)s?|passwd|pwd|pswd|pword|p/w|pw|psw|credentials?|creds"
     r"|passwort|kennwort|contrase.a|mot\s+de\s+passe|senha|wachtwoord"
-    r"|(?:recovery|seed|secret|memorable|security)[\s_-](?:phrase|word|answer)"
+    r"|(?:recovery|seed|secret|memorable|security)[\s_-](?:phrase|words?|answer)"
     r"|(?:client|shared|app)[\s_-]secrets?"
     r"|(?:api|access|secret|private|recovery|security|encryption|licen[cs]e|activation|wi-?fi|network)"
     r"[\s_-]?keys?"
@@ -61,6 +61,16 @@ _CHANGED_TO = re.compile(
     r"\b(?:chang|set|reset|updat|switch)\w*\s+(?:\w+\s+){0,3}?(?:password|passphrase|pwd)\s+to\s+(\S+)", re.I
 )
 _NETWORK_KEY = re.compile(r"\b(?:wi-?fi|network|router|hotspot)\b[^.!?\n]{0,40}\bkey\s+(?:is\s+)?(\S+)", re.I)
+
+# ---------- situations that need one, where no word names it ----------
+_NUMBER = r"([*#]?(?:\d{2}-\d{2}-\d{2}|\d{3}[ -]\d{3}|\d{4,8})[*#]?)(?![\w-]|[,.:]\d)"
+_AT_A_LOCK = re.compile(
+    r"\b(?:doors?|gates?|lockers?|padlock|keypad|alarm|entrance|voicemail)\b[^.!?\n]{0,80}?"
+    r"\b(?:is|use|dial|press|(?:punch|key|type|put)(?:\s+in)?|enter|opens?\s+(?:on|with|to))\s+" + _NUMBER,
+    re.I,
+)
+_TEXTED = re.compile(r"\b(?:text|send|sent)(?:ed|s)?\s+(?:me|us|you)\s+" + _NUMBER, re.I)
+_NETWORK = re.compile(r"\b(?:wi-?fi|guest\s+network|hotspot|vpn)\b", re.I)
 
 # ---------- what stands between the word and the value ----------
 _LINK = re.compile(
@@ -171,6 +181,7 @@ def _spans(text: str) -> Iterator[Span]:
             yield from _before(text, found.start())
             yield from _after(text, found.end(), found["code"])
     yield from _after_verbs(text)
+    yield from _by_situation(text)
     for found in _ANY_CODE.finditer(text):
         stated = _STATED_NUMBER.search(text, found.end(), _sentence_end(text, found.end()))
         if stated and not found["ordinary"]:
@@ -227,6 +238,14 @@ def _after_verbs(text: str) -> Iterator[Span]:
         yield from _odd_values(text, found.start(1), _sentence_end(text, found.start(1)))
 
 
+def _by_situation(text: str) -> Iterator[Span]:
+    """What opens a lock, arrives by text or joins a network, with no word such as "code" beside it."""
+    for pattern in (_AT_A_LOCK, _TEXTED):
+        yield from (found.span(1) for found in pattern.finditer(text))
+    for found in _NETWORK.finditer(text):
+        yield from _odd_values(text, found.end(), _sentence_end(text, found.end()))
+
+
 def _code_values(text: str, at: int, end: int, *, every: bool) -> Iterator[Span]:
     """The first number, or short run of capitals and digits. Every one after a word such as "codes"."""
     for pattern in (_DIGIT_GROUPS, _SHORT_CODE):
@@ -237,10 +256,13 @@ def _code_values(text: str, at: int, end: int, *, every: bool) -> Iterator[Span]
 
 
 def _phrase(text: str, at: int) -> Span | None:
-    """Three or more plain words to the end of the sentence, with none that a remark about a password has."""
-    words = text[at : _sentence_end(text, at)].rstrip(" .!?\n")
-    plain = all(word.isalpha() and word.lower() not in _NOT_A_VALUE for word in words.split())
-    return (at, at + len(words)) if plain and 2 < len(words.split()) < 13 else None
+    """Three or more plain words to the end of the sentence, or four or more to its first comma."""
+    sentence = text[at : _sentence_end(text, at)].rstrip(" .!?\n")
+    for words, fewest in ((sentence, 3), (sentence.partition(",")[0], 4)):
+        plain = [word.strip(",") for word in words.split()]
+        if fewest <= len(plain) < 13 and all(w.isalpha() and w.lower() not in _NOT_A_VALUE for w in plain):
+            return at, at + len(words)
+    return None
 
 
 def _plain_word(text: str, start: int, end: int) -> Iterator[Span]:

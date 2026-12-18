@@ -143,3 +143,15 @@ name = "text nested too deep to clean is not withheld"
 file = "../../src/core/gateway/airlock.py"
 old = "    if depth > _DEEPEST:"
 new = "    if False:"
+
+[[mutation]]
+name = "a number that opens a lock or arrives by text is kept when no word names it"
+file = "../../src/core/gateway/secret_scan.py"
+old = '    for pattern in (_AT_A_LOCK, _TEXTED):'
+new = '    for pattern in ():'
+
+[[mutation]]
+name = "a network password is kept when no word names it"
+file = "../../src/core/gateway/secret_scan.py"
+old = '    for found in _NETWORK.finditer(text):'
+new = '    for found in _NETWORK.finditer(""):'

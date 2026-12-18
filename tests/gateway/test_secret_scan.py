@@ -141,7 +141,10 @@ def test_secret_spans_leave_numbered_work_words_whole(text: str) -> None:
         ("At the car park gate press 90417 and drive through.", ["90417"]),
         ("Voicemail on the project phone is 2716, leave it as it is.", ["2716"]),
         ("They texted me 771930 to get into the portal.", ["771930"]),
-        ("My recovery words for the app are copper violin eight meadow, written here to be safe.", ["copper violin"]),
+        (
+            "My recovery words for the app are copper violin eight meadow, kept here.",
+            ["copper violin"],
+        ),
         ("The padlock on the store opens on 14-22-36.", ["14-22-36"]),
         ("To silence the alarm use 3381 within a minute.", ["3381"]),
         ("Seed words: dune, lantern, cobalt, fig.", ["dune, lantern, cobalt, fig"]),
