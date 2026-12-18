@@ -4,6 +4,7 @@ Pure: no HTTP, model, clock, file or journal, and no plug-in is imported. A plug
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from core.agents.liaison import BudgetReached, Closed, NotShown, SecondDraftRefused
@@ -16,6 +17,7 @@ from core.contracts import (
     RouteDecision,
     RouteReason,
     WriteKind,
+    WriteResult,
 )
 from core.guards.preflight import Refused
 from core.orchestration.registry import ActionRow
@@ -27,6 +29,14 @@ WRITES: Mapping[WriteKind, Action] = {
     "ticket_create": "submit",
     "ticket_comment": "update_existing",
 }
+
+
+@dataclass(frozen=True, slots=True)
+class WriteEnded:
+    kind: (
+        WriteKind  # of the sealed draft. A proposal made again after a crash can already see the new record.
+    )
+    result: WriteResult
 
 
 # How the task stands when it is routed. None: the specialist has proposed, and nothing has stopped it.

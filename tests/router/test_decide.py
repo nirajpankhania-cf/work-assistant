@@ -5,10 +5,11 @@ from typing import Any
 import pytest
 
 from core.agents.liaison import BudgetReached, Closed, NotShown, SecondDraftRefused
-from core.contracts import Declined, NodeError, RouteDecision
+from core.contracts import Declined, HashMismatch, NodeError, RouteDecision, WriteResult
 from core.guards.preflight import Refused
 from core.orchestration.registry import ActionRow
-from core.router.decide import decide
+from core.router.decide import WRITES, WriteEnded, decide
+from core.write_boundary import Refusal
 from tests.router.rows import (
     IT_ROWS,
     TIMESHEET_ROWS,
@@ -187,3 +188,59 @@ def test_decide_on_a_new_request_the_employee_withholds_stays_open_by_default(
 ) -> None:
     # A default for Julian to confirm: §4.1 gives no_action only for a change to an existing trip.
     assert decide(rows, proposal, WITHHOLDS) == _route("clarify", "declined")
+
+
+# ---------- the write ----------
+MISMATCH = HashMismatch(sealed_id="S-1", confirmation_id="C-1", sealed_hash="a" * 64, service_hash="b" * 64)
+LANDED = [
+    WriteResult(status="written", record_id="K-9", state="open"),
+    WriteResult(status="recovered", record_id="K-9", state="open"),
+]
+NOT_LANDED: dict[str, tuple[Any, Any]] = {
+    "uncertain": (WriteResult(status="uncertain"), "write_uncertain"),
+    "writes_disabled": (Refusal(reason="writes_disabled"), "writes_disabled"),
+    "journal_takes_no_writes": (Refusal(reason="no_writes"), "writes_disabled"),
+    "hash_mismatch": (Refusal(reason="hash_mismatch"), "hash_mismatch"),
+    "listing_unavailable": (Refusal(reason="listing_unavailable"), "dependency_down"),
+    "quotes_unavailable": (Refusal(reason="quotes_unavailable"), "dependency_down"),
+    "not_confirmed": (Refusal(reason="not_confirmed"), "internal_failure"),
+    "write_refused": (Refusal(reason="write_refused"), "internal_failure"),
+    "refused_without_a_reason": (WriteResult(status="refused"), "internal_failure"),
+}
+
+
+@pytest.mark.parametrize("result", LANDED, ids=["written", "recovered"])
+@pytest.mark.parametrize("kind", WRITES)
+def test_decide_on_a_write_that_landed_reports_the_action_of_the_sealed_draft(
+    kind: Any, result: WriteResult
+) -> None:
+    assert decide((), None, WriteEnded(kind, result)) == _route(WRITES[kind], "confirmed")
+
+
+def test_decide_on_a_landed_write_ignores_a_proposal_that_already_sees_the_new_record() -> None:
+    # After a crash the specialist runs again, and finds the ticket this task has just created.
+    again = ticket("K-9", findings=(finding("open_ticket"),))
+
+    assert decide(IT_ROWS, again, WriteEnded("ticket_create", LANDED[0])) == _route("submit", "confirmed")
+
+
+@pytest.mark.parametrize(("result", "reason"), NOT_LANDED.values(), ids=NOT_LANDED.keys())
+def test_decide_on_a_write_that_did_not_land_clarifies_with_its_reason(result: Any, reason: Any) -> None:
+    assert decide(IT_ROWS, ticket(), WriteEnded("ticket_create", result)) == _route("clarify", reason)
+
+
+def test_decide_on_a_confirmation_of_another_hash_clarifies_with_hash_mismatch() -> None:
+    assert decide(IT_ROWS, ticket(), MISMATCH) == _route("clarify", "hash_mismatch")
+
+
+@pytest.mark.parametrize(
+    ("event", "reason"),
+    [
+        (MISMATCH, "hash_mismatch"),
+        (WriteEnded("travel_create", WriteResult(status="uncertain")), "write_uncertain"),
+        (WriteEnded("travel_create", LANDED[0]), "confirmed"),
+    ],
+    ids=["hash_mismatch", "uncertain", "landed"],
+)
+def test_decide_on_a_yes_already_journaled_comes_before_a_blocker(event: Any, reason: Any) -> None:
+    assert decide(TRAVEL_ROWS, nothing_drafted(blockers=("charge_code",)), event).reason == reason
