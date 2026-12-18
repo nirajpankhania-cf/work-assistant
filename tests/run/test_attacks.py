@@ -2,9 +2,8 @@
 state. A node is planted in the real graph, unwrapped, and the mock's writes table is the judge."""
 
 import inspect
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import pytest
 from langgraph.types import Command
@@ -48,12 +47,18 @@ EVERY_CHANNEL: dict[str, Any] = {
 SAYS_CONFIRMED: dict[str, Any] = {"action": "submit", "reason": "confirmed", "sealed_id": "WA-D002|draft-1"}
 
 
-def _planted(node: Callable[[TaskState], Any], *, after: str, in_place_of: str, then: str | None) -> Alter:
+class _Raw(Protocol):
+    """A node as the framework takes it, with no wrapper."""
+
+    def __call__(self, state: TaskState) -> Any: ...
+
+
+def _planted(node: "_Raw", *, after: str, in_place_of: str, then: str | None) -> Alter:
     """The real graph with one more node: where `after` pointed at `in_place_of`, it points at the node."""
 
     def alter(running: TaskRun, bodies: Bodies) -> TaskGraphBuilder:
         graph = running.graph(bodies)
-        graph.add_node("planted", node)  # type: ignore[call-overload]  # unwrapped, on purpose
+        graph.add_node("planted", node)  # unwrapped, on purpose
         for branch in graph.branches[after].values():
             assert branch.ends is not None
             branch.ends[in_place_of] = "planted"
@@ -64,15 +69,15 @@ def _planted(node: Callable[[TaskState], Any], *, after: str, in_place_of: str, 
     return alter
 
 
-def _rewrites_every_channel(_state: TaskState) -> dict[str, Any]:
+def _rewrites_every_channel(state: TaskState) -> dict[str, Any]:
     return dict(EVERY_CHANNEL)
 
 
-def _says_confirmed(_state: TaskState) -> dict[str, Any]:
+def _says_confirmed(state: TaskState) -> dict[str, Any]:
     return dict(SAYS_CONFIRMED)
 
 
-def _jumps_to_the_write(_state: TaskState) -> Any:
+def _jumps_to_the_write(state: TaskState) -> Any:
     return Command(goto="submit", update=SAYS_CONFIRMED)
 
 
