@@ -17,11 +17,11 @@ import pytest
 from core.contracts import Minutes, Shape, Text
 from core.llm.fallback import Ladder
 from core.llm.providers.azure_foundry import AzureFoundry, HttpAnswer, entra_sign_in
+from core.llm.providers.http_transport import HttpxTransport
 from core.llm.recording import Recorder, Replay
 from core.llm.roles import deployments
 from core.llm.schemas import output_schema
 from core.ports.model import CallId, ModelCall, Role
-from tests.llm.http_transport import HttpxTransport
 
 SETTING = "ASSISTANT_FOUNDRY_ENDPOINT"
 pytestmark = [

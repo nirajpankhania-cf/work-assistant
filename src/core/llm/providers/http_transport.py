@@ -1,4 +1,4 @@
-"""Prototype of the real transport. It stays out of src/ until the rule on who may import httpx is decided.
+"""Carries a model call over HTTPS. The only file outside the gateway that may import httpx (D-44).
 
 httpx's timeout covers each wait for bytes and not the whole call, so the body is read against a clock.
 """

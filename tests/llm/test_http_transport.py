@@ -10,7 +10,7 @@ from contextlib import contextmanager
 import pytest
 
 from core.llm.providers.azure_foundry import NoAnswer
-from tests.llm.http_transport import HttpxTransport
+from core.llm.providers.http_transport import HttpxTransport
 
 Serve = Callable[[socket.socket], None]
 HEAD = b"HTTP/1.1 429 Too Many\r\nRetry-After: 7\r\nContent-Length: 4\r\n\r\n"
