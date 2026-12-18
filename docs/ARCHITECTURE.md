@@ -160,7 +160,7 @@ The shapes are code, frozen by D-29: the kernel shapes in `src/core/contracts.py
 - **A refused input never appears in an error.** `ContractError` replaces pydantic's error, because the input could be a private title or a pasted secret, and errors reach logs.
 - **`Proposal[Facts, Draft]` is generic.** A timesheet's facts with a travel draft is a type error and is refused at run time.
 
-`TaskState` holds plain values only: IDs, literal strings, numbers and tuples. The request frame, the Proposal and each question need are stored in the graph store, and the state holds their IDs. Reader output schemas are to be separate, flat shapes in `src/core/llm/schemas.py`, not yet written, because the deployed readers refuse unions and number ranges.
+`TaskState` holds plain values only: IDs, literal strings, numbers and tuples. The request frame, the Proposal and each question need are stored in the graph store, and the state holds their IDs. Reader output schemas are separate, flat shapes in `src/core/llm/schemas.py`, because the deployed readers refuse unions and number ranges. `RequestReading`, for M1, is the first (D-50).
 
 
 Two rules bound every reader output. **Span rule:** an extracted fact carries a quote, and code checks it is a substring of the source. For minutes, a small duration parser rereads the quote ("6.5h", "390 min", "2 hours") and must agree; a mismatch goes once to the larger model, then to a question. **Closed-set rule:** a reference to a record is an index into a candidate list a graph query produced, so a model cannot invent an ID.
@@ -188,7 +188,7 @@ There are 14 model calls. Each has an ID, because each needs a named fallback (�
 
 | ID | Model call | Agent | Output and bound | Model role |
 | --- | --- | --- | --- | --- |
-| M1 | Frame the request: workflow, week, client, city, resource words, level, "it used to work" | Router | `RequestFrame`. Holdout wording differs, so this is a model. | `reader.small` |
+| M1 | Frame the request: workflow, week, client, city, resource words, level, "it used to work" | Router | `RequestReading`, from which code builds the `RequestFrame` (§4.1). Holdout wording differs, so this is a model. | `reader.small` |
 | M2 | Minutes, category and project named in a note or the employee's own message | Evidence | `WorkClaim`, under the span rule | `reader.mid` |
 | M3 | Whether a message cancels an event | Evidence | `EventFact`, only for messages whose sender organizes an event that week. Code accepts it only for that organizer's event. The schema has no field for hours, codes or actions. | `reader.mid` |
 | M4 | What an answer means | Evidence | `AnswerFact`, under the span rule | `reader.mid` |
@@ -558,6 +558,13 @@ flowchart LR
 | `message` | Messenger | M12 and M13, the code checks, or the template (§5.7) |
 | `report` | Reporter | Builds the `Outcome` and its citations |
 
+The `frame` node calls `frame_request` in `src/core/agents/router.py` (D-50). The model fills in one flat form. Code sets the task, the employee and the dates from the queue record and the service. It uses a name only when the whole name stands in the message, exactly as copied. For the week the model copies the words and says whether they mean this week, last week, the week before last or a date. `monday_of` in `src/core/router/week.py` then finds the Monday. The result is one of two values:
+
+- `Framed`: the frame, the fields that the message states and code could not use (`unread`), and whether the message holds a second request (`more_than_one`). `RequestFrame` has no field for the last two, so the node has to put them on the trace.
+- `Unframed`: the model gave no reading. It holds a `NodeError` for `decide` and the nearest workflow for the outcome. It is never an empty frame.
+
+A request the pilot does not cover keeps its nearest workflow and no details.
+
 Ten rules make the framework safe to use here. Each has a test.
 
 1. **Nodes are plain functions and edges are code conditions over typed state.** The graph uses no prebuilt agent, no tool node and no model with bound tools. An architecture test fails the build on an import of `langgraph.prebuilt` or a call to `bind_tools`. Each node's body is an argument to `task_graph` in `src/core/orchestration/graph.py`, so the graph holds the order and nothing else. One edge reads more than the state: `confirm` goes to `submit` only when the journal holds the confirmation of the task's draft. `TaskState` has no field for a confirmation, and the journal is the record of it (rule 9). An edge is not wrapped, so every edge function is total and returns only a node it declared.
@@ -609,7 +616,7 @@ Facts are filled for every action, because the checker compares them on `clarify
 
 ### 4.2 Timesheet
 
-1. **Router** frames the request and snaps the week to its Monday.
+1. **Router** frames the request and snaps the week to its Monday. A week that is not named, or that fits two weeks, is left empty and never guessed.
 2. **Evidence** reads the week's calendar, notes and messages, the assignments and the travel request list. Each message arrives with its `author_role`, which the gateway set by comparing the sender with the employee's directory email (§5.4). One model call turns notes and the employee's own messages into WorkClaims.
 3. **Timesheet** links each claim to a project (alias match, then a closed-set choice among the employee's projects), builds Sessions, links events to Sessions, and runs Q2a. It resolves codes with Q1 and Q1b.
 4. **Handoff: an evidence finding changes the timesheet.** Each uncovered entry or hold is a `Finding(uncovered_event)` and a `QuestionNeed`. The Liaison asks about `{"type": "event", "id": ...}`, naming the day and time and never the title. Evidence reads the answer. `work` adds a claim and a Session. `same_session` adds a corroborating edge. `no_work` closes the entry. `undecided` leaves it open. The Timesheet agent recomputes from the graph.
@@ -1034,9 +1041,9 @@ src/
     ports/              graph_store.py, model.py, employee_channel.py, service.py, telemetry.py
     gateway/            client.py (HTTP, allowlists, scope lock), airlock.py, secret_scan.py, egress.py
     graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py
-    llm/                roles.py, roles.toml, schemas.py, prompts/, fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
+    llm/                roles.py, roles.toml, schemas.py, instructions.py (reads prompts/), fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
     agents/             router.py, evidence.py, liaison.py, submitter.py, messenger.py
-    router/decide.py    the action table
+    router/             decide.py (the action table), week.py (the Monday an employee means)
     guards/             material.py, preflight.py, citations.py
     write_boundary.py   the only holder of the write client
     journal.py          the tables in §5.5, the lease

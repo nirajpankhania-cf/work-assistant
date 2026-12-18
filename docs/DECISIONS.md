@@ -66,6 +66,7 @@ Two facts drive most entries:
 | D-47 | 2026-12-18 | The action table takes one value for what happened, and a landed write is reported by its sealed draft | Chosen by Julian. Niraj to confirm |
 | D-48 | 2026-12-18 | Every stop goes back to `route`, which runs at most twice, and `confirmed` names the planned write too | Chosen by Niraj and Julian |
 | D-49 | 2026-12-18 | An open ticket is left alone when the access is held and was never used | Chosen by Niraj and Julian |
+| D-50 | 2026-12-18 | The model copies the words of a request, and code builds the frame | Chosen by Julian. Niraj to confirm |
 
 ---
 
@@ -484,6 +485,14 @@ Two facts drive most entries:
 - **Also settled:** two owners who start on the same day should end as `clarify`. The rules already do that when they are given no owner, and Q4 has to report the tie first, which Niraj will propose. A request that does not state the level stays `clarify`. Measured on 2026-12-18, the mock's employee answers a question about the level with a sentence that names none, on each of three requests, and the checker counts the question as unnecessary.
 - **Revisit if:** the assessors read clause 6 as applying to every open ticket.
 
+## D-50 The model copies the words of a request, and code builds the frame
+
+- **Chose:** `frame_request` in `src/core/agents/router.py` (§4.1). M1 is one call on `reader.small` with plain rules and no examples. It fills in a flat form, `RequestReading`. Code sets the task, the employee and the dates, finds the Monday, and uses a name only when the whole name stands in the message. A field of another workflow, or a skipped choice, is refused and goes through the ladder. A name or week that code cannot use is left empty and listed. A model failure is an `Unframed` value with a `NodeError`, never an empty frame.
+- **Replaced:** `RequestFrame` as the direct output of M1 (§2.4), and a word list in each plug-in for the case where M1 fails (EDGE_CASES.md, M1).
+- **Why:** measured on 2026-12-18 on invented requests. All 29 first texts were read right in three runs, so 17 harder ones were added and the choices were made on those. When the model worked out the date itself, it picked a week for "03/04" in 2 of 3 runs and once gave a Sunday. When it copied the words, every miss left the week empty and none was a wrong week. Workflow first and fields second cost a second call and fixed no field. Examples in the prompt added two wrong fields in 51 readings. `reader.mid` missed the same fields as `reader.small`. After the prompt was frozen, one run over the 44 development requests gave the labelled workflow for 44, the labelled week for 18 of 18, and the labelled action and facts for 12 of 12 IT requests, with the history read by hand.
+- **Cost:** the 44 requests are only 22 different texts, and the 18 timesheet requests are 2. The same session wrote the prompt, the invented texts and their expected fields, so nobody else's wording has been tried. The Travel fields have no labels yet. `history` has no quoted words, so code cannot check it. The slowest reading took 9.5 seconds, against 5.8 in D-44. A name that the model writes in other capitals is dropped.
+- **Revisit if:** rewritten requests from the other person show a field below the rest, or Niraj wants the word lists in `WorkflowSpec`.
+
 ## Open decisions
 
 Defaults we have taken until the team or the assessors say otherwise. The full list with reasons is in ARCHITECTURE.md section 10. Move a row into the log above when it is settled.
@@ -502,7 +511,10 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |
 | A requote equals the amount already requested | `no_action` | |
-| Two requests in one sentence (added 2026-12-17) | Not handled. The second request is dropped and the employee is not told (D-30). | before the Router, Day 6 |
+| Two requests in one sentence (added 2026-12-17) | The first is handled. The Router records that there is a second one, and the employee is still not told (D-30, D-50). Julian wants the employee told, which needs a field in `MessageBrief`. | Niraj, Day 6 |
+| A timesheet request that names no week (added 2026-12-18) | Answered 2026-12-18 by Julian: no week is guessed, so it ends as `clarify` (D-50). The time policy does not say which week is meant. | closed |
+| Who holds the words that name a workflow when M1 fails? (added 2026-12-18) | The Router (D-50). `WorkflowSpec` has no field for them and is frozen. Julian agrees. | Niraj, Day 6 |
+| When is a request `unclear`? (added 2026-12-18) | Answered 2026-12-18 by Julian: only when its kind cannot be told, or it is not in English. A missing detail is a normal `clarify` (D-50). | closed |
 | Prefers refundable, none within the limit | Cheapest within the limit, not an exception | |
 | An open ticket exists and the employee already holds the access | Answered 2026-12-18 by Niraj and Julian: update the ticket, unless the access was never used. Then nothing to do (D-49). | closed |
 | Two owners of a resource start on the same day (added 2026-12-18) | Q4 returns the one listed first, and the request goes to that queue. It should report the tie, so that the rules end as `clarify` (D-49). | Niraj proposes the change to Q4 |

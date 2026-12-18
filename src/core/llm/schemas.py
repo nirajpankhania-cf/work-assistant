@@ -4,9 +4,12 @@ It is looser than the shape. The deployments refuse some keywords, so those rule
 alone, when the reply comes back.
 """
 
-from typing import Any
+from typing import Any, Literal, Self
 
-from core.contracts import Shape, require
+from pydantic import model_validator
+
+from core.contracts import History, Shape, Workflow, require
+from core.router.week import WeekKind
 
 # Measured on 2026-12-18: each of these is a 400. `title` and `default` only cost tokens.
 _DROPPED = frozenset(
@@ -36,3 +39,42 @@ def _accepted(schema: Any) -> Any:
     if "properties" in kept:
         kept["required"] = list(kept["properties"])
     return kept
+
+
+_SLOTS: dict[Workflow, tuple[str, ...]] = {
+    "timesheet": ("week_words", "week_is"),
+    "travel": ("travel_kind", "client", "city", "request_ref"),
+    "it": ("resource", "level", "history"),
+}
+
+_CHOICES: dict[Workflow, tuple[str, ...]] = {"travel": ("travel_kind",), "it": ("level", "history")}
+
+
+class RequestReading(Shape):
+    """What M1 reads in a request. One flat form for the three workflows, so most of it is null.
+
+    The names are copied words, which the Router checks against the request before it uses them.
+    """
+
+    workflow: Workflow
+    coverage: Literal["covered", "for_someone_else", "undo", "out_of_scope", "unclear"]
+    more_than_one: bool
+    week_words: str | None
+    week_is: WeekKind | None
+    travel_kind: Literal["new", "change"] | None
+    client: str | None
+    city: str | None
+    request_ref: str | None
+    resource: str | None
+    level: Literal["read", "edit", "unknown"] | None
+    history: History | None
+
+    @model_validator(mode="after")
+    def _one_workflow(self) -> Self:
+        if self.coverage == "covered":  # a request we do not cover has no slots that anyone reads
+            for workflow, fields in _SLOTS.items():
+                for field in fields if workflow != self.workflow else ():
+                    require(getattr(self, field) is None, f"{field} belongs to another workflow")
+            for field in _CHOICES.get(self.workflow, ()):
+                require(getattr(self, field) is not None, f"{field} is missing")
+        return self

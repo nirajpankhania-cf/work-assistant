@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from core import contracts as c
+from core.llm.schemas import RequestReading
 
 MONDAY = date(2030, 1, 7)
 SECRET = "Planted private title"
@@ -259,7 +260,9 @@ def test_question_about_a_record_has_the_service_key() -> None:
 
 
 @pytest.mark.parametrize(
-    "shape", [c.WorkClaim, c.EventFact, c.AnswerFact, c.HistoryClaim, c.Preferences], ids=lambda s: s.__name__
+    "shape",
+    [c.WorkClaim, c.EventFact, c.AnswerFact, c.HistoryClaim, c.Preferences, RequestReading],
+    ids=lambda s: s.__name__,
 )
 def test_reader_result_has_no_author_or_employee_field(shape: type[c.Shape]) -> None:
     assert not {"author_role", "employee_id"} & set(shape.model_fields)
