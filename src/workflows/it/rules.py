@@ -1,0 +1,40 @@
+"""The IT access rules: pure functions over the typed records, one policy clause each.
+
+The policy is AQ-IT-ACCESS-2026. Its clauses are cited as C1 to C7, numbered as the policy numbers them.
+The graph has already walked the groups (Q3), picked the owner for the date (Q4) and kept only open tickets
+(Q5), so nothing here repeats that work.
+"""
+
+from dataclasses import dataclass
+from typing import Literal
+
+from core.contracts import History, Id, ITFacts, PolicyParams
+from core.ports.graph_store import AccessRow, OwnerRow, TicketRow
+
+Result = Literal["update_ticket", "access_request", "incident", "nothing_to_do", "ask", "clarify"]
+OpenPoint = Literal["history_unknown", "which_record", "level", "owner"]
+
+
+@dataclass(frozen=True, slots=True)
+class Case:
+    """What is known about one employee's request for one resource."""
+
+    resource_id: Id
+    needed: Literal["read", "edit", "unknown"]
+    history: History
+    access: tuple[AccessRow, ...] = ()  # Q3
+    tickets: tuple[TicketRow, ...] = ()  # Q5
+    owner: OwnerRow | None = None  # Q4, on the date the request was received
+    asked: bool = False  # the employee has already had the one question
+
+
+@dataclass(frozen=True, slots=True)
+class Ruling:
+    result: Result
+    facts: ITFacts
+    cites: tuple[Id, ...]  # the records that decided it
+    open_point: OpenPoint | None = None  # what is not settled, for `ask` and `clarify`
+
+
+def settle(case: Case, policy: PolicyParams) -> Ruling:
+    raise NotImplementedError
