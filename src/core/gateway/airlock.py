@@ -80,5 +80,6 @@ _PRIVATE_EVENT = {
 }
 _THIRD_PARTY_MESSAGE = {"msg_id": _ID, "sent_at": _MOMENT, "from": _ADDRESS}
 _ROWS: Mapping[str, tuple[str, Callable[[Row, str | None], Row | None]]] = {
-    "/v1/employees/{id}/calendar": ("events", _event)
+    "/v1/employees/{id}/calendar": ("events", _event),
+    "/v1/employees/{id}/messages": ("messages", _message),
 }
