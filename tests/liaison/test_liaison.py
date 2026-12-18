@@ -5,7 +5,7 @@ import logging
 import traceback
 from pathlib import Path
 from string import Formatter
-from typing import get_args
+from typing import Literal, get_args
 
 import pytest
 
@@ -17,12 +17,14 @@ from core.agents.liaison import (
     Closed,
     Liaison,
     NotSealed,
+    NotShown,
     SecondDraftRefused,
 )
 from core.contracts import (
     About,
     Confirmation,
     Declined,
+    Draft,
     HashMismatch,
     QuestionNeed,
     TimesheetDraft,
@@ -30,6 +32,9 @@ from core.contracts import (
 )
 from core.guards.preflight import seal
 from core.journal import Journal, JournalRefused
+from core.ports.employee_channel import Confirmed, DeclineReply, EmployeeChannel
+from core.ports.service import ServiceFailure
+from core.records import Answer
 from tests.guards.service import ROOT, runtime
 from tests.liaison.stand_in import SHORTEST_QUESTION, StandInChannel
 from tests.liaison.world import (
@@ -51,6 +56,7 @@ from tests.liaison.world import (
 # Stands for an employee's own words. It may reach no file, no error and no result.
 MARKER = "MARKER-4c1e-the-employees-own-words"
 OTHER_HASH = "b" * 64
+FailureKind = Literal["not_found", "unavailable", "timeout", "refused", "bad_shape"]
 REASONS = get_args(QuestionNeed.model_fields["reason"].annotation)
 
 
@@ -82,7 +88,7 @@ def _fixed_decline_comments() -> list[str]:
 FIXED_COMMENTS = _fixed_decline_comments()
 
 
-def _liaison(journal: Journal, channel: StandInChannel) -> Liaison:
+def _liaison(journal: Journal, channel: EmployeeChannel) -> Liaison:
     return Liaison(TASK, journal.for_liaison(), channel, decline_map=DECLINE_MAP)
 
 
@@ -316,6 +322,59 @@ def test_confirm_on_a_closed_channel_returns_closed_with_its_kind(journal: Journ
     channel = StandInChannel(agreed=DRAFT, lost=frozenset({"confirm"}))
 
     assert _liaison(journal, channel).confirm(sealed(journal)) == Closed(kind="no_response")
+
+
+class _RefusesTheDraft:
+    """A channel that refuses to show a draft, as the gateway does before the network when it has not made
+    the reads the draft needs (D-39). After `times` refusals it shows the draft to the stand-in."""
+
+    def __init__(self, times: int, kind: FailureKind = "refused") -> None:
+        self.left, self.kind, self.employee = times, kind, StandInChannel(agreed=DRAFT)
+
+    def ask(self, about: About, question: str) -> Answer:
+        raise AssertionError("no question is asked here")
+
+    def confirm(self, draft: Draft) -> Confirmed | DeclineReply:
+        if self.left:
+            self.left -= 1
+            raise ServiceFailure(self.kind)
+        return self.employee.confirm(draft)
+
+
+def test_confirm_on_a_channel_that_refuses_the_draft_for_its_reads_returns_not_shown(
+    journal: Journal,
+) -> None:
+    draft = sealed(journal)
+
+    result = _liaison(journal, _RefusesTheDraft(times=1)).confirm(draft)
+
+    assert result == NotShown(sealed_id=draft.sealed_id)
+
+
+def test_confirm_refused_for_its_reads_more_often_than_the_budget_is_still_shown_once_they_are_made(
+    journal: Journal,
+) -> None:
+    # A refusal journals nothing and spends no attempt, so it does not count toward the budget.
+    draft = sealed(journal)
+    channel = _RefusesTheDraft(times=CONFIRMATION_BUDGET + 1)
+    refusals = [_liaison(journal, channel).confirm(draft) for _ in range(CONFIRMATION_BUDGET + 1)]
+
+    result = _liaison(journal, channel).confirm(draft)
+
+    assert (isinstance(result, Confirmation), set(refusals), len(channel.employee.shown)) == (
+        True,
+        {NotShown(sealed_id=draft.sealed_id)},
+        1,
+    )
+
+
+@pytest.mark.parametrize("kind", ["not_found", "unavailable", "timeout", "bad_shape"], ids=str)
+def test_confirm_on_a_channel_that_fails_another_way_is_not_reported_as_not_shown(
+    journal: Journal, kind: FailureKind
+) -> None:
+    # Only a refusal proves the employee saw nothing. Any other failure may follow a counted attempt.
+    with pytest.raises(ServiceFailure):
+        _liaison(journal, _RefusesTheDraft(times=1, kind=kind)).confirm(sealed(journal))
 
 
 def test_confirm_of_a_draft_the_journal_does_not_hold_is_refused_without_a_call(journal: Journal) -> None:

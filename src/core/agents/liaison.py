@@ -11,6 +11,7 @@ from core.contracts import Confirmation, Declined, HashMismatch, Id, QuestionNee
 from core.guards.material import material
 from core.journal import LiaisonJournal
 from core.ports.employee_channel import ChannelClosed, Confirmed, EmployeeChannel
+from core.ports.service import ServiceFailure
 from core.records import Answer
 
 # Below the service's caps of 8 and 3 (D-12). The margin absorbs a call the service counted and the journal
@@ -58,12 +59,22 @@ class SecondDraftRefused(Shape):
     reason: Refusal
 
 
+class NotShown(Shape):
+    """The channel refused the draft, so the employee saw nothing. The gateway does this before the network
+    when the reads that list the draft's option or record have not been made (D-39, D-46). Nothing is
+    journaled and no attempt is spent, so the same draft can be shown once the reads are made."""
+
+    sealed_id: Id
+
+
 class NotSealed(Exception):
     """The draft is not a row of this task's journal. Names the sealed ID only."""
 
 
 AskResult = Answer | BudgetReached | Closed
-ConfirmResult = Confirmation | Declined | HashMismatch | BudgetReached | Closed | SecondDraftRefused
+ConfirmResult = (
+    Confirmation | Declined | HashMismatch | BudgetReached | Closed | SecondDraftRefused | NotShown
+)
 
 
 def _why_not_again(first: SealedDraft, said_no: Declined | None, second: SealedDraft) -> Refusal | None:
@@ -131,6 +142,10 @@ class Liaison:
             reply = self._channel.confirm(sealed.material)
         except ChannelClosed as closed:
             return Closed(kind=closed.kind)
+        except ServiceFailure as failed:
+            if failed.kind != "refused":
+                raise
+            return NotShown(sealed_id=sealed.sealed_id)
         if isinstance(reply, Confirmed):
             return self._record_yes(sealed, reply)
         # The comment is read here and goes no further: not into a row, a log line or an error.

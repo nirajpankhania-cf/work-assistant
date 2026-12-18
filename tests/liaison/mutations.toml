@@ -126,3 +126,23 @@ name = "a comment off the map is read as not ready"
 file = "../../src/core/agents/liaison.py"
 old = 'reading="unknown")'
 new = 'reading="not_ready")'
+
+# ---------- a draft the channel refused to show (D-46) ----------
+[[mutation]]
+name = "a draft the channel refused to show is raised, not returned"
+file = "../../src/core/agents/liaison.py"
+old = '''            if failed.kind != "refused":'''
+new = '''            if True:'''
+
+[[mutation]]
+name = "any failure of the channel is reported as a draft not shown"
+file = "../../src/core/agents/liaison.py"
+old = '''            if failed.kind != "refused":'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "a draft that was not shown spends an attempt"
+file = "../../src/core/agents/liaison.py"
+old = '''            return NotShown(sealed_id=sealed.sealed_id)'''
+new = '''            self._journal.record_decline(Declined(sealed_id=sealed.sealed_id, reading="unknown"))
+            return NotShown(sealed_id=sealed.sealed_id)'''
