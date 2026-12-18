@@ -11,6 +11,7 @@ from core.agents.liaison import BudgetReached, Closed, NotShown, SecondDraftRefu
 from core.contracts import (
     Action,
     Declined,
+    HashMismatch,
     MissingItem,
     NodeError,
     Proposal,
@@ -21,6 +22,7 @@ from core.contracts import (
 )
 from core.guards.preflight import Refused
 from core.orchestration.registry import ActionRow
+from core.write_boundary import Refusal
 
 WRITES: Mapping[WriteKind, Action] = {
     "timesheet_create": "submit",
@@ -33,14 +35,12 @@ WRITES: Mapping[WriteKind, Action] = {
 
 @dataclass(frozen=True, slots=True)
 class WriteEnded:
-    kind: (
-        WriteKind  # of the sealed draft. A proposal made again after a crash can already see the new record.
-    )
+    # Of the sealed draft. A proposal made again after a crash can already see the new record.
+    kind: WriteKind
     result: WriteResult
 
 
-# How the task stands when it is routed. None: the specialist has proposed, and nothing has stopped it.
-Event = (
+Stopped = (
     NodeError
     | Refused  # by a check before the first confirmation
     | Declined
@@ -48,13 +48,18 @@ Event = (
     | BudgetReached
     | Closed
     | NotShown
-    | None
+    | HashMismatch
+    | WriteEnded
 )
+# How the task stands when it is routed. None: the specialist has proposed, and nothing has stopped it.
+Event = Stopped | None
 
 
 def decide(
     rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None, event: Event = None
 ) -> RouteDecision:
+    if told := _already_told(event):
+        return told
     if missing := _missing(proposal, event):
         return RouteDecision(action="clarify", reason="blocked", missing=missing)
     planned = _planned(rows, proposal)
@@ -65,10 +70,24 @@ def decide(
     return planned
 
 
-def _stopped(
-    event: NodeError | Refused | Declined | SecondDraftRefused | BudgetReached | Closed | NotShown,
-) -> RouteReason:
+def _already_told(event: Event) -> RouteDecision | None:
+    """The employee's yes is journaled, and perhaps a write. Nothing a later proposal says changes that."""
     match event:
+        case WriteEnded(kind=kind, result=WriteResult(status="written" | "recovered")):
+            return RouteDecision(action=WRITES[kind], reason="confirmed")
+        case WriteEnded(result=WriteResult(status="uncertain")):
+            return _clarify("write_uncertain")
+        case HashMismatch() | WriteEnded(result=Refusal(reason="hash_mismatch")):
+            return _clarify("hash_mismatch")
+    return None
+
+
+def _stopped(event: Stopped) -> RouteReason:
+    match event:
+        case WriteEnded(result=Refusal(reason="writes_disabled" | "no_writes")):
+            return "writes_disabled"
+        case WriteEnded(result=Refusal(reason="listing_unavailable" | "quotes_unavailable")):
+            return "dependency_down"
         case NodeError(kind="dependency_down") | Closed(kind="no_response"):
             return "dependency_down"
         case NodeError(kind="timeout"):
@@ -79,7 +98,7 @@ def _stopped(
             return "not_ready"
         case Declined() | SecondDraftRefused():
             return "declined"
-        case NodeError() | Refused() | NotShown():
+        case NodeError() | Refused() | NotShown() | HashMismatch() | WriteEnded():
             return "internal_failure"
 
 
