@@ -3,11 +3,13 @@
 from datetime import date, datetime
 from typing import Any
 
-from core.agents.router import Framed, frame_request
-from core.contracts import RequestFrame, Shape, TimesheetIntent
+import pytest
+
+from core.agents.router import Framed, Unframed, frame_request
+from core.contracts import ITIntent, NodeError, RequestFrame, Shape, TimesheetIntent, TravelIntent
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
 from core.records import Task
-from tests.llm.test_request_reading import TIMESHEET
+from tests.llm.test_request_reading import ACCESS, TIMESHEET, TRAVEL
 
 AS_OF = date(2031, 3, 14)
 CANARY = "canary-heron-77"
