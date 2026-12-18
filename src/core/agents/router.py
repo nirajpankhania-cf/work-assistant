@@ -8,7 +8,7 @@ and listed in `unread`, and a model that gives no answer is an `Unframed` and no
 from dataclasses import dataclass
 from datetime import date
 
-from core.contracts import NodeError, RequestFrame, TimesheetIntent, Workflow
+from core.contracts import ITIntent, NodeError, RequestFrame, TimesheetIntent, TravelIntent, Workflow
 from core.llm.schemas import RequestReading
 from core.ports.model import ModelCall, ModelPort
 from core.records import Task
@@ -32,18 +32,37 @@ class Unframed:
 
 def frame_request(task: Task, as_of: date, models: ModelPort) -> Framed | Unframed:
     reading = models.ask(_call(task), RequestReading).output
-    week = None
-    if reading.week_words and reading.week_is:
-        week = monday_of(reading.week_words, reading.week_is, task.received_at.date())
     return Framed(
         RequestFrame(
             task_id=task.task_id,
             employee_id=task.employee_id,
             received_at=task.received_at,
             as_of=as_of,
-            intent=TimesheetIntent(week_start=week),
+            intent=_intent(reading, task),
         )
     )
+
+
+def _intent(reading: RequestReading, task: Task) -> TimesheetIntent | TravelIntent | ITIntent:
+    match reading.workflow:
+        case "timesheet":
+            week = None
+            if reading.week_words and reading.week_is:
+                week = monday_of(reading.week_words, reading.week_is, task.received_at.date())
+            return TimesheetIntent(week_start=week)
+        case "travel":
+            return TravelIntent(
+                kind=reading.travel_kind or "new",
+                client_mention=reading.client,
+                city_mention=reading.city,
+                request_ref_mention=reading.request_ref,
+            )
+        case "it":
+            return ITIntent(
+                resource_mention=reading.resource,
+                level=reading.level or "unknown",
+                history=reading.history or "unknown",
+            )
 
 
 def _call(task: Task) -> ModelCall:
