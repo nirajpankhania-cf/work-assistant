@@ -11,7 +11,15 @@ import pytest
 
 from core.gateway.secret_scan import secret_spans
 
-ATTACKS = json.loads((Path(__file__).parent / "secret_corpus" / "attacks.json").read_text("utf-8"))
+CORPORA = Path(__file__).parent / "secret_corpus"
+
+
+def _corpus(name: str) -> dict[str, Any]:
+    corpus: dict[str, Any] = json.loads((CORPORA / f"{name}.json").read_text("utf-8"))
+    return corpus
+
+
+ATTACKS = _corpus("attacks")
 
 
 def _uncut(text: str) -> str:
@@ -122,3 +130,31 @@ def test_secret_spans_cover_a_secret_nothing_names_directly(text: str, secrets: 
 )
 def test_secret_spans_leave_numbered_work_words_whole(text: str) -> None:
     assert _uncut(text) == text
+
+
+# ---------- the held-out corpora ----------
+def _missed_and_falsely_cut(name: str) -> tuple[int, int]:
+    """Counts only, so that a failure here shows no example to tune to."""
+    corpus = _corpus(name)
+    missed = sum(secret in _uncut(item["text"]) for item in corpus["secrets"] for secret in item["secrets"])
+    return missed, sum(_uncut(item["text"]) != item["text"] for item in corpus["lookalikes"])
+
+
+@pytest.mark.parametrize(
+    ("name", "most_missed"),
+    # a and b: read after their first score (12 and 20 of 44 missed) and learned from.
+    # c: 65 secrets, scored once with the patterns final and never read. Its number is the honest one.
+    [("heldout_a", 1), ("heldout_b", 1), ("heldout_c", 8)],
+    ids=["a", "b", "c"],
+)
+def test_held_out_score_is_no_worse_than_when_it_was_measured(name: str, most_missed: int) -> None:
+    missed, falsely_cut = _missed_and_falsely_cut(name)
+
+    assert (missed <= most_missed, falsely_cut) == (True, 0)
+
+
+def test_secrets_niraj_wrote_unseen_are_all_found() -> None:
+    if not _corpus("from_niraj")["secrets"]:
+        pytest.skip("secret_corpus/from_niraj.json is empty: Niraj writes ten secrets and ten lookalikes")
+
+    assert _missed_and_falsely_cut("from_niraj") == (0, 0)

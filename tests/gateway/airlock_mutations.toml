@@ -3,8 +3,8 @@
 # The stale checks are left out: each fails under any mutation whose text it looks for.
 test_command = [
     "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider", ".",
-    "--deselect", "test_mutations_file.py", "--deselect", "test_post_mutations_file.py",
-    "--deselect", "test_airlock_mutations_file.py",
+    "--deselect", "tests/gateway/test_mutations_file.py", "--deselect", "tests/gateway/test_post_mutations_file.py",
+    "--deselect", "tests/gateway/test_airlock_mutations_file.py",
     "--ignore", "test_scope_fuzz.py", "--ignore", "test_post_fuzz.py",
 ]
 timeout_seconds = 120
