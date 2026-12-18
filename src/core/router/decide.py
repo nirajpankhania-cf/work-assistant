@@ -75,6 +75,9 @@ def decide(
         return RouteDecision(action="no_action", reason="withheld")
     if event is not None:
         return _clarify(_stopped(event))
+    if proposal is not None and proposal.needs:  # asked, and the answer settled nothing
+        history = any(need.reason == "history_unknown" for need in proposal.needs)
+        return _clarify("history_unsettled" if history else "record_unresolved")
     return planned
 
 
