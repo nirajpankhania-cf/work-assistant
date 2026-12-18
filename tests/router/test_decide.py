@@ -167,3 +167,23 @@ def test_decide_on_a_blocker_reports_it_whatever_else_stopped_the_task(event: An
     decided = decide(TRAVEL_ROWS, nothing_drafted(blockers=("charge_code",)), event)
 
     assert decided == _route("clarify", "blocked", missing=("charge_code",))
+
+
+# ---------- the employee withholds ----------
+WITHHOLDS = Declined(sealed_id="S-1", reading="withholds")
+
+
+def test_decide_on_a_change_the_employee_withholds_is_no_action() -> None:
+    proposal = trip("P-1", findings=(finding("pending_trip_request"),))
+
+    assert decide(TRAVEL_ROWS, proposal, WITHHOLDS) == _route("no_action", "withheld")
+
+
+@pytest.mark.parametrize(
+    ("rows", "proposal"), [(TRAVEL_ROWS, trip()), (IT_ROWS, ticket())], ids=["trip", "ticket"]
+)
+def test_decide_on_a_new_request_the_employee_withholds_stays_open_by_default(
+    rows: Any, proposal: AnyProposal
+) -> None:
+    # A default for Julian to confirm: §4.1 gives no_action only for a change to an existing trip.
+    assert decide(rows, proposal, WITHHOLDS) == _route("clarify", "declined")
