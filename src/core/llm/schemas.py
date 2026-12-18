@@ -4,7 +4,9 @@ It is looser than the shape. The deployments refuse some keywords, so those rule
 alone, when the reply comes back.
 """
 
-from typing import Any, Literal
+from typing import Any, Literal, Self
+
+from pydantic import model_validator
 
 from core.contracts import History, Shape, Workflow, require
 from core.router.week import WeekKind
@@ -39,6 +41,13 @@ def _accepted(schema: Any) -> Any:
     return kept
 
 
+_SLOTS: dict[Workflow, tuple[str, ...]] = {
+    "timesheet": ("week_words", "week_is"),
+    "travel": ("travel_kind", "client", "city", "request_ref"),
+    "it": ("resource", "level", "history"),
+}
+
+
 class RequestReading(Shape):
     """What M1 reads in a request. One flat form for the three workflows, so most of it is null.
 
@@ -57,3 +66,11 @@ class RequestReading(Shape):
     resource: str | None
     level: Literal["read", "edit", "unknown"] | None
     history: History | None
+
+    @model_validator(mode="after")
+    def _one_workflow(self) -> Self:
+        if self.coverage == "covered":  # a request we do not cover has no slots that anyone reads
+            for workflow, fields in _SLOTS.items():
+                for field in fields if workflow != self.workflow else ():
+                    require(getattr(self, field) is None, f"{field} belongs to another workflow")
+        return self
