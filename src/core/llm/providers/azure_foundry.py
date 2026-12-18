@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, NamedTuple, Protocol
 
 from azure.core.exceptions import AzureError
+from azure.identity import DefaultAzureCredential
 
 from core.ports.model import FailureKind
 
@@ -45,6 +46,11 @@ class Token(Protocol):
 
 class Credential(Protocol):
     def get_token(self, *scopes: str) -> Token: ...
+
+
+def entra_sign_in() -> Credential:
+    """`az login` on a laptop, a managed identity in Azure. There is no key path."""
+    return DefaultAzureCredential(process_timeout=10)
 
 
 class Turn(NamedTuple):

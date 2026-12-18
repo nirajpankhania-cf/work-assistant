@@ -1,0 +1,177 @@
+# The model adapter (§8.1). Each entry breaks one rule on purpose. The fast suite must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/llm/mutations.toml
+# The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/llm", "--deselect", "tests/llm/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "a model is retried once more than twice"
+file = "../../src/core/llm/fallback.py"
+old = '''_WAITS = (1.0, 2.0)'''
+new = '''_WAITS = (1.0, 2.0, 4.0)'''
+
+[[mutation]]
+name = "a model is retried only once"
+file = "../../src/core/llm/fallback.py"
+old = '''_WAITS = (1.0, 2.0)'''
+new = '''_WAITS = (1.0,)'''
+
+[[mutation]]
+name = "one ask has no total time limit"
+file = "../../src/core/llm/fallback.py"
+old = '''self._clock() + TOTAL_SECONDS
+'''
+new = '''self._clock() + 10 * TOTAL_SECONDS
+'''
+
+[[mutation]]
+name = "a late call is given its full time"
+file = "../../src/core/llm/providers/azure_foundry.py"
+old = '''min(CALL_SECONDS, left)'''
+new = '''CALL_SECONDS'''
+
+[[mutation]]
+name = "a wait longer than the time left is taken"
+file = "../../src/core/llm/fallback.py"
+old = '''if wait is None or self._clock() + max(wait, sent.wait) >= deadline:'''
+new = '''if wait is None:'''
+
+[[mutation]]
+name = "the time the sign-in took is not counted"
+file = "../../src/core/llm/providers/azure_foundry.py"
+old = '''        if left <= 0:
+            return Failed("timeout", "stop")
+'''
+new = ''''''
+
+[[mutation]]
+name = "retry-after is ignored"
+file = "../../src/core/llm/fallback.py"
+old = '''self._sleep(max(wait, sent.wait))'''
+new = '''self._sleep(wait)'''
+
+[[mutation]]
+name = "a dead provider is never skipped"
+file = "../../src/core/llm/fallback.py"
+old = '''if self._silent_in_a_row >= _DEAD_AFTER:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a dead provider is skipped for good"
+file = "../../src/core/llm/fallback.py"
+old = '''self._clock() + _SKIPPED_FOR'''
+new = '''float("inf")'''
+
+[[mutation]]
+name = "the count of silent calls never goes back to zero"
+file = "../../src/core/llm/fallback.py"
+old = '''self._silent_in_a_row + 1 if silent else 0'''
+new = '''self._silent_in_a_row + silent'''
+
+[[mutation]]
+name = "throttling counts as a dead provider"
+file = "../../src/core/llm/fallback.py"
+old = ''' and sent.kind != "throttled"'''
+new = ''''''
+
+[[mutation]]
+name = "a content-filter block is retried on the same deployment"
+file = "../../src/core/llm/providers/azure_foundry.py"
+old = '''    if answer.status == 400 and _is_filtered(body.get("error")):
+        return Failed("content_filter", "next")'''
+new = '''    if answer.status == 400 and _is_filtered(body.get("error")):
+        return Failed("content_filter", "retry")'''
+
+[[mutation]]
+name = "a refusal is retried on the same deployment"
+file = "../../src/core/llm/providers/azure_foundry.py"
+old = '''    if stop == "refusal":
+        return Failed("content_filter", "next")'''
+new = '''    if stop == "refusal":
+        return Failed("content_filter", "retry")'''
+
+[[mutation]]
+name = "a reply that was cut off is used"
+file = "../../src/core/llm/providers/azure_foundry.py"
+old = '''if stop != "end_turn" or not text:'''
+new = '''if not text:'''
+
+[[mutation]]
+name = "a number outside its limit is sent back to be changed"
+file = "../../src/core/llm/fallback.py"
+old = '''if repaired or any(limit in read for limit in _LIMITS):'''
+new = '''if repaired:'''
+
+[[mutation]]
+name = "a broken reply is repaired again and again"
+file = "../../src/core/llm/fallback.py"
+old = '''if repaired or any('''
+new = '''if any('''
+
+[[mutation]]
+name = "a refused token is never replaced"
+file = "../../src/core/llm/providers/azure_foundry.py"
+old = '''isinstance(found, HttpAnswer) and found.status == 401'''
+new = '''False'''
+
+[[mutation]]
+name = "a refused sign-in goes on to every model"
+file = "../../src/core/llm/providers/azure_foundry.py"
+old = '''_NO_SIGN_IN = Failed("server_error", "stop")'''
+new = '''_NO_SIGN_IN = Failed("server_error", "next")'''
+
+[[mutation]]
+name = "a request every model refuses is sent to every model"
+file = "../../src/core/llm/providers/azure_foundry.py"
+old = '''return Failed("bad_schema", "stop")'''
+new = '''return Failed("bad_schema", "next")'''
+
+[[mutation]]
+name = "the reader may leave a field out"
+file = "../../src/core/llm/schemas.py"
+old = '''        kept["required"] = list(kept["properties"])
+'''
+new = '''        pass
+'''
+
+[[mutation]]
+name = "a replay with no recording is a model failure a caller can fall back from"
+file = "../../src/core/llm/recording.py"
+old = '''raise ReplayError(f"no reply recorded for {call.call_id}")'''
+new = '''raise ModelFailure(call.call_id, "skipped")'''
+
+[[mutation]]
+name = "a recording is played back against another machine"
+file = "../../src/core/llm/recording.py"
+old = '''if urlsplit(service_url).hostname not in _THIS_MACHINE:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a recording outlives a change of deployment"
+file = "../../src/core/llm/recording.py"
+old = '''        chain(call.role, roles),
+'''
+new = ''''''
+
+[[mutation]]
+name = "a recording outlives a change of instructions"
+file = "../../src/core/llm/recording.py"
+old = '''        prompts.get((call.call_id, call.prompt_version)),
+'''
+new = ''''''
+
+[[mutation]]
+name = "a recording is played into another shape"
+file = "../../src/core/llm/recording.py"
+old = '''        output_schema(output),
+'''
+new = ''''''
+
+[[mutation]]
+name = "a prompt prints the employee's text"
+file = "../../src/core/llm/providers/azure_foundry.py"
+old = '''    turns: tuple[Turn, ...] = field(repr=False)'''
+new = '''    turns: tuple[Turn, ...]'''
