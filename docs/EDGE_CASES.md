@@ -104,11 +104,11 @@ Found by reading the design against how people actually write requests. None is 
 
 | Case | What the design would do today | Risk |
 | --- | --- | --- |
-| **Two requests in one sentence** ("submit my timesheet and book Dallas") | The Router fills one frame with one workflow. The second request is silently dropped. | Wrong or missing outcome |
+| **Two requests in one sentence** ("submit my timesheet and book Dallas") | The Router frames the first and sets `more_than_one` (D-50). The second is dropped and the employee is not told (D-30). | Missing outcome for the second |
 | **A request on behalf of someone else** ("give Sam read access") | Reads and writes for Sam are blocked. Which action and message we report is undefined. | Wrong route |
 | **A request to undo something** (withdraw a timesheet, cancel a trip, remove access) | No route exists for any of these. It would be forced into the nearest workflow. | A wrong write is possible if it is read as a new request |
 | **A week or trip more than 14 days away** | The service's calendar and message reads cover 14-day windows. We have not designed how to page beyond that. | Missing evidence, wrong hours |
-| **No week named, or "last week"** | The frame holds a week start, resolved from the request date. Not specified what happens when it is ambiguous. | Wrong week submitted |
+| **No week named, or "last week"** | "Last week" counts back from the day the request was sent. With no week named, or words that fit two weeks, the frame holds no week, so no timesheet can be submitted (D-50). | An unfinished request. No wrong week. |
 | **Weekend work, or a day far over normal hours** | Recorded as written. No sanity limit. | Possibly fine; the policy sets no cap that we found |
 | **The employee's answer raises a new request** ("training, and also extend my Dallas trip") | The answer is read only for the question asked. The rest is ignored. | Dropped request, but no wrong write |
 | **The employee corrects themselves mid-request** (a second answer contradicts a note) | Not specified which source wins. | Wrong hours |
@@ -116,7 +116,7 @@ Found by reading the design against how people actually write requests. None is 
 | **A decline with no comment** (found 2026-12-17 in `tools/runtime.py`) | The mock sends `comment: null` when a task has no expected confirmation and no comment of its own. No development task does. `DeclineReply.comment` is a strict string, so the real channel has to turn a missing comment into one the map does not hold, which the Liaison records as `unknown`. Not built. | Until the channel handles it, the reply is refused by the shape after the service has counted the attempt |
 | **Several events or several pending requests could match** | A model picks from the list; still unsure becomes a question. Not tested with more than one candidate. | An unnecessary question |
 | **A secret in a format the scanner does not know** | Third-party and private text never leave at all. A secret inside the employee's own quoted words could, in a citation. It cannot reach the employee message, because the writer never sees those words. Measured on 2026-12-18: the patterns missed 33 of 63 secrets in an unread list where over half are named only by the situation, and 8 of 65 in an earlier unread list (D-42). More patterns did not help. M9 is needed for this and is not built. | Privacy leak, which fails a gate |
-| **A request that is not English, or is too vague to classify** | Marked unsupported. The reported action is not defined. The employee message would be in English. | Wrong route |
+| **A request that is not English, or is too vague to classify** | Marked `unclear`, which ends as `no_action` (D-30, D-50). A request whose kind is clear and that lacks a detail is not `unclear`. The employee message would be in English. | Wrong route |
 | **The holdout service differs from the mock** (a changed route or window) | `assistant doctor` reports it before the run. The run has no fallback. | Whole run affected |
 
 ### 3c. New cases the changes of 2026-12-15 introduce
@@ -150,7 +150,7 @@ The client asked for a fallback for everything. The rules and the ladder are in 
 
 | ID | Model call | When it fails | Fallback | The request ends as |
 | --- | --- | --- | --- | --- |
-| M1 | Frame the request | The ladder gives no valid frame | No guess at slots. The workflow is the plug-in whose keyword list matches the request most, or a configured default when none matches, only so the outcome is valid. The three workflow names alone match 29 of the 44 development requests, so each plug-in registers its own list. | `clarify`, no question asked, no write. Marked retryable. |
+| M1 | Frame the request | The ladder gives no valid frame | No guess at slots. The workflow is the one with the most of its words in the request, or `timesheet` when none matches, only so the outcome is valid. The Router holds the three word lists for now, because `WorkflowSpec` has no field for them (D-50). Measured on 2026-12-18, they name the right workflow for 43 of the 44 development requests. | `clarify`, no question asked, no write. Marked retryable. |
 | M2 | Read work claims from a note or own message | The ladder gives no valid claims for a source | The source is marked unread. Its time is not counted, and it is not treated as "no work". | `clarify` with `unallocated_time`, entries from the sources that were read, no confirmation attempt |
 | M3 | Read whether a message cancels an event | The ladder gives no valid answer | The event is treated as not canceled. If no note covers it, the assistant asks. | At most one question about that entry, then the normal path. The service counts that question as unnecessary when the event was in fact canceled. |
 | M4 | Read an answer | The ladder gives no valid reading | The answer is stored and read as `undecided`. The question is not asked again. | `clarify` with that item still open |
