@@ -57,7 +57,7 @@ Two facts drive most entries:
 | D-38 | 2026-12-17 | Five Travel readings where the policy is silent or loose | Chosen by Julian. Niraj to confirm |
 | D-39 | 2026-12-17 | The gateway's only POSTs are two handles, and a write is sent once | Chosen by Niraj. Julian to review the guard code |
 | D-40 | 2026-12-17 | The checks before the first confirmation are one function, and it is the only way to seal | Chosen by Niraj. Julian to review the guard code |
-| D-41 | 2026-12-18 | The airlock cuts a secret with a visible marker, and cuts only the secret | Chosen by Julian. Niraj to confirm |
+| D-42 | 2026-12-18 | The airlock cuts a secret with a visible marker, and cuts only the secret | Chosen by Julian. Niraj to confirm |
 
 ---
 
@@ -398,7 +398,7 @@ Two facts drive most entries:
 - **Cost:** the Travel agent must store each quote as an `Option` node of its task, or every travel draft is refused. The port cannot tell the task's scope from the reference scope, so a reference node of the right type passes. The scan is not built: one marked seam and a strict `xfail` test wait for it. IT drafts have no check here. An estimate rule or a graph that raises still raises out of the function, and any contract error from the seal is reported as a schema refusal.
 - **Revisit if:** the egress scan merges, the Travel agent stores quotes another way, or a check on IT drafts is wanted.
 
-## D-41 The airlock cuts a secret with a visible marker, and cuts only the secret
+## D-42 The airlock cuts a secret with a visible marker, and cuts only the secret
 
 - **Chose:** five things about `core/gateway/airlock.py` and `secret_scan.py` (§5.3, §5.4). First, a secret is replaced by the fixed marker `[withheld]`. Second, only the secret is cut, not the words around it or the sentence. Third, the employee's address comes from any read of the employee's record. If a messages read returns a message and the address is not known, the gateway reads the record once, as the same agent and through the same allowlist. If that fails, every message in that reply is a third party's, and the next messages read tries again. Fourth, the cut also covers two ways out that had no marked place: `read_queue()` and the comment of a decline. Fifth, each message row leaves with `sender` and `author_role`, as `records.Message` reads them. The gateway decides the author, and a role the service sends is overwritten.
 - **Replaced:** the two marked places in the gateway and a strict `xfail` test. For the first: deleting the secret, or a mask of the same length. For the second: cutting the words before it too, or the whole sentence. For the third: only remembering the address, or reading it every time.
