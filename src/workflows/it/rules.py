@@ -41,7 +41,10 @@ def settle(case: Case, policy: PolicyParams) -> Ruling:
     grants = _grants(case)
     if not grants:
         return _request(case)
-    return Ruling("nothing_to_do", _facts(case, "none", ""), cites=(case.resource_id, *grants))
+    cites = (case.resource_id, *grants)
+    if case.history == "worked_before":  # C4
+        return Ruling("incident", _facts(case, "incident", policy.service_desk_queue), cites)
+    return Ruling("nothing_to_do", _facts(case, "none", ""), cites)  # C5
 
 
 def _grants(case: Case) -> tuple[Id, ...]:
