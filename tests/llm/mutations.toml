@@ -120,8 +120,8 @@ new = '''False'''
 [[mutation]]
 name = "a refused sign-in goes on to every model"
 file = "../../src/core/llm/providers/azure_foundry.py"
-old = '''_NO_SIGN_IN = Failed("server_error", "stop")'''
-new = '''_NO_SIGN_IN = Failed("server_error", "next")'''
+old = '''_NO_SIGN_IN = Failed("not_configured", "stop")'''
+new = '''_NO_SIGN_IN = Failed("not_configured", "next")'''
 
 [[mutation]]
 name = "a request every model refuses is sent to every model"

@@ -135,12 +135,11 @@ class AzureFoundry:
             return Failed(lost.kind, "retry")
 
 
-# `FailureKind` has no word for a setup a person has to fix, so these three say "server_error" for now.
-_NO_SIGN_IN = Failed("server_error", "stop")
+_NO_SIGN_IN = Failed("not_configured", "stop")
 _STATUS: dict[int, Failed] = {
     401: _NO_SIGN_IN,
     403: _NO_SIGN_IN,
-    404: Failed("server_error", "next"),  # this deployment does not exist. Another may.
+    404: Failed("not_configured", "next"),  # this deployment does not exist. Another may.
     408: Failed("timeout", "retry"),
     429: Failed("throttled", "retry"),
 }
