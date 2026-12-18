@@ -250,3 +250,24 @@ def test_decide_on_a_yes_already_journaled_comes_before_a_blocker(event: Any, re
 @pytest.mark.parametrize("proposal", [None, ticket(), nothing_drafted(blockers=("charge_code",))], ids=repr)
 def test_decide_on_a_request_the_pilot_does_not_cover_is_no_action(proposal: AnyProposal | None) -> None:
     assert decide(IT_ROWS, proposal, NotCovered()) == _route("no_action", "unsupported")
+
+
+# ---------- asked, and still not settled ----------
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [("history_unknown", "history_unsettled"), ("which_record", "record_unresolved")],
+    ids=["history", "which_record"],
+)
+def test_decide_with_a_question_still_open_after_asking_clarifies_with_its_reason(
+    reason: Any, expected: Any
+) -> None:
+    proposal = nothing_drafted(needs=(need(reason),), findings=(finding("holds_access"),))
+
+    assert decide(IT_ROWS, proposal) == _route("clarify", expected)
+
+
+def test_decide_on_an_it_request_with_no_known_level_or_owner_is_an_unresolved_record_by_default() -> None:
+    # A default for Julian to confirm (D-45): the plug-in says so with a `resource_unresolved` finding.
+    proposal = nothing_drafted(findings=(finding("resource_unresolved"),))
+
+    assert decide(IT_ROWS, proposal) == _route("clarify", "record_unresolved")
