@@ -14,7 +14,7 @@ from itertools import takewhile
 from typing import Any, ClassVar, Literal
 
 from core.contracts import ContractError, Id, Shape, Text
-from core.ports.graph_store import Edge, GraphStore, Node, NodeType
+from core.ports.graph_store import Edge, GraphStore, Node, NodeType, TaskGraph, UnknownNode
 from core.ports.service import GetRoute, ServiceFailure, ServiceRead, ServiceReader
 from core.records import (
     Assignment,
@@ -30,6 +30,7 @@ from core.records import (
     PreferenceNote,
     Project,
     Record,
+    Resource,
     Task,
     Ticket,
     Timesheet,
@@ -243,6 +244,24 @@ def _message(record: Received) -> Iterable[Item]:
     yield _node("Message", message.msg_id, message, record, quotable=message.author_role == "employee")
 
 
+def _resource(record: Received) -> Iterable[Item]:
+    resource = _typed(Resource, record)
+    yield _node("Resource", resource.resource_id, resource, record)
+    for text in resource.aliases:
+        yield from _alias(resource.resource_id, text)
+    if resource.project_id is not None:
+        yield Edge(src=resource.resource_id, type="BELONGS_TO", dst=resource.project_id)
+    for period in resource.owner_history:
+        # Q4 reads the date from the edge and the queue from its props (v_owner, §3.3).
+        yield Edge(
+            src=resource.resource_id,
+            type="OWNED_BY",
+            dst=period.owner_id,
+            valid_from=period.effective,
+            props={"queue": period.queue},
+        )
+
+
 class _PolicyListed(Record):
     """A row of the policy list. records.py has no shape for a policy: the service serves it as text."""
 
@@ -405,6 +424,14 @@ def _listed(route: GetRoute, body: Received, key: str) -> list[Any]:
     return rows
 
 
+def _holds(graph: TaskGraph, node_id: str) -> bool:
+    try:
+        graph.node(node_id)
+    except UnknownNode:
+        return False
+    return True
+
+
 @dataclass
 class _Staged:
     """What one load will store, held back until every read and every check of that load has passed."""
@@ -526,6 +553,25 @@ class GraphBuilder:
             for record in self._rows(ServiceRead(route=route, id=self._employee_id, query=query), key):
                 staged.own += self._checked(route, items, record)
         return staged
+
+    def store_resource(self, record: Received) -> Loaded:
+        """A resource as a search returned it (§3.2). A company record, so every task of the run sees it.
+
+        The search is the caller's. Storing the same resource again changes nothing.
+        """
+        found = self._checked("/v1/resources", _resource, record)
+        owners = dict.fromkeys(
+            item.dst for item in found if isinstance(item, Edge) and item.type == "OWNED_BY"
+        )
+        graph = self._store.task(self._task_id, self._employee_id)
+        # An owner is an Employee by ID only (§3.1). A put replaces a node, so an employee whose
+        # record is already in the graph is left alone.
+        found += [
+            Node(id=owner, type="Employee", props={"employee_id": owner})
+            for owner in owners
+            if not _holds(graph, owner)
+        ]
+        return self._store_all(_Staged(reference=found))
 
     def _preference(self) -> list[Item]:
         route: GetRoute = "/v1/employees/{id}/preferences"
