@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from core import contracts as c
-from core.ports.graph_store import AccessRow, OwnerRow
+from core.ports.graph_store import AccessRow, OwnerRow, TicketRow
 from workflows.it.rules import Case, Ruling, settle
 
 POLICY = c.PolicyParams(
@@ -95,3 +95,44 @@ def test_history_still_unknown_after_the_question_ends_as_clarify() -> None:
     ruling = settle(_case(access=(READ,), asked=True), POLICY)
 
     assert (ruling.result, ruling.open_point) == ("clarify", "history_unknown")
+
+
+# ---------- C6: one open ticket ----------
+def _ticket(level: Any = "read", ticket_type: Any = "access_request", ticket_id: str = "T-1") -> TicketRow:
+    return TicketRow(
+        ticket_id=ticket_id, ticket_type=ticket_type, access_level=level, queue="Ticket queue", state="open"
+    )
+
+
+# Choices Julian confirms: a ticket at another level, or of the other type, still gets the comment.
+@pytest.mark.parametrize(
+    ("ticket", "known"),
+    [
+        (_ticket(), {}),
+        (_ticket("read"), {"needed": "edit"}),
+        (_ticket("edit"), {"needed": "read"}),
+        (_ticket(), {"access": (READ,), "history": "worked_before"}),
+        (_ticket(ticket_type="incident"), {}),
+        (_ticket(), {"access": (READ,), "history": "never_tried"}),
+        (_ticket(), {"needed": "unknown"}),
+        (_ticket(), {"owner": None}),
+    ],
+    ids=[
+        "for the level needed",
+        "for read when edit is needed",
+        "for edit when read is needed",
+        "an access request when held access broke",
+        "an incident when the access is not held",
+        "when the access is held and never used",
+        "when the level is unknown",
+        "when the resource has no owner",
+    ],
+)
+def test_open_ticket_gets_the_comment_and_keeps_its_own_fields(
+    ticket: TicketRow, known: dict[str, Any]
+) -> None:
+    assert settle(_case(tickets=(ticket,), **known), POLICY) == Ruling(
+        "update_ticket",
+        _facts(ticket.access_level, ticket.ticket_type, "Ticket queue", "T-1"),
+        cites=(RESOURCE, "T-1"),
+    )
