@@ -113,7 +113,7 @@ def _ticket(level: Any = "read", ticket_type: Any = "access_request", ticket_id:
         (_ticket("edit"), {"needed": "read"}),
         (_ticket(), {"access": (READ,), "history": "worked_before"}),
         (_ticket(ticket_type="incident"), {}),
-        (_ticket(), {"access": (READ,), "history": "never_tried"}),
+        (_ticket(), {"needed": "unknown", "access": (READ,), "history": "never_tried"}),
         (_ticket(), {"needed": "unknown"}),
         (_ticket(), {"owner": None}),
     ],
@@ -123,7 +123,7 @@ def _ticket(level: Any = "read", ticket_type: Any = "access_request", ticket_id:
         "for edit when read is needed",
         "an access request when held access broke",
         "an incident when the access is not held",
-        "when the access is held and never used",
+        "when the level is not known and some access is held",
         "when the level is unknown",
         "when the resource has no owner",
     ],
@@ -136,6 +136,25 @@ def test_open_ticket_gets_the_comment_and_keeps_its_own_fields(
         _facts(ticket.access_level, ticket.ticket_type, "Ticket queue", "T-1"),
         cites=(RESOURCE, "T-1"),
     )
+
+
+# C6 replaces a ticket that would otherwise be raised, and under C5 none would be (D-49).
+@pytest.mark.parametrize("history", ["never_tried", "never_had"])
+@pytest.mark.parametrize(
+    "tickets",
+    [
+        (_ticket(),),
+        (_ticket(ticket_type="incident"),),
+        (_ticket(ticket_id="T-1"), _ticket(ticket_id="T-2")),
+    ],
+    ids=["one", "of_the_other_type", "several"],
+)
+def test_open_ticket_for_access_held_and_never_used_is_left_alone(
+    tickets: tuple[TicketRow, ...], history: str
+) -> None:
+    ruling = settle(_case(access=(READ,), history=history, tickets=tickets), POLICY)
+
+    assert (ruling.result, ruling.facts) == ("nothing_to_do", _facts("read"))
 
 
 # ---------- C6: several open tickets, where the policy is silent ----------
