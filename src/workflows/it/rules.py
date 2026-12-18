@@ -8,7 +8,7 @@ The graph has already walked the groups (Q3), picked the owner for the date (Q4)
 from dataclasses import dataclass
 from typing import Literal
 
-from core.contracts import History, Id, ITFacts, PolicyParams
+from core.contracts import History, Id, ITDraft, ITFacts, PolicyParams
 from core.ports.graph_store import AccessRow, OwnerRow, TicketRow
 
 Result = Literal["update_ticket", "access_request", "incident", "nothing_to_do", "ask", "clarify"]
@@ -53,6 +53,11 @@ def settle(case: Case, policy: PolicyParams) -> Ruling:
             return Ruling("nothing_to_do", _facts(case, "none", ""), cites)
         case "unknown":
             return _ask(case, cites, "history_unknown")
+
+
+def draft(ruling: Ruling, employee_id: Id) -> ITDraft | None:
+    """What the employee is asked to confirm. None for a result that writes nothing."""
+    raise NotImplementedError
 
 
 def _on_open_tickets(case: Case) -> Ruling:

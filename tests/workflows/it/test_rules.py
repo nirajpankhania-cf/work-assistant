@@ -14,7 +14,7 @@ import pytest
 
 from core import contracts as c
 from core.ports.graph_store import AccessRow, OwnerRow, TicketRow
-from workflows.it.rules import Case, Ruling, settle
+from workflows.it.rules import Case, Ruling, draft, settle
 
 POLICY = c.PolicyParams(
     limit_usd_by_tier=(),
@@ -175,3 +175,35 @@ def test_no_owner_on_the_date_ends_as_clarify_and_names_no_queue() -> None:
     assert settle(_case(owner=None), POLICY) == Ruling(
         "clarify", _facts("read"), cites=(RESOURCE,), open_point="owner"
     )
+
+
+# ---------- the draft ----------
+@pytest.mark.parametrize(
+    ("known", "ticket_type", "queue", "existing"),
+    [
+        ({}, "access_request", "Owner queue", ""),
+        ({"access": (READ,), "history": "worked_before"}, "incident", "Desk", ""),
+        ({"tickets": (_ticket(),)}, "access_request", "Ticket queue", "T-1"),
+    ],
+    ids=["access request", "incident", "comment"],
+)
+def test_draft_of_a_write_is_its_facts_for_the_employee(
+    known: dict[str, Any], ticket_type: Any, queue: str, existing: str
+) -> None:
+    assert draft(settle(_case(**known), POLICY), "E-A") == c.ITDraft(
+        employee_id="E-A",
+        ticket_type=ticket_type,
+        resource_id=RESOURCE,
+        access_level="read",
+        queue=queue,
+        existing_ticket=existing,
+    )
+
+
+@pytest.mark.parametrize(
+    "known",
+    [{"access": (READ,), "history": "never_tried"}, {"access": (READ,)}, {"owner": None}],
+    ids=["nothing to do", "ask", "clarify"],
+)
+def test_draft_of_a_result_that_writes_nothing_is_none(known: dict[str, Any]) -> None:
+    assert draft(settle(_case(**known), POLICY), "E-A") is None
