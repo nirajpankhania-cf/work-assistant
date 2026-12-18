@@ -136,3 +136,25 @@ def test_open_ticket_gets_the_comment_and_keeps_its_own_fields(
         _facts(ticket.access_level, ticket.ticket_type, "Ticket queue", "T-1"),
         cites=(RESOURCE, "T-1"),
     )
+
+
+# ---------- C6: several open tickets, where the policy is silent ----------
+def test_several_open_tickets_with_one_at_the_level_needed_update_that_one() -> None:
+    tickets = (_ticket("read", ticket_id="T-1"), _ticket("edit", ticket_id="T-2"))
+
+    assert settle(_case(needed="edit", tickets=tickets), POLICY).facts.existing_ticket == "T-2"
+
+
+@pytest.mark.parametrize(("asked", "result"), [(False, "ask"), (True, "clarify")], ids=["first", "asked"])
+@pytest.mark.parametrize("needed", ["edit", "read", "unknown"])
+def test_several_open_tickets_with_no_single_match_ask_which_one_is_meant(
+    needed: str, asked: bool, result: Any
+) -> None:
+    tickets = (_ticket("read", ticket_id="T-1"), _ticket("read", ticket_id="T-2"))
+
+    assert settle(_case(needed=needed, tickets=tickets, asked=asked), POLICY) == Ruling(
+        result,
+        _facts(None if needed == "unknown" else needed),
+        cites=(RESOURCE, "T-1", "T-2"),
+        open_point="which_record",
+    )
