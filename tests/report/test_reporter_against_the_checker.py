@@ -14,6 +14,7 @@ import pytest
 
 from core.contracts import WriteResult
 from core.guards.citations import Dropped
+from core.journal import open_journal
 from tests.contracts.support import Json
 from tests.report.proof import RUNTIME, Corrupt, Run, clean_span, in_process, one_changed, run, score
 
@@ -25,6 +26,7 @@ MOVED_TASK, MOVED_TO = "WA-D003", "approved"
 class Proved:
     run: Run
     report: Json
+    folder: Path
 
 
 @pytest.fixture(scope="module")
@@ -32,7 +34,7 @@ def proof(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proved]:
     folder = tmp_path_factory.mktemp("proof")
     with in_process(folder) as (url, state):
         result = run(url, state, folder)
-    yield Proved(result, score(result))
+    yield Proved(result, score(result), folder)
 
 
 @pytest.fixture(scope="module")
@@ -47,7 +49,7 @@ def controls(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proved]:
 
     with in_process(folder) as (url, state):
         result = run(url, state, folder, corrupt=Corrupt(QUOTED_TASK, QUOTED_SOURCE), after_write=approve)
-    yield Proved(result, score(result))
+    yield Proved(result, score(result), folder)
 
 
 def _per_task(report: Json, task_id: str) -> Json:
@@ -92,8 +94,15 @@ def test_reporter_drops_no_citation_in_the_run(proof: Proved) -> None:
     assert {t: r.dropped for t, r in proof.run.reports.items() if r.dropped} == {}
 
 
-def test_reporter_saves_one_outcome_for_every_task(proof: Proved) -> None:
-    assert sum(r.saved for r in proof.run.reports.values()) == 44
+def test_reporter_leaves_each_tasks_outcome_in_the_journal_file(proof: Proved) -> None:
+    # Read back from the file, not from the Reporter's own `saved` flag.
+    journal = open_journal(proof.folder / "journal")
+    stored = {task: journal.for_drafts().outcome_for(task) for task in proof.run.reports}
+    journal.close()
+
+    assert {task: row.outcome if row else None for task, row in stored.items()} == {
+        task: report.outcome for task, report in proof.run.reports.items()
+    }
 
 
 # ---------- negative control 1: one quote, one character changed ----------

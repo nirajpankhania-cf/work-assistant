@@ -28,7 +28,7 @@ from core.contracts import (
     WriteResult,
 )
 from core.guards.citations import Checked, Dropped, check
-from core.journal import DraftJournal, JournalRefused, StoredOutcome
+from core.journal import DraftJournal, StoredOutcome
 from core.ports.graph_store import CitationRow, Node, NodeType, TaskCitations, TaskGraph, UnknownNode
 from core.ports.service import GetRoute, ServiceFailure, ServiceRead, ServiceReader
 
@@ -54,7 +54,12 @@ _RECORD_ROUTES: dict[Workflow, GetRoute] = {
     "travel": "/v1/travel/requests/{id}",
     "it": "/v1/it/tickets/{id}",
 }
-_RECORD_FINDINGS = frozenset({"open_ticket", "pending_trip_request", "existing_timesheet"})
+# The finding that names the record a no_action outcome refers to. Another workflow's record is not it.
+_RECORD_FINDING: dict[Workflow, str] = {
+    "timesheet": "existing_timesheet",
+    "travel": "pending_trip_request",
+    "it": "open_ticket",
+}
 _OUTCOMES: dict[Workflow, type[TimesheetOutcome] | type[TravelOutcome] | type[ITOutcome]] = {
     "timesheet": TimesheetOutcome,
     "travel": TravelOutcome,
@@ -115,6 +120,13 @@ _NO_RECEIPT = _Receipt("", CLARIFYING, "none")
 _UNCHECKED = Checked(citations=(), dropped=(), gaps=())
 
 
+class _Built(NamedTuple):
+    outcome: Outcome
+    state_from: StateFrom
+    checked: Checked = _UNCHECKED
+    unexpected_failure: bool = False
+
+
 class Report(Shape):
     outcome: Outcome
     dropped: tuple[Dropped, ...]
@@ -123,7 +135,8 @@ class Report(Shape):
     state_from: StateFrom  # "none": no record to read
     final: bool
     retryable: bool
-    saved: bool  # False when the journal refused the row
+    saved: bool  # False when the journal refused the row or could not write it
+    unexpected_failure: bool  # a port failed in a way its contract does not name. The outcome is still one.
 
 
 class Reporter:
@@ -136,14 +149,23 @@ class Reporter:
         """Total: whatever failed before or inside the Reporter, the task ends with one outcome (§6.1)."""
         message, last_resort = _message(ended.message)
         try:
+            built = self._build(ended, message)
+        # The Reporter is the last node, so nothing after it can turn a failure into an outcome. Whatever
+        # a port raises that its contract did not name, the task still ends with one.
+        except Exception:
+            built = _Built(*_unread(ended, message), unexpected_failure=True)
+        return self._finish(ended, built, last_resort)
+
+    def _build(self, ended: Ended, message: str) -> _Built:
+        unexpected = False
+        try:
             rows = self._graph.query(TaskCitations())
-        # The port names no failure of its own, and a store can fail in many ways. The one call is guarded
-        # whole, because the alternative is a task with no outcome. Everything after it names its failures.
+        # The graph port names no failure for a query, and a store can fail in many ways.
         except Exception:
             if not _landed(ended.write):
-                fallback = _fallback(ended, (), (), message)
-                return self._finish(ended, fallback, _UNCHECKED, last_resort, "none")
-            rows = ()  # a record was written, so the outcome still reports it and loses only its citations
+                raise
+            # A record was written. The outcome loses its citations and keeps the fresh read of the record.
+            rows, unexpected = (), True
         sources = self._sources(rows)
         checked = check(
             rows,
@@ -168,12 +190,13 @@ class Reporter:
                 message=message,
             )
         except ContractError:  # the route or the facts do not fit this workflow's outcome
-            outcome, receipt = _fallback(ended, policy_ids, checked.citations, message), _NO_RECEIPT
-        return self._finish(ended, outcome, checked, last_resort, receipt.came_from)
+            # A record that was written exists whatever else is wrong, so the outcome still names it.
+            receipt = receipt if _landed(ended.write) else _NO_RECEIPT
+            outcome = _fallback(ended, policy_ids, checked.citations, message, receipt)
+        return _Built(outcome, receipt.came_from, checked, unexpected)
 
-    def _finish(
-        self, ended: Ended, outcome: Outcome, checked: Checked, last_resort: bool, state_from: StateFrom
-    ) -> Report:
+    def _finish(self, ended: Ended, built: _Built, last_resort: bool) -> Report:
+        outcome, checked = built.outcome, built.checked
         # §8.3: only an outage before any confirmation is tried again. Anything else is final.
         retryable = (
             outcome.action == "clarify" and _dependency_down(ended) and not self._confirmed(ended.task_id)
@@ -183,17 +206,20 @@ class Reporter:
                 StoredOutcome(outcome=outcome, final=not retryable, retryable=retryable)
             )
             saved = True
-        except JournalRefused:  # the outcomes table takes one row per task
+        # JournalRefused: the outcomes table takes one row per task. Anything else: the file could not be
+        # written. Either way the caller still gets the outcome, marked as not saved.
+        except Exception:
             saved = False
         return Report(
             outcome=outcome,
             dropped=checked.dropped,
             gaps=checked.gaps,
             last_resort_message=last_resort,
-            state_from=state_from,
+            state_from=built.state_from,
             final=not retryable,
             retryable=retryable,
             saved=saved,
+            unexpected_failure=built.unexpected_failure,
         )
 
     def _receipt(self, ended: Ended, action: Action) -> _Receipt:
@@ -216,8 +242,12 @@ class Reporter:
         return _Receipt("", CLARIFYING, "none")
 
     def _confirmed(self, task_id: str) -> bool:
-        drafts = self._journal.sealed_drafts(task_id)
-        return any(self._journal.confirmation_for(d.sealed_id) is not None for d in drafts)
+        """True also when the journal cannot say: only a task known to be unconfirmed is tried again."""
+        try:
+            drafts = self._journal.sealed_drafts(task_id)
+            return any(self._journal.confirmation_for(d.sealed_id) is not None for d in drafts)
+        except Exception:
+            return True
 
     def _sources(self, rows: tuple[CitationRow, ...]) -> dict[str, Node]:
         """The node behind each cited source. An unknown one is left out, so the guard drops its row."""
@@ -266,9 +296,13 @@ def _outcome(
 
 
 def _fallback(
-    ended: Ended, policy_ids: tuple[str, ...], citations: tuple[Citation, ...], message: str
+    ended: Ended,
+    policy_ids: tuple[str, ...],
+    citations: tuple[Citation, ...],
+    message: str,
+    receipt: _Receipt = _NO_RECEIPT,
 ) -> Outcome:
-    """Clarify with the facts so far, no missing item and no receipt. Every value here fits every workflow."""
+    """Clarify with the facts so far and no missing item. Every value here fits every workflow."""
     empty = _EMPTY_FACTS[ended.workflow]
     proposed = ended.proposal.facts if ended.proposal is not None else None
     return _outcome(
@@ -277,10 +311,33 @@ def _fallback(
         facts=proposed if isinstance(proposed, type(empty)) else empty,
         policy_ids=policy_ids,
         missing=(),
-        receipt=_NO_RECEIPT,
+        receipt=receipt,
         citations=citations,
         message=message,
     )
+
+
+def _unread(ended: Ended, message: str) -> tuple[Outcome, StateFrom]:
+    """The outcome from what the kernel holds alone, with nothing read. A landed write is still reported, with
+    the state its response gave, because the record exists."""
+    write = ended.write
+    if write is None or write.record_id is None or write.state is None:
+        return _fallback(ended, (), (), message), "none"
+    receipt = _Receipt(write.record_id, write.state, "write_response")
+    try:
+        outcome = _outcome(
+            ended,
+            action=_action(ended),
+            facts=ended.proposal.facts if ended.proposal is not None else _EMPTY_FACTS[ended.workflow],
+            policy_ids=(),
+            missing=(),
+            receipt=receipt,
+            citations=(),
+            message=message,
+        )
+    except ContractError:
+        outcome = _fallback(ended, (), (), message, receipt)
+    return outcome, receipt.came_from
 
 
 def _policies_in_force(sources: dict[str, Node]) -> tuple[str, ...]:
@@ -300,7 +357,7 @@ def _message(given: str | None) -> tuple[str, bool]:
 def _existing_record(ended: Ended) -> str | None:
     """The record a no_action outcome refers to: the one a finding says is already there."""
     findings = ended.proposal.findings if ended.proposal is not None else ()
-    return next((f.subject_id for f in findings if f.kind in _RECORD_FINDINGS), None)
+    return next((f.subject_id for f in findings if f.kind == _RECORD_FINDING[ended.workflow]), None)
 
 
 def _missing(ended: Ended, action: Action) -> tuple[MissingItem, ...]:

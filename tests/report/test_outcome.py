@@ -5,10 +5,11 @@ test's own folder. IDs and text are invented. Timesheet values are shapes passed
 answer.
 """
 
+import sqlite3
 from collections.abc import Iterator, Mapping
 from datetime import date
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any, cast, get_args
 
 import pytest
 from pydantic import JsonValue
@@ -331,6 +332,20 @@ def test_report_no_action_with_a_record_finding_reports_that_record_read_fresh(d
     )
 
 
+def test_report_record_finding_of_another_workflow_is_not_the_outcomes_record(drafts: DraftJournal) -> None:
+    # A trip request found on the way is not the record an IT outcome refers to.
+    service = ScriptedService({(TICKET_ROUTE, "TR-X9"): ServiceFailure("not_found")})
+    ended = _ended("it", route=NOTED, proposal=Proposal(facts=IT_FACTS, findings=(PENDING_TRIP,)))
+
+    report = _reporter(drafts, graph=_graph(nodes=(TRIP_NODE,)), service=service).report(ended)
+
+    assert (report.outcome.action, report.outcome.receipt_ref, report.outcome.workflow_state) == (
+        "no_action",
+        "",
+        "no_request",
+    )
+
+
 def test_report_record_finding_whose_read_fails_takes_the_state_the_graph_holds(drafts: DraftJournal) -> None:
     service = ScriptedService({(TRIP_ROUTE, "TR-X9"): ServiceFailure("unavailable")})
     ended = _ended("travel", route=WITHHELD, proposal=Proposal(facts=TRAVEL_FACTS, findings=(PENDING_TRIP,)))
@@ -502,6 +517,19 @@ def test_report_policy_cited_by_a_decision_but_not_in_force_is_not_listed(
     assert report.outcome.policy_ids == ("POL-A",)
 
 
+def test_report_cited_record_that_is_not_a_policy_is_not_listed_whatever_its_status(
+    drafts: DraftJournal,
+) -> None:
+    # Another record type may carry a `status` of its own. Only a Policy node is a policy.
+    resource = Node(id="RES-X1", type="Resource", props={"status": "in_force"}, raw=POLICY_TEXT)
+    graph = _graph(rows=_cites("RES-X1", "POL-A"), nodes=(resource, _policy("POL-A", "in_force")))
+    ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS))
+
+    report = _reporter(drafts, graph=graph).report(ended)
+
+    assert report.outcome.policy_ids == ("POL-A",)
+
+
 # ---------- the employee message ----------
 def test_report_without_a_message_sends_the_last_resort_message_and_flags_it(drafts: DraftJournal) -> None:
     ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS), message=None)
@@ -580,6 +608,97 @@ def test_report_graph_that_raises_after_a_landed_write_still_reports_the_write(d
     )
 
 
+def test_report_graph_that_raises_after_a_landed_write_keeps_the_fresh_read_of_the_record(
+    drafts: DraftJournal,
+) -> None:
+    ended = _ended(route=SUBMIT, proposal=Proposal(facts=IT_FACTS), write=WRITTEN)
+
+    report = Reporter(_BrokenGraph(), drafts, _ticket("approved")).report(ended)
+
+    assert (report.outcome.workflow_state, report.state_from) == ("approved", "fresh_read")
+
+
+def test_report_graph_that_raises_after_a_landed_write_is_flagged(drafts: DraftJournal) -> None:
+    ended = _ended(route=SUBMIT, proposal=Proposal(facts=IT_FACTS), write=WRITTEN)
+
+    report = Reporter(_BrokenGraph(), drafts, _ticket("approved")).report(ended)
+
+    assert report.unexpected_failure is True
+
+
+class _NodeReadFails(InMemoryTaskGraph):
+    """Q7 answers, and then every read of a node fails: a store that breaks part of the way through."""
+
+    def node(self, node_id: str) -> Node:
+        raise RuntimeError("store unreadable")
+
+
+def _half_broken_graph() -> _NodeReadFails:
+    return _NodeReadFails({}, {TaskCitations(): (POLICY_ROW,)})
+
+
+def test_report_graph_whose_node_read_raises_ends_as_clarify_with_the_facts_so_far(
+    drafts: DraftJournal,
+) -> None:
+    ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS))
+
+    report = Reporter(_half_broken_graph(), drafts, ScriptedService({})).report(ended)
+
+    assert (report.outcome.action, report.outcome.facts, report.outcome.citations) == (
+        "clarify",
+        IT_FACTS,
+        (),
+    )
+
+
+def test_report_failure_that_no_port_names_is_flagged_in_the_report(drafts: DraftJournal) -> None:
+    ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS))
+
+    broken = Reporter(_half_broken_graph(), drafts, ScriptedService({})).report(ended)
+
+    assert broken.unexpected_failure is True
+
+
+def test_report_that_met_no_failure_is_not_flagged(drafts: DraftJournal) -> None:
+    ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS))
+
+    report = _reporter(drafts).report(ended)
+
+    assert report.unexpected_failure is False
+
+
+def test_report_graph_whose_node_read_raises_after_a_landed_write_still_reports_the_write(
+    drafts: DraftJournal,
+) -> None:
+    ended = _ended(route=SUBMIT, proposal=Proposal(facts=IT_FACTS), write=WRITTEN)
+
+    report = Reporter(_half_broken_graph(), drafts, _ticket("approved")).report(ended)
+
+    assert (report.outcome.action, report.outcome.receipt_ref, report.outcome.workflow_state) == (
+        "submit",
+        "IT-X1",
+        "pending_owner_approval",
+    )
+
+
+def test_report_node_read_that_raises_with_a_route_that_does_not_fit_still_names_the_written_record(
+    drafts: DraftJournal,
+) -> None:
+    ended = _ended(
+        route=RouteDecision(action="amend", reason="confirmed"),
+        proposal=Proposal(facts=IT_FACTS),
+        write=WRITTEN,
+    )
+
+    report = Reporter(_half_broken_graph(), drafts, _ticket("approved")).report(ended)
+
+    assert (report.outcome.action, report.outcome.receipt_ref, report.outcome.workflow_state) == (
+        "clarify",
+        "IT-X1",
+        "pending_owner_approval",
+    )
+
+
 KEPT = Citation(claim=CLAIM, source_id="POL-A", quote="acts only for the employee who asked")
 
 
@@ -596,6 +715,26 @@ def test_report_route_that_does_not_fit_the_workflow_ends_as_clarify_keeping_the
         "clarify",
         (),
         (KEPT,),
+    )
+
+
+def test_report_route_that_does_not_fit_the_workflow_after_a_landed_write_keeps_the_receipt(
+    drafts: DraftJournal,
+) -> None:
+    # An IT outcome cannot amend. The record exists all the same, so the outcome still names it.
+    ended = _ended(
+        "it",
+        route=RouteDecision(action="amend", reason="confirmed"),
+        proposal=Proposal(facts=IT_FACTS),
+        write=WRITTEN,
+    )
+
+    report = _reporter(drafts, service=_ticket("approved")).report(ended)
+
+    assert (report.outcome.action, report.outcome.receipt_ref, report.outcome.workflow_state) == (
+        "clarify",
+        "IT-X1",
+        "approved",
     )
 
 
@@ -644,6 +783,30 @@ def test_report_second_report_of_a_task_is_refused_by_the_journal_and_not_saved(
     again = reporter.report(ended)
 
     assert again.saved is False
+
+
+class _FailingJournal:
+    """A real journal with one method that fails as SQLite does on a locked file or a full disk."""
+
+    def __init__(self, real: DraftJournal, failing: str) -> None:
+        self._real, self._failing = real, failing
+
+    def __getattr__(self, name: str) -> Any:
+        if name == self._failing:
+            raise sqlite3.OperationalError("database is locked")
+        return getattr(self._real, name)
+
+
+def _failing(drafts: DraftJournal, method: str) -> DraftJournal:
+    return cast(DraftJournal, _FailingJournal(drafts, method))
+
+
+def test_report_journal_that_fails_to_save_still_returns_the_outcome_unsaved(drafts: DraftJournal) -> None:
+    ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS))
+
+    report = Reporter(_graph(), _failing(drafts, "record_outcome"), ScriptedService({})).report(ended)
+
+    assert (report.outcome.action, report.saved) == ("no_action", False)
 
 
 # ---------- retryable or final ----------
@@ -708,6 +871,15 @@ def test_report_dependency_down_after_a_confirmation_is_final(journal: Journal) 
     report = _reporter(drafts).report(ended)
 
     assert (report.retryable, report.final) == (False, True)
+
+
+def test_report_journal_that_cannot_be_read_for_the_retry_rule_ends_final(drafts: DraftJournal) -> None:
+    # Whether the employee confirmed is unknown. Only a task known to be unconfirmed is tried again (§8.3).
+    ended = _ended("travel", route=DOWN, proposal=Proposal(facts=TRAVEL_FACTS))
+
+    report = Reporter(_graph(), _failing(drafts, "sealed_drafts"), ScriptedService({})).report(ended)
+
+    assert (report.outcome.action, report.retryable, report.final) == ("clarify", False, True)
 
 
 def test_report_clarify_for_a_cause_other_than_a_dependency_down_is_final(drafts: DraftJournal) -> None:
