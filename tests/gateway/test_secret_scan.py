@@ -80,3 +80,45 @@ def test_secret_spans_cover_a_secret_introduced_another_way(text: str, secrets: 
 )
 def test_secret_spans_leave_ordinary_work_text_whole(text: str) -> None:
     assert _uncut(text) == text
+
+
+# ---------- groups the second held-out score showed to be missing ----------
+@pytest.mark.parametrize(
+    ("text", "secrets"),
+    [
+        ("It's Paprika2031 to open the sheet.", ["Paprika2031"]),
+        ("He knows mine, asdfgh456, so ask him.", ["asdfgh456"]),
+        ("PIN? 7034. Why do you ask?", ["7034"]),
+        ("Old pass was turnip, the new pass is Turnip!", ["Turnip"]),
+        ("Why does G4nnet/Rock keep failing as my password?", ["G4nnet/Rock"]),
+        ("Backup codes: 1177-2093, 4410-8826, 5093-6617.", ["1177-2093", "4410-8826", "5093-6617"]),
+        ("The number they texted was 3958 and it worked.", ["3958"]),
+        ("My authenticator shows 094613 now.", ["094613"]),
+        ("The site office opens with D2047X.", ["D2047X"]),
+        ("You join with gooseberry-lane-12 on arrival.", ["gooseberry-lane-12"]),
+        ("The PUK is 59302877.", ["59302877"]),
+        ("Contrase\u00f1a: pezAzul_09", ["pezAzul_09"]),
+        ("Take this one: pLan3tary.Crab", ["pLan3tary.Crab"]),
+        ("'velvet donkey harbour spoon' gets you into the archive.", ["velvet donkey harbour spoon"]),
+    ],
+    ids=lambda value: value[:28] if isinstance(value, str) else "",
+)
+def test_secret_spans_cover_a_secret_nothing_names_directly(text: str, secrets: list[str]) -> None:
+    left = _uncut(text)
+
+    assert [secret for secret in secrets if secret in left] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Phase2 and Sprint14 are done, Draft3 is with the client.",
+        "The client texted that the 1500 plans were late.",
+        "The session 'harbour survey and review' ran for 2 hours.",
+        "The workshop opens with a 30 minute welcome.",
+        "I need edit access to the Harbour2 workspace for option OPT-K0031.",
+    ],
+    ids=lambda text: text[:28],
+)
+def test_secret_spans_leave_numbered_work_words_whole(text: str) -> None:
+    assert _uncut(text) == text
