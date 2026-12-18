@@ -52,3 +52,26 @@ def test_monday_of_a_date_with_its_year_keeps_that_year() -> None:
 
 def test_monday_of_a_slash_date_that_can_be_read_one_way_is_found() -> None:
     assert monday_of("w/c 24/02", "dated", SAID_ON) == date(2031, 2, 24)
+
+
+# ---------- words that do not settle on one week ----------
+@pytest.mark.parametrize(
+    "words",
+    ["the week of 03/04", "3-14 March", "28 February to 6 March", "31 February", "the week I was away"],
+    ids=str,
+)
+def test_monday_of_words_that_fit_no_single_week_is_none(words: str) -> None:
+    assert monday_of(words, "dated", SAID_ON) is None
+
+
+def test_monday_of_a_relative_week_whose_words_name_another_date_is_none() -> None:
+    assert monday_of("last week, 24 February", "last", SAID_ON) is None
+
+
+def test_monday_of_a_week_starting_on_a_weekend_is_none() -> None:
+    # Sunday 2 March: some calendars start the week there, and then it is the week of the 3rd.
+    assert monday_of("the week starting 2 March", "dated", SAID_ON) is None
+
+
+def test_monday_of_a_week_ending_on_a_weekend_is_the_monday_before() -> None:
+    assert monday_of("the week ending 9 March", "dated", SAID_ON) == date(2031, 3, 3)
