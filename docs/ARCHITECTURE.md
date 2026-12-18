@@ -631,15 +631,15 @@ When coverage is uncertain the agent asks. A needless question is reported but n
 
 | Open ticket | Holds the level | History | Result |
 | --- | --- | --- | --- |
-| one | any | any | `update_existing`: a comment on the ticket; the draft copies its type, resource, level and queue |
-| several | any | any | the only one at the level needed, as above. Otherwise one question about which is meant, then `clarify`. |
+| any | yes | never tried or never had | `no_action`, `ticket_type: none`, empty queue. An open ticket is left alone. |
+| one | any | any other | `update_existing`: a comment on the ticket; the draft copies its type, resource, level and queue |
+| several | any | any other | the only one at the level needed, as above. Otherwise one question about which is meant, then `clarify`. |
 | no | level not known | any | `clarify` and no ticket. The level is never guessed. |
 | no | no | any | `access_request` to the Q4 queue, or `clarify` if the resource has no owner on that date |
 | no | yes | worked before | `incident` to the service desk queue named in the access policy |
-| no | yes | never tried or never had | `no_action`, `ticket_type: none`, empty queue |
 | no | yes | unknown | one question about the task, then this table again. If the answer does not settle it, `clarify` and no ticket. |
 
-   The table is `settle` in `src/workflows/it/rules.py` (D-45). It reads the rows of Q3, Q4 and Q5 and repeats none of their work. Q4 is asked for the date in `received_at`, because the policy uses the owner on the date of the request. Each result names the records that decided it. The agent adds the policy and the employee's message to the citations, because the rules see neither.
+   The table is `settle` in `src/workflows/it/rules.py` (D-45, D-49). The first row that fits wins. It reads the rows of Q3, Q4 and Q5 and repeats none of their work. Q4 is asked for the date in `received_at`, because the policy uses the owner on the date of the request. Each result names the records that decided it. The agent adds the policy and the employee's message to the citations, because the rules see neither.
 
 4. **Handoff: the access finding changes the Router's work.** The Router's first reading of "I need edit access" is an access request. `Finding(holds_access)` changes it to an incident or to `no_action`. `Finding(open_ticket)` changes it to `update_existing`. The trace records the route before, the route after, and the finding. This is the handoff for the demo.
 
@@ -1111,7 +1111,7 @@ Open decisions carried over, with the default taken until the team or the assess
 | A write times out and lookups find no record | Do not resend; end as `clarify`. Revisit if the assessors confirm the service always saves before it times out. |
 | Prefers refundable, and no refundable option is within the limit | The cheapest option within the limit, not an exception |
 | A day trip has no room: does it count as refundable? | Settled by D-38: yes, judged on the fare |
-| An open ticket exists and the employee already holds the access | The ticket is updated; that rule in the access policy is unconditional |
+| An open ticket exists and the employee already holds the access | The ticket is updated, unless the employee has never used the access. Then nothing is needed (D-49). |
 | Travel time when the trip's request is not approved | Put it to the employee as an open item |
 | Asking when coverage is ambiguous | Ask. Revisit if the assessors weigh unnecessary questions heavily. |
 | Sequential or parallel tasks | Sequential by default; `--workers N` runs employees in parallel |

@@ -46,6 +46,7 @@ Revised on 2026-12-15 after the client meeting. Sections 1 to 3b changed only wh
 | Access is already held, through a group or directly, and it stopped working | An incident, not an access request | §4.4 |
 | Access is already held and never tried | No ticket; the employee is told | §4.4 |
 | An open ticket already exists | A comment on that ticket | §4.4 |
+| An open ticket exists, and the employee holds the access and has never used it | Nothing to do. They are told they have access, and the ticket is left alone (D-49). | §4.4 |
 | The open ticket is at another level or of the other type | Still a comment, and the ticket keeps its own fields. Confirmed by Julian (D-45). | §4.4 |
 | Several open tickets for the resource | The only one at the level needed, or one question. Confirmed by Julian (D-45). | §4.4 |
 | The level is not stated, or the resource has no owner on the date | `clarify`, with no ticket. Neither is guessed. Confirmed by Julian (D-45). | §4.4 |
