@@ -55,7 +55,17 @@ def _keys(schema: Any) -> set[str]:
 
 
 def test_output_schema_uses_only_keywords_the_deployments_accept() -> None:
-    accepted = {"$defs", "$ref", "additionalProperties", "anyOf", "enum", "format", "items", "minLength"}
+    accepted = {
+        "$defs",
+        "$ref",
+        "additionalProperties",
+        "anyOf",
+        "description",
+        "enum",
+        "format",
+        "items",
+        "minLength",
+    }
     accepted |= {"properties", "required", "type"}
 
     assert _keys(output_schema(Claims)) == accepted
