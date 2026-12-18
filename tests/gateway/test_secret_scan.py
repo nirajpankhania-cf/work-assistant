@@ -132,7 +132,7 @@ def test_secret_spans_leave_numbered_work_words_whole(text: str) -> None:
     assert _uncut(text) == text
 
 
-# ---------- the group Niraj's secrets showed to be missing: the situation names the secret, no word does ----------
+# ---------- secrets that only the situation names ----------
 @pytest.mark.parametrize(
     ("text", "secrets"),
     [
@@ -185,9 +185,11 @@ def _missed_and_falsely_cut(name: str) -> tuple[int, int]:
 @pytest.mark.parametrize(
     ("name", "most_missed"),
     # a and b: read after their first score (12 and 20 of 44 missed) and learned from.
-    # c: 65 secrets, scored once with the patterns final and never read. Its number is the honest one.
-    [("heldout_a", 1), ("heldout_b", 1), ("heldout_c", 8)],
-    ids=["a", "b", "c"],
+    # c: 65 secrets, scored once and never read.
+    # d: 63 secrets, over half named only by the situation. Scored once, after the last pattern was added,
+    # and never read. Its number is the honest one: patterns alone miss about half of such a mix.
+    [("heldout_a", 1), ("heldout_b", 1), ("heldout_c", 8), ("heldout_d", 33)],
+    ids=["a", "b", "c", "d"],
 )
 def test_held_out_score_is_no_worse_than_when_it_was_measured(name: str, most_missed: int) -> None:
     missed, falsely_cut = _missed_and_falsely_cut(name)
@@ -195,7 +197,8 @@ def test_held_out_score_is_no_worse_than_when_it_was_measured(name: str, most_mi
     assert (missed <= most_missed, falsely_cut) == (True, 0)
 
 
-def test_secrets_niraj_wrote_unseen_are_all_found() -> None:
+def test_secrets_niraj_wrote_are_all_found() -> None:
+    # 6 of 10 were missed on the first run. The patterns have learned from them since, so this is no score.
     if not _corpus("from_niraj")["secrets"]:
         pytest.skip("secret_corpus/from_niraj.json is empty: Niraj writes ten secrets and ten lookalikes")
 
