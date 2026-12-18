@@ -84,3 +84,19 @@ def test_decide_on_a_row_that_raises_shows_nothing_of_the_error(
     decided = decide((ActionRow(_raises, "submit", "confirmed", ()),), ticket())
 
     assert CANARY not in "".join((decided.model_dump_json(), caplog.text, *capfd.readouterr()))
+
+
+@pytest.mark.parametrize(
+    ("action", "proposal"),
+    [
+        ("submit", nothing_drafted()),
+        ("submit", ticket("K-1")),
+        ("update_existing", ticket()),
+        ("amend", trip()),
+    ],
+    ids=["no_draft", "submit_for_a_comment", "update_for_a_new_ticket", "amend_for_a_new_trip"],
+)
+def test_decide_on_a_row_that_names_another_write_than_the_draft_is_an_internal_failure(
+    action: Any, proposal: AnyProposal
+) -> None:
+    assert decide((_untrue_row(action, "confirmed"),), proposal) == _route("clarify", "internal_failure")
