@@ -46,6 +46,9 @@ Revised on 2026-12-15 after the client meeting. Sections 1 to 3b changed only wh
 | Access is already held, through a group or directly, and it stopped working | An incident, not an access request | §4.4 |
 | Access is already held and never tried | No ticket; the employee is told | §4.4 |
 | An open ticket already exists | A comment on that ticket | §4.4 |
+| The open ticket is at another level or of the other type | Still a comment, and the ticket keeps its own fields. A default to confirm. | §4.4, D-45 |
+| Several open tickets for the resource | The only one at the level needed, or one question. A default to confirm. | §4.4, D-45 |
+| The level is not stated, or the resource has no owner on the date | `clarify`, with no ticket. Neither is guessed. Defaults to confirm. | §4.4, D-45 |
 | The employee pastes a password or one-time code | Cut on the way in. The ticket text is a template, and the writer of the employee message never sees the request | §5.4, §5.7 |
 
 ## 2. Covered by design, not seen in development

@@ -61,6 +61,7 @@ Two facts drive most entries:
 | D-42 | 2026-12-18 | The airlock cuts a secret with a visible marker, and cuts only the secret | Chosen by Julian. Niraj to confirm |
 | D-43 | 2026-12-18 | Code reads a policy's status from its header, and the kernel stores a found resource in the reference scope | Chosen by Niraj. Julian to review |
 | D-44 | 2026-12-18 | One ask to a model ends in a valid reading or one failure, inside 60 seconds | Chosen by Julian. Niraj to confirm |
+| D-45 | 2026-12-18 | The IT rules are one function over the rows of Q3, Q4 and Q5, and they guess nothing | Chosen by Julian. Niraj to confirm |
 
 ---
 
@@ -434,6 +435,14 @@ Two facts drive most entries:
 - **Cost:** a repair can still change a fact that is not a number. All 5 wrong dates came back as Mondays, so the span check in the reader must still run on a repaired reply. No 429, 5xx, 403, refusal or content-filter block was seen from a reader deployment. Those rows follow the provider's documents. A model that is down for longer than the 60 seconds makes the caller take rung 4 or 5. The recording check on the service's address does not help if the holdout service runs on our own machine. There, what protects the run is that `--replay` must be asked for, and that an unseen input has no recording. A recording holds the reply, which can quote the employee, so the files are git-ignored.
 - **Revisit if:** a live run shows a 429 or a filter block in another form, a reader needs more than 20 seconds, or agents ask in parallel, because the skip count is not locked.
 
+## D-45 The IT rules are one function over the rows of Q3, Q4 and Q5, and they guess nothing
+
+- **Chose:** `settle` in `src/workflows/it/rules.py` (§4.4). It takes the level needed, the history, the rows of Q3 and Q5, and the owner from Q4. It gives one of six results: comment on a ticket, access request, incident, nothing to do, ask, or clarify. It does not walk groups, pick an owner or filter closed tickets, because the queries do. The date of the request is the date in `received_at`, not the run's `as_of`. An open point is asked about once. Five defaults apply where the policy is silent or loose, and Julian has still to confirm them. First, an open ticket at another level gets the comment and keeps its level. Second, so does an open ticket of the other type. Third, of several open tickets, the only one at the level needed is updated, and otherwise the employee is asked which one is meant. Fourth, a level that is not known ends as `clarify`. Fifth, so does a resource with no owner on the date.
+- **Replaced:** the §4.4 table, which had no row for several tickets, an unknown level or a missing owner.
+- **Why:** measured on 2026-12-18. On the real store, filled from the mock with built records, Q3 finds a grant three groups deep and ends on a cycle. Q4 changes owner on the effective date and not a day before. Q5 leaves out closed tickets. The two dates are the same on all 12 development requests. For a request received at 00:02, on the day an owner changes, `as_of` gives the old owner and `received_at` the new one. All 12 labels match, and the mock's employee accepts all 11 drafts and declines each one when any field is changed.
+- **Cost:** development cannot test the five defaults. It has one owner for each resource, no nested group and one ticket. A comment on a read ticket does not raise it to edit, so the comment's text has to say that edit is needed. Policy clauses 5 and 6 both cover an employee who has an open ticket and already holds the access, and the ticket wins here. When two owners start on the same day, Q4 returns the one listed first and the rules cannot see that there were two.
+- **Revisit if:** Niraj's expected answers for the policy-edge cases differ, `QuestionNeed` gets a reason for an unknown level, or Q4 reports a tie.
+
 ---
 
 ## Open decisions
@@ -445,6 +454,7 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Which file may import `httpx` for model calls? (added 2026-12-18) | Answered 2026-12-18 by Julian and Niraj: one named file, `src/core/llm/providers/http_transport.py` (D-44). | closed |
 | What does a refused sign-in or a missing deployment report? (added 2026-12-18) | Answered 2026-12-18 by Julian and Niraj: a new kind in `FailureKind`, `not_configured` (D-44). | closed |
 | Are model recordings committed? (added 2026-12-18) | Answered 2026-12-18 by Julian: no. A reply can quote the employee, and the repository is public. Each person makes their own or shares them privately. | closed |
+| What happens to an IT request the policy does not settle? (added 2026-12-18) | Five safe defaults, listed in D-45. None raises a second ticket or guesses a level or an owner. | Julian, before the IT plug-in on Day 6 |
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |
 | A requote equals the amount already requested | `no_action` | |
