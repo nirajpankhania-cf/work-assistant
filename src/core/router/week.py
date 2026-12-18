@@ -23,16 +23,28 @@ _NAMED = (
 _ISO = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
 _SLASHED = re.compile(r"(?<![\d/.])(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4}))?(?![\d/])")
 
+_ENDS, _SATURDAY = re.compile(r"\b(?:end\w*|to|until)\b"), 5
+
 
 def monday_of(words: str, kind: WeekKind, said_on: date) -> date | None:
     """The Monday, or None when the words fit no week or more than one."""
-    if kind == "dated":
-        return next((_monday(day) for day in _days(words.lower(), said_on)), None)
-    return _monday(said_on) - timedelta(weeks=_WEEKS_BACK[kind])
+    text = words.lower()
+    mondays = {monday for day in _days(text, said_on) for monday in _weeks_of(day, text)}
+    if kind != "dated":
+        mondays.add(_monday(said_on) - timedelta(weeks=_WEEKS_BACK[kind]))
+    return mondays.pop() if len(mondays) == 1 else None
 
 
 def _monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
+
+
+def _weeks_of(day: date, text: str) -> tuple[date, ...]:
+    """A weekend can start a week as well as end one, so it counts for both unless the words say it ends."""
+    monday = _monday(day)
+    if day.weekday() < _SATURDAY or _ENDS.search(text):
+        return (monday,)
+    return (monday, monday + timedelta(weeks=1))
 
 
 def _days(words: str, said_on: date) -> Iterator[date]:
