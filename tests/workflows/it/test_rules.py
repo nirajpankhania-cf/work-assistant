@@ -8,7 +8,7 @@ Every value below is invented. None comes from the development data.
 """
 
 from datetime import time
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 
@@ -157,4 +157,21 @@ def test_several_open_tickets_with_no_single_match_ask_which_one_is_meant(
         _facts(None if needed == "unknown" else needed),
         cites=(RESOURCE, "T-1", "T-2"),
         open_point="which_record",
+    )
+
+
+# ---------- a level or an owner that is not known ----------
+@pytest.mark.parametrize("history", get_args(c.History))
+@pytest.mark.parametrize("access", [(), (READ,), (EDIT,)], ids=["nothing held", "read held", "edit held"])
+def test_unknown_level_ends_as_clarify_and_is_never_guessed(
+    access: tuple[AccessRow, ...], history: str
+) -> None:
+    assert settle(_case(needed="unknown", access=access, history=history), POLICY) == Ruling(
+        "clarify", _facts(None), cites=(RESOURCE,), open_point="level"
+    )
+
+
+def test_no_owner_on_the_date_ends_as_clarify_and_names_no_queue() -> None:
+    assert settle(_case(owner=None), POLICY) == Ruling(
+        "clarify", _facts("read"), cites=(RESOURCE,), open_point="owner"
     )
