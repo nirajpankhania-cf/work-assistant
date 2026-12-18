@@ -8,6 +8,8 @@
 .state/
 traces/
 runs/
+# Raw model replies and probe results. They can repeat the text a model was given.
+.audit/
 submissions.json
 *-report.json
 
