@@ -69,9 +69,9 @@ new = '''        started = None'''
 [[mutation]]
 name = "a lost acknowledgment is answered by sending the write again"
 file = "../../src/core/write_boundary.py"
-old = '''        except (AcknowledgmentLost, ServiceFailure):
+old = '''                return Refusal(reason="write_refused")
             return self._look_up(sealed, before)'''
-new = '''        except (AcknowledgmentLost, ServiceFailure):
+new = '''                return Refusal(reason="write_refused")
             receipt = self._writer.post(sealed.write_extras.kind, target or None, body)'''
 
 # ---------- the Liaison ----------
@@ -140,3 +140,26 @@ old = '''        if "option_id" in body and not self._is_listed(body["option_id"
             return False  # the service does not check the owner of an option on an amendment
 '''
 new = ''
+
+# ---------- a new process: the reads the gateway needs (D-46) ----------
+[[mutation]]
+name = "a new trip's quotes are not read again before its write"
+file = "../../src/core/agents/submitter.py"
+old = '''            call = ServiceRead(route="/v1/travel/quotes", query=itinerary)
+'''
+new = '''            return True
+'''
+
+[[mutation]]
+name = "an amendment's requote is not read again before its write"
+file = "../../src/core/agents/submitter.py"
+old = '''            call = ServiceRead(route="/v1/travel/requests/{id}/requote", id=draft.request_id)
+'''
+new = '''            return True
+'''
+
+[[mutation]]
+name = "a draft the channel refused to show is raised, not returned"
+file = "../../src/core/agents/liaison.py"
+old = '''            if failed.kind != "refused":'''
+new = '''            if True:'''

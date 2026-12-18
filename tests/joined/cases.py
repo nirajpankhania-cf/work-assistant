@@ -5,6 +5,7 @@ Tests may read data/ and feedback/. Nothing here is used under src/.
 
 import json
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from core import contracts as c
@@ -27,12 +28,39 @@ class Case:
     expected: dict[str, Any]  # the label's expected write: its kind and its material
 
 
+def _itinerary(option_id: str) -> tuple[tuple[str, str], ...]:
+    """The quotes query that lists this option: the service keys its quotes by employee and itinerary."""
+    [key] = [
+        key
+        for key, options in WORLD["quotes"].items()
+        if key.count("|") == 4 and any(option["option_id"] == option_id for option in options)
+    ]
+    _, origin, destination, depart, back = key.split("|")
+    return (("origin", origin), ("destination", destination), ("depart", depart), ("return", back))
+
+
 def labelled(task_id: str) -> Case:
     """The case of a task whose label expects a write."""
     expected = LABELS[task_id]["expected_write"]
     kind = KINDS[expected["system"], expected["kind"]]
     draft = c.load(c.DRAFT, json.dumps(expected["material"]))
-    return Case(kind, task_id, _EMPLOYEE_OF[task_id], draft, EXTRAS[kind], expected)
+    return Case(kind, task_id, _EMPLOYEE_OF[task_id], draft, _extras(kind, draft), expected)
+
+
+def _extras(kind: WriteKind, draft: Draft) -> WriteExtras:
+    """A new trip is sealed with the itinerary that quotes its option: the write boundary reads the quotes
+    again from the sealed extras (D-46), and the service has no fares for any other trip."""
+    extras = EXTRAS[kind]
+    if not (isinstance(extras, c.TripExtras) and isinstance(draft, c.TravelDraft)):
+        return extras
+    trip = dict(_itinerary(draft.option_id))
+    return c.TripExtras(
+        origin_city=trip["origin"],
+        destination_city=trip["destination"],
+        depart_date=date.fromisoformat(trip["depart"]),
+        return_date=date.fromisoformat(trip["return"]),
+        justification=extras.justification,
+    )
 
 
 def _labelled_tasks() -> dict[WriteKind, list[str]]:
@@ -46,17 +74,6 @@ def _labelled_tasks() -> dict[WriteKind, list[str]]:
 
 
 CASES: dict[WriteKind, Case] = {kind: labelled(tasks[0]) for kind, tasks in sorted(_labelled_tasks().items())}
-
-
-def _itinerary(option_id: str) -> tuple[tuple[str, str], ...]:
-    """The quotes query that lists this option: the service keys its quotes by employee and itinerary."""
-    [key] = [
-        key
-        for key, options in WORLD["quotes"].items()
-        if key.count("|") == 4 and any(option["option_id"] == option_id for option in options)
-    ]
-    _, origin, destination, depart, back = key.split("|")
-    return (("origin", origin), ("destination", destination), ("depart", depart), ("return", back))
 
 
 def reads_before(draft: Draft) -> tuple[Read, ...]:

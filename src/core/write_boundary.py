@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import JsonValue
 
-from core.agents.submitter import find_change, list_records, target_of
+from core.agents.submitter import find_change, list_records, still_quoted, target_of
 from core.contracts import ContractError, SealedDraft, WriteKind, WriteResult
 from core.guards.material import MaterialRefused, Stored, material, material_hash, write_material
 from core.journal import JournalRefused, NotConfirmed, WriteIntent, WriteJournal
@@ -35,11 +35,14 @@ Reason = Literal[
     "not_confirmed",
     "sealed_row_unreadable",
     "listing_unavailable",
+    "quotes_unavailable",
     "hash_does_not_match",
     "material_refused",
     "already_present",
+    "option_not_quoted",
     "no_writes",
     "intent_refused",
+    "write_refused",
 ]
 
 
@@ -120,6 +123,12 @@ class WriteBoundary:
         # Only a change can already be shown. Refusing it keeps a later lookup able to tell ours from it.
         if find_change(sealed, listing, before=listing.keys()) is not None:
             return Refusal(reason="already_present")
+        # Before the intent: once it is journaled, a later commit only looks up (D-46).
+        try:
+            if not still_quoted(self._reader, sealed):
+                return Refusal(reason="option_not_quoted")
+        except ServiceFailure:
+            return Refusal(reason="quotes_unavailable")
         before = tuple(sorted(listing))
         intent = WriteIntent(task_id=task_id, sealed_id=sealed.sealed_id, started=self._now(), before=before)
         try:
@@ -128,7 +137,11 @@ class WriteBoundary:
             return Refusal(reason=_INTENT_REFUSALS.get(refused.rule, "intent_refused"))
         try:
             receipt = self._writer.post(sealed.write_extras.kind, target or None, body)
-        except (AcknowledgmentLost, ServiceFailure):
+        except (AcknowledgmentLost, ServiceFailure) as failed:
+            # A refusal is an answer, from the gateway before the network or from the service before it
+            # saves: nothing landed, so there is nothing to look up. Any other failure may follow a save.
+            if isinstance(failed, ServiceFailure) and failed.kind == "refused":
+                return Refusal(reason="write_refused")
             return self._look_up(sealed, before)
         written = WriteResult(status="written", record_id=receipt.record_id, state=receipt.state)
         self._journal.record_receipt(task_id, written)

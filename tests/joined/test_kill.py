@@ -95,6 +95,34 @@ def test_write_recovered_by_a_second_process_passes_the_checker(
     assert mock.write_check(task.case.task_id) == (True, 0)
 
 
+# ---------- killed on a new process, between its reads and the write (D-46) ----------
+def test_commit_killed_after_its_reads_and_before_the_intent_is_written_once_by_the_next_process(
+    task: Joined, mock: Mock, state_folder: Path
+) -> None:
+    task.confirmed()
+    first_exit = _killed(mock, task, state_folder, "die_before_intent")
+    intent = task.journal.reader().write_intent_for(task.case.task_id)
+
+    second_exit, result = _second_process_commits(mock, task, state_folder)
+
+    print(f"{task.case.kind}: the mock holds {len(mock.writes())} write")
+    assert (first_exit, intent, second_exit) == (SIGKILL, None, 0)
+    assert (result.status, len(mock.writes())) == ("written", 1)
+
+
+def test_commit_killed_after_the_intent_and_before_the_post_is_uncertain_and_never_sent(
+    task: Joined, mock: Mock, state_folder: Path
+) -> None:
+    # The cost D-07 names: the next process cannot tell that nothing left, so it looks up and never sends.
+    task.confirmed()
+    first_exit = _killed(mock, task, state_folder, "die_before_post")
+
+    second_exit, result = _second_process_commits(mock, task, state_folder)
+
+    print(f"{task.case.kind}: the mock holds {len(mock.writes())} writes")
+    assert (first_exit, second_exit, result.status, len(mock.writes())) == (SIGKILL, 0, "uncertain", 0)
+
+
 # ---------- killed between the employee's yes and its journal row (D-34) ----------
 def _confirm_counter(mock: Mock, task: Joined) -> int:
     return mock.counter(f"confirm:{task.case.task_id}")

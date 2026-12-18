@@ -21,7 +21,7 @@ from pydantic import JsonValue
 
 from core.contracts import WriteKind
 from core.ports.service import AcknowledgmentLost, ServiceFailure, ServiceRead, WriteReceipt
-from tests.write_boundary.world import CODES, OPTIONS, RESOURCES, SEED_REQUESTS, SEED_TICKETS
+from tests.write_boundary.world import CODES, OPTIONS, RESOURCES, SEED_REQUESTS, SEED_TICKETS, TRIP
 
 ROOT = Path(__file__).resolve().parents[2]
 # The service writes its clock here. A fixed value keeps the tests repeatable.
@@ -71,6 +71,16 @@ _LISTINGS = {
 }
 
 
+# The one itinerary the world has fares for, as the quotes route takes it in its query.
+_QUOTED_TRIP = {
+    "origin": TRIP["origin_city"],
+    "destination": TRIP["destination_city"],
+    "depart": TRIP["depart_date"],
+    "return": TRIP["return_date"],
+}
+_RECORD_ID_FIELDS = ("timesheet_id", "request_id", "ticket_id", "option_id")
+
+
 @contextmanager
 def _db(path: Path) -> Iterator[sqlite3.Connection]:
     """One transaction, committed on success, and the connection closed."""
@@ -99,11 +109,28 @@ class StandIn:
                     out[row["record_id"]] = body
         return [out[key] for key in sorted(out)]
 
+    def _options(self) -> list[JsonValue]:
+        """The options quoted for the task's employee, as rows that name their owner."""
+        return [
+            {"option_id": option_id, "employee_id": employee}
+            for option_id, employee in sorted(self.world.options.items())
+            if employee == self.employee_id
+        ]
+
     def read(self, call: ServiceRead) -> dict[str, JsonValue]:
-        system, key = _LISTINGS[call.route]
+        if call.route == "/v1/travel/requests/{id}/requote":
+            request = self._stored("travel", str(call.id))
+            if not request or request["employee_id"] != self.employee_id:
+                raise ServiceFailure("refused")
+            return {"request_id": call.id, "options": self._options()}
         # The service answers 403 for an employee the task was not raised by.
         if dict(call.query).get("employee_id") != self.employee_id:
             raise ServiceFailure("refused")
+        if call.route == "/v1/travel/quotes":
+            # The service keys its quotes by the itinerary. Any other trip has no fares.
+            asked = {name: value for name, value in call.query if name != "employee_id"}
+            return {"options": self._options() if asked == _QUOTED_TRIP else []}
+        system, key = _LISTINGS[call.route]
         # Through JSON, as a body arrives over HTTP.
         listing: dict[str, JsonValue] = json.loads(
             json.dumps({key: self._all_records(system, self.employee_id)})
@@ -320,3 +347,31 @@ class StandIn:
             else "open_service_desk",
             "opened_at": AT,
         }
+
+
+class NewProcess:
+    """The gateway's rule in front of the stand-in (D-39): a write may name only an option and a record
+    that a read through this same object has listed under the task's employee. A new one has listed
+    nothing, as the gateway of a process that has just started. `reads` keeps every call it was asked for."""
+
+    def __init__(self, service: StandIn) -> None:
+        self.service = service
+        self.listed: set[str] = set()
+        self.reads: list[ServiceRead] = []
+
+    def read(self, call: ServiceRead) -> dict[str, JsonValue]:
+        self.reads.append(call)
+        if call.id is not None and call.id not in self.listed:
+            raise ServiceFailure("refused")
+        body = self.service.read(call)
+        rows = [row for found in body.values() if isinstance(found, list) for row in found]
+        for row in rows:
+            if isinstance(row, dict) and row.get("employee_id") == self.service.employee_id:
+                self.listed |= {str(row[name]) for name in _RECORD_ID_FIELDS if name in row}
+        return body
+
+    def post(self, kind: WriteKind, record_id: str | None, body: dict[str, JsonValue]) -> WriteReceipt:
+        named = [record_id, body.get("option_id")]
+        if any(name is not None and name not in self.listed for name in named):
+            raise ServiceFailure("refused")  # before the network: the stand-in never sees the call
+        return self.service.post(kind, record_id, body)
