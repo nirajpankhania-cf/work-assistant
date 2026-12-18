@@ -79,7 +79,9 @@ class Wire:
         if isinstance(answer, NoAnswer):
             self._clock.now += timeout if answer.kind == "timeout" else self._seconds
             raise answer
-        self._clock.now += self._seconds
+        self._clock.now += min(self._seconds, timeout)
+        if self._seconds > timeout:
+            raise NoAnswer("timeout")  # a transport gives up in time, whatever the provider does
         return answer
 
     @property
