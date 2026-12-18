@@ -531,8 +531,8 @@ flowchart LR
   specialist -- "needs not empty" --> ask
   ask -- "answer stored" --> gather
   specialist --> route
-  route -- "first pass, a draft" --> preflight
-  route -- "first pass with no draft, or second pass" --> verify
+  route -- "first pass, a planned write" --> preflight
+  route -- "any other first pass, or the second pass" --> verify
   preflight -- "a check fails" --> route
   preflight -- "draft sealed" --> confirm
   confirm -- "any stop" --> route
@@ -594,7 +594,7 @@ The Router's action table is `decide` in `src/core/router/decide.py` (D-47). It 
 
 The plug-ins' rows give these results. IT gives `update_existing` for an open ticket and `no_action` for access that is held and was never used. Travel gives `amend` for a pending request. The `workflow_state` and `receipt_ref` are the Reporter's work (§6.1).
 
-`route` runs at most twice (D-48). The first pass follows the specialist. It sends a draft to `preflight` and anything else to `verify`. A failed check, any stop in `confirm`, and `submit` all go back to `route`. That second pass is given what happened, and it can only end the task, so it always goes to `verify`. `route` has no edge to `submit`. The edge is chosen by the pass and not by the action, because a landed write gives `submit` on the second pass too.
+`route` runs at most twice (D-48). The first pass follows the specialist. It sends a planned write (reason `confirmed`) to `preflight` and anything else to `verify`, even when the proposal holds a draft. A failed check, any stop in `confirm`, and `submit` all go back to `route`. That second pass is given what happened, and it can only end the task, so it always goes to `verify`. `route` has no edge to `submit`. The edge is chosen by the pass and not by the action, because a landed write gives `submit` on the second pass too.
 
 The reason `confirmed` means the route that ends in a confirmed write. On the first pass it is a plan, and nobody has confirmed anything yet. This is safe only because `route` decides again after any stop. The message is built from the route, so a route left over from the first pass could tell the employee that a record was made. The Reporter is a second guard: it reports such a route as `clarify` unless a write landed.
 
