@@ -461,7 +461,7 @@ Two facts drive most entries:
 - **Replaced:** the six rows of §4.1, which had no row for an unsupported request, a hash mismatch, an uncertain write, a closed channel, disabled writes or a failure of the table itself. The other candidate for the input was one record with an optional field for each event.
 - **Why:** measured on 2026-12-18. The record allows 1,024 combinations of its ten fields, of which 11 mean something, and mypy accepted a version that forgot an event. The single value allows only the 11, and mypy refused the same omission. After a crash the specialist runs again and can find the ticket the task has just written. Taking the action from that proposal would report a `submit` as `update_existing`. All 103,350 combinations tried give one valid decision and break no rule. The routes for the 44 development requests pass the checker's route and status checks, and 17 deliberate breaks are each caught by a test.
 - **Cost:** the task graph has to call `route` again after anything that stops the task and after `submit`. `TaskState` keeps the status of a write and not the reason for a refusal, so the `submit` node has to route before it drops the result. Three events have no reason of their own and end as `internal_failure`: a draft that could not be shown, an amendment that is already present, and an option that is no longer quoted.
-- **Revisit if:** the open questions about the route before the confirmation, the second draft or a withheld new request are answered another way.
+- **Revisit if:** the open questions about the route before the confirmation or the second draft are answered another way, or Niraj disagrees with the two defaults Julian confirmed on 2026-12-18 (a withheld new request, and an IT request with no known level or owner).
 
 ## Open decisions
 
@@ -473,10 +473,10 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | What does a refused sign-in or a missing deployment report? (added 2026-12-18) | Answered 2026-12-18 by Julian and Niraj: a new kind in `FailureKind`, `not_configured` (D-44). | closed |
 | Are model recordings committed? (added 2026-12-18) | Answered 2026-12-18 by Julian: no. A reply can quote the employee, and the repository is public. Each person makes their own or shares them privately. | closed |
 | What happens to an IT request the policy does not settle? (added 2026-12-18) | Answered 2026-12-18 by Julian: the five defaults in D-45. None raises a second ticket or guesses a level or an owner. Niraj's expected answers for the policy-edge cases are still to come. | closed |
-| What is reported when the employee withholds consent on a new request? (added 2026-12-18) | `clarify`, reason `declined`. Only a change to an existing trip gives `no_action` (D-47). | Julian, before M10 |
+| What is reported when the employee withholds consent on a new request? (added 2026-12-18) | Answered 2026-12-18 by Julian: `clarify`, reason `declined`. Only a change to an existing trip gives `no_action` (D-47). | closed |
 | Does a route before the confirmation need its own reason? (added 2026-12-18) | It gives the planned write with the reason `confirmed`, and the Reporter holds it back. A new reason changes `contracts.py`, and the Reporter has to change with it: today it would report the planned write as done. | Julian and Niraj, before the task graph on Day 6 |
 | Which edges does the task graph add for a stopped task and for a second draft? (added 2026-12-18) | Every stop goes back to `route`. No second draft is made, because the specialist is not told what was declined. | Niraj, before the task graph on Day 6 |
-| Which reason does an IT request with no known level or owner get? (added 2026-12-18) | `record_unresolved`, from a `resource_unresolved` finding. The message tells the two apart by the facts. | Julian, before the IT plug-in on Day 6 |
+| Which reason does an IT request with no known level or owner get? (added 2026-12-18) | Answered 2026-12-18 by Julian: `record_unresolved`, from a `resource_unresolved` finding. The message tells the two apart by the facts (D-47). | closed |
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |
 | A requote equals the amount already requested | `no_action` | |

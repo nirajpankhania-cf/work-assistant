@@ -163,7 +163,7 @@ def test_decide_on_a_change_the_employee_withholds_is_no_action() -> None:
 def test_decide_on_a_new_request_the_employee_withholds_stays_open_by_default(
     rows: Any, proposal: AnyProposal
 ) -> None:
-    # A default for Julian to confirm: §4.1 gives no_action only for a change to an existing trip.
+    # Confirmed by Julian (D-47): only a change to an existing trip gives no_action.
     assert decide(rows, proposal, WITHHOLDS) == _route("clarify", "declined")
 
 
@@ -226,7 +226,7 @@ def test_decide_with_a_question_still_open_after_asking_clarifies_with_its_reaso
 
 
 def test_decide_on_an_it_request_with_no_known_level_or_owner_is_an_unresolved_record_by_default() -> None:
-    # A default for Julian to confirm (D-45): the plug-in says so with a `resource_unresolved` finding.
+    # Confirmed by Julian (D-47): the plug-in says so with a `resource_unresolved` finding.
     proposal = nothing_drafted(findings=(finding("resource_unresolved"),))
 
     assert decide(IT_ROWS, proposal) == _route("clarify", "record_unresolved")
