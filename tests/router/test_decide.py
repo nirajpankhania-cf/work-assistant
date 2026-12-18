@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from core.contracts import RouteDecision
+from core.orchestration.registry import ActionRow
 from core.router.decide import decide
 from tests.router.rows import (
     IT_ROWS,
@@ -43,3 +44,43 @@ def test_decide_takes_the_first_plug_in_row_that_matches(
     rows: Any, proposal: AnyProposal, expected: RouteDecision
 ) -> None:
     assert decide(rows, proposal) == expected
+
+
+# ---------- the table itself fails ----------
+CANARY = "CANARY-7f3a-text-from-the-request"
+
+
+def _raises(_: AnyProposal) -> bool:
+    raise ValueError(CANARY)
+
+
+def _untrue_row(action: Any, reason: Any) -> ActionRow:
+    return ActionRow(lambda _: True, action, reason, ())
+
+
+@pytest.mark.parametrize(
+    ("rows", "proposal"),
+    [
+        ((), ticket()),
+        (IT_ROWS, nothing_drafted()),
+        (IT_ROWS, None),
+        ((ActionRow(_raises, "submit", "confirmed", ()), *IT_ROWS), ticket()),
+        ((_untrue_row("submit", "already_held"),), ticket()),
+        ((_untrue_row("clarify", "blocked"),), ticket()),
+    ],
+    ids=["no_rows", "no_row_matches", "no_proposal", "row_raises", "row_disagrees", "row_claims_a_blocker"],
+)
+def test_decide_with_no_usable_row_ends_as_an_internal_failure(
+    rows: Any, proposal: AnyProposal | None
+) -> None:
+    assert decide(rows, proposal) == _route("clarify", "internal_failure")
+
+
+def test_decide_on_a_row_that_raises_shows_nothing_of_the_error(
+    caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+) -> None:
+    caplog.set_level(0)
+
+    decided = decide((ActionRow(_raises, "submit", "confirmed", ()),), ticket())
+
+    assert CANARY not in "".join((decided.model_dump_json(), caplog.text, *capfd.readouterr()))
