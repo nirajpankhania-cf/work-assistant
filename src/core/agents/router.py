@@ -95,7 +95,7 @@ class _Said:
         self._message, self.unread = message, list[str]()
 
     def words(self, field: str, copied: str | None) -> str | None:
-        if copied is None or (copied.strip() and copied in self._message):
+        if copied is None or (copied.strip() and _stands_in(self._message, copied)):
             return copied
         self.unread.append(field)
         return None
@@ -108,6 +108,11 @@ class _Said:
         if monday is None:
             self.unread.append("week")
         return monday
+
+
+def _stands_in(message: str, words: str) -> bool:
+    """Whole words only: "TR-77" would otherwise be found in "TR-7741", and name another record."""
+    return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", message) is not None
 
 
 def _intent(reading: RequestReading, said: _Said, said_on: date) -> Intent:
