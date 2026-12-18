@@ -34,6 +34,11 @@ WRITES: Mapping[WriteKind, Action] = {
 
 
 @dataclass(frozen=True, slots=True)
+class NotCovered:
+    """The frame says the pilot does not cover the request (RequestFrame.unsupported, D-30)."""
+
+
+@dataclass(frozen=True, slots=True)
 class WriteEnded:
     # Of the sealed draft. A proposal made again after a crash can already see the new record.
     kind: WriteKind
@@ -41,7 +46,8 @@ class WriteEnded:
 
 
 Stopped = (
-    NodeError
+    NotCovered
+    | NodeError
     | Refused  # by a check before the first confirmation
     | Declined
     | SecondDraftRefused
@@ -98,7 +104,7 @@ def _stopped(event: Stopped) -> RouteReason:
             return "not_ready"
         case Declined() | SecondDraftRefused():
             return "declined"
-        case NodeError() | Refused() | NotShown() | HashMismatch() | WriteEnded():
+        case NodeError() | Refused() | NotShown() | HashMismatch() | WriteEnded() | NotCovered():
             return "internal_failure"
 
 

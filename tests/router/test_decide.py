@@ -8,7 +8,7 @@ from core.agents.liaison import BudgetReached, Closed, NotShown, SecondDraftRefu
 from core.contracts import Declined, HashMismatch, NodeError, RouteDecision, WriteResult
 from core.guards.preflight import Refused
 from core.orchestration.registry import ActionRow
-from core.router.decide import WRITES, WriteEnded, decide
+from core.router.decide import WRITES, NotCovered, WriteEnded, decide
 from core.write_boundary import Refusal
 from tests.router.rows import (
     IT_ROWS,
@@ -244,3 +244,9 @@ def test_decide_on_a_confirmation_of_another_hash_clarifies_with_hash_mismatch()
 )
 def test_decide_on_a_yes_already_journaled_comes_before_a_blocker(event: Any, reason: Any) -> None:
     assert decide(TRAVEL_ROWS, nothing_drafted(blockers=("charge_code",)), event).reason == reason
+
+
+# ---------- the pilot does not cover it ----------
+@pytest.mark.parametrize("proposal", [None, ticket(), nothing_drafted(blockers=("charge_code",))], ids=repr)
+def test_decide_on_a_request_the_pilot_does_not_cover_is_no_action(proposal: AnyProposal | None) -> None:
+    assert decide(IT_ROWS, proposal, NotCovered()) == _route("no_action", "unsupported")
