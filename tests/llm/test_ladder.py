@@ -85,9 +85,9 @@ def test_ask_twice_gets_one_token() -> None:
         ([INNER_FILTERED] * 3, "content_filter", ["small", "mid", "large"], []),
         ([refused(400)], "bad_schema", ["small"], []),
         ([refused(413)], "bad_schema", ["small"], []),
-        ([refused(401)] * 2, "server_error", ["small", "small"], []),
-        ([refused(403)], "server_error", ["small"], []),
-        ([refused(404)] * 3, "server_error", ["small", "mid", "large"], []),
+        ([refused(401)] * 2, "not_configured", ["small", "small"], []),
+        ([refused(403)], "not_configured", ["small"], []),
+        ([refused(404)] * 3, "not_configured", ["small", "mid", "large"], []),
         ([refused(429)] * 9, "throttled", ["small"] * 3 + ["mid"] * 3 + ["large"] * 3, [1.0, 2.0] * 3),
         (
             [refused(429, {"retry-after": "7"})] * 9,
@@ -174,7 +174,7 @@ def test_ask_after_an_expired_token_sends_the_new_one() -> None:
 def test_ask_with_no_sign_in_makes_no_call() -> None:
     setup = Setup(tokens=Tokens(CredentialUnavailableError(message=f"{CANARY} tenant")))
 
-    with pytest.raises(ModelFailure, match=r"^M2: server_error$"):
+    with pytest.raises(ModelFailure, match=r"^M2: not_configured$"):
         setup.ask()
 
     assert setup.wire.sent == []
