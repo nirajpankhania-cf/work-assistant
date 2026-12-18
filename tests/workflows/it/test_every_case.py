@@ -4,6 +4,8 @@ import itertools
 from datetime import time
 from typing import Any, get_args
 
+import pytest
+
 from core import contracts as c
 from core.ports.graph_store import AccessRow, OwnerRow, TicketRow
 from workflows.it.rules import Case, draft, settle
@@ -73,7 +75,17 @@ def test_the_cases_are_every_combination() -> None:
 
 
 def test_open_ticket_never_leads_to_a_new_ticket() -> None:
-    assert _results(ticket=True) == {"update_ticket", "ask", "clarify"}
+    assert _results(ticket=True) == {"update_ticket", "nothing_to_do", "ask", "clarify"}
+
+
+@pytest.mark.parametrize("history", ["never_tried", "never_had"])
+def test_access_held_and_never_used_needs_nothing_with_or_without_an_open_ticket(history: str) -> None:
+    assert _results(held=True, history=history) == {"nothing_to_do"}
+
+
+@pytest.mark.parametrize("history", ["worked_before", "unknown"])
+def test_open_ticket_for_access_that_may_have_broken_is_never_left_alone(history: str) -> None:
+    assert _results(ticket=True, history=history) == {"update_ticket", "ask", "clarify"}
 
 
 def test_access_held_never_leads_to_an_access_request() -> None:

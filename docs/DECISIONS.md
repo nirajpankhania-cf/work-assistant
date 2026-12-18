@@ -65,6 +65,7 @@ Two facts drive most entries:
 | D-46 | 2026-12-18 | The write boundary makes the gateway's reads itself, and a refusal is not a lost reply | Chosen by Niraj. Julian to review |
 | D-47 | 2026-12-18 | The action table takes one value for what happened, and a landed write is reported by its sealed draft | Chosen by Julian. Niraj to confirm |
 | D-48 | 2026-12-18 | Every stop goes back to `route`, which runs at most twice, and `confirmed` names the planned write too | Chosen by Niraj and Julian |
+| D-49 | 2026-12-18 | An open ticket is left alone when the access is held and was never used | Chosen by Niraj and Julian |
 
 ---
 
@@ -445,6 +446,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18. On the real store, filled from the mock with built records, Q3 finds a grant three groups deep and ends on a cycle. Q4 changes owner on the effective date and not a day before. Q5 leaves out closed tickets. The two dates are the same on all 12 development requests. For a request received at 00:02, on the day an owner changes, `as_of` gives the old owner and `received_at` the new one. All 12 labels match, and the mock's employee accepts all 11 drafts and declines each one when any field is changed.
 - **Cost:** development cannot test the five defaults. It has one owner for each resource, no nested group and one ticket. A comment on a read ticket does not raise it to edit, so the comment's text has to say that edit is needed. Policy clauses 5 and 6 both cover an employee who has an open ticket and already holds the access, and the ticket wins here. When two owners start on the same day, Q4 returns the one listed first and the rules cannot see that there were two.
 - **Revisit if:** Niraj's expected answers for the policy-edge cases differ, `QuestionNeed` gets a reason for an unknown level, or Q4 reports a tie.
+- **Superseded in part by:** D-49, for an open ticket when the access is held and was never used.
 
 ## D-46 The write boundary makes the gateway's reads itself, and a refusal is not a lost reply
 
@@ -473,6 +475,15 @@ Two facts drive most entries:
 - **Cost:** a decline that names one wrong field ends as `clarify`, although a corrected draft might have been accepted. The safety of `confirmed` rests on the edges of the task graph, so the graph needs a test that every stop reaches `route`.
 - **Revisit if:** the Day 7 review (22 December) finds declines that a second draft would have settled.
 
+## D-49 An open ticket is left alone when the access is held and was never used
+
+- **Chose:** when the employee holds the level needed and has never used it, the result is nothing to do, with or without an open ticket (§4.4). They are told that they have access. Access that worked before, or whose history is not known, still gets the comment on the open ticket. So does a request whose level is not known.
+- **Replaced:** the part of D-45 that let the ticket win over clause 5, and the open default "update the ticket" for this one case.
+- **Why:** clause 6 asks for an update instead of a new ticket, and under clause 5 no ticket would be raised. Niraj gave expected answers for 19 policy-edge cases. A separate Claude session worked them out from the policy text alone, with no access to the repository, and Niraj read and adopted them. The rules matched 16. This case was one of the three that differed. An unneeded comment is a write nobody asked for, and a missed one is not.
+- **Cost:** no development request has this case, so only the policy text supports it. The IT plug-in must not report an `open_ticket` finding here, because the Reporter would then name that ticket as the record of a `no_action`.
+- **Also settled:** two owners who start on the same day should end as `clarify`. The rules already do that when they are given no owner, and Q4 has to report the tie first, which Niraj will propose. A request that does not state the level stays `clarify`. Measured on 2026-12-18, the mock's employee answers a question about the level with a sentence that names none, on each of three requests, and the checker counts the question as unnecessary.
+- **Revisit if:** the assessors read clause 6 as applying to every open ticket.
+
 ## Open decisions
 
 Defaults we have taken until the team or the assessors say otherwise. The full list with reasons is in ARCHITECTURE.md section 10. Move a row into the log above when it is settled.
@@ -482,7 +493,7 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Which file may import `httpx` for model calls? (added 2026-12-18) | Answered 2026-12-18 by Julian and Niraj: one named file, `src/core/llm/providers/http_transport.py` (D-44). | closed |
 | What does a refused sign-in or a missing deployment report? (added 2026-12-18) | Answered 2026-12-18 by Julian and Niraj: a new kind in `FailureKind`, `not_configured` (D-44). | closed |
 | Are model recordings committed? (added 2026-12-18) | Answered 2026-12-18 by Julian: no. A reply can quote the employee, and the repository is public. Each person makes their own or shares them privately. | closed |
-| What happens to an IT request the policy does not settle? (added 2026-12-18) | Answered 2026-12-18 by Julian: the five defaults in D-45. None raises a second ticket or guesses a level or an owner. Niraj's expected answers for the policy-edge cases are still to come. | closed |
+| What happens to an IT request the policy does not settle? (added 2026-12-18) | Answered 2026-12-18 by Julian: the five defaults in D-45. None raises a second ticket or guesses a level or an owner. Niraj's expected answers changed one related rule (D-49). | closed |
 | What is reported when the employee withholds consent on a new request? (added 2026-12-18) | Answered 2026-12-18 by Julian: `clarify`, reason `declined`. Only a change to an existing trip gives `no_action` (D-47). | closed |
 | Does a route before the confirmation need its own reason? (added 2026-12-18) | Answered 2026-12-18 by Niraj and Julian: no. `confirmed` means the route that ends in a confirmed write (D-48). | closed |
 | Which edges does the task graph add for a stopped task and for a second draft? (added 2026-12-18) | Answered 2026-12-18 by Niraj and Julian: every stop from `preflight` on goes back to `route`. No second draft for now, looked at again on Day 7 (D-48). | closed |
@@ -493,7 +504,9 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | A requote equals the amount already requested | `no_action` | |
 | Two requests in one sentence (added 2026-12-17) | Not handled. The second request is dropped and the employee is not told (D-30). | before the Router, Day 6 |
 | Prefers refundable, none within the limit | Cheapest within the limit, not an exception | |
-| An open ticket exists and the employee already holds the access | Update the ticket | |
+| An open ticket exists and the employee already holds the access | Answered 2026-12-18 by Niraj and Julian: update the ticket, unless the access was never used. Then nothing to do (D-49). | closed |
+| Two owners of a resource start on the same day (added 2026-12-18) | Q4 returns the one listed first, and the request goes to that queue. It should report the tie, so that the rules end as `clarify` (D-49). | Niraj proposes the change to Q4 |
+| Does the assistant ask for a level the employee did not state? (added 2026-12-18) | No. It ends as `clarify`, because the mock's employee does not give one (D-49). A question needs a new reason in `QuestionNeed`, which is frozen. | after the feature stop, if at all |
 | Travel time when the trip is not approved | Ask the employee | |
 | Sequential or parallel requests | Sequential | |
 | Does the client accept a writer other than Neon? (added 2026-12-16, replaces "Which model is Neon?") | Yes, until the client says otherwise (D-24) | Day 3 review |

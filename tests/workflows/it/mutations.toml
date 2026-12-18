@@ -22,14 +22,14 @@ new = '''("read", "edit")'''
 [[mutation]]
 name = "the access is looked at before the open ticket"
 file = "../../../src/workflows/it/rules.py"
-old = '''    if case.tickets:  # C6'''
-new = '''    if case.tickets and not _grants(case):  # C6'''
+old = '''    if case.tickets and not never_used:'''
+new = '''    if case.tickets and not grants:'''
 
 [[mutation]]
 name = "an open ticket is ignored"
 file = "../../../src/workflows/it/rules.py"
-old = '''    if case.tickets:  # C6'''
-new = '''    if False:  # C6'''
+old = '''    if case.tickets and not never_used:'''
+new = '''    if False:'''
 
 [[mutation]]
 name = "an incident goes to the owner"
@@ -104,3 +104,15 @@ name = "the draft loses the ticket it comments on"
 file = "../../../src/workflows/it/rules.py"
 old = '''existing_ticket=facts.existing_ticket,'''
 new = '''existing_ticket="",'''
+
+[[mutation]]
+name = "a comment is added for access held and never used"
+file = "../../../src/workflows/it/rules.py"
+old = '''    if case.tickets and not never_used:'''
+new = '''    if case.tickets:'''
+
+[[mutation]]
+name = "any access held counts when the level is not known"
+file = "../../../src/workflows/it/rules.py"
+old = '''    grants = () if case.needed == "unknown" else _grants(case)'''
+new = '''    grants = _grants(case)'''
