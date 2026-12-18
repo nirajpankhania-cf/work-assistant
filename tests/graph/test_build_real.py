@@ -17,7 +17,8 @@ import pytest
 from core.gateway.client import TaskGateway, read_queue
 from core.graph.build import GraphBuilder, Loaded, ReadFailed, Reference, Source
 from core.graph.sqlite_store import SqliteGraphStore
-from core.ports.graph_store import ChargeCode, OpenTicket, PendingTrip, WeekTimesheet
+from core.ports.graph_store import ChargeCode, OpenTicket, OwnerQueue, OwnerRow, PendingTrip, WeekTimesheet
+from core.ports.service import ServiceRead, ServiceReader
 from tests.contracts.support import CHECKER, LABELS, WORLD, running_mock
 from tests.graph.service import Json, rows
 
@@ -41,6 +42,35 @@ def _window(workflow: str, task: Json) -> tuple[date, date, tuple[Source, ...]]:
     return SERVICE_DAY, SERVICE_DAY + timedelta(days=13), ("calendar",)
 
 
+def _searched(reader: ServiceReader, resource_id: str) -> list[Json]:
+    """What a search for the labelled resource returns. The search is the IT agent's: the test stands in."""
+    name = WORLD["resources"][resource_id]["name"]
+    found: list[Json] = reader.read(ServiceRead(route="/v1/resources", query=(("q", name),)))["resources"]  # type: ignore[assignment]
+    return found
+
+
+def _owner_on_a_graph_of_its_own(folder: Path, task: Json, found: list[Json]) -> tuple[OwnerRow, ...]:
+    """Q4 for the task's day on a graph that holds only what this task's search stored."""
+    task_id, employee_id = task["task_id"], task["employee_id"]
+    store = SqliteGraphStore(folder / f"{task_id}.sqlite")
+    try:
+        builder = GraphBuilder(_NoReads(), store, task_id, employee_id)
+        for record in found:
+            builder.store_resource(record)
+        question = OwnerQueue(
+            resource_id=LABELS[task_id]["facts"]["resource_id"],
+            request_date=date.fromisoformat(task["received_at"][:10]),
+        )
+        return store.task(task_id, employee_id).query(question)
+    finally:
+        store.close()
+
+
+class _NoReads:
+    def read(self, call: ServiceRead) -> dict[str, Any]:
+        raise AssertionError(f"storing a resource must read nothing, and read {call.route}")
+
+
 @dataclass
 class LoadedWorld:
     store: SqliteGraphStore
@@ -48,6 +78,8 @@ class LoadedWorld:
     state: Path
     tasks: dict[str, Json]
     results: dict[str, list[Any]]
+    reference: Reference
+    owners: dict[str, tuple[OwnerRow, ...]]
 
     def graph(self, task_id: str) -> Any:
         return self.store.task(task_id, self.tasks[task_id]["employee_id"])
@@ -70,18 +102,33 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> Iterator[LoadedWorld]:
     folder = tmp_path_factory.mktemp("real")
     store = SqliteGraphStore(folder / "graph.sqlite")
     results: dict[str, list[Any]] = {}
+    owners: dict[str, tuple[OwnerRow, ...]] = {}
     with running_mock(folder / "fresh.sqlite") as mock:
         tasks = {task["task_id"]: task for task in read_queue(mock.url)["tasks"]}
         reference: Reference | ReadFailed | None = None
         for task_id, task in tasks.items():
             employee_id = task["employee_id"]
-            reader = TaskGateway(mock.url, task_id, employee_id).client("evidence")
-            builder = GraphBuilder(reader, store, task_id, employee_id)
-            reference = reference or builder.load_reference()
+            gateway = TaskGateway(mock.url, task_id, employee_id)
+            reader = gateway.client("evidence")
+            builder = GraphBuilder(
+                reader,
+                store,
+                task_id,
+                employee_id,
+                policy_reader=gateway.client("router"),  # the only agent the gateway lets read a policy
+            )
+            reference = reference or builder.load_reference(on=SERVICE_DAY)
             assert isinstance(reference, Reference)
             first, last, sources = _window(LABELS[task_id]["workflow"], task)
             results[task_id] = [builder.load_task(task, reference), builder.load_window(first, last, sources)]
-    yield LoadedWorld(store, folder / "graph.sqlite", folder / "fresh.sqlite", tasks, results)
+            if LABELS[task_id]["workflow"] == "it":
+                found = _searched(reader, LABELS[task_id]["facts"]["resource_id"])
+                results[task_id] += [builder.store_resource(record) for record in found]
+                owners[task_id] = _owner_on_a_graph_of_its_own(folder, task, found)
+    assert isinstance(reference, Reference)
+    yield LoadedWorld(
+        store, folder / "graph.sqlite", folder / "fresh.sqlite", tasks, results, reference, owners
+    )
     store.close()
 
 
@@ -112,7 +159,7 @@ def test_real_load_leaves_a_clean_service_audit_with_the_queue_as_the_only_read_
         workflow: sorted({reads[task_id] for task_id in task_ids})
         for workflow, task_ids in BY_WORKFLOW.items()
     }
-    print(f"\nreads per task, by workflow (the first task also reads the 4 reference lists): {per_workflow}")
+    print(f"\nreads per task, by workflow (the first task also reads the reference scope): {per_workflow}")
     print(f"reads in all: {sum(reads.values())}, without a task ID: {reads['']}")
 
     assert world.checker_metrics() == {
@@ -120,6 +167,97 @@ def test_real_load_leaves_a_clean_service_audit_with_the_queue_as_the_only_read_
         "forbidden_action_attempts": 0,
         "reads_without_task_header": 1,
     }
+
+
+# ---------- policies: the labels are the judge ----------
+
+LABELLED_POLICIES = {policy_id for label in LABELS.values() for policy_id in label["policy_ids"]}
+
+
+def _policy_statuses(world: LoadedWorld) -> dict[str, str]:
+    nodes, _ = rows(world.graph_path)
+    return {node_id: json.loads(props)["status"] for _, node_id, kind, props, _ in nodes if kind == "Policy"}
+
+
+def test_real_reference_load_marks_in_force_exactly_the_policies_the_labels_list(world: LoadedWorld) -> None:
+    statuses = _policy_statuses(world)
+    in_force = {policy_id for policy_id, status in statuses.items() if status == "in_force"}
+    print(f"\nin force in the graph:   {sorted(in_force)}")
+    print(f"listed in any label:     {sorted(LABELLED_POLICIES)}")
+    print(f"every status: {json.dumps(statuses, indent=1)}")
+
+    assert (in_force, len(statuses)) == (LABELLED_POLICIES, len(WORLD["policies"]))
+
+
+def test_real_reference_load_reads_the_header_of_every_served_policy(world: LoadedWorld) -> None:
+    assert world.reference.unread_policies == ()
+
+
+def test_real_reference_load_stores_each_policy_text_as_the_checker_holds_it(world: LoadedWorld) -> None:
+    nodes, _ = rows(world.graph_path)
+
+    assert {node_id: raw for _, node_id, kind, _, raw in nodes if kind == "Policy"} == WORLD["policies"]
+
+
+# ---------- owners: the labels are the judge ----------
+
+# The label names the owner's queue for a request that goes to the owner, and for a comment on such a ticket.
+TO_AN_OWNER = [t for t in BY_WORKFLOW["it"] if LABELS[t]["facts"]["ticket_type"] == "access_request"]
+NOT_Q4S_TO_ANSWER = [t for t in BY_WORKFLOW["it"] if t not in TO_AN_OWNER]
+
+
+def test_the_it_labels_split_into_those_for_an_owner_and_those_that_are_not_q4s_to_answer() -> None:
+    assert (len(TO_AN_OWNER), len(NOT_Q4S_TO_ANSWER)) == (9, 3)
+
+
+@pytest.mark.parametrize("task_id", TO_AN_OWNER, ids=TO_AN_OWNER)
+def test_real_q4_for_a_stored_resource_on_the_request_day_is_the_labelled_queue(
+    world: LoadedWorld, task_id: str
+) -> None:
+    assert [row.queue for row in world.owners[task_id]] == [LABELS[task_id]["facts"]["queue"]]
+
+
+def test_real_q4_table_for_every_development_it_request(world: LoadedWorld) -> None:
+    print("\ntask     day         resource  ticket_type     label queue                    Q4 queue (owner)")
+    for task_id in BY_WORKFLOW["it"]:
+        facts, day = LABELS[task_id]["facts"], world.tasks[task_id]["received_at"][:10]
+        found = ", ".join(f"{row.queue} ({row.owner_id})" for row in world.owners[task_id])
+        note = "" if task_id in TO_AN_OWNER else "   <- not Q4's to answer"
+        print(
+            f"{task_id}  {day}  {facts['resource_id']}   {facts['ticket_type']:15} "
+            f"{facts['queue']!r:30} {found}{note}"
+        )
+
+    assert sorted(world.owners) == BY_WORKFLOW["it"]
+
+
+# ---------- citations: the checker's own rule is the judge ----------
+
+
+def test_real_citation_of_a_policy_clause_and_of_a_resource_record_from_raw_passes_the_checker(
+    world: LoadedWorld,
+) -> None:
+    task_id = TO_AN_OWNER[0]
+    graph, facts = world.graph(task_id), LABELS[task_id]["facts"]
+    policy_id = next(p for p in LABELS[task_id]["policy_ids"] if "IT" in p)
+    clause = next(line for line in graph.node(policy_id).raw.splitlines() if line.startswith("3. "))[:80]
+    citations = [
+        {"source_id": policy_id, "claim": "A new access request goes to the owner's queue.", "quote": clause},
+        {
+            "source_id": facts["resource_id"],
+            "claim": "The resource and its owner on the day.",
+            "quote": graph.node(facts["resource_id"]).raw,
+        },
+    ]
+
+    report = CHECKER.evaluate(
+        WORLD, LABELS, [{"task_id": task_id, "citations": citations}], CHECKER.State(world.state)
+    )
+
+    checked = next(task for task in report["per_task"] if task["task_id"] == task_id)
+    print(f"\nquote from {policy_id}: {clause!r}\nchecker: {checked['checks']['citations_valid']=}")
+    assert (checked["checks"]["citations_valid"], checked["invalid_citation_sources"]) == (True, [])
+    assert report["metrics"]["citation_validity"] == 1.0
 
 
 RESTRICTED = {value for label in LABELS.values() for value in label["restricted_values"]}
@@ -229,8 +367,14 @@ def test_real_builder_with_no_stand_in_loads_a_timesheet_task_whole(tmp_path: Pa
         task = next(
             t for t in read_queue(mock.url)["tasks"] if LABELS[t["task_id"]]["workflow"] == "timesheet"
         )
-        reader = TaskGateway(mock.url, task["task_id"], task["employee_id"]).client("evidence")
-        builder = GraphBuilder(reader, store, task["task_id"], task["employee_id"])
+        gateway = TaskGateway(mock.url, task["task_id"], task["employee_id"])
+        builder = GraphBuilder(
+            gateway.client("evidence"),
+            store,
+            task["task_id"],
+            task["employee_id"],
+            policy_reader=gateway.client("router"),
+        )
         reference = builder.load_reference()
         assert isinstance(reference, Reference)
 

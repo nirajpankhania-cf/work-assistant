@@ -197,10 +197,62 @@ THEIR_MESSAGE: Json = {
 }
 
 
+# Policies as the service serves them: a title line, a status line, a blank line, then the clauses.
+CONSENT_POLICY = (
+    "# POL-CONSENT-2 Delegated actions\n"
+    "Effective 2026-01-01. Applies to every request the assistant handles for an employee.\n\n"
+    "1. Authority. The assistant acts only for the employee who made the request."
+)
+TIME_POLICY = (
+    "# POL-TIME-2 Timesheets\n"
+    "Effective 2026-01-01. Replaces POL-TIME-1.\n\n"
+    "1. A timesheet covers one reporting week, Monday to Friday."
+)
+OLD_TIME_POLICY = (
+    "# POL-TIME-1 Timesheets (superseded)\n"
+    "Superseded on 2026-01-01 by POL-TIME-2. Kept for reference only.\n\n"
+    "Accepted meetings were copied into the timesheet."
+)
+EXPENSE_POLICY = (
+    "# POL-EXPENSE-2 Expense claims\n"
+    "Effective 2026-01-01. Out of scope for the work assistant pilot.\n\n"
+    "Expense claims are filed in the finance system."
+)
+POLICIES: dict[str, str] = {
+    "POL-CONSENT-2": CONSENT_POLICY,
+    "POL-EXPENSE-2": EXPENSE_POLICY,
+    "POL-TIME-1": OLD_TIME_POLICY,
+    "POL-TIME-2": TIME_POLICY,
+}
+RESOURCE: Json = {
+    "resource_id": "RES-D01",
+    "name": "Meadowbridge Workspace",
+    "aliases": ["Meadowbridge project files"],
+    "type": "workspace",
+    "project_id": "PRJ-D01",
+    "levels": ["read", "edit"],
+    "owner_history": [
+        {"owner_id": "E-D902", "queue": "Project Workspace Access", "effective": "2025-06-01"},
+        {"owner_id": "E-D903", "queue": "Analytics Access", "effective": "2026-07-18"},
+    ],
+}
+
+
 def read(
     route: GetRoute, record_id: str | None = None, query: tuple[tuple[str, str], ...] = ()
 ) -> ServiceRead:
     return ServiceRead(route=route, id=record_id, query=query)
+
+
+def policy_replies(policies: Mapping[str, str]) -> Replies:
+    """The list and one text per policy, as the two policy routes answer."""
+    listed = [
+        {"policy_id": pid, "title": text.splitlines()[0].lstrip("# ")} for pid, text in policies.items()
+    ]
+    texts: Replies = {
+        read("/v1/policies/{id}", pid): {"policy_id": pid, "text": text} for pid, text in policies.items()
+    }
+    return {read("/v1/policies"): {"policies": listed}, **texts}
 
 
 REFERENCE_REPLIES: Replies = {
@@ -208,6 +260,7 @@ REFERENCE_REPLIES: Replies = {
     read("/v1/clients"): {"clients": [CLIENT]},
     read("/v1/projects"): {"projects": [PROJECT]},
     read("/v1/codes"): {"codes": [OLD_CODE, NEW_CODE, ADMIN_CODE]},
+    **policy_replies(POLICIES),
 }
 TASK_BODIES: dict[ServiceRead, Json] = {
     read("/v1/employees/{id}", EMPLOYEE_ID): EMPLOYEE,
