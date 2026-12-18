@@ -90,3 +90,22 @@ def test_transport_error_carries_no_url_and_nothing_is_logged(caplog: pytest.Log
         _post(url)
 
     assert (lost.value.__cause__, lost.value.__context__, "canary-path" in caplog.text) == (None, None, False)
+
+
+def test_transport_keeps_its_connection_until_it_is_closed() -> None:
+    hung_up = threading.Event()
+
+    def answer_then_listen(connection: socket.socket) -> None:
+        connection.sendall(HEAD + b"busy")
+        while connection.recv(65536):
+            pass
+        hung_up.set()
+
+    with serving(answer_then_listen) as url:
+        transport = HttpxTransport()
+        transport(url, {}, b"{}", 5.0)
+        open_before = not hung_up.wait(0.1)
+        transport.close()
+        closed_after = hung_up.wait(2.0)
+
+    assert (open_before, closed_after) == (True, True)

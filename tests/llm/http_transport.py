@@ -19,6 +19,9 @@ class HttpxTransport:
     def __init__(self) -> None:
         self._http = httpx.Client(follow_redirects=False)
 
+    def close(self) -> None:
+        """Hang up. A connection is kept open between calls, so whoever built this closes it."""
+
     def __call__(self, url: str, headers: dict[str, str], body: bytes, timeout: float) -> HttpAnswer:
         kind = "server_error"
         deadline = time.monotonic() + timeout
