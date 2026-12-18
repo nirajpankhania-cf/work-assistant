@@ -4,11 +4,15 @@ import hashlib
 import json
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any, get_args
+from urllib.parse import urlsplit
 
-from core.contracts import Shape
+from core.contracts import ContractError, Shape
 from core.llm.roles import chain
 from core.llm.schemas import output_schema
-from core.ports.model import CallId, ModelCall, ModelFailure, ModelPort, ModelReply, Role
+from core.ports.model import CallId, FailureKind, ModelCall, ModelFailure, ModelPort, ModelReply, Role
+
+_THIS_MACHINE = ("127.0.0.1", "localhost", "::1")
 
 
 class ReplayError(Exception):
@@ -59,6 +63,8 @@ class Recorder:
 
 
 class Replay:
+    """Plays a recording back and never calls a model. `service_url` is the service the run reads."""
+
     def __init__(
         self,
         path: Path,
@@ -66,7 +72,56 @@ class Replay:
         roles: Mapping[Role, str],
         prompts: Mapping[tuple[CallId, str], str],
     ) -> None:
+        # The holdout is the assessors' service. A recording made for another world has no place there.
+        if urlsplit(service_url).hostname not in _THIS_MACHINE:
+            raise ReplayError("a recording is played back only against a service on this machine")
         self._roles, self._prompts = roles, prompts
+        self._rows = load_recording(path)
 
     def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
-        raise NotImplementedError
+        """Raises ReplayError when the call was not recorded exactly as it is now."""
+        row = self._rows.get(_key(call, output, self._roles, self._prompts))
+        if row is None:
+            raise ReplayError(f"no reply recorded for {call.call_id}")
+        if "failure" in row:
+            raise ModelFailure(call.call_id, row["failure"])
+        reply = _reply(row, output)
+        if reply is None:
+            raise ReplayError(f"the reply recorded for {call.call_id} does not fit its shape")
+        return reply
+
+
+def load_recording(path: Path) -> dict[str, dict[str, Any]]:
+    """The rows by key. A call recorded twice keeps its later reply."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        lines = None
+    if lines is None:
+        raise ReplayError(f"cannot read the recording {path.name}")
+    rows: dict[str, dict[str, Any]] = {}
+    for number, line in enumerate(lines, start=1):
+        row = _row(line)
+        if row is None:
+            raise ReplayError(f"line {number} of the recording is damaged")
+        rows[row["key"]] = row
+    return rows
+
+
+def _row(line: str) -> dict[str, Any] | None:
+    try:
+        row = json.loads(line)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(row, dict) or not isinstance(row.get("key"), str):
+        return None
+    return row if row.get("failure") in get_args(FailureKind) or "output" in row else None
+
+
+def _reply[OutputT: Shape](row: dict[str, Any], output: type[OutputT]) -> ModelReply[OutputT] | None:
+    try:
+        fields = {name: row.get(name) for name in ("model", "input_tokens", "output_tokens")}
+        reading = output.model_validate_json(json.dumps(row["output"]))
+        return ModelReply[OutputT].model_validate({**fields, "output": reading})
+    except ContractError:
+        return None
