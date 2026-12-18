@@ -115,8 +115,9 @@ def test_frame_leaves_out_and_lists_a_name_that_is_not_in_the_message(
     [
         {**TIMESHEET, "week_words": "03/04", "week_is": "dated"},
         {**TIMESHEET, "week_words": "the week that finished", "week_is": None},
+        {**TIMESHEET, "week_words": None, "week_is": "last"},
     ],
-    ids=["fits_two_weeks", "kind_not_known"],
+    ids=["fits_two_weeks", "kind_not_known", "no_words_copied"],
 )
 def test_frame_lists_a_week_that_is_stated_and_cannot_be_settled(reading: dict[str, Any]) -> None:
     found = _framed("Hours for 03/04, the week that finished", reading)
