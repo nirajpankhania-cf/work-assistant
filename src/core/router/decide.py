@@ -62,7 +62,10 @@ Event = Stopped | None
 
 
 def decide(
-    rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None, event: Event = None
+    rows: Sequence[ActionRow],
+    proposal: Proposal[Any, Any] | None,
+    event: Event = None,
+    first: Action | None = None,
 ) -> RouteDecision:
     if told := _already_told(event):
         return told

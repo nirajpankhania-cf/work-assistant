@@ -271,3 +271,46 @@ def test_decide_on_an_it_request_with_no_known_level_or_owner_is_an_unresolved_r
     proposal = nothing_drafted(findings=(finding("resource_unresolved"),))
 
     assert decide(IT_ROWS, proposal) == _route("clarify", "record_unresolved")
+
+
+# ---------- what changed the Router's first reading ----------
+@pytest.mark.parametrize(
+    ("rows", "proposal", "event", "action"),
+    [
+        (IT_ROWS, ticket("K-1", findings=(finding("open_ticket", "F-2"),)), None, "update_existing"),
+        (IT_ROWS, nothing_drafted(findings=(finding("holds_access", "F-2"),)), None, "no_action"),
+        (TRAVEL_ROWS, trip("P-1", findings=(finding("pending_trip_request", "F-2"),)), None, "amend"),
+        (
+            TRAVEL_ROWS,
+            trip("P-1", findings=(finding("pending_trip_request", "F-2"),)),
+            WITHHOLDS,
+            "no_action",
+        ),
+        (
+            TIMESHEET_ROWS,
+            nothing_drafted(findings=(finding("existing_timesheet", "F-2"),)),
+            None,
+            "no_action",
+        ),
+    ],
+    ids=["open_ticket", "access_held", "pending_trip", "pending_trip_withheld", "timesheet_exists"],
+)
+def test_decide_that_changes_the_first_reading_names_the_finding_that_did(
+    rows: Any, proposal: AnyProposal, event: Any, action: Any
+) -> None:
+    decided = decide(rows, proposal, event, first="submit")
+
+    assert (decided.action, decided.changed_from, decided.changed_by_finding) == (action, "submit", "F-2")
+
+
+@pytest.mark.parametrize(
+    ("proposal", "event"),
+    [
+        (ticket(findings=(finding("holds_access"),)), None),
+        (ticket("K-1", findings=(finding("open_ticket"),)), BudgetReached(budget="questions")),
+        (ticket("K-1", findings=(finding("open_ticket"),)), NotCovered()),
+    ],
+    ids=["same_action", "stopped", "not_covered"],
+)
+def test_decide_that_no_finding_changed_names_none(proposal: AnyProposal, event: Any) -> None:
+    assert decide(IT_ROWS, proposal, event, first="submit").changed_by_finding is None
