@@ -1,0 +1,129 @@
+# Negative controls for the task graph: each breaks one rule of ARCHITECTURE.md §4.1, and a fast test must fail.
+#   uv run python scripts/mutation_check.py tests/orchestration/mutations.toml
+# The runner refuses a file with uncommitted changes, so commit first or run it in a scratch clone.
+test_command = [
+    "uv", "run", "pytest", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/orchestration",
+    "--deselect", "tests/orchestration/test_mutations_file.py",
+]
+timeout_seconds = 300
+
+# ---------- the node wrapper (rule 3) ----------
+[[mutation]]
+name = "an exception leaves a node, and the framework saves its text"
+file = "../../src/core/orchestration/graph.py"
+old = '''        except Exception as raised:
+            return _failed(NodeError(node=name, kind=_kind(raised)))'''
+new = '''        except ZeroDivisionError as raised:
+            return _failed(NodeError(node=name, kind=_kind(raised)))'''
+
+[[mutation]]
+name = "an update that does not fit TaskState is returned to the framework unchecked"
+file = "../../src/core/orchestration/graph.py"
+old = "TaskState.model_validate({**state.model_dump(), **update})"
+new = "TaskState.model_validate(state.model_dump())"
+
+[[mutation]]
+name = "a failed read is reported as a bug of ours and never as an outage"
+file = "../../src/core/orchestration/graph.py"
+old = '''        return _SERVICE_KINDS.get(raised.kind, "bug")'''
+new = '''        return "bug"'''
+
+# ---------- the edges (rule 7, D-48, §5.1) ----------
+[[mutation]]
+name = "route sends a planned write to preflight on its second pass too"
+file = "../../src/core/orchestration/graph.py"
+old = '''state.reason == "confirmed" and state.write_status is None'''
+new = '''state.reason == "confirmed"'''
+
+[[mutation]]
+name = "route that failed sends the plan left in the state to preflight again"
+file = "../../src/core/orchestration/graph.py"
+old = '''planned = state.error_kind is None and state.reason == "confirmed"'''
+new = '''planned = state.reason == "confirmed"'''
+
+[[mutation]]
+name = "submit has a second declared predecessor"
+file = "../../src/core/orchestration/graph.py"
+old = '''graph.add_conditional_edges("route", _after_route, ["preflight", "verify"])'''
+new = '''graph.add_conditional_edges("route", _after_route, ["preflight", "verify", WRITE_NODE])'''
+
+[[mutation]]
+name = "confirm goes to submit with no confirmation in the journal"
+file = "../../src/core/orchestration/graph.py"
+old = '''return "submit" if state.error_kind is None and is_confirmed() else "route"'''
+new = '''return "submit" if state.error_kind is None else "route"'''
+
+[[mutation]]
+name = "a confirmation check that raises leaves the edge as an exception"
+file = "../../src/core/orchestration/graph.py"
+old = '''        except Exception:  # an edge is not wrapped, and the framework would save what it raised
+            return "route"'''
+new = '''        except ZeroDivisionError:
+            return "route"'''
+
+[[mutation]]
+name = "a draft that was not sealed is shown to the employee"
+file = "../../src/core/orchestration/graph.py"
+old = '''return "confirm" if state.error_kind is None and state.sealed_id is not None else "route"'''
+new = '''return "confirm" if state.error_kind is None else "route"'''
+
+[[mutation]]
+name = "the specialist runs on evidence that failed to load"
+file = "../../src/core/orchestration/graph.py"
+old = '''return "route" if state.error_kind is not None else "specialist"'''
+new = '''return "specialist"'''
+
+[[mutation]]
+name = "a need that ask left open is gathered for again and never routed"
+file = "../../src/core/orchestration/graph.py"
+old = '''return "route" if state.error_kind is not None or state.need_ids else "gather"'''
+new = '''return "route" if state.error_kind is not None else "gather"'''
+
+[[mutation]]
+name = "a request the pilot does not cover is gathered for"
+file = "../../src/core/orchestration/graph.py"
+old = '''return "route" if state.error_kind is not None or state.reason == "unsupported" else "gather"'''
+new = '''return "route" if state.error_kind is not None else "gather"'''
+
+[[mutation]]
+name = "no node is marked as the write boundary"
+file = "../../src/core/orchestration/graph.py"
+old = '''metadata={"boundary": "write"} if field.name == WRITE_NODE else None,'''
+new = '''metadata=None,'''
+
+# ---------- the framework's own settings (rules 6 and 8) ----------
+[[mutation]]
+name = "every node has a retry policy"
+file = "../../src/core/orchestration/graph.py"
+old = '''    graph: TaskGraphBuilder = StateGraph(TaskState)
+'''
+new = '''    graph: TaskGraphBuilder = StateGraph(TaskState)
+    from langgraph.types import RetryPolicy
+
+    graph.set_node_defaults(retry_policy=RetryPolicy(max_attempts=2))
+'''
+
+[[mutation]]
+name = "a checkpoint is saved only when the run ends"
+file = "../../src/core/orchestration/graph.py"
+old = '''durability="sync"'''
+new = '''durability="exit"'''
+
+[[mutation]]
+name = "every attempt at a task shares one thread"
+file = "../../src/core/orchestration/graph.py"
+old = '''return f"{state.task_id}:{state.run_attempt}"'''
+new = '''return state.task_id'''
+
+[[mutation]]
+name = "an interrupted thread starts again from the first node"
+file = "../../src/core/orchestration/graph.py"
+old = '''None if interrupted else start'''
+new = '''start'''
+
+[[mutation]]
+name = "a task has no step limit of ours"
+file = "../../src/core/orchestration/graph.py"
+old = '''"recursion_limit": STEP_LIMIT}'''
+new = '''"recursion_limit": 10007}'''
