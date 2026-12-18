@@ -22,3 +22,33 @@ def test_monday_of_a_relative_week_counts_back_from_the_day_it_was_said(kind: We
 
 def test_monday_of_last_week_said_on_the_first_monday_of_a_year_is_in_the_old_year() -> None:
     assert monday_of("last week", "last", NEW_YEAR) == date(2030, 12, 30)
+
+
+# ---------- a week named by a date ----------
+@pytest.mark.parametrize(
+    "words",
+    [
+        "the week beginning 2031-03-03",
+        "the week of Thursday 6 March",
+        "week ending March 7th",
+        "the 5th of March",
+        "3-7 March",
+        "March 3 to 7",
+        "4 Mar 2031",
+    ],
+    ids=str,
+)
+def test_monday_of_a_dated_week_is_the_monday_before_any_day_in_it(words: str) -> None:
+    assert monday_of(words, "dated", SAID_ON) == date(2031, 3, 3)
+
+
+def test_monday_of_a_date_with_no_year_takes_the_nearest_year() -> None:
+    assert monday_of("the week of 30 December", "dated", NEW_YEAR) == date(2030, 12, 30)
+
+
+def test_monday_of_a_date_with_its_year_keeps_that_year() -> None:
+    assert monday_of("the week of 6 March 2030", "dated", SAID_ON) == date(2030, 3, 4)
+
+
+def test_monday_of_a_slash_date_that_can_be_read_one_way_is_found() -> None:
+    assert monday_of("w/c 24/02", "dated", SAID_ON) == date(2031, 2, 24)
