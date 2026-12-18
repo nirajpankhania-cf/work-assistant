@@ -82,3 +82,16 @@ def test_held_access_that_worked_before_is_an_incident_for_the_service_desk() ->
     assert settle(_case(access=(READ,), history="worked_before"), POLICY) == Ruling(
         "incident", _facts("read", "incident", "Desk"), cites=(RESOURCE, "GROUP-R")
     )
+
+
+# ---------- held, and the history is not known ----------
+def test_held_access_with_unknown_history_asks_the_employee() -> None:
+    assert settle(_case(access=(READ,)), POLICY) == Ruling(
+        "ask", _facts("read"), cites=(RESOURCE, "GROUP-R"), open_point="history_unknown"
+    )
+
+
+def test_history_still_unknown_after_the_question_ends_as_clarify() -> None:
+    ruling = settle(_case(access=(READ,), asked=True), POLICY)
+
+    assert (ruling.result, ruling.open_point) == ("clarify", "history_unknown")
