@@ -64,6 +64,7 @@ Two facts drive most entries:
 | D-45 | 2026-12-18 | The IT rules are one function over the rows of Q3, Q4 and Q5, and they guess nothing | Chosen by Julian. Niraj to confirm |
 | D-46 | 2026-12-18 | The write boundary makes the gateway's reads itself, and a refusal is not a lost reply | Chosen by Niraj. Julian to review |
 | D-47 | 2026-12-18 | The action table takes one value for what happened, and a landed write is reported by its sealed draft | Chosen by Julian. Niraj to confirm |
+| D-48 | 2026-12-18 | Every stop goes back to `route`, which runs at most twice, and `confirmed` names the planned write too | Chosen by Niraj and Julian |
 
 ---
 
@@ -461,7 +462,16 @@ Two facts drive most entries:
 - **Replaced:** the six rows of §4.1, which had no row for an unsupported request, a hash mismatch, an uncertain write, a closed channel, disabled writes or a failure of the table itself. The other candidate for the input was one record with an optional field for each event.
 - **Why:** measured on 2026-12-18. The record allows 1,024 combinations of its ten fields, of which 11 mean something, and mypy accepted a version that forgot an event. The single value allows only the 11, and mypy refused the same omission. After a crash the specialist runs again and can find the ticket the task has just written. Taking the action from that proposal would report a `submit` as `update_existing`. All 103,350 combinations tried give one valid decision and break no rule. The routes for the 44 development requests pass the checker's route and status checks, and 17 deliberate breaks are each caught by a test.
 - **Cost:** the task graph has to call `route` again after anything that stops the task and after `submit`. `TaskState` keeps the status of a write and not the reason for a refusal, so the `submit` node has to route before it drops the result. Three events have no reason of their own and end as `internal_failure`: a draft that could not be shown, an amendment that is already present, and an option that is no longer quoted.
-- **Revisit if:** the open questions about the route before the confirmation or the second draft are answered another way, or Niraj disagrees with the two defaults Julian confirmed on 2026-12-18 (a withheld new request, and an IT request with no known level or owner).
+- **Confirmed in part by:** D-48, for the route before the confirmation, the edges back to `route` and the second draft.
+- **Revisit if:** Niraj disagrees with the two defaults Julian confirmed on 2026-12-18 (a withheld new request, and an IT request with no known level or owner).
+
+## D-48 Every stop goes back to `route`, which runs at most twice, and `confirmed` names the planned write too
+
+- **Chose:** three things (§4.1). First, the reason `confirmed` stays, and no new reason is added. It means the route that ends in a confirmed write. Before the confirmation it is a plan. This holds only if the route is decided again after any stop. Second, a failed check in `preflight`, every stop in `confirm`, and `submit` all go back to `route`, and `route` then goes to `verify`. `route` never points at `submit`. On its second pass it can only end the task, so it runs at most twice. Third, no second draft is made for now. A decline ends the task.
+- **Replaced:** the edges from `preflight` and `submit` straight to `verify`, and a drawing with no edge for a closed channel, a spent confirmation budget or a refused second draft. Also the open questions in D-47 about a separate reason for a planned write and about the second draft.
+- **Why:** measured on 2026-12-18. The Reporter reported a planned write as `clarify` when nothing was written. With a new reason and the Reporter unchanged, it reported the planned write as done. In every combination tried, an event that stopped the task never gave a planned write. The specialist is not told what was declined, so it would build the same draft again, and the Liaison refuses that.
+- **Cost:** a decline that names one wrong field ends as `clarify`, although a corrected draft might have been accepted. The safety of `confirmed` rests on the edges of the task graph, so the graph needs a test that every stop reaches `route`.
+- **Revisit if:** the Day 7 review (22 December) finds declines that a second draft would have settled.
 
 ## Open decisions
 
@@ -474,8 +484,9 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Are model recordings committed? (added 2026-12-18) | Answered 2026-12-18 by Julian: no. A reply can quote the employee, and the repository is public. Each person makes their own or shares them privately. | closed |
 | What happens to an IT request the policy does not settle? (added 2026-12-18) | Answered 2026-12-18 by Julian: the five defaults in D-45. None raises a second ticket or guesses a level or an owner. Niraj's expected answers for the policy-edge cases are still to come. | closed |
 | What is reported when the employee withholds consent on a new request? (added 2026-12-18) | Answered 2026-12-18 by Julian: `clarify`, reason `declined`. Only a change to an existing trip gives `no_action` (D-47). | closed |
-| Does a route before the confirmation need its own reason? (added 2026-12-18) | It gives the planned write with the reason `confirmed`, and the Reporter holds it back. A new reason changes `contracts.py`, and the Reporter has to change with it: today it would report the planned write as done. | Julian and Niraj, before the task graph on Day 6 |
-| Which edges does the task graph add for a stopped task and for a second draft? (added 2026-12-18) | Every stop goes back to `route`. No second draft is made, because the specialist is not told what was declined. | Niraj, before the task graph on Day 6 |
+| Does a route before the confirmation need its own reason? (added 2026-12-18) | Answered 2026-12-18 by Niraj and Julian: no. `confirmed` means the route that ends in a confirmed write (D-48). | closed |
+| Which edges does the task graph add for a stopped task and for a second draft? (added 2026-12-18) | Answered 2026-12-18 by Niraj and Julian: every stop from `preflight` on goes back to `route`. No second draft for now, looked at again on Day 7 (D-48). | closed |
+| Where do a stop in `ask` and a request the pilot does not cover go? (added 2026-12-18) | Both go to `route` as its first pass, which ends the task. The table already has rows for them, and the drawing has no edge yet. | Niraj, before the task graph on Day 6 |
 | Which reason does an IT request with no known level or owner get? (added 2026-12-18) | Answered 2026-12-18 by Julian: `record_unresolved`, from a `resource_unresolved` finding. The message tells the two apart by the facts (D-47). | closed |
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |

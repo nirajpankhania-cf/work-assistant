@@ -48,11 +48,11 @@ class _NoService:
     ],
     ids=["submit", "update_existing", "amend"],
 )
-def test_a_planned_write_nobody_confirmed_is_reported_as_clarify_by_default(
+def test_a_planned_write_nobody_confirmed_is_reported_as_clarify(
     tmp_path: Path, workflow: Any, proposal: AnyProposal, planned: str
 ) -> None:
-    # A default for Julian and Niraj to confirm: before the confirmation the table gives the planned action
-    # with the reason "confirmed", because the contract has no other. The Reporter holds it back.
+    # D-48: "confirmed" means the route that ends in a confirmed write, so until then it is a plan.
+    # The graph routes again after any stop. If it did not, the Reporter still holds the plan back.
     journal = open_journal(tmp_path / "state")
     reporter = Reporter(InMemoryTaskGraph({}, {TaskCitations(): ()}), journal.for_drafts(), _NoService())
     route = decide(ROWS[workflow], proposal)

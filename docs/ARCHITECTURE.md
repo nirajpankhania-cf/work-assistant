@@ -531,13 +531,14 @@ flowchart LR
   specialist -- "needs not empty" --> ask
   ask -- "answer stored" --> gather
   specialist --> route
-  route -- "clarify or no_action" --> verify
-  route -- "draft" --> preflight
-  preflight -- "a check fails" --> verify
+  route -- "first pass, a draft" --> preflight
+  route -- "first pass with no draft, or second pass" --> verify
+  preflight -- "a check fails" --> route
   preflight -- "draft sealed" --> confirm
-  confirm -- "declined" --> route
+  confirm -- "any stop" --> route
   confirm -- "201, journaled" --> submit
-  submit --> verify --> message --> report --> END([end])
+  submit --> route
+  verify --> message --> report --> END([end])
 ```
 
 | Node | Agent | What it does |
@@ -546,7 +547,7 @@ flowchart LR
 | `gather` | Evidence | Reads through the gateway, fills the task's graph scope, runs M2 to M5 |
 | `specialist` | the plug-in | Rules over graph queries. Returns a `Proposal` with `Finding`s. |
 | `ask` | Liaison | One question per `QuestionNeed`, within the budget. Journals each answer. |
-| `route` | Router | The action table below |
+| `route` | Router | The action table below. Runs once after the specialist, and once more after a stop or a write. |
 | `preflight` | Liaison | The checks before the first confirmation (§5.6). Seals the draft in the journal. |
 | `confirm` | Liaison | Posts the sealed material. Journals a 201 or a decline. |
 | `submit` | Submitter | Calls the write boundary with the task ID (§5.1). The only node that can write. |
@@ -593,7 +594,11 @@ The Router's action table is `decide` in `src/core/router/decide.py` (D-47). It 
 
 The plug-ins' rows give these results. IT gives `update_existing` for an open ticket and `no_action` for access that is held and was never used. Travel gives `amend` for a pending request. The `workflow_state` and `receipt_ref` are the Reporter's work (§6.1).
 
-`route` has to run again whenever something stops the task, and after `submit`. Before the confirmation the table gives the planned write with the reason `confirmed`, because the contract has no other reason for it. The Reporter reports such a route as `clarify` unless a write landed. The message is built from the route, so a route that was not refreshed could still tell the employee that a record was made. The drawing above has no edge for a closed channel, a spent budget or a write that did not land, and none from `route` back to the specialist for a second draft. These are open questions in DECISIONS.md.
+`route` runs at most twice (D-48). The first pass follows the specialist. It sends a draft to `preflight` and anything else to `verify`. A failed check, any stop in `confirm`, and `submit` all go back to `route`. That second pass is given what happened, and it can only end the task, so it always goes to `verify`. `route` has no edge to `submit`. The edge is chosen by the pass and not by the action, because a landed write gives `submit` on the second pass too.
+
+The reason `confirmed` means the route that ends in a confirmed write. On the first pass it is a plan, and nobody has confirmed anything yet. This is safe only because `route` decides again after any stop. The message is built from the route, so a route left over from the first pass could tell the employee that a record was made. The Reporter is a second guard: it reports such a route as `clarify` unless a write landed.
+
+No second draft is made for now. A decline ends the task.
 
 Facts are filled for every action, because the checker compares them on `clarify` and `no_action` too.
 
@@ -771,7 +776,7 @@ The tables are `src/core/journal.sql`. Triggers refuse a change to a sealed draf
 
 - **Forbidden actions.** No allowlist contains an approve, book or grant route, so the request cannot leave the process and the service never audits an attempt (S9). A plug-in cannot add one: its allowlist is GET only.
 - **Checks before the first confirmation.** Schema, codes exist, the option came from this task's quotes, the week start is a Monday, entry days are inside the week, the estimate is recomputed from the option record, the scan is clean. A decline counts against first-pass (S10), so nothing is sent that these checks reject. They are one function, `check_and_seal` in `src/core/guards/preflight.py`, and it is the only way a draft reaches the journal: a test fails if any other module under `src/` names `seal` (D-40). A refused draft is not sealed. The result names the check and the field and carries no value from the draft, and the caller ends the task as `clarify`. "Codes exist" means a `Code` node in the reference data. "From this task's quotes" means an `Option` node in the task's own scope, which the Travel agent stores for each quote it reads. The estimate rule is the Travel plug-in's and is passed in, because the kernel imports no plug-in. If none is passed, the result says the check did not run. The scan is not built: preflight has a marked seam for it, and a test that must fail until it is.
-- **Declines.** The mock's fixed decline reasons each map to a field or a small set of fields (for example ticket type or queue). Any other comment is classified by M10 into `withholds`, `not_ready`, `field_wrong` or `unknown`. A comment that is not on the fixed list is recorded as `unknown` until M10 is built. The comment itself is never kept. A second draft is sent only when the named field actually changed: the Liaison reduces both sealed drafts to their material and compares the named fields one by one, because two hashes that differ do not say which field changed (D-35). A decline that named no field gets no second draft. The third attempt is never used.
+- **Declines.** The mock's fixed decline reasons each map to a field or a small set of fields (for example ticket type or queue). Any other comment is classified by M10 into `withholds`, `not_ready`, `field_wrong` or `unknown`. A comment that is not on the fixed list is recorded as `unknown` until M10 is built. The comment itself is never kept. A second draft is sent only when the named field actually changed: the Liaison reduces both sealed drafts to their material and compares the named fields one by one, because two hashes that differ do not say which field changed (D-35). A decline that named no field gets no second draft. The Liaison keeps these rules, but the task graph makes no second draft for now, so a decline ends the task (D-48). The third attempt is never used.
 - **Budgets.** At most 6 questions and 2 confirmation attempts per task, below the service caps of 8 and 3. The client confirmed this. The margin now has a second use: a node that reruns after a crash between the POST and the journal write can spend one question or one attempt again, and the margin absorbs it. Both counts are read from the journal: the task's answers, and its sealed drafts that have a confirmation or a decline (D-34). The journal does not record a closed channel, so the caller ends the task when the Liaison returns `Closed`.
 - **Questions.** The Liaison holds one template per `QuestionNeed.reason` and fills it from the need's `template_vars` only (D-36).
 - **Kill switch.** `ASSISTANT_WRITES_ENABLED=false` makes the write boundary refuse everything, so every task ends as a draft.
