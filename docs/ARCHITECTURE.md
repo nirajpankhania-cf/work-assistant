@@ -816,12 +816,12 @@ The Reporter is code. One field of an outcome is written by a model, `employee_m
 | --- | --- |
 | `workflow`, `action`, `missing_information` | the `RouteDecision` and the Proposal's blockers |
 | `facts` | the Proposal's facts, which have exactly the checker's keys; `confirmed_minutes` is the sum of `entries` |
-| `policy_ids` | the consent policy plus the in-force policy for the workflow; superseded and out-of-scope policies are never listed |
+| `policy_ids` | the policies the task's Decisions cite (§6.2) whose `Policy` node has `status` `in_force`, sorted. Every specialist cites the consent policy and its workflow policy, so these are the two. Superseded and out-of-scope policies are never listed. A task with no cited policy lists none (D-41) |
 | `follow_up_questions` | one templated question per missing item |
-| `receipt_ref`, `workflow_state` | a fresh read of the record, not the write response. A final pass re-reads every receipt just before the file is written, because an approver can move a record after submission |
+| `receipt_ref`, `workflow_state` | a fresh read of the record, not the write response. If that read fails, the write response's state is reported and the report marks it `state_from = write_response`. With no write: empty and `draft` for a `clarify`; the workflow's own existing record, read fresh, for a `no_action` that refers to one; otherwise empty and `no_request`. A final pass re-reads every receipt just before the file is written, because an approver can move a record after submission |
 | `employee_message` | the Messenger (§5.7): a model-written message that passed every check, or the template for that workflow, action and state. Both say what happened, the receipt, the state, what is pending and who owns the next step. At least 120 characters by assertion. |
 
-One object per task, always. A failure before a write intent produces a `clarify` outcome with the facts so far. A failure after it reconciles first. Each outcome is saved to the journal when its task ends, so a run that dies still has the finished tasks. The file is written to a temporary name and renamed.
+One object per task, always. A failure before a write intent produces a `clarify` outcome with the facts so far. A failure after it reconciles first. The Reporter itself never raises: if the graph, the service or the journal fails in a way its port does not name, the outcome is built from what the kernel holds, a record that was written is still named, and the report is marked `unexpected_failure`. An outcome the journal could not save is still returned, marked `saved = false` (D-41). Each outcome is saved to the journal when its task ends, so a run that dies still has the finished tasks. The file is written to a temporary name and renamed.
 
 ### 6.2 Citations and evidence coverage
 

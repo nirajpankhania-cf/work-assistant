@@ -1,0 +1,142 @@
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/report",
+    "--deselect", "tests/report/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "the write response's state is reported in place of the fresh read"
+file = "../../src/core/report/outcome.py"
+old = '''                return _Receipt(write.record_id, state, "fresh_read")'''
+new = '''                return _Receipt(write.record_id, write.state, "fresh_read")'''
+
+[[mutation]]
+name = "a no_action with no record reports the state of a clarify"
+file = "../../src/core/report/outcome.py"
+old = '''            return _Receipt("", NO_REQUEST, "none")'''
+new = '''            return _Receipt("", CLARIFYING, "none")'''
+
+[[mutation]]
+name = "another workflow's record is reported as this outcome's record"
+file = "../../src/core/report/outcome.py"
+old = '''f.kind == _RECORD_FINDING[ended.workflow]'''
+new = '''f.kind in _RECORD_FINDING.values()'''
+
+[[mutation]]
+name = "a message that is too short is sent in place of the last resort"
+file = "../../src/core/report/outcome.py"
+old = '''    if given is not None and len(given.strip()) >= MIN_MESSAGE:'''
+new = '''    if given is not None:'''
+
+[[mutation]]
+name = "a message padded with spaces passes the length rule"
+file = "../../src/core/report/outcome.py"
+old = '''len(given.strip())'''
+new = '''len(given)'''
+
+[[mutation]]
+name = "a node error does not end the task as clarify"
+file = "../../src/core/report/outcome.py"
+old = '''    if route is None or ended.error is not None:
+        return "clarify"'''
+new = '''    if route is None:
+        return "clarify"'''
+
+[[mutation]]
+name = "a failure no port names leaves the task with no outcome"
+file = "../../src/core/report/outcome.py"
+old = '''            built = _Built(*_unread(ended, message), unexpected_failure=True)'''
+new = '''            raise'''
+
+[[mutation]]
+name = "a failure no port names is not flagged in the report"
+file = "../../src/core/report/outcome.py"
+old = '''unexpected_failure=True)'''
+new = '''unexpected_failure=False)'''
+
+[[mutation]]
+name = "a graph failure after a landed write loses the fresh read of the record"
+file = "../../src/core/report/outcome.py"
+old = '''            if not _landed(ended.write):
+                raise'''
+new = '''            if True:
+                raise'''
+
+[[mutation]]
+name = "a graph failure after a landed write is not flagged in the report"
+file = "../../src/core/report/outcome.py"
+old = '''            rows, unexpected = (), True'''
+new = '''            rows, unexpected = (), False'''
+
+[[mutation]]
+name = "a landed write is not reported when nothing could be read"
+file = "../../src/core/report/outcome.py"
+old = '''    if write is None or write.record_id is None or write.state is None:'''
+new = '''    if True:'''
+
+[[mutation]]
+name = "a written record is dropped from the outcome when the route does not fit the workflow"
+file = "../../src/core/report/outcome.py"
+old = '''            receipt = receipt if _landed(ended.write) else _NO_RECEIPT'''
+new = '''            receipt = _NO_RECEIPT'''
+
+[[mutation]]
+name = "an uncertain or refused write is claimed as written"
+file = "../../src/core/report/outcome.py"
+old = '''        return route.action if _landed(ended.write) else "clarify"'''
+new = '''        return route.action'''
+
+[[mutation]]
+name = "a cited policy that is not in force is listed"
+file = "../../src/core/report/outcome.py"
+old = ''' and n.props.get("status") == IN_FORCE)'''
+new = ''')'''
+
+[[mutation]]
+name = "a cited source that is not a policy is listed as one"
+file = "../../src/core/report/outcome.py"
+old = '''n.type == "Policy" and '''
+new = ''''''
+
+[[mutation]]
+name = "a missing item gets no follow-up question"
+file = "../../src/core/report/outcome.py"
+old = '''tuple(FollowUp(field=item, question=FOLLOW_UPS[item]) for item in missing)'''
+new = '''()'''
+
+[[mutation]]
+name = "the outcome is not saved to the journal"
+file = "../../src/core/report/outcome.py"
+old = '''            self._journal.record_outcome(
+                StoredOutcome(outcome=outcome, final=not retryable, retryable=retryable)
+            )'''
+new = '''            pass'''
+
+[[mutation]]
+name = "a journal that cannot save the row loses the outcome"
+file = "../../src/core/report/outcome.py"
+old = '''        except Exception:
+            saved = False'''
+new = '''        except KeyError:
+            saved = False'''
+
+[[mutation]]
+name = "a journal that cannot be read makes the task retryable"
+file = "../../src/core/report/outcome.py"
+old = '''        except Exception:
+            return True'''
+new = '''        except Exception:
+            return False'''
+
+[[mutation]]
+name = "an outage after a confirmation is tried again"
+file = "../../src/core/report/outcome.py"
+old = ''' and not self._confirmed(ended.task_id)'''
+new = ''''''
+
+[[mutation]]
+name = "a clarify for a cause other than an outage is tried again"
+file = "../../src/core/report/outcome.py"
+old = ''' and _dependency_down(ended)'''
+new = ''''''
