@@ -132,6 +132,45 @@ def test_secret_spans_leave_numbered_work_words_whole(text: str) -> None:
     assert _uncut(text) == text
 
 
+# ---------- the group Niraj's secrets showed to be missing: the situation names the secret, no word does ----------
+@pytest.mark.parametrize(
+    ("text", "secrets"),
+    [
+        ("The hotspot in the van was reset, it is now birch-Heron51 for everyone.", ["birch-Heron51"]),
+        ("For the back gate by the yard, key in 6624 and wait.", ["6624"]),
+        ("At the car park gate press 90417 and drive through.", ["90417"]),
+        ("Voicemail on the project phone is 2716, leave it as it is.", ["2716"]),
+        ("They texted me 771930 to get into the portal.", ["771930"]),
+        ("My recovery words for the app are copper violin eight meadow, written here to be safe.", ["copper violin"]),
+        ("The padlock on the store opens on 14-22-36.", ["14-22-36"]),
+        ("To silence the alarm use 3381 within a minute.", ["3381"]),
+        ("Seed words: dune, lantern, cobalt, fig.", ["dune, lantern, cobalt, fig"]),
+    ],
+    ids=lambda value: value[:28] if isinstance(value, str) else "",
+)
+def test_secret_spans_cover_a_secret_only_the_situation_names(text: str, secrets: list[str]) -> None:
+    left = _uncut(text)
+
+    assert [secret for secret in secrets if secret in left] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The side door was repaired on 2031-03-05 for 4,471.50.",
+        "The flight leaves from gate 14 at 09:30.",
+        "The client texted me at 11:30 about ticket INC-48213.",
+        "The alarm test took 45 minutes and the locker room is 4B-112.",
+        "I left a voicemail at 15:20 and called extension 8830.",
+        "The VPN ticket is IT-4410 and the hotspot was slow for 30 minutes.",
+        "The new door opens on 5 March.",
+    ],
+    ids=lambda text: text[:28],
+)
+def test_secret_spans_leave_ordinary_text_about_the_same_places_whole(text: str) -> None:
+    assert _uncut(text) == text
+
+
 # ---------- the held-out corpora ----------
 def _missed_and_falsely_cut(name: str) -> tuple[int, int]:
     """Counts only, so that a failure here shows no example to tune to."""
