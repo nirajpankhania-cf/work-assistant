@@ -38,7 +38,16 @@ class Ruling:
 
 def settle(case: Case, policy: PolicyParams) -> Ruling:
     """One result for every case (§4.4)."""
-    return _request(case)
+    grants = _grants(case)
+    if not grants:
+        return _request(case)
+    return Ruling("nothing_to_do", _facts(case, "none", ""), cites=(case.resource_id, *grants))
+
+
+def _grants(case: Case) -> tuple[Id, ...]:
+    """C2. The grants and groups that give the level needed. Edit includes read."""
+    enough = ("edit",) if case.needed == "edit" else ("read", "edit")
+    return tuple(dict.fromkeys(row.source_id for row in case.access if row.level in enough))
 
 
 def _request(case: Case) -> Ruling:
