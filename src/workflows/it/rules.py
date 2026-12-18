@@ -40,6 +40,8 @@ def settle(case: Case, policy: PolicyParams) -> Ruling:
     """One result for every case (§4.4)."""
     if case.tickets:  # C6, before the access: a second ticket is never raised
         return _on_open_tickets(case)
+    if case.needed == "unknown":
+        return _clarify(case, "level")
     grants = _grants(case)
     if not grants:
         return _request(case)
@@ -82,9 +84,14 @@ def _grants(case: Case) -> tuple[Id, ...]:
 
 def _request(case: Case) -> Ruling:
     """C3. Access not held is requested from the owner on the date of the request."""
-    assert case.owner is not None
+    if case.owner is None:
+        return _clarify(case, "owner")
     facts = _facts(case, "access_request", case.owner.queue)
     return Ruling("access_request", facts, cites=(case.resource_id,))
+
+
+def _clarify(case: Case, point: OpenPoint) -> Ruling:
+    return Ruling("clarify", _facts(case, "none", ""), (case.resource_id,), point)
 
 
 def _ask(case: Case, cites: tuple[Id, ...], point: OpenPoint) -> Ruling:
