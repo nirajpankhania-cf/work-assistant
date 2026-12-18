@@ -1,12 +1,15 @@
 """The airlock where the gateway uses it: every way a person's words can leave (ARCHITECTURE.md §5.4)."""
 
 from datetime import date
+from pathlib import Path
 
 import httpx
 import pytest
 
-from core.contracts import About, Entry, TimesheetDraft
+from core.agents.liaison import Liaison
+from core.contracts import About, Entry, QuestionNeed, TimesheetDraft
 from core.gateway.client import TaskGateway, read_queue
+from core.journal import open_journal
 from core.ports.employee_channel import DeclineReply
 from core.ports.service import GetRoute, ServiceRead
 from tests.gateway.conftest import EMPLOYEE_ID, SERVICE_URL, TASK_ID, RecordingService
@@ -178,3 +181,22 @@ def test_confirm_returns_a_decline_without_its_secret(
     service.reply("/v1/confirmations", status=409, body={"status": "declined", "comment": TOLD})
 
     assert gateway.channel().confirm(DRAFT) == DeclineReply(comment=CLEAN)
+
+
+def test_ask_through_the_liaison_leaves_no_secret_in_the_journal_files(
+    service: RecordingService, gateway: TaskGateway, tmp_path: Path
+) -> None:
+    service.reply(f"{OWN_PATH}/questions", body={"answer_id": "ANS-1", "text": TOLD})
+    need = QuestionNeed(
+        about=About(type="task", id=TASK_ID),
+        reason="charge_code",
+        field=None,
+        template_vars=(("projects", "Harbour Survey, Pier Works"),),
+    )
+    journal = open_journal(tmp_path)
+
+    Liaison(TASK_ID, journal.for_liaison(), gateway.channel(), decline_map={}).ask(need)
+    saved = b"".join(file.read_bytes() for file in tmp_path.iterdir())
+    journal.close()
+
+    assert (b"[withheld]" in saved, SECRET.encode() in saved) == (True, False)

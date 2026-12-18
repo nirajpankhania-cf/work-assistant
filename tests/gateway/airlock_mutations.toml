@@ -1,0 +1,145 @@
+# The airlock (§5.3, §5.4). Each entry breaks one guard on purpose. The fast gateway tests must fail for every
+# one. Run: PYTHONDONTWRITEBYTECODE=1 uv run python scripts/mutation_check.py tests/gateway/airlock_mutations.toml
+# The stale checks are left out: each fails under any mutation whose text it looks for.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider", ".",
+    "--deselect", "test_mutations_file.py", "--deselect", "test_post_mutations_file.py",
+    "--deselect", "test_airlock_mutations_file.py",
+    "--ignore", "test_scope_fuzz.py", "--ignore", "test_post_fuzz.py",
+]
+timeout_seconds = 120
+
+# ---------- private events and other people's messages ----------
+[[mutation]]
+name = "the private flag is ignored"
+file = "../../src/core/gateway/airlock.py"
+old = 'if row.get("private") is False:'
+new = "if True:"
+
+[[mutation]]
+name = "a missing private flag means open"
+file = "../../src/core/gateway/airlock.py"
+old = 'if row.get("private") is False:'
+new = 'if not row.get("private"):'
+
+[[mutation]]
+name = "a malformed private event is passed through"
+file = "../../src/core/gateway/airlock.py"
+old = '''    kept = _only(row, _PRIVATE_EVENT)
+    if kept is None:
+        return None'''
+new = '''    kept = _only(row, _PRIVATE_EVENT)
+    if kept is None:
+        return row'''
+
+[[mutation]]
+name = "authorship defaults to the employee"
+file = "../../src/core/gateway/airlock.py"
+old = '''    if not own_address or not isinstance(sender, str):
+        return False'''
+new = '''    if not own_address or not isinstance(sender, str):
+        return True'''
+
+[[mutation]]
+name = "a look-alike address counts as the employee's"
+file = "../../src/core/gateway/airlock.py"
+old = "return sender.isascii() and own_address.isascii() and sender.lower() == own_address.lower()"
+new = "return sender.lower() == own_address.lower()"
+
+[[mutation]]
+name = "the employee's address is never looked up"
+file = "../../src/core/gateway/client.py"
+old = "                self._get(agent, _EMPLOYEE_ROUTE, None, ())"
+new = "                pass"
+
+# ---------- every way out ----------
+[[mutation]]
+name = "the notes route skips the airlock"
+file = "../../src/core/gateway/airlock.py"
+old = '''        "/health",
+        "/v1/employees",'''
+new = '''        "/health",
+        "/v1/employees/{id}/notes",
+        "/v1/employees",'''
+
+[[mutation]]
+name = "no read passes the airlock"
+file = "../../src/core/gateway/client.py"
+old = "        return admit(route, body, self.register, self._own_address)"
+new = "        return body"
+
+[[mutation]]
+name = "the queue skips the airlock"
+file = "../../src/core/gateway/client.py"
+old = 'return admit(_QUEUE_ROUTE, _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {}), Register(), None)'
+new = 'return _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {})'
+
+[[mutation]]
+name = "the cut on answer text is removed"
+file = "../../src/core/gateway/client.py"
+old = 'return answer.model_copy(update={"text": cut_text(answer.text, self.register)})'
+new = "return answer"
+
+[[mutation]]
+name = "the cut on a decline is removed"
+file = "../../src/core/gateway/client.py"
+old = 'DeclineReply(comment=cut_text(comment, self.register) if'
+new = 'DeclineReply(comment=comment if'
+
+# ---------- the register ----------
+[[mutation]]
+name = "what is cut from a row is not registered"
+file = "../../src/core/gateway/airlock.py"
+old = '''        if text not in kept:
+            register.add(text)'''
+new = '''        if text not in kept:
+            pass'''
+
+[[mutation]]
+name = "a secret that is cut is not registered"
+file = "../../src/core/gateway/airlock.py"
+old = "            register.add_secret(text[start:end])"
+new = "            pass"
+
+[[mutation]]
+name = "the register shows its values"
+file = "../../src/core/gateway/airlock.py"
+old = 'return f"<Register: {len(self._cut)} withheld>"'
+new = 'return f"<Register: {self._cut}>"'
+
+[[mutation]]
+name = "the register can be saved"
+file = "../../src/core/gateway/airlock.py"
+old = "    def __reduce__(self) -> NoReturn:"
+new = "    def _unused(self) -> NoReturn:"
+
+# ---------- secrets ----------
+[[mutation]]
+name = "the scanner is turned off"
+file = "../../src/core/gateway/secret_scan.py"
+old = "for start, end in _spans(folded) if start < end)"
+new = "for start, end in _spans(folded) if False)"
+
+[[mutation]]
+name = "a look-alike letter hides a secret's word"
+file = "../../src/core/gateway/secret_scan.py"
+old = "(plain if len(plain) == 1 else char).translate(_LOOKALIKES)"
+new = "(plain if len(plain) == 1 else char)"
+
+[[mutation]]
+name = "a secret seen in one source is not cut from another"
+file = "../../src/core/gateway/airlock.py"
+old = "sorted([*secret_spans(text), *register.secrets_in(text)])"
+new = "secret_spans(text)"
+
+[[mutation]]
+name = "text in an ID field is not scanned"
+file = "../../src/core/gateway/airlock.py"
+old = "if name in _NOT_TEXT and _has_no_space(item)"
+new = "if name in _NOT_TEXT"
+
+[[mutation]]
+name = "text nested too deep to clean is not withheld"
+file = "../../src/core/gateway/airlock.py"
+old = "    if depth > _DEEPEST:"
+new = "    if False:"

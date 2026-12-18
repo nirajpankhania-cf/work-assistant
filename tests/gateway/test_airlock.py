@@ -372,7 +372,7 @@ def test_unscanned_routes_hold_no_route_about_one_persons_own_words() -> None:
 
 def test_admit_text_nested_deeper_than_any_record_is_withheld() -> None:
     body: Row = {"text": TOLD}
-    for _ in range(500):
+    for _ in range(5_000):
         body = {"more": body}
 
     assert SECRET not in repr(admit("/v1/employees/{id}/notes", body, Register(), OWN_ADDRESS))
