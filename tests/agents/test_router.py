@@ -206,3 +206,23 @@ def test_frame_of_a_request_that_lacks_a_detail_is_still_covered() -> None:
     found = _framed("I need access", {**ACCESS, "resource": None, "level": "unknown"})
 
     assert found.frame.unsupported is None
+
+
+# ---------- two requests, and none ----------
+def test_frame_of_two_requests_holds_the_first_and_says_there_is_another() -> None:
+    # The safe default for an open question: D-30 drops the second request. This records that it happened.
+    found = _framed(
+        "Last week's timesheet, and a trip", {**TIMESHEET, "week_words": "Last week", "more_than_one": True}
+    )
+
+    assert (found.frame.intent, found.more_than_one) == (TimesheetIntent(week_start=date(2031, 3, 3)), True)
+
+
+@pytest.mark.parametrize("utterance", [" ", "\n\t", "?!", "[withheld]"], ids=repr)
+def test_frame_of_a_message_with_no_words_is_unclear_without_asking_the_model(utterance: str) -> None:
+    model = Model("timeout")
+
+    found = frame_request(_task(utterance), AS_OF, model)
+
+    assert isinstance(found, Framed)
+    assert (found.frame.unsupported, model.calls) == ("unclear", [])
