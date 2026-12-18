@@ -42,9 +42,13 @@ def settle(case: Case, policy: PolicyParams) -> Ruling:
     if not grants:
         return _request(case)
     cites = (case.resource_id, *grants)
-    if case.history == "worked_before":  # C4
-        return Ruling("incident", _facts(case, "incident", policy.service_desk_queue), cites)
-    return Ruling("nothing_to_do", _facts(case, "none", ""), cites)  # C5
+    match case.history:
+        case "worked_before":  # C4
+            return Ruling("incident", _facts(case, "incident", policy.service_desk_queue), cites)
+        case "never_tried" | "never_had":  # C5
+            return Ruling("nothing_to_do", _facts(case, "none", ""), cites)
+        case "unknown":
+            return _ask(case, cites, "history_unknown")
 
 
 def _grants(case: Case) -> tuple[Id, ...]:
@@ -58,6 +62,11 @@ def _request(case: Case) -> Ruling:
     assert case.owner is not None
     facts = _facts(case, "access_request", case.owner.queue)
     return Ruling("access_request", facts, cites=(case.resource_id,))
+
+
+def _ask(case: Case, cites: tuple[Id, ...], point: OpenPoint) -> Ruling:
+    """One question. If its answer left the point open, stop without a ticket."""
+    return Ruling("clarify" if case.asked else "ask", _facts(case, "none", ""), cites, point)
 
 
 def _facts(case: Case, ticket_type: Literal["access_request", "incident", "none"], queue: str) -> ITFacts:
