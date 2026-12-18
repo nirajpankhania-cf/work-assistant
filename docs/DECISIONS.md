@@ -69,6 +69,7 @@ Two facts drive most entries:
 | D-50 | 2026-12-18 | The model copies the words of a request, and code builds the frame | Chosen by Julian. Niraj to confirm |
 | D-51 | 2026-12-18 | The Timesheet rules are one function on each side of the graph write, and an unsettled week waits | Chosen by Niraj. Julian to review, and to write the expected answers |
 | D-52 | 2026-12-18 | The Evidence readers give flat readings, and code sets the author, the source and the day | Chosen by Niraj. Julian reviews it with the pull request. |
+| D-53 | 2026-12-18 | The task graph asks the journal before the write, and the wiring holds what the state cannot | Chosen by Niraj |
 
 ---
 
@@ -511,6 +512,14 @@ Two facts drive most entries:
 - **Cost:** the retry on the larger reader (M11) is not built, so a failed check ends as `clarify`. The gateway has no path for an organizer's text yet, and Julian owes one. The store has no delete, so a reading that changes on a second run leaves the old rows. A refused edge leaves a claim node with no link. The answer node holds no raw record. The mock's stock answer has one ID across questions. The parser reads number words only up to twelve. A quote that holds the withheld marker is left to the egress scan.
 - **Not measured yet:** one call per note against one per week, and `reader.mid` against `reader.small`. The reader examples in `evals/goldens/evidence_readers.json` are drafts until Niraj corrects them, and no prompt has been scored against them.
 - **Revisit if:** the scores show one call per week reads as well, or the examples move to the format in `evals/readers/`.
+
+## D-53 The task graph asks the journal before the write, and the wiring holds what the state cannot
+
+- **Chose:** the edge from `confirm` to `submit` asks the journal for a confirmed draft, because `TaskState` has no field for it. The edge out of `route` tells its pass from `write_status` (§4.1). What stopped a task is held in memory between its node and `route`. A write boundary is built only by `boundary_for` in `write_boundary.py`. The state holds a sealed ID with `|` where the journal has `/`. If the graph ends without `report`, `run_task` asks the Reporter for the outcome.
+- **Replaced:** the open point of D-48 on how `route` knows its pass, and the hand wiring in `tests/joined/wiring.py` as the only wiring.
+- **Why:** `TaskState` is frozen, and each of these works with the fields it has. A probe showed that `Command` and `Send` bypass declared edges, so the journal check and the write boundary must not depend on the path.
+- **Cost:** a restart between `submit` and the second `route` loses the event held in memory, and the second process then routes with no event. The `|` form is a second spelling of one ID. `verify` and `message` are empty nodes.
+- **Revisit if:** `TaskState` is reopened (add a field for the stop and widen the ID pattern), or the Messenger needs the record's state before `report`.
 
 ## Open decisions
 
