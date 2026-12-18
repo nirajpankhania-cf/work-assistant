@@ -79,3 +79,53 @@ def test_frame_of_an_access_request_holds_the_level_and_the_history() -> None:
     assert _framed("Edit on the Pinewell wiki. I never tried it.", reading).frame.intent == ITIntent(
         resource_mention="Pinewell wiki", level="edit", history="never_tried"
     )
+
+
+# ---------- a name must stand in the message ----------
+@pytest.mark.parametrize(
+    ("reading", "field", "expected"),
+    [
+        ({**TRAVEL, "city": "Lisboa"}, "city", TravelIntent(kind="new")),
+        ({**TRAVEL, "city": None, "client": "Tarnfield"}, "client", TravelIntent(kind="new")),
+        ({**TRAVEL, "city": None, "request_ref": "TR-1"}, "request_ref", TravelIntent(kind="new")),
+        (
+            {**ACCESS, "resource": "Pinewell Wiki"},
+            "resource",
+            ITIntent(resource_mention=None, level="read", history="unknown"),
+        ),
+        (
+            {**TIMESHEET, "week_words": "this week", "week_is": "this"},
+            "week",
+            TimesheetIntent(week_start=None),
+        ),
+        ({**TRAVEL, "city": " "}, "city", TravelIntent(kind="new")),
+    ],
+    ids=["city", "client", "reference", "resource_in_other_capitals", "week", "blank"],
+)
+def test_frame_leaves_out_and_lists_a_name_that_is_not_in_the_message(
+    reading: dict[str, Any], field: str, expected: object
+) -> None:
+    found = _framed("Lisbon trip, Pinewell wiki, last week", reading)
+
+    assert (found.frame.intent, found.unread) == (expected, (field,))
+
+
+@pytest.mark.parametrize(
+    "reading",
+    [
+        {**TIMESHEET, "week_words": "03/04", "week_is": "dated"},
+        {**TIMESHEET, "week_words": "the week that finished", "week_is": None},
+    ],
+    ids=["fits_two_weeks", "kind_not_known"],
+)
+def test_frame_lists_a_week_that_is_stated_and_cannot_be_settled(reading: dict[str, Any]) -> None:
+    found = _framed("Hours for 03/04, the week that finished", reading)
+
+    assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=None), ("week",))
+
+
+def test_frame_with_no_week_named_holds_no_week_and_lists_nothing() -> None:
+    # The safe default for an open question: no week is guessed, so the timesheet cannot be submitted.
+    found = _framed("My timesheet please", {**TIMESHEET, "week_words": None, "week_is": None})
+
+    assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=None), ())
