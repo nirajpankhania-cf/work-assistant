@@ -178,7 +178,7 @@ Enforced in the gateway. A call outside the allowlist raises before any network 
 | Timesheet, Access | none (graph only) | none |
 | Travel | quotes, `options/{id}`, `requote` | none |
 | Liaison | none | `employees/{task employee}/questions`, `confirmations` |
-| Submitter | timesheets, travel requests, tickets (the listing before a write and the lookup after a lost acknowledgment) | the five write routes |
+| Submitter | timesheets, travel requests, tickets (the listing before a write and the lookup after a lost acknowledgment); quotes and `requote` (read again before a travel write, so a new process's gateway knows the option, §5.5) | the five write routes |
 | Messenger | none | none |
 | Reporter | one record by ID, for the final state read | none |
 

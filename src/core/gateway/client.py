@@ -83,7 +83,8 @@ GET_ALLOWLIST: Mapping[Agent, frozenset[GetRoute]] = {
     "travel": frozenset(
         {"/v1/travel/quotes", "/v1/travel/options/{option_id}", "/v1/travel/requests/{id}/requote"}
     ),
-    "submitter": _OWN_LISTINGS,
+    # The listings, and the two reads that tell the gateway which option a travel write may name (§5.5).
+    "submitter": _OWN_LISTINGS | {"/v1/travel/quotes", "/v1/travel/requests/{id}/requote"},
     "reporter": frozenset({"/v1/timesheets/{id}", "/v1/travel/requests/{id}", "/v1/it/tickets/{id}"}),
 }
 
