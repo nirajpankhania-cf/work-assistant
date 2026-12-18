@@ -1,9 +1,11 @@
 """The airlock where the gateway uses it: every way a person's words can leave (ARCHITECTURE.md §5.4)."""
 
+from datetime import date
+
 import httpx
 import pytest
 
-from core.contracts import About, TimesheetDraft
+from core.contracts import About, Entry, TimesheetDraft
 from core.gateway.client import TaskGateway, read_queue
 from core.ports.employee_channel import DeclineReply
 from core.ports.service import GetRoute, ServiceRead
@@ -39,13 +41,11 @@ OWN_MESSAGE = {
     "subject": "",
     "text": "At the pier until noon.",
 }
-DRAFT = TimesheetDraft.model_validate(
-    {
-        "workflow": "timesheet",
-        "employee_id": EMPLOYEE_ID,
-        "week_start": "2031-03-03",
-        "entries": [{"day": "2031-03-05", "code": "HBR-01", "minutes": 60}],
-    }
+DRAFT = TimesheetDraft(
+    workflow="timesheet",
+    employee_id=EMPLOYEE_ID,
+    week_start=date(2031, 3, 3),
+    entries=(Entry(day=date(2031, 3, 5), code="HBR-01", minutes=60),),
 )
 
 
