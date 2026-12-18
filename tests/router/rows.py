@@ -72,8 +72,8 @@ NO_TICKET = c.ITFacts(
 )
 
 
-def finding(kind: Any, finding_id: str = "F-1") -> c.Finding:
-    return c.Finding(finding_id=finding_id, agent="access", kind=kind, subject_id="X-1", support=())
+def finding(kind: Any, finding_id: str = "F-1", subject: str = "X-1") -> c.Finding:
+    return c.Finding(finding_id=finding_id, agent="access", kind=kind, subject_id=subject, support=())
 
 
 def ticket(existing: str = "", **fields: Any) -> AnyProposal:

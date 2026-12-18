@@ -1,0 +1,120 @@
+# The Router's action table (§4.1). Each entry breaks one rule on purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/router/mutations.toml
+# The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/router", "--deselect", "tests/router/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "a decline is checked after the draft"
+file = "../../src/core/router/decide.py"
+old = '''    if event is not None:
+        return _clarify(_stopped(event))'''
+new = '''    if event is not None and (proposal is None or proposal.draft is None):
+        return _clarify(_stopped(event))'''
+
+[[mutation]]
+name = "a hash mismatch is ignored"
+file = "../../src/core/router/decide.py"
+old = '''        case HashMismatch() | WriteEnded(result=Refusal(reason="hash_mismatch")):
+            return _clarify("hash_mismatch")
+'''
+new = ''''''
+
+[[mutation]]
+name = "an error becomes no_action"
+file = "../../src/core/router/decide.py"
+old = '''    if isinstance(event, NotCovered):'''
+new = '''    if isinstance(event, (NotCovered, NodeError)):'''
+
+[[mutation]]
+name = "a blocker is dropped from the missing items"
+file = "../../src/core/router/decide.py"
+old = '''(*proposal.blockers, *unsettled)'''
+new = '''unsettled'''
+
+[[mutation]]
+name = "the plug-in's rows are read in reverse"
+file = "../../src/core/router/decide.py"
+old = '''for row in rows if row.when'''
+new = '''for row in reversed(rows) if row.when'''
+
+[[mutation]]
+name = "no matching row is treated as a submit"
+file = "../../src/core/router/decide.py"
+old = '''    except Exception:  # no row matches, a row raises, or its action and reason disagree
+        return _clarify("internal_failure")'''
+new = '''    except Exception:  # no row matches, a row raises, or its action and reason disagree
+        return RouteDecision(action="submit", reason="confirmed")'''
+
+[[mutation]]
+name = "a row may name another write than the draft"
+file = "../../src/core/router/decide.py"
+old = '''(extras is None or WRITES[extras.kind] != planned.action)'''
+new = '''extras is None'''
+
+[[mutation]]
+name = "a row may plan a write with no draft"
+file = "../../src/core/router/decide.py"
+old = '''(extras is None or WRITES[extras.kind] != planned.action)'''
+new = '''(extras is not None and WRITES[extras.kind] != planned.action)'''
+
+[[mutation]]
+name = "a write is reported by the new proposal and not the sealed draft"
+file = "../../src/core/router/decide.py"
+old = '''            return RouteDecision(action=WRITES[kind], reason="confirmed")
+        case WriteEnded(result=WriteResult(status="uncertain"))'''
+new = '''            return None
+        case WriteEnded(result=WriteResult(status="uncertain"))'''
+
+[[mutation]]
+name = "an uncertain write is reported as made"
+file = "../../src/core/router/decide.py"
+old = '''status="written" | "recovered"'''
+new = '''status="written" | "recovered" | "uncertain"'''
+
+[[mutation]]
+name = "a later blocker hides an uncertain write"
+file = "../../src/core/router/decide.py"
+old = '''            return _clarify("write_uncertain")'''
+new = '''            return None'''
+
+[[mutation]]
+name = "a new request the employee withholds is closed"
+file = "../../src/core/router/decide.py"
+old = ''' and planned.action == "amend":'''
+new = ''':'''
+
+[[mutation]]
+name = "a withheld change is left open"
+file = "../../src/core/router/decide.py"
+old = '''event.reading == "withholds"'''
+new = '''event.reading == "not_ready"'''
+
+[[mutation]]
+name = "a question that never arrived counts as unsettled by the employee"
+file = "../../src/core/router/decide.py"
+old = '''    if isinstance(event, NodeError) or event == Closed(kind="no_response"):'''
+new = '''    if event == HashMismatch:'''
+
+[[mutation]]
+name = "an unsettled question is passed to the plug-in's rows"
+file = "../../src/core/router/decide.py"
+old = '''        return _clarify("history_unsettled" if history else "record_unresolved")'''
+new = '''        return planned'''
+
+[[mutation]]
+name = "an outage is reported as a fault of ours, and never tried again"
+file = "../../src/core/router/decide.py"
+old = '''        case NodeError(kind="dependency_down") | Closed(kind="no_response"):
+            return "dependency_down"'''
+new = '''        case NodeError(kind="dependency_down") | Closed(kind="no_response"):
+            return "internal_failure"'''
+
+[[mutation]]
+name = "a changed first reading names no finding"
+file = "../../src/core/router/decide.py"
+old = '''reason=decided.reason, changed_from=first, changed_by_finding=cause'''
+new = '''reason=decided.reason'''
