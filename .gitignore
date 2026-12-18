@@ -23,3 +23,5 @@ __pycache__/
 
 .agents/
 AGENTS.md
+# Recorded model replies can quote an employee (D-44)
+*replies.jsonl
