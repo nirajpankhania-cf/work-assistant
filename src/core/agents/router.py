@@ -11,10 +11,14 @@ from datetime import date
 from typing import Literal
 
 from core.contracts import ITIntent, NodeError, RequestFrame, TimesheetIntent, TravelIntent, Workflow
+from core.gateway.airlock import WITHHELD
 from core.llm.schemas import RequestReading
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
 from core.records import Task
 from core.router.week import WeekKind, monday_of
+
+Intent = TimesheetIntent | TravelIntent | ITIntent
+Unsupported = Literal["out_of_scope", "for_someone_else", "undo", "unclear"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +54,7 @@ _WORDS: dict[Workflow, frozenset[str]] = {
     ),
 }
 
-_EMPTY: dict[Workflow, TimesheetIntent | TravelIntent | ITIntent] = {
+_EMPTY: dict[Workflow, Intent] = {
     "timesheet": TimesheetIntent(week_start=None),
     "travel": TravelIntent(kind="new"),  # the shape has no "neither"
     "it": ITIntent(resource_mention=None, level="unknown", history="unknown"),
@@ -58,20 +62,31 @@ _EMPTY: dict[Workflow, TimesheetIntent | TravelIntent | ITIntent] = {
 
 
 def frame_request(task: Task, as_of: date, models: ModelPort) -> Framed | Unframed:
+    if not re.search(r"\w", task.utterance.replace(WITHHELD, "")):
+        return Framed(_frame(task, as_of, _EMPTY[_nearest("")], "unclear"))
     try:
         reading = models.ask(_call(task), RequestReading).output
     except ModelFailure as failure:
         return Unframed(NodeError(node="frame", kind=_ERRORS[failure.kind]), _nearest(task.utterance))
-    covered, said = reading.coverage == "covered", _Said(task.utterance)
-    frame = RequestFrame(
+    if reading.coverage != "covered":
+        return Framed(
+            _frame(task, as_of, _EMPTY[reading.workflow], reading.coverage),
+            more_than_one=reading.more_than_one,
+        )
+    said = _Said(task.utterance)
+    frame = _frame(task, as_of, _intent(reading, said, task.received_at.date()))
+    return Framed(frame, tuple(said.unread), reading.more_than_one)
+
+
+def _frame(task: Task, as_of: date, intent: Intent, unsupported: Unsupported | None = None) -> RequestFrame:
+    return RequestFrame(
         task_id=task.task_id,
         employee_id=task.employee_id,
         received_at=task.received_at,
         as_of=as_of,
-        intent=_intent(reading, said, task.received_at.date()) if covered else _EMPTY[reading.workflow],
-        unsupported=None if reading.coverage == "covered" else reading.coverage,
+        intent=intent,
+        unsupported=unsupported,
     )
-    return Framed(frame, tuple(said.unread))
 
 
 class _Said:
@@ -96,7 +111,7 @@ class _Said:
         return monday
 
 
-def _intent(reading: RequestReading, said: _Said, said_on: date) -> TimesheetIntent | TravelIntent | ITIntent:
+def _intent(reading: RequestReading, said: _Said, said_on: date) -> Intent:
     match reading.workflow:
         case "timesheet":
             return TimesheetIntent(week_start=said.monday(reading.week_words, reading.week_is, said_on))
