@@ -17,6 +17,7 @@ from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
 from core.records import Task
 from core.router.week import WeekKind, monday_of
 
+PROMPT = "v1"
 Intent = TimesheetIntent | TravelIntent | ITIntent
 Unsupported = Literal["out_of_scope", "for_someone_else", "undo", "unclear"]
 
@@ -129,7 +130,7 @@ def _intent(reading: RequestReading, said: _Said, said_on: date) -> Intent:
 
 
 def _call(task: Task) -> ModelCall:
-    return ModelCall(call_id="M1", role="reader.small", prompt_version="v1", input=task.utterance)
+    return ModelCall(call_id="M1", role="reader.small", prompt_version=PROMPT, input=task.utterance)
 
 
 def _nearest(message: str) -> Workflow:
