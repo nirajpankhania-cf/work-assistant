@@ -57,7 +57,17 @@ def settle(case: Case, policy: PolicyParams) -> Ruling:
 
 def draft(ruling: Ruling, employee_id: Id) -> ITDraft | None:
     """What the employee is asked to confirm. None for a result that writes nothing."""
-    raise NotImplementedError
+    facts = ruling.facts
+    if facts.ticket_type == "none" or facts.access_level is None:
+        return None
+    return ITDraft(
+        employee_id=employee_id,
+        ticket_type=facts.ticket_type,
+        resource_id=facts.resource_id,
+        access_level=facts.access_level,
+        queue=facts.queue,
+        existing_ticket=facts.existing_ticket,
+    )
 
 
 def _on_open_tickets(case: Case) -> Ruling:
