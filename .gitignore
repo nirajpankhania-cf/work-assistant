@@ -8,6 +8,8 @@
 .state/
 traces/
 runs/
+# Raw model replies and probe results. They can repeat the text a model was given.
+.audit/
 submissions.json
 *-report.json
 
@@ -21,3 +23,5 @@ __pycache__/
 
 .agents/
 AGENTS.md
+# Recorded model replies can quote an employee (D-44)
+*replies.jsonl

@@ -60,6 +60,7 @@ Two facts drive most entries:
 | D-41 | 2026-12-18 | The Reporter never raises, and its report says where each value came from | Chosen by Niraj. Julian to review |
 | D-42 | 2026-12-18 | The airlock cuts a secret with a visible marker, and cuts only the secret | Chosen by Julian. Niraj to confirm |
 | D-43 | 2026-12-18 | Code reads a policy's status from its header, and the kernel stores a found resource in the reference scope | Chosen by Niraj. Julian to review |
+| D-44 | 2026-12-18 | One ask to a model ends in a valid reading or one failure, inside 60 seconds | Chosen by Julian. Niraj to confirm |
 
 ---
 
@@ -424,6 +425,15 @@ Two facts drive most entries:
 - **Cost:** the word lists are a guess at unseen wording. A header in another form reads as `unknown`, and then no policy of that workflow is listed, which fails `policy_ids` for every task of the workflow. The run does not stop on it. A caller that passes no day gets no date check, so a policy dated in the future reads as in force. A notice that a policy has ended, placed below the first blank line, is not read. A sentence that limits who a policy applies to, with no limiting word the reader knows, still reads as in force. The builder holds two readers, and the policy reads carry the Router's client name in the service's audit. Every development resource has one owner period, so a change of owner is tested on a built record only. A changed owner history adds edges and removes none (D-27), so Q4 can return the old owner after a record changes within a run.
 - **Revisit if:** the holdout serves a header the reader marks `unknown`, a policy is dated after the service date, the Evidence agent is given the policy routes in the gateway, or a policy-to-policy edge is added to the graph schema.
 
+## D-44 One ask to a model ends in a valid reading or one failure, inside 60 seconds
+
+- **Chose:** five things in `src/core/llm/` (§8.1). First, 20 seconds for one call and 60 for one ask, with every retry, wait and model inside the 60. Second, one repair that shows the model its answer and the rule it broke, except for a number outside its limit, which goes to the next model. Third, the skip rule counts calls that got no service, across all deployments, because they share one endpoint. A 429 does not count. Fourth, a recording is found by a hash of the role, its deployments, the call ID, the prompt version, the instructions, the output schema and the input. Fifth, a call with no recording raises `ReplayError`, which is not a `ModelFailure`, so no fallback can hide it.
+- **Agreed by both on 2026-12-18:** two changes to rules that need both people. `src/core/llm/providers/http_transport.py` may import `httpx`, and no other file outside the gateway may. The frozen port `ports/model.py` has a new `FailureKind`, `not_configured`, for a 401, 403, 404 or no sign-in. Before, these were reported as `server_error`, which reads as an outage and not as a setup to fix. `httpx` was chosen over the Anthropic SDK because it adds no package and because, with a limit of 0.3 seconds, it gave up on a reply sent a byte at a time after 0.34 seconds, against 2.16 for the SDK.
+- **Replaced:** §8.1's repair for every schema failure. Asking again with nothing changed. A recording found by call ID alone.
+- **Why:** measured on 2026-12-18 on the three reader deployments. In 60 structured calls the slowest took 5.8 seconds, so 20 is over three times that. On 13 replies that broke their shape, asking again unchanged fixed none. Sending the error back fixed 10, but 5 of those turned 0 minutes into 1, which is an invented fact. A wording that forbids changing the meaning fixed none. Changing the role, the deployment, the prompt version, the instructions, the schema or the input each misses the old recording, and the same call finds it.
+- **Cost:** a repair can still change a fact that is not a number. All 5 wrong dates came back as Mondays, so the span check in the reader must still run on a repaired reply. No 429, 5xx, 403, refusal or content-filter block was seen from a reader deployment. Those rows follow the provider's documents. A model that is down for longer than the 60 seconds makes the caller take rung 4 or 5. The recording check on the service's address does not help if the holdout service runs on our own machine. There, what protects the run is that `--replay` must be asked for, and that an unseen input has no recording. A recording holds the reply, which can quote the employee, so the files are git-ignored.
+- **Revisit if:** a live run shows a 429 or a filter block in another form, a reader needs more than 20 seconds, or agents ask in parallel, because the skip count is not locked.
+
 ---
 
 ## Open decisions
@@ -432,6 +442,9 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 
 | Question | Default | Ask by |
 | --- | --- | --- |
+| Which file may import `httpx` for model calls? (added 2026-12-18) | Answered 2026-12-18 by Julian and Niraj: one named file, `src/core/llm/providers/http_transport.py` (D-44). | closed |
+| What does a refused sign-in or a missing deployment report? (added 2026-12-18) | Answered 2026-12-18 by Julian and Niraj: a new kind in `FailureKind`, `not_configured` (D-44). | closed |
+| Are model recordings committed? (added 2026-12-18) | Answered 2026-12-18 by Julian: no. A reply can quote the employee, and the repository is public. Each person makes their own or shares them privately. | closed |
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
 | A timesheet already exists for the week | `no_action`, report it | |
 | A requote equals the amount already requested | `no_action` | |

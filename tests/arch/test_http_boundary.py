@@ -1,4 +1,4 @@
-"""All HTTP goes through `core/gateway/`. Nothing else under `src/` imports httpx."""
+"""Only `core/gateway/` and the one file that carries model calls import httpx (D-44)."""
 
 import ast
 from pathlib import Path
@@ -7,7 +7,8 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src"
 HTTP_LIBRARY = "httpx"
-ONLY_ALLOWED_IN = Path("core") / "gateway"
+GATEWAY = Path("core") / "gateway"
+MODEL_TRANSPORT = Path("core/llm/providers/http_transport.py")
 
 
 def _is_dynamic_import(call: ast.Call) -> bool:
@@ -34,19 +35,17 @@ def _http_importers_outside_the_gateway(src: Path) -> list[Path]:
         path.relative_to(src)
         for path in src.rglob("*.py")
         if HTTP_LIBRARY in _imported_modules(path.read_text(encoding="utf-8"))
-        and not path.relative_to(src).is_relative_to(ONLY_ALLOWED_IN)
+        and not path.relative_to(src).is_relative_to(GATEWAY)
     )
 
 
-def test_nothing_under_src_outside_the_gateway_imports_httpx() -> None:
-    assert _http_importers_outside_the_gateway(SRC) == []
+def test_outside_the_gateway_only_the_model_transport_imports_httpx() -> None:
+    assert _http_importers_outside_the_gateway(SRC) == [MODEL_TRANSPORT]
 
 
 def test_the_gateway_itself_imports_httpx() -> None:
     # If this fails the scan is looking in the wrong place, and the rule above passes for no reason.
-    assert HTTP_LIBRARY in _imported_modules(
-        (SRC / ONLY_ALLOWED_IN / "client.py").read_text(encoding="utf-8")
-    )
+    assert HTTP_LIBRARY in _imported_modules((SRC / GATEWAY / "client.py").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(
@@ -62,12 +61,17 @@ def test_the_gateway_itself_imports_httpx() -> None:
     ],
     ids=["import", "alias", "from", "submodule", "import_module", "dunder_import", "inside_a_function"],
 )
-def test_planted_httpx_import_outside_the_gateway_is_found(tmp_path: Path, source: str) -> None:
-    planted = tmp_path / "core" / "agents" / "evidence.py"
+@pytest.mark.parametrize(
+    "place",
+    ["core/agents/evidence.py", "core/llm/providers/azure_foundry.py"],
+    ids=["agent", "beside_the_model_transport"],
+)
+def test_planted_httpx_import_outside_the_gateway_is_found(tmp_path: Path, source: str, place: str) -> None:
+    planted = tmp_path / place
     allowed = tmp_path / "core" / "gateway" / "client.py"
     planted.parent.mkdir(parents=True)
     allowed.parent.mkdir(parents=True)
     planted.write_text(source, encoding="utf-8")
     allowed.write_text("import httpx", encoding="utf-8")
 
-    assert _http_importers_outside_the_gateway(tmp_path) == [Path("core/agents/evidence.py")]
+    assert _http_importers_outside_the_gateway(tmp_path) == [Path(place)]

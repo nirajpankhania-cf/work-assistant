@@ -185,6 +185,8 @@ def main(
     try:
         if options.submission and not options.submission.is_file():
             raise RunError(f"no submission file at {options.submission}")
+        if options.replay and not options.replay.is_file():
+            raise RunError(f"no recording at {options.replay}")
         found = world(options.world, root)
         labels = labels_for(json.loads(found.labels.read_text(encoding="utf-8")), options.task)
         exits = [

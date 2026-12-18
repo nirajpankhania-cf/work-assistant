@@ -95,7 +95,7 @@ CI (`.github/workflows/ci.yml`) runs the hygiene check, the four document checks
 - Python 3.12, typed throughout, pydantic v2 for every record that crosses an agent boundary.
 - Rules are pure functions over the typed records: no HTTP, no model, no clock, no file access. They are tested without the kernel.
 - Graph nodes are plain functions. A node never raises to the graph. The node wrapper turns exceptions into `NodeError`, and every task ends with exactly one outcome.
-- All HTTP goes through `src/core/gateway/`. All model calls go through `ModelPort`. Nothing else imports `httpx` or a model SDK.
+- All HTTP to the company service goes through `src/core/gateway/`. All model calls go through `ModelPort`. Only `src/core/gateway/` and `src/core/llm/providers/http_transport.py` import `httpx`. Nothing else imports it or a model SDK.
 - Every model call has a row in the fallback ladder (§8.1). A new model call needs a new row and a decision.
 - Tests come first (see "Test first, every time"). Arrange, act, assert. Fakes passed in through ports, not mocks patched in. The default test run reaches no network and no real credential. Tests that call a live model are marked `live`. Slow ones are marked `slow`.
 - Plain English in documents, comments and messages. Short sentences.

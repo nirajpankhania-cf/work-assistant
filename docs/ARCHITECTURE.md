@@ -69,7 +69,7 @@ flowchart TB
   end
 
   subgraph KERNEL["KERNEL: src/core. No plug-in can replace or bypass any of it."]
-    subgraph GW["Gateway: the only module that imports the HTTP library"]
+    subgraph GW["Gateway: the only way to the company service"]
       AL["Route allowlist per agent"]
       SL["Scope lock: the task's employee only"]
       AIR["Airlock: strips private text on the way in"]
@@ -134,7 +134,7 @@ Three import rules keep the layers apart. An architecture test enforces each one
 
 - A plug-in imports `core` and nothing from another plug-in.
 - The kernel imports no plug-in. It finds plug-ins through a registry.
-- Only `src/core/gateway` imports the HTTP library. Only `src/core/write_boundary.py` holds the write client. Both rules are scanned across plug-ins too.
+- Only `src/core/gateway` imports the HTTP library, apart from `src/core/llm/providers/http_transport.py`, which carries model calls (D-44). Only `src/core/write_boundary.py` holds the write client. Both rules are scanned across plug-ins too.
 
 ### 2.2 Agent contracts
 
@@ -920,6 +920,15 @@ A model call that fails walks the same ladder. A rung that does not apply to a c
 
 A provider that fails five calls in a row is skipped for 60 seconds, so a dead provider costs each task one timeout and not ten.
 
+`src/core/llm/` runs rungs 1 to 3 and the skip rule (D-44). The caller gets one valid reading or one `ModelFailure`, and runs rungs 4 and 5. Four things the table does not say:
+
+- **One ask has 60 seconds**, with every retry, wait and model in it. One call has 20 seconds, or what is left of the 60. A wait that does not fit is not taken, and the ladder goes to the next model.
+- **A number outside its limit skips rung 1.** Told that 0 minutes is refused, a model answered 1. The next model reads the text again instead.
+- **A reply that was cut off or empty also skips rung 1**, and so does a refusal or a content-filter block. The same model would give the same result.
+- **Some failures stop the ladder.** A refused sign-in, and a request the provider calls invalid, would fail the same way on every model. A refused or missing sign-in, and a deployment that does not exist, are reported as `not_configured`, because a person has to fix them.
+
+For the skip rule, a failed call is one that got no service: a timeout, a dropped connection or a 5xx. A 429 or a refusal shows the provider is alive.
+
 ### 8.2 External dependencies
 
 Everything outside the process that a run touches.
@@ -976,12 +985,12 @@ This is the team's reading of what the client said. The design depends on it in 
 | Python 3.12, `uv`, pinned lockfile, wheels cached for an offline install | Same language as the mock and the checker, so the material and citation rules port line for line. One command to install in the holdout room, with no download. |
 | LangGraph for orchestration: `StateGraph`, the SQLite checkpointer, `durability="sync"`. The review probes ran on langgraph 1.3.3. | The client asked for a framework. It gives resume, a drawn graph and a shape other teams know. Used as a graph of plain functions only (§4.1). |
 | pydantic v2 | Contracts are validated at each agent boundary and double as the model's output schema |
-| httpx, in the gateway only | One place for headers, allowlists, retries and tracing |
+| httpx, in the gateway and in one file for model calls (D-44) | One place for headers, allowlists, retries and tracing |
 | SQLite from the standard library, behind `GraphStore`, for the graph and the journal | §3.3 |
 | Models deployed on Azure behind `ModelPort` (D-23), for the reader and checker roles; forced structured output; one repair retry | Extraction needs a schema. Roles are configuration (§2.4). The reader defaults are Claude models, deployed in the team's resource group (D-26) and compared with others during development (D-25). |
 | A separate writer role, chosen by bake-off | The client wants better prose and suggested another model family. The model it named is not on Azure, so the candidates come from the Azure catalogue (D-24). Keeping the writer apart from the readers lets it change without touching extraction (§5.7). |
 | OpenTelemetry SDK, a file exporter, OTLP to self-hosted Phoenix | The client asked for a trace dashboard. The file keeps a run independent of it (§7.2). |
-| Recorded model responses for evals | Repeatable runs and cheap iteration. Off for the holdout. |
+| Recorded model responses for evals | Repeatable runs and cheap iteration. Off for the holdout: a recording is refused when the service is on another machine, and a call that was not recorded stops the run (D-44). |
 | pytest; the mock and the checker as subprocesses | World runs measure what the assessors measure |
 
 Configuration: `ASSISTANT_SERVICE_URL` is the only required setting. `ASSISTANT_WRITER_MODEL`, `ASSISTANT_OTLP_ENDPOINT` and `ASSISTANT_STATE_DIR` are optional. Launch: `uv run assistant run --service-url http://host:8775 --out runs/holdout`. A rerun with the same output folder resumes. `assistant doctor` checks the health route, the queue, each model role, the writer, the Phoenix endpoint, the state folder and the policy anchors. A run makes the same checks at its start. It reports a missing writer or a missing Phoenix as a warning, because the run has a fallback for each. It fails on the service, the reader models and the state folder.
@@ -996,7 +1005,7 @@ src/
     ports/              graph_store.py, model.py, employee_channel.py, service.py, telemetry.py
     gateway/            client.py (HTTP, allowlists, scope lock), airlock.py, secret_scan.py, egress.py
     graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py
-    llm/                roles.py, schemas.py, prompts/, fallback.py (the ladder in §8.1)
+    llm/                roles.py, roles.toml, schemas.py, prompts/, fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
     agents/             router.py, evidence.py, liaison.py, submitter.py, messenger.py
     router/decide.py    the action table
     guards/             material.py, preflight.py, citations.py

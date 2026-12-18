@@ -13,7 +13,10 @@ from core.contracts import Count, Shape, Text
 
 Role = Literal["reader.small", "reader.mid", "reader.large", "writer", "checker"]
 CallId = Literal["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12", "M13", "M14"]
-FailureKind = Literal["timeout", "throttled", "server_error", "bad_schema", "content_filter", "skipped"]
+# `not_configured` is for a person to fix: the sign-in is refused or missing, or a deployment does not exist.
+FailureKind = Literal[
+    "timeout", "throttled", "server_error", "bad_schema", "content_filter", "not_configured", "skipped"
+]
 
 
 class ModelCall(Shape):
