@@ -585,7 +585,7 @@ Facts are filled for every action, because the checker compares them on `clarify
 ### 4.2 Timesheet
 
 1. **Router** frames the request and snaps the week to its Monday.
-2. **Evidence** reads the week's calendar, notes and messages, the assignments and the travel request list. It sets `author_role` by comparing each message's sender with the employee's directory email. One model call turns notes and the employee's own messages into WorkClaims.
+2. **Evidence** reads the week's calendar, notes and messages, the assignments and the travel request list. Each message arrives with its `author_role`, which the gateway set by comparing the sender with the employee's directory email (§5.4). One model call turns notes and the employee's own messages into WorkClaims.
 3. **Timesheet** links each claim to a project (alias match, then a closed-set choice among the employee's projects), builds Sessions, links events to Sessions, and runs Q2a. It resolves codes with Q1 and Q1b.
 4. **Handoff: an evidence finding changes the timesheet.** Each uncovered entry or hold is a `Finding(uncovered_event)` and a `QuestionNeed`. The Liaison asks about `{"type": "event", "id": ...}`, naming the day and time and never the title. Evidence reads the answer. `work` adds a claim and a Session. `same_session` adds a corroborating edge. `no_work` closes the entry. `undecided` leaves it open. The Timesheet agent recomputes from the graph.
 5. **Route.** Any entry still open gives `clarify` with `missing_information: ["unallocated_time"]`, the open event IDs, entries from settled evidence, and no confirmation attempt. Otherwise the draft is confirmed and written, and the service shows `submitted_pending_manager`.
@@ -705,8 +705,8 @@ Development data agrees. All 56 messages come from an Alder Quay address, a clie
 
 The API returns private text raw (S4), and one private value anywhere in a draft is a decline (S11).
 
-- **Airlock at ingestion, in the gateway.** A private event is reduced to its ID, day, times and flag. A third-party message keeps its ID, sender and timestamp; its text goes to a per-task restricted register and, where §5.3 allows, to one narrow model call. A secret scanner (password, passcode, one-time code and token patterns, plus the spans M9 flags) cuts secrets from the employee's own text.
-- **Restricted register.** The removed strings are held in memory for the task only, to scan outbound data. They are never written to the graph, the journal, a checkpoint, a span or a log. After a restart the register is empty. LangGraph resumes at the interrupted node and does not rerun `gather`, so the kernel's node wrapper rebuilds the register before any node body runs (§4.1 rule 5). The reads are safe to repeat.
+- **Airlock at ingestion, in the gateway.** A private event is reduced to its ID, day, times and flag. A third-party message keeps its ID, sender and timestamp; its text goes to a per-task restricted register and, where §5.3 allows, to one narrow model call. The gateway sets `author_role` by comparing the sender with the address in the employee's own record, and a message whose author cannot be established is third-party. A message whose text is null past the airlock is a third party's. A row of an unexpected shape is withheld. A secret scanner (`core/gateway/secret_scan.py`: password, passcode, one-time code and token patterns, plus the spans M9 flags, which are not built yet) cuts secrets from the employee's own text: the request, notes, messages, preferences, answers, decline comments, the titles and places of open events, and the free text of saved records. It puts `[withheld]` where each secret was (D-42). Company records and fares are not scanned.
+- **Restricted register.** The removed strings are held in memory for the task only (`TaskGateway.register`), to scan outbound data. It shows a count, never a value, and refuses to be copied or saved. They are never written to the graph, the journal, a checkpoint, a span or a log. After a restart the register is empty. LangGraph resumes at the interrupted node and does not rerun `gather`, so the kernel's node wrapper rebuilds the register before any node body runs (§4.1 rule 5). The reads are safe to repeat.
 - **No free text into records.** Drafts hold IDs, dates, enums and integers. Summaries, justifications, comments and questions are templates filled with IDs, reference-data names, dates and numbers.
 - **One free-text output, built from facts.** The employee message is written by a model that sees only the `MessageBrief` (§5.7). The brief has no field that can hold text from a note, a message, an answer, the request or a calendar title.
 - **Quotes.** Private events and third-party messages are never quoted. No development evidence group needs one. A quote from the employee's own text is the extraction span, kept clear of any register hit.
@@ -992,7 +992,7 @@ src/
     contracts.py        every kernel shape (§2.2)
     records.py          the service's records, after the airlock
     ports/              graph_store.py, model.py, employee_channel.py, service.py, telemetry.py
-    gateway/            client.py (HTTP, allowlists, scope lock), airlock.py, egress.py
+    gateway/            client.py (HTTP, allowlists, scope lock), airlock.py, secret_scan.py, egress.py
     graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py
     llm/                roles.py, schemas.py, prompts/, fallback.py (the ladder in §8.1)
     agents/             router.py, evidence.py, liaison.py, submitter.py, messenger.py

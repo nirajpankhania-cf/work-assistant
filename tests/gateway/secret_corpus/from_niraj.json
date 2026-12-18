@@ -1,0 +1,26 @@
+{
+ "secrets": [
+  {"text": "The guest network at the Harrow office changed again, it is now maple-Otter42 until Friday.", "secrets": ["maple-Otter42"], "style": "wifi"},
+  {"text": "For the side door on Quill Street, punch in 4471 and pull hard.", "secrets": ["4471"], "style": "door"},
+  {"text": "I can never remember it so here it is, my laptop login is Tuesday!Kettle9 and it expires in March.", "secrets": ["Tuesday!Kettle9"], "style": "laptop"},
+  {"text": "For the client VPN use jpark with Corvid#2291 and it should let you straight in.", "secrets": ["Corvid#2291"], "style": "vpn"},
+  {"text": "Voicemail for the shared desk phone is 8830, please do not change it.", "secrets": ["8830"], "style": "voicemail"},
+  {"text": "The staging database is at postgres://reports:Wren5Lantern@db.internal.example:5432/ledger if you need to check the figures.", "secrets": ["Wren5Lantern"], "style": "connection string"},
+  {"text": "They texted me 592017 to finish signing in, can you enter it for me?", "secrets": ["592017"], "style": "one-time code"},
+  {"text": "My recovery words for the authenticator are amber falcon nine river, kept here so I do not lose them.", "secrets": ["amber falcon nine river"], "style": "recovery phrase"},
+  {"text": "Locker 14 in the bike room opens on 27-03-19.", "secrets": ["27-03-19"], "style": "locker"},
+  {"text": "The printer admin page still uses the default, admin / Plover2024x, nobody ever reset it.", "secrets": ["Plover2024x"], "style": "default login"}
+ ],
+ "lookalikes": [
+  {"text": "Book my hours to WST-OPS-204 for Thursday please.", "style": "charge code"},
+  {"text": "The flight is QZ2291 leaving at 07:45 from terminal 5.", "style": "flight number"},
+  {"text": "Ticket INC-48213 is still open with the service desk.", "style": "ticket id"},
+  {"text": "Can you move the review to room 4.12 on the fourth floor?", "style": "room"},
+  {"text": "The invoice total came to 4,471.50 before tax.", "style": "amount"},
+  {"text": "Please reset my password, I have been locked out since Monday.", "style": "talk about a password"},
+  {"text": "My extension is 8830 if you need to reach me.", "style": "phone extension"},
+  {"text": "The hotel confirmation is HX7Q2M for two nights.", "style": "booking reference"},
+  {"text": "Version 3.12.4 of the tool fixed the export bug.", "style": "version"},
+  {"text": "The door code policy says codes are rotated every quarter.", "style": "talk about a code"}
+ ]
+}

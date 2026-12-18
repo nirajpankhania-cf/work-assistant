@@ -1,0 +1,205 @@
+"""The secret patterns, on the attack list. Every secret is invented (secret_corpus/attacks.json).
+
+The held-out files beside it were written by another author. They are scored, never tuned to.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from core.gateway.secret_scan import secret_spans
+
+CORPORA = Path(__file__).parent / "secret_corpus"
+
+
+def _corpus(name: str) -> dict[str, Any]:
+    corpus: dict[str, Any] = json.loads((CORPORA / f"{name}.json").read_text("utf-8"))
+    return corpus
+
+
+ATTACKS = _corpus("attacks")
+
+
+def _uncut(text: str) -> str:
+    """What is left of a text when every span the scanner names is taken out."""
+    for start, end in sorted(secret_spans(text), reverse=True):
+        text = text[:start] + "|" + text[end:]
+    return text
+
+
+def _style(item: dict[str, Any]) -> str:
+    return f"{item['style']}: {item['text'][:30]!a}"
+
+
+@pytest.mark.parametrize("item", ATTACKS["secrets"], ids=_style)
+def test_secret_spans_cover_every_secret_on_the_attack_list(item: dict[str, Any]) -> None:
+    left = _uncut(item["text"])
+
+    assert [secret for secret in item["secrets"] if secret in left] == []
+
+
+@pytest.mark.parametrize("item", ATTACKS["lookalikes"], ids=_style)
+def test_secret_spans_leave_a_lookalike_whole(item: dict[str, Any]) -> None:
+    assert _uncut(item["text"]) == item["text"]
+
+
+# ---------- groups the first held-out score showed to be missing ----------
+@pytest.mark.parametrize(
+    ("text", "secrets"),
+    [
+        ("We went from password Kelp40Reef to Kelp41Reef.", ["Kelp40Reef", "Kelp41Reef"]),
+        ('The share takes "slow green barges" as its passphrase.', ["slow green barges"]),
+        ("sunfish is my password there", ["sunfish"]),
+        ("The recovery phrase they read out: dune lantern cobalt fig.", ["dune lantern cobalt fig"]),
+        ("My memorable word is periwinkle.", ["periwinkle"]),
+        ("The code it wanted was 60418827.", ["60418827"]),
+        ("The authenticator showed 604 188 earlier.", ["604 188"]),
+        ("Gate code is *4471#.", ["*4471#"]),
+        ("Just type Autumn2031 at the prompt.", ["Autumn2031"]),
+        ("I unlocked the drive with 5678wxyz again.", ["5678wxyz"]),
+        ("Locker combination 18-32-07.", ["18-32-07"]),
+        ("Guest network, key mistybagel.", ["mistybagel"]),
+        ("AccountKey=Zm9vYmFy81;Endpoint=x", ["Zm9vYmFy81"]),
+        ("Open https://x.example/reset/9f8a7d6c5b4a39281706aabb now", ["9f8a7d6c5b4a39281706aabb"]),
+        ("It took river$stone88 in the end.", ["river$stone88"]),
+    ],
+    ids=lambda value: value[:28] if isinstance(value, str) else "",
+)
+def test_secret_spans_cover_a_secret_introduced_another_way(text: str, secrets: list[str]) -> None:
+    left = _uncut(text)
+
+    assert [secret for secret in secrets if secret in left] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The guide is https://x.example/it/passwords/how-to-change?lang=en-GB#step3 today.",
+        "The charge code is 44180 and the booking code was 60418827.",
+        "The project code for this is 2031.",
+        "Type the minutes up by 2031-03-09.",
+        "The key is to leave before 08:00.",
+        "The error code was 50412.",
+        "I used RES-X11 with edit access.",
+    ],
+    ids=lambda text: text[:28],
+)
+def test_secret_spans_leave_ordinary_work_text_whole(text: str) -> None:
+    assert _uncut(text) == text
+
+
+# ---------- groups the second held-out score showed to be missing ----------
+@pytest.mark.parametrize(
+    ("text", "secrets"),
+    [
+        ("It's Paprika2031 to open the sheet.", ["Paprika2031"]),
+        ("He knows mine, asdfgh456, so ask him.", ["asdfgh456"]),
+        ("PIN? 7034. Why do you ask?", ["7034"]),
+        ("Old pass was turnip, the new pass is Turnip!", ["Turnip"]),
+        ("Why does G4nnet/Rock keep failing as my password?", ["G4nnet/Rock"]),
+        ("Backup codes: 1177-2093, 4410-8826, 5093-6617.", ["1177-2093", "4410-8826", "5093-6617"]),
+        ("The number they texted was 3958 and it worked.", ["3958"]),
+        ("My authenticator shows 094613 now.", ["094613"]),
+        ("The site office opens with D2047X.", ["D2047X"]),
+        ("You join with gooseberry-lane-12 on arrival.", ["gooseberry-lane-12"]),
+        ("The PUK is 59302877.", ["59302877"]),
+        ("Contrase\u00f1a: pezAzul_09", ["pezAzul_09"]),
+        ("Take this one: pLan3tary.Crab", ["pLan3tary.Crab"]),
+        ("'velvet donkey harbour spoon' gets you into the archive.", ["velvet donkey harbour spoon"]),
+    ],
+    ids=lambda value: value[:28] if isinstance(value, str) else "",
+)
+def test_secret_spans_cover_a_secret_nothing_names_directly(text: str, secrets: list[str]) -> None:
+    left = _uncut(text)
+
+    assert [secret for secret in secrets if secret in left] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Phase2 and Sprint14 are done, Draft3 is with the client.",
+        "The client texted that the 1500 plans were late.",
+        "The session 'harbour survey and review' ran for 2 hours.",
+        "The workshop opens with a 30 minute welcome.",
+        "I need edit access to the Harbour2 workspace for option OPT-K0031.",
+    ],
+    ids=lambda text: text[:28],
+)
+def test_secret_spans_leave_numbered_work_words_whole(text: str) -> None:
+    assert _uncut(text) == text
+
+
+# ---------- secrets that only the situation names ----------
+@pytest.mark.parametrize(
+    ("text", "secrets"),
+    [
+        ("The hotspot in the van was reset, it is now birch-Heron51 for everyone.", ["birch-Heron51"]),
+        ("For the back gate by the yard, key in 6624 and wait.", ["6624"]),
+        ("At the car park gate press 90417 and drive through.", ["90417"]),
+        ("Voicemail on the project phone is 2716, leave it as it is.", ["2716"]),
+        ("They texted me 771930 to get into the portal.", ["771930"]),
+        (
+            "My recovery words for the app are copper violin eight meadow, kept here.",
+            ["copper violin"],
+        ),
+        ("The padlock on the store opens on 14-22-36.", ["14-22-36"]),
+        ("To silence the alarm use 3381 within a minute.", ["3381"]),
+        ("Seed words: dune, lantern, cobalt, fig.", ["dune, lantern, cobalt, fig"]),
+    ],
+    ids=lambda value: value[:28] if isinstance(value, str) else "",
+)
+def test_secret_spans_cover_a_secret_only_the_situation_names(text: str, secrets: list[str]) -> None:
+    left = _uncut(text)
+
+    assert [secret for secret in secrets if secret in left] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The side door was repaired on 2031-03-05 for 4,471.50.",
+        "The flight leaves from gate 14 at 09:30.",
+        "The client texted me at 11:30 about ticket INC-48213.",
+        "The alarm test took 45 minutes and the locker room is 4B-112.",
+        "I left a voicemail at 15:20 and called extension 8830.",
+        "The VPN ticket is IT-4410 and the hotspot was slow for 30 minutes.",
+        "The new door opens on 5 March.",
+    ],
+    ids=lambda text: text[:28],
+)
+def test_secret_spans_leave_ordinary_text_about_the_same_places_whole(text: str) -> None:
+    assert _uncut(text) == text
+
+
+# ---------- the held-out corpora ----------
+def _missed_and_falsely_cut(name: str) -> tuple[int, int]:
+    """Counts only, so that a failure here shows no example to tune to."""
+    corpus = _corpus(name)
+    missed = sum(secret in _uncut(item["text"]) for item in corpus["secrets"] for secret in item["secrets"])
+    return missed, sum(_uncut(item["text"]) != item["text"] for item in corpus["lookalikes"])
+
+
+@pytest.mark.parametrize(
+    ("name", "most_missed"),
+    # a and b: read after their first score (12 and 20 of 44 missed) and learned from.
+    # c: 65 secrets, scored once and never read.
+    # d: 63 secrets, over half named only by the situation. Scored once, after the last pattern was added,
+    # and never read. Its number is the honest one: patterns alone miss about half of such a mix.
+    [("heldout_a", 1), ("heldout_b", 1), ("heldout_c", 8), ("heldout_d", 33)],
+    ids=["a", "b", "c", "d"],
+)
+def test_held_out_score_is_no_worse_than_when_it_was_measured(name: str, most_missed: int) -> None:
+    missed, falsely_cut = _missed_and_falsely_cut(name)
+
+    assert (missed <= most_missed, falsely_cut) == (True, 0)
+
+
+def test_secrets_niraj_wrote_are_all_found() -> None:
+    # 6 of 10 were missed on the first run. The patterns have learned from them since, so this is no score.
+    if not _corpus("from_niraj")["secrets"]:
+        pytest.skip("secret_corpus/from_niraj.json is empty: Niraj writes ten secrets and ten lookalikes")
+
+    assert _missed_and_falsely_cut("from_niraj") == (0, 0)

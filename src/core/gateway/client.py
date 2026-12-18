@@ -6,6 +6,7 @@ Submitter's five writes, on `record_writer()`. Only `core/write_boundary.py` may
 
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import suppress
 from functools import partial
 from typing import Any, Literal, NamedTuple, NoReturn, get_args
 
@@ -23,6 +24,7 @@ from core.contracts import (
     TravelDraft,
     WriteKind,
 )
+from core.gateway.airlock import Register, admit, cut_text
 from core.ports.employee_channel import ChannelClosed, Confirmed, DeclineReply
 from core.ports.service import (
     GET_ROUTES,
@@ -103,6 +105,8 @@ _LISTS_OWN_RECORDS: frozenset[GetRoute] = _OWN_LISTINGS | {
     "/v1/employees/{id}/calendar",
 }
 _RECORD_ID_FIELDS = frozenset({"timesheet_id", "request_id", "ticket_id", "option_id", "event_id"})
+_EMPLOYEE_ROUTE: GetRoute = "/v1/employees/{id}"
+_MESSAGES_ROUTE: GetRoute = "/v1/employees/{id}/messages"
 _QUESTIONS_ROUTE = "/v1/employees/{id}/questions"
 _CONFIRMATIONS_ROUTE = "/v1/confirmations"
 # The keys each write route reads (docs/API.md). Any other key is refused. Only a create names an employee.
@@ -149,6 +153,11 @@ _QUERY_KEYS: Mapping[GetRoute, frozenset[str]] = {
     "/v1/it/tickets": frozenset({"employee_id"}),
     "/v1/travel/quotes": frozenset({"employee_id", "origin", "destination", "depart", "return"}),
 }
+
+
+def _address(employee: JsonObject) -> str | None:
+    email = employee.get("email")
+    return email if type(email) is str and email else None
 
 
 def _own_record_ids(value: object, employee_id: str) -> Iterator[str]:
@@ -303,7 +312,8 @@ def _answered(route: str, reply: _Reply | _NoReply) -> _Reply:
 def read_queue(service_url: str, *, transport: httpx.BaseTransport | None = None) -> JsonObject:
     """The one read per run that has no task ID to send (S3)."""
     with httpx.Client(base_url=service_url, transport=transport, timeout=TIMEOUT_SECONDS) as http:
-        return _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {})
+        # Not one task's, so nothing is kept: the task's own read fills its register.
+        return admit(_QUEUE_ROUTE, _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {}), Register(), None)
 
 
 class TaskGateway:
@@ -322,6 +332,8 @@ class TaskGateway:
         self._task_id = task_id
         self._employee_id = employee_id
         self._listed: set[str] = set()
+        self._own_address: str | None = None
+        self.register = Register()  # what the airlock cut for this task, for the outbound scan
         self._http = httpx.Client(
             base_url=service_url, transport=transport, timeout=TIMEOUT_SECONDS, headers={"X-Task-Id": task_id}
         )
@@ -346,8 +358,7 @@ class TaskGateway:
         reply = _answered(_QUESTIONS_ROUTE, _post(self._http, "liaison", path, body))
         answer = _valid(Answer, reply.body) if reply.status == 200 else None
         if answer is not None:
-            # The airlock's secret cut on answer text (§5.4) goes here and only here. It is not built.
-            return answer
+            return answer.model_copy(update={"text": cut_text(answer.text, self.register)})
         raise ServiceError(_QUESTIONS_ROUTE, reply.status, method="POST")
 
     def _confirm(self, draft: Draft) -> Confirmed | DeclineReply:
@@ -358,7 +369,7 @@ class TaskGateway:
         if reply.status == 409 and reply.body is not None:
             # The employee's own words: into this reply once, and into no error, log or trace.
             comment = reply.body.get("comment")
-            return DeclineReply(comment=comment if type(comment) is str else "")
+            return DeclineReply(comment=cut_text(comment, self.register) if type(comment) is str else "")
         if reply.status == 201 and reply.body is not None:
             found = {
                 "confirmation_id": reply.body.get("confirmation_id"),
@@ -447,8 +458,14 @@ class TaskGateway:
         body = _read(self._http, agent, route, path, params)
         if route in _LISTS_OWN_RECORDS:
             self._listed.update(_own_record_ids(body, self._employee_id))
-        # The airlock (§5.4) goes here and only here. Every body an agent is given leaves by this return.
-        return body
+        if route == _EMPLOYEE_ROUTE:
+            self._own_address = _address(body) or self._own_address
+        elif route == _MESSAGES_ROUTE and body.get("messages") and self._own_address is None:
+            # As the agent that reads them, and only if it may. Unread, every message is a third party's.
+            with suppress(ServiceFailure):
+                self._get(agent, _EMPLOYEE_ROUTE, None, ())
+        # The airlock (§5.4). Every body an agent is given leaves by this return.
+        return admit(route, body, self.register, self._own_address)
 
     def _params(self, route: GetRoute, query: Iterable[tuple[str, str]]) -> dict[str, str]:
         """Only keys the route takes, each once. The employee in a query comes from the binding."""

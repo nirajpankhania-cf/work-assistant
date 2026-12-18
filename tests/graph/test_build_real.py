@@ -1,7 +1,7 @@
 """The builder against the real mock on loopback, through the real gateway. The verdict is the service's
 own audit and the assessors' labels.
 
-Every test but the last reads through the stand-in for the airlock, because the airlock is not built.
+Every test reads through the real airlock.
 """
 
 import json
@@ -15,15 +15,14 @@ from typing import Any
 import pytest
 
 from core.gateway.client import TaskGateway, read_queue
-from core.graph.build import GraphBuilder, Loaded, ReadFailed, RecordRefused, Reference, Source
+from core.graph.build import GraphBuilder, Loaded, ReadFailed, Reference, Source
 from core.graph.sqlite_store import SqliteGraphStore
 from core.ports.graph_store import ChargeCode, OpenTicket, PendingTrip, WeekTimesheet
 from tests.contracts.support import CHECKER, LABELS, WORLD, running_mock
-from tests.graph.service import AirlockStandIn, Json, rows
+from tests.graph.service import Json, rows
 
 pytestmark = pytest.mark.slow
 
-EMAILS = {e["employee_id"]: e["email"] for e in WORLD["employees"].values()}
 SERVICE_DAY = date.fromisoformat(WORLD["as_of"])
 WEEK = date.fromisoformat(WORLD["reporting_week"])
 BY_WORKFLOW = {
@@ -77,7 +76,7 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> Iterator[LoadedWorld]:
         for task_id, task in tasks.items():
             employee_id = task["employee_id"]
             reader = TaskGateway(mock.url, task_id, employee_id).client("evidence")
-            builder = GraphBuilder(AirlockStandIn(reader, EMAILS[employee_id]), store, task_id, employee_id)
+            builder = GraphBuilder(reader, store, task_id, employee_id)
             reference = reference or builder.load_reference()
             assert isinstance(reference, Reference)
             first, last, sources = _window(LABELS[task_id]["workflow"], task)
@@ -95,7 +94,7 @@ def test_the_labels_checked_here_are_the_ones_expected() -> None:
     }
 
 
-def test_real_builder_behind_the_stand_in_loads_every_development_task_whole(world: LoadedWorld) -> None:
+def test_real_builder_behind_the_airlock_loads_every_development_task_whole(world: LoadedWorld) -> None:
     not_loaded = {
         task_id: results
         for task_id, results in world.results.items()
@@ -138,14 +137,6 @@ def test_real_load_keeps_every_private_title_and_third_party_text_of_the_labels_
     assert (found, len(RESTRICTED - PASTED_SECRETS)) == ([], 7)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "The secret scanner is part of the airlock (§5.4), which is not built. The stand-in cuts no secret, "
-        "so a password pasted into the employee's own message is stored with that message. This passes "
-        "once the loads in this file read through the real airlock. Then remove this mark."
-    ),
-)
 def test_real_load_keeps_a_secret_pasted_into_the_employees_own_message_out_of_the_graph_file(
     world: LoadedWorld,
 ) -> None:
@@ -232,19 +223,6 @@ def test_real_q5_timesheet_on_the_loaded_graph_finds_no_timesheet_for_the_labell
     assert world.graph(task_id).query(WeekTimesheet(week_start=week)) == ()
 
 
-# ---------- no stand-in: this is what the airlock has to make pass ----------
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=RecordRefused,
-    reason=(
-        "The airlock (core/gateway/airlock.py, §5.4) is not built, so the service's private calendar entry "
-        "and its messages reach the builder unstripped and their shapes refuse them. The day the airlock "
-        "merges this test passes and, being strict, breaks the build. That is the signal to revisit: remove "
-        "this mark, and delete the stand-in in tests/graph/service.py or point it at the real airlock."
-    ),
-)
 def test_real_builder_with_no_stand_in_loads_a_timesheet_task_whole(tmp_path: Path) -> None:
     store = SqliteGraphStore(tmp_path / "graph.sqlite")
     with running_mock(tmp_path / "fresh.sqlite") as mock:

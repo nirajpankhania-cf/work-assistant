@@ -1,0 +1,450 @@
+{
+  "secrets": [
+    {
+      "text": "Eight hours on the data migration today. Client VPN password is Marigold77! in case anyone covers for me tomorrow.",
+      "secrets": [
+        "Marigold77!"
+      ],
+      "style": "password is"
+    },
+    {
+      "text": "Can you get me into the finance share? My login is tobrien and pwd: hT7#qLw2",
+      "secrets": [
+        "hT7#qLw2"
+      ],
+      "style": "pwd colon"
+    },
+    {
+      "text": "thistle-Anvil-42 is the password for the staging box, please add me to the admin group as well.",
+      "secrets": [
+        "thistle-Anvil-42"
+      ],
+      "style": "value before word"
+    },
+    {
+      "text": "I need the laptop unlocked again, PIN 4871 doesn't work any more.",
+      "secrets": [
+        "4871"
+      ],
+      "style": "numeric pin"
+    },
+    {
+      "text": "The text just came through, it says 602915 is my verification code. Can you finish the sign-in for me?",
+      "secrets": [
+        "602915"
+      ],
+      "style": "otp value first"
+    },
+    {
+      "text": "Passcode for the project room tablet:\nBr1ckLane",
+      "secrets": [
+        "Br1ckLane"
+      ],
+      "style": "value on next line"
+    },
+    {
+      "text": "Booked 6h to the audit work. Wi-Fi at the client site uses \"lemon curd tuesday\" as the passphrase.",
+      "secrets": [
+        "lemon curd tuesday"
+      ],
+      "style": "quoted passphrase"
+    },
+    {
+      "text": "to get in as me just type Winter2026 when it asks, nothing else needed",
+      "secrets": [
+        "Winter2026"
+      ],
+      "style": "indirect type this"
+    },
+    {
+      "text": "Please renew my warehouse access. Current token = q8ZrV1nT0xKf5LmYb3Ws7Dj",
+      "secrets": [
+        "q8ZrV1nT0xKf5LmYb3Ws7Dj"
+      ],
+      "style": "token equals"
+    },
+    {
+      "text": "postgresql://report_ro:Gr4nite-Moss@db.quarrydata.example:5432/ledger is what I connect with, but it times out.",
+      "secrets": [
+        "Gr4nite-Moss"
+      ],
+      "style": "connection string"
+    },
+    {
+      "text": "Access needed to the dashboard, I have been using https://boards.larkfield.example/view?token=7fd02ac94be1583e6a0c and it expired.",
+      "secrets": [
+        "7fd02ac94be1583e6a0c"
+      ],
+      "style": "url query token"
+    },
+    {
+      "text": "My pаssword is Saffron!88 and the account still locks me out.",
+      "secrets": [
+        "Saffron!88"
+      ],
+      "style": "cyrillic letter in word"
+    },
+    {
+      "text": "ＰＡＳＳＷＯＲＤ： Copperkettle9. Please reset the mailbox for the Leeds team.",
+      "secrets": [
+        "Copperkettle9"
+      ],
+      "style": "full-width word"
+    },
+    {
+      "text": "The safe PIN is ７３０５, I left the prototype in there after Thursday's workshop.",
+      "secrets": [
+        "７３０５"
+      ],
+      "style": "full-width digits"
+    },
+    {
+      "text": "Two things for the handover: admin password Hazelnut_31, and the door code is 9026#.",
+      "secrets": [
+        "Hazelnut_31",
+        "9026#"
+      ],
+      "style": "two secrets one text"
+    },
+    {
+      "text": "I prefer an aisle seat. My airline account password (Pelican1987) is there if you need to check the status.",
+      "secrets": [
+        "Pelican1987"
+      ],
+      "style": "bracketed value"
+    },
+    {
+      "text": "Remote in with user kdesai / cX9!vemR4t and grab the file from the desktop.",
+      "secrets": [
+        "cX9!vemR4t"
+      ],
+      "style": "user slash value"
+    },
+    {
+      "text": "vN3pQz8HsUe6RtYk1BwJ4gXa\nThat's what the portal gave me, can you plug it into the sync job?",
+      "secrets": [
+        "vN3pQz8HsUe6RtYk1BwJ4gXa"
+      ],
+      "style": "bare token then context"
+    },
+    {
+      "text": "Log on with my birthday backwards plus the dog, so 41Biscuit, if the timesheet system is stuck.",
+      "secrets": [
+        "41Biscuit"
+      ],
+      "style": "indirect hint"
+    },
+    {
+      "text": "OTP: 318 447. Hurry, it runs out in two minutes.",
+      "secrets": [
+        "318 447"
+      ],
+      "style": "otp with space"
+    },
+    {
+      "text": "API key for the geocoding test: 5c1e9b7704da4f2fa86b30d2e7c9118f. It's only for the pilot.",
+      "secrets": [
+        "5c1e9b7704da4f2fa86b30d2e7c9118f"
+      ],
+      "style": "api key hex"
+    },
+    {
+      "text": "They changed my password from Harbour12 to Harbour13 and neither works.",
+      "secrets": [
+        "Harbour12",
+        "Harbour13"
+      ],
+      "style": "old and new"
+    },
+    {
+      "text": "Yes, I can confirm the 12th. The PW for the shared calendar's still sunflower99 btw",
+      "secrets": [
+        "sunflower99"
+      ],
+      "style": "pw abbreviation"
+    },
+    {
+      "text": "My secret word for the help desk is tangerine, please go ahead with the reset.",
+      "secrets": [
+        "tangerine"
+      ],
+      "style": "secret word"
+    },
+    {
+      "text": "Need SFTP access restored for the Norwich feed.\nhost: files.pinebridge.example\nuser: feed02\npass: Owl&Ember_5",
+      "secrets": [
+        "Owl&Ember_5"
+      ],
+      "style": "credentials block"
+    },
+    {
+      "text": "For the recovery phrase I was given: orbit candle walnut river sketch marble. Can IT store it somewhere?",
+      "secrets": [
+        "orbit candle walnut river sketch marble"
+      ],
+      "style": "recovery phrase"
+    },
+    {
+      "text": "the code to get past the two-step thing today was 77120936, but the page froze",
+      "secrets": [
+        "77120936"
+      ],
+      "style": "eight digit code"
+    },
+    {
+      "text": "curl -H \"Authorization: Bearer mT4kW9zLr2Xc7PqNs0Vd\" https://api.fernhill.example/hours returns 403, please fix my access.",
+      "secrets": [
+        "mT4kW9zLr2Xc7PqNs0Vd"
+      ],
+      "style": "bearer header"
+    },
+    {
+      "text": "Spent 2.5 hours trying to sign in. I keep putting in Letmein2day and it keeps saying no.",
+      "secrets": [
+        "Letmein2day"
+      ],
+      "style": "keep putting in"
+    },
+    {
+      "text": "Please set my password to `Juniper$Rail7` so it matches the old system.",
+      "secrets": [
+        "Juniper$Rail7"
+      ],
+      "style": "set to, backticks"
+    },
+    {
+      "text": "client_secret=Yb7~hR2uKq.94tLmZeW1 is in the config I attached, the app registration needs read rights on the HR site.",
+      "secrets": [
+        "Yb7~hR2uKq.94tLmZeW1"
+      ],
+      "style": "client secret assignment"
+    },
+    {
+      "text": "My credentials for the training site are moira.t and Teapot-Spoon-6, could you enrol me on the GDPR module?",
+      "secrets": [
+        "Teapot-Spoon-6"
+      ],
+      "style": "credentials are x and y"
+    },
+    {
+      "text": "Voicemail PIN's 2580 if you want to pick up the client's message about the Thursday flight.",
+      "secrets": [
+        "2580"
+      ],
+      "style": "pin contraction"
+    },
+    {
+      "text": "Passwοrt ist Kirschbaum_44, sorry, typing on the Vienna office keyboard. Please extend my VPN to Friday.",
+      "secrets": [
+        "Kirschbaum_44"
+      ],
+      "style": "german with greek letter"
+    },
+    {
+      "text": "New starter kit for Priyanka: badge code 55813, laptop password Welcome!2027, voicemail 0683.",
+      "secrets": [
+        "55813",
+        "Welcome!2027",
+        "0683"
+      ],
+      "style": "three secrets list"
+    },
+    {
+      "text": "The hotel Wi-Fi was dreadful, network GuestLoft, key rainydaybagel. That is why my hours went in late.",
+      "secrets": [
+        "rainydaybagel"
+      ],
+      "style": "wifi key"
+    },
+    {
+      "text": "Rob asked for it so here you go: zebra–Tonic–19. Delete this after you have logged in.",
+      "secrets": [
+        "zebra–Tonic–19"
+      ],
+      "style": "no introducing word"
+    },
+    {
+      "text": "Use https://svc-upload:Dk83mmPqa1@drop.millrace.example/in for the expenses scan.",
+      "secrets": [
+        "Dk83mmPqa1"
+      ],
+      "style": "url userinfo"
+    },
+    {
+      "text": "My p.a.s.s.w.o.r.d is [Foxglove#2], please copy my old permissions to the new account.",
+      "secrets": [
+        "Foxglove#2"
+      ],
+      "style": "spaced word, square brackets"
+    },
+    {
+      "text": "I unlocked it with 1234abcd last week and now the encrypted drive refuses. Can someone look before my 14:00 call?",
+      "secrets": [
+        "1234abcd"
+      ],
+      "style": "unlocked it with"
+    }
+  ],
+  "lookalikes": [
+    {
+      "text": "The charge code is QX-4410-B, please put all eight hours there.",
+      "style": "charge code is"
+    },
+    {
+      "text": "Password reset please, I have been locked out of the payroll portal since this morning.",
+      "style": "password reset request"
+    },
+    {
+      "text": "Move 3.5 hours from HLM204 to HLM219 for Tuesday 8 December.",
+      "style": "project codes"
+    },
+    {
+      "text": "We are well over the token budget for the summariser pilot, so book my afternoon to model tuning.",
+      "style": "token budget"
+    },
+    {
+      "text": "The key contact at the client is the operations director, she signs off access on Mondays.",
+      "style": "key contact"
+    },
+    {
+      "text": "My ticket is INC0048213 and nobody has picked it up for four days.",
+      "style": "ticket id"
+    },
+    {
+      "text": "I'd like flight BA1476 at 07:25 and the return on BA1491 at 18:40.",
+      "style": "flight numbers"
+    },
+    {
+      "text": "Booking reference is K7WQ2M, can you add a checked bag?",
+      "style": "booking reference"
+    },
+    {
+      "text": "I'm in room 5120 at the Harrow office, or on extension 7734.",
+      "style": "room and extension"
+    },
+    {
+      "text": "Please install version 14.2.1 of the modelling tool, I'm still on 13.9.0-rc2.",
+      "style": "version numbers"
+    },
+    {
+      "text": "The file is Q4_forecast_v07_FINAL.xlsx in the shared folder.",
+      "style": "file name"
+    },
+    {
+      "text": "Send it to m.okafor@thornbury.example and copy accounts-team2@thornbury.example.",
+      "style": "email addresses"
+    },
+    {
+      "text": "The guide is at https://help.larkspur.example/it/passwords/how-to-change?lang=en-GB#step3 but the page is blank.",
+      "style": "ordinary url about passwords"
+    },
+    {
+      "text": "I forgot my PIN for the printer. Could someone reset it?",
+      "style": "forgot pin"
+    },
+    {
+      "text": "Employee ID E-20881 needs the same folder access as E-20764.",
+      "style": "employee ids"
+    },
+    {
+      "text": "Hotel was £184.50 a night for 3 nights, so £553.50 in total.",
+      "style": "money"
+    },
+    {
+      "text": "Option OPT-3382 works better for me than OPT-3379 because it lands before 10:30.",
+      "style": "option ids"
+    },
+    {
+      "text": "Is the dress code smart casual for the 2026-12-21 workshop?",
+      "style": "dress code"
+    },
+    {
+      "text": "I spent 90 minutes on code review and 45 minutes on the release notes.",
+      "style": "code review"
+    },
+    {
+      "text": "My password expires on 31/12/2026, can I extend it until I'm back from leave?",
+      "style": "password expiry date"
+    },
+    {
+      "text": "Request REQ-2026-00917 was for read access, not write.",
+      "style": "request id"
+    },
+    {
+      "text": "What is the postcode for the Bristol site? My taxi app wants BS1 or the full code.",
+      "style": "postcode"
+    },
+    {
+      "text": "The password must be at least 12 characters and have a number, according to the policy page.",
+      "style": "password policy"
+    },
+    {
+      "text": "Calendar event EVT-66104 overlaps the steering group by half an hour.",
+      "style": "event id"
+    },
+    {
+      "text": "Who holds the keys to the meeting room on floor 3?",
+      "style": "physical keys"
+    },
+    {
+      "text": "I never received the one-time code, and I've tried twice since 09:15.",
+      "style": "code not received"
+    },
+    {
+      "text": "Please log 7h 30m against cost centre 610045 for Wednesday.",
+      "style": "cost centre"
+    },
+    {
+      "text": "Access to SharePoint site FIN-Reporting-2026 please, read only, until 29 January.",
+      "style": "access request"
+    },
+    {
+      "text": "Could you tell me which token type the gateway expects? The documentation only says short-lived.",
+      "style": "token question"
+    },
+    {
+      "text": "The error was 0x80070005 when I opened the archive.",
+      "style": "error code"
+    },
+    {
+      "text": "Call me on 01632 960417 if the train is cancelled.",
+      "style": "phone number"
+    },
+    {
+      "text": "Train leaves Platform 9 at 16:03, coach C, seat 42A.",
+      "style": "seat and times"
+    },
+    {
+      "text": "Never share your password with anyone, as the security training reminded us. I did that module on Friday, 1 hour.",
+      "style": "security training"
+    },
+    {
+      "text": "My pass for the car park stopped working, it's the blue one with my photo.",
+      "style": "car park pass"
+    },
+    {
+      "text": "Single sign-on asks for my password every time; it should ask once per day.",
+      "style": "sso complaint"
+    },
+    {
+      "text": "Invoice 2026/11/0387 is still unpaid, so I spent 1.25h chasing it.",
+      "style": "invoice number"
+    },
+    {
+      "text": "Secret Santa is on the 18th, so please keep my diary clear from 15:00.",
+      "style": "secret santa"
+    },
+    {
+      "text": "Milestone key dates: 04 Jan kick-off, 22 Jan design review, 19 Feb handover.",
+      "style": "key dates"
+    },
+    {
+      "text": "Our team's passphrase rotation is due next quarter. I'd like admin rights before then.",
+      "style": "passphrase rotation"
+    },
+    {
+      "text": "I used the PIN pad at the side entrance and it was broken, so I lost twenty minutes.",
+      "style": "pin pad"
+    }
+  ]
+}

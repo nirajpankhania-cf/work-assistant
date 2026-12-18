@@ -203,6 +203,7 @@ Each day has an exit check. If we miss one, we raise it at the next morning's sy
 | Both | **Midpoint review.** Bring the run on at least 15 development requests across the three workflows, the first checker report, and the first eval results: rule tests, graph query tests, the first reader examples, and the error analysis by cause. |
 | N | Timesheet: hold questions and the recompute after an answer, uncovered meetings, a canceled meeting and its replacement, the injection case, the travel day (Q1b). |
 | J | `gateway/egress.py`: the egress scan on everything that leaves (write payloads, questions, messages, the submission, spans). The airlock completed for every source type. N reviews both. |
+| J | M9, the model check for secrets the patterns miss (D-42), in `gateway/`, through the model adapter from Day 5. Code checks that each piece the model names is in the text, then cuts it. A text with no valid answer is not quoted. Tests use a fake `ModelPort`. Scored once on the unread list `heldout_d.json`, where the patterns alone missed 33 of 63. N reviews it. |
 | J | `telemetry/`: spans with the allowlist, the scrub wrapper and the file exporter. This moved from Day 5 to make room for the Router and the airlock. |
 | N | The time limit per task and per run (§8.3): a task over its limit ends as `clarify` with no write. `--workers N`, only if the Day 6 timing says the queue does not fit. One employee's tasks stay in order on one worker (§5.5). |
 | J | `messaging/checks.py`: C1 to C6, run against every template. `messaging/brief.py`: the brief and its slots. |
@@ -212,7 +213,7 @@ Each day has an exit check. If we miss one, we raise it at the next morning's sy
 | N | `graph/export.py` and `assistant graph draw`, if the timesheet work above is done. Otherwise on Day 8, or by J. |
 | Both | Close the writer candidate list (D-24). N turns auto-upgrade off on each candidate. J reads its quota. |
 
-**Exit check.** The review is done and its feedback is recorded. The second `dev` report is better than the first on every gate. The writer candidates are named. The canary for the pasted secret appears nowhere outside the restricted register. Every task writes a trace file. The `renamed` world has a stored report.
+**Exit check.** The review is done and its feedback is recorded. The second `dev` report is better than the first on every gate. The writer candidates are named. The canary for the pasted secret appears nowhere outside the restricted register. The M9 score on `heldout_d.json` is recorded in D-42. Every task writes a trace file. The `renamed` world has a stored report.
 
 ### Day 8, Wednesday 23 December: recovery, privacy, feature stop
 
