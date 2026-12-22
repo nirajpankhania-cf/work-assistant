@@ -121,3 +121,11 @@ def test_propose_unknown_history_needs_one_question_about_the_request(asked: boo
             template_vars=(("resource_id", "RES-A"),),
         ),
     )
+
+
+def test_propose_several_tickets_asks_which_is_meant() -> None:
+    both = (_ticket("TK-1", "read"), _ticket("TK-2", "read"))
+
+    [need] = propose(REQUEST, _ruling(tickets=both)).needs
+
+    assert (need.reason, need.template_vars) == ("which_record", (("records", "TK-1, TK-2"),))
