@@ -19,7 +19,7 @@ ROWS: tuple[ActionRow, ...] = (
     ActionRow(lambda p: _drafted(p) and _found(p, "pending_trip_request"), "amend", "confirmed", PENDING),
     ActionRow(_drafted, "submit", "confirmed", PENDING),
     ActionRow(
-        lambda p: _found(p, "no_business_event"),
+        lambda p: _found(p, "no_business_event", "no_suitable_option"),
         "clarify",
         "record_unresolved",
         ("draft",),

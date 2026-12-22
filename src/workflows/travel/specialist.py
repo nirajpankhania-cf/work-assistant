@@ -12,7 +12,7 @@ from core.report.outcome import IN_FORCE
 from workflows.travel.cite import cite
 from workflows.travel.evidence import Found, found_for
 from workflows.travel.match import named
-from workflows.travel.proposal import TravelProposal, Trip, no_trip, priced, uncoded
+from workflows.travel.proposal import TravelProposal, Trip, no_trip, priced, uncoded, unpriced
 from workflows.travel.quotes import Wait, options, quotes_for, requote_of
 from workflows.travel.rules import Itinerary, choose, fits, itinerary, limit
 
@@ -47,7 +47,8 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
         ceiling = limit(city, given.policy)
         fitting = [each for each in offered if fits(each, trip.dates, event, given.policy, preferences)]
         choice = choose(fitting, ceiling, preferences.prefer_refundable) if ceiling is not None else None
-        assert ceiling is not None and choice is not None
+        if ceiling is None or choice is None:
+            return _cited(unpriced(trip, found.event_id), graph, task_id, **sources)
         code, projects, answer_id = _charge_code(graph, found, trip)
         proposal = priced(trip, choice, ceiling, code) if code else uncoded(trip, choice, projects)
         sources |= {"option": (choice.option.option_id,), "code": (answer_id,) if answer_id else ()}

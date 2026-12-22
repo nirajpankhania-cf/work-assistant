@@ -52,6 +52,12 @@ def no_trip(task_id: Id) -> TravelProposal:
     return TravelProposal(facts=facts, findings=(_finding(task_id, "no_business_event", task_id),))
 
 
+def unpriced(trip: Trip, no_option_from: Id) -> TravelProposal:
+    """The itinerary with no option. `no_option_from` is the record that left none to choose."""
+    found = _finding(trip.task_id, "no_suitable_option", no_option_from)
+    return TravelProposal(facts=_facts(trip, None, ""), findings=(*_pending(trip), found))
+
+
 def priced(trip: Trip, choice: Choice, limit: int, code: Id) -> TravelProposal:
     words = PURPOSE.format(city=trip.destination, day=trip.meeting, estimate=choice.estimate)
     words += EXCEPTION.format(limit=limit) if choice.exception else ""
@@ -90,14 +96,14 @@ def uncoded(trip: Trip, choice: Choice, projects: tuple[str, ...]) -> TravelProp
     return TravelProposal(facts=facts, needs=(need,))
 
 
-def _facts(trip: Trip, choice: Choice, code: str) -> TravelFacts:
+def _facts(trip: Trip, choice: Choice | None, code: str) -> TravelFacts:
     return TravelFacts(
         request_ref=trip.request_id,
         depart_date=trip.dates.depart_date,
         return_date=trip.dates.return_date,
-        option_id=choice.option.option_id,
-        estimate_usd=choice.estimate,
-        exception_required=choice.exception,
+        option_id=choice.option.option_id if choice else "",
+        estimate_usd=choice.estimate if choice else None,
+        exception_required=choice.exception if choice else False,
         charge_code=code,
     )
 
