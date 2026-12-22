@@ -75,3 +75,19 @@ def test_specialist_words_that_fit_no_single_resource_are_unresolved(graph: Task
     proposal = _propose(graph, Found(resource_id=None))
 
     assert [finding.kind for finding in proposal.findings] == ["resource_unresolved"]
+
+
+def test_specialist_access_that_worked_before_is_an_incident(graph: TaskGraph) -> None:
+    _hold(graph)
+
+    proposal = _propose(graph, Found(resource_id="RES-L", claim=WORKED))
+
+    assert proposal.facts.ticket_type == "incident"
+
+
+def test_specialist_history_stated_in_the_request_is_used(graph: TaskGraph) -> None:
+    _hold(graph)
+
+    proposal = _propose(graph, Found(resource_id="RES-L"), said="worked_before")
+
+    assert proposal.facts.ticket_type == "incident"
