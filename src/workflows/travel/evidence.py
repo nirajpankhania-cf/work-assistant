@@ -53,11 +53,13 @@ def _found(
     clients = _rows(reader, ServiceRead(route="/v1/clients"), "clients", Client)
     cities = _rows(reader, ServiceRead(route="/v1/cities"), "cities", City)
     client_id = named(intent.client_mention, {each.client_id: (each.name,) for each in clients})
+    city_id = named(intent.city_mention, {each.city_id: (each.city,) for each in cities})
     client = next((each for each in clients if each.client_id == client_id), None)
-    destination = client.site.city if client else None
+    destination = next((each.city for each in cities if each.city_id == city_id), None)
+    destination = destination or (client.site.city if client else None)
     if destination is None:
         return Found()
-    fitting = [client] if client else []
+    fitting = [client] if client else [each for each in clients if each.site.city == destination]
     windows = _windows(frame.as_of)
     event = None
     for first, last in windows:
