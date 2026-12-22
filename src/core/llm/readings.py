@@ -9,7 +9,7 @@ from typing import Literal, Self
 
 from pydantic import model_validator
 
-from core.contracts import Count, Minutes, Shape, Text, WorkCategory, require
+from core.contracts import Count, History, Minutes, Shape, Text, WorkCategory, require
 
 
 class WorkReading(Shape):
@@ -64,3 +64,11 @@ class LimitReading(Shape):
 class PreferenceReading(Shape):
     prefer_refundable: bool
     limits: tuple[LimitReading, ...]
+
+
+class HistoryReading(Shape):
+    """M14: what the employee's own texts say about their access so far."""
+
+    history: History
+    text: Count | None  # the position of the text that says it
+    quote: Text | None
