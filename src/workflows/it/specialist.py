@@ -6,6 +6,8 @@ from core.contracts import About, Id, ITIntent
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import EffectiveAccess, OpenTicket, OwnerQueue, TaskGraph, UnknownNode
+from core.report.outcome import IN_FORCE
+from workflows.it.cite import cite
 from workflows.it.evidence import HistoryReader, Said, checked, found_for
 from workflows.it.proposal import ITProposal, Request, propose, unresolved
 from workflows.it.rules import Case, settle
@@ -40,9 +42,18 @@ def specialist(
             owner=owners[0] if owners else None,
             asked=answer is not None,
         )
-        return propose(request, settle(case, given.policy))
+        ruling = settle(case, given.policy)
+        said = tuple(claim.span for claim in claims)
+        made = cite(
+            graph, frame.task_id, records=ruling.cites, policies=_in_force(graph, policies), said=said
+        )
+        return propose(request, ruling).model_copy(update={"decisions": made})
 
     return propose_access
+
+
+def _in_force(graph: TaskGraph, policies: tuple[Id, ...]) -> tuple[Id, ...]:
+    return tuple(each for each in policies if graph.node(each).props.get("status") == IN_FORCE)
 
 
 def _answer(graph: TaskGraph, task_id: Id) -> Said | None:
