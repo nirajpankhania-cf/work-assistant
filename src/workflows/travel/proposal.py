@@ -18,6 +18,7 @@ from workflows.travel.rules import Choice, Itinerary
 
 TravelProposal = Proposal[TravelFacts, TravelDraft]
 PURPOSE = "Business purpose: client meeting in {city} on {day}. Estimated total USD {estimate}."
+EXCEPTION = " No suitable option is within the USD {limit} limit, so this asks for an exception."
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,8 +31,9 @@ class Trip:
     dates: Itinerary
 
 
-def priced(trip: Trip, choice: Choice, code: Id) -> TravelProposal:
+def priced(trip: Trip, choice: Choice, limit: int, code: Id) -> TravelProposal:
     words = PURPOSE.format(city=trip.destination, day=trip.meeting, estimate=choice.estimate)
+    words += EXCEPTION.format(limit=limit) if choice.exception else ""
     draft = TravelDraft(
         employee_id=trip.employee_id,
         request_id="",
