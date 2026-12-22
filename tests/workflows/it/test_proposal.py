@@ -81,3 +81,19 @@ def test_propose_open_ticket_is_a_finding_about_that_ticket() -> None:
     findings = propose(REQUEST, _ruling(tickets=(_ticket("TK-1"),))).findings
 
     assert [(each.kind, each.subject_id) for each in findings] == [("open_ticket", "TK-1")]
+
+
+# ---------- access that is held ----------
+def test_propose_access_never_used_reports_only_that_it_is_held() -> None:
+    # D-49: an open_ticket finding would make the Reporter name a ticket nobody touched.
+    ruling = _ruling(access=(GRANT,), history="never_tried", tickets=(_ticket("TK-1"),))
+
+    findings = propose(REQUEST, ruling).findings
+
+    assert [(each.kind, each.subject_id, each.support) for each in findings] == [
+        ("holds_access", "RES-A", ("GRANT-E",))
+    ]
+
+
+def test_propose_access_never_used_drafts_nothing() -> None:
+    assert propose(REQUEST, _ruling(access=(GRANT,), history="never_tried")).draft is None
