@@ -3,6 +3,8 @@
 from datetime import date
 from typing import Any
 
+import pytest
+
 from core import contracts as c
 from core.router.decide import decide
 from workflows.travel.declines import Declines
@@ -57,3 +59,19 @@ def test_decline_that_says_what_is_wrong_names_the_field() -> None:
     read = Declines()["That is the wrong charge code."]("T-7/draft-1")
 
     assert (read.reading, read.fields) == ("field_wrong", ("charge_code",))
+
+
+# ---------- messages ----------
+@pytest.mark.parametrize("key", TEMPLATES, ids=["/".join(key) for key in TEMPLATES])
+def test_template_filled_from_its_brief_is_long_enough_for_the_output_contract(
+    key: tuple[c.Action, str],
+) -> None:
+    assert len(_told(FACTS, *key)) >= 120
+
+
+def test_clarify_message_names_the_itinerary() -> None:
+    assert "leaving on 2031-03-20 and returning on 2031-03-21" in _told(FACTS, "clarify", "draft")
+
+
+def test_clarify_message_with_no_itinerary_is_still_a_sentence() -> None:
+    assert "for your trip yet" in _told(FACTS.model_copy(update=UNKNOWN), "clarify", "draft")
