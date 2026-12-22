@@ -131,3 +131,9 @@ def test_specialist_pending_request_for_the_same_trip_is_changed_at_the_new_pric
 
     assert (proposal.draft.request_id, proposal.draft.estimate_usd) == ("TR-1", 400)
     assert decide(ROWS, proposal).action == "amend"
+
+
+def test_specialist_change_names_its_request_in_the_justification(desk: Desk) -> None:
+    proposal = desk.propose(Service(requoted=(DEAR,), requests=(request("TR-1"),)))
+
+    assert "TR-1" in proposal.write_extras.justification
