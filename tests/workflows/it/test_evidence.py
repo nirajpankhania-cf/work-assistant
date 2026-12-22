@@ -75,3 +75,23 @@ def test_evidence_resource_the_request_names_is_found_and_stored(store: SqliteGr
 
     assert found_for(graph, "T-7").resource_id == "RES-L"
     assert graph.node("RES-L").type == "Resource"
+
+
+# ---------- the history ----------
+WORKED = "The ledger opened fine in February."
+CLAIM = c.HistoryClaim(history="worked_before", span=c.Span(source_id="M-1", quote="opened fine"))
+
+
+def test_evidence_history_is_read_from_the_14_days_up_to_the_request(store: SqliteGraphStore) -> None:
+    service = Service(_message("M-1", WORKED))
+
+    _gather(store, service)
+
+    windows = {call.query for call in service.asked if call.route == "/v1/employees/{id}/messages"}
+    assert windows == {(("from", "2031-03-01"), ("to", "2031-03-14"))}
+
+
+def test_evidence_claim_of_the_history_reader_is_kept(store: SqliteGraphStore) -> None:
+    graph = _gather(store, Service(_message("M-1", WORKED)), lambda _: CLAIM)
+
+    assert found_for(graph, "T-7").claim == CLAIM
