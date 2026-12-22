@@ -10,9 +10,12 @@ from core.records import Resource
 def named(mention: str, found: Iterable[Resource]) -> Id | None:
     """The one resource the words name, or None. Never a guess between several."""
     words = mention.casefold()
-    held = {(name, each.resource_id) for each in found for name in _names(each) if _holds(words, name)}
+    names = {(name, each.resource_id) for each in found for name in _names(each)}
+    held = {(name, resource_id) for name, resource_id in names if _holds(words, name)}
     longest = max((len(name) for name, _ in held), default=0)
     carrying = {resource_id for name, resource_id in held if len(name) == longest}
+    if not held:
+        carrying = {resource_id for name, resource_id in names if _holds(name, words)}
     return carrying.pop() if len(carrying) == 1 else None
 
 
