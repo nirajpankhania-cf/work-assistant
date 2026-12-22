@@ -25,3 +25,7 @@ def test_named_words_that_two_resources_carry_are_not_guessed() -> None:
     renamed = _resource("RES-N", "Harbor Files", "Quillon Ledger")
 
     assert named("Quillon Ledger", (LEDGER, renamed)) is None
+
+
+def test_named_extra_words_around_a_name_give_its_resource() -> None:
+    assert named("the Quillon Ledger workspace", (LEDGER,)) == "RES-L"
