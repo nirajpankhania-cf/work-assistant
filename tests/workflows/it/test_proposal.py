@@ -97,3 +97,9 @@ def test_propose_access_never_used_reports_only_that_it_is_held() -> None:
 
 def test_propose_access_never_used_drafts_nothing() -> None:
     assert propose(REQUEST, _ruling(access=(GRANT,), history="never_tried")).draft is None
+
+
+def test_propose_access_that_stopped_working_is_reported_as_held() -> None:
+    findings = propose(REQUEST, _ruling(access=(GRANT,), history="worked_before")).findings
+
+    assert [each.kind for each in findings] == ["holds_access"]
