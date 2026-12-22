@@ -1,5 +1,6 @@
 """The Travel agent over a real graph store and an invented fare engine."""
 
+from datetime import time
 from pathlib import Path
 from typing import Any
 
@@ -72,3 +73,13 @@ def test_specialist_exception_is_explained_in_the_justification(desk: Desk) -> N
     proposal = desk.propose(Service(options=(OVER,)))
 
     assert "USD 500 limit" in proposal.write_extras.justification
+
+
+def test_specialist_option_that_breaks_a_stated_constraint_is_not_chosen(desk: Desk) -> None:
+    span = c.Span(source_id="PREF-7", quote="No flights before nine")
+    nine = c.PreferenceConstraint(kind="earliest_departure", time=time(9), span=span)
+    late = option("OPT-LATE", 400, leaves="09:00")
+
+    proposal = desk.propose(Service(options=(CHEAP, late)), _prefers(constraints=(nine,)))
+
+    assert proposal.draft.option_id == "OPT-LATE"
