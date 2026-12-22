@@ -75,3 +75,9 @@ def test_propose_comment_on_an_edit_ticket_asks_for_no_other_level() -> None:
 
     assert isinstance(extras, c.CommentExtras)
     assert "edit access" not in extras.text
+
+
+def test_propose_open_ticket_is_a_finding_about_that_ticket() -> None:
+    findings = propose(REQUEST, _ruling(tickets=(_ticket("TK-1"),))).findings
+
+    assert [(each.kind, each.subject_id) for each in findings] == [("open_ticket", "TK-1")]
