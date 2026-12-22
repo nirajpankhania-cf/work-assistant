@@ -6,14 +6,14 @@ from collections.abc import Callable
 from core.contracts import About, Id, Preferences
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
-from core.ports.graph_store import ChargeCode, Node, TaskGraph, TripProjects, UnknownNode
+from core.ports.graph_store import ChargeCode, Node, PendingTrip, TaskGraph, TripProjects, UnknownNode
 from core.records import CalendarEvent, City, Employee, Project, Record
 from core.report.outcome import IN_FORCE
 from workflows.travel.cite import cite
 from workflows.travel.evidence import Found, found_for
 from workflows.travel.match import named
 from workflows.travel.proposal import TravelProposal, Trip, no_trip, priced, uncoded
-from workflows.travel.quotes import Wait, options, quotes_for
+from workflows.travel.quotes import Wait, options, quotes_for, requote_of
 from workflows.travel.rules import choose, fits, itinerary, limit
 
 
@@ -33,8 +33,13 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
             "policies": in_force,
             "trip": (found.event_id, found.city_id),
             "preferences": (found.preference_id,) if found.preference_id else (),
+            "request": (trip.request_id,) if trip.request_id else (),
         }
-        call = quotes_for(trip.employee_id, trip.origin, trip.destination, trip.dates)
+        call = (
+            requote_of(trip.request_id)
+            if trip.request_id
+            else quotes_for(trip.employee_id, trip.origin, trip.destination, trip.dates)
+        )
         offered = options(given.service, graph, call)
         preferences = found.preferences or Preferences(source_id=trip.employee_id, prefer_refundable=False)
         ceiling = limit(city, given.policy)
@@ -50,14 +55,25 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
 
 
 def _trip(given: SpecialistInput, event: CalendarEvent, city: City) -> Trip:
+    """The itinerary, and the pending request for the same trip if there is one."""
     frame, graph = given.frame, given.graph
+    dates = itinerary(event, given.policy)
+    same = graph.query(
+        PendingTrip(
+            request_ref=None,
+            destination_city=city.city,
+            depart_date=dates.depart_date,
+            return_date=dates.return_date,
+        )
+    )
     return Trip(
         task_id=frame.task_id,
         employee_id=frame.employee_id,
         origin=_record(graph, frame.employee_id, Employee).home_office,
         destination=city.city,
         meeting=event.day,
-        dates=itinerary(event, given.policy),
+        dates=dates,
+        request_id=same[0].request_id if same else "",
     )
 
 

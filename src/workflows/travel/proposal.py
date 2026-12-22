@@ -10,6 +10,7 @@ from typing import Literal
 
 from core.contracts import (
     About,
+    AmendmentExtras,
     Finding,
     Id,
     Proposal,
@@ -33,6 +34,7 @@ class Trip:
     destination: str
     meeting: date
     dates: Itinerary
+    request_id: str = ""  # the pending request this changes. Empty for a new trip.
 
 
 def no_trip(task_id: Id) -> TravelProposal:
@@ -54,7 +56,7 @@ def priced(trip: Trip, choice: Choice, limit: int, code: Id) -> TravelProposal:
     words += EXCEPTION.format(limit=limit) if choice.exception else ""
     draft = TravelDraft(
         employee_id=trip.employee_id,
-        request_id="",
+        request_id=trip.request_id,
         option_id=choice.option.option_id,
         estimate_usd=choice.estimate,
         charge_code=code,
@@ -67,8 +69,9 @@ def priced(trip: Trip, choice: Choice, limit: int, code: Id) -> TravelProposal:
         return_date=trip.dates.return_date,
         justification=words,
     )
+    extras = AmendmentExtras(justification=words) if trip.request_id else new
     facts = _facts(trip, choice, code)
-    return TravelProposal(facts=facts, draft=draft, write_extras=new)
+    return TravelProposal(facts=facts, draft=draft, write_extras=extras, findings=_pending(trip))
 
 
 def uncoded(trip: Trip, choice: Choice, projects: tuple[str, ...]) -> TravelProposal:
@@ -87,7 +90,7 @@ def uncoded(trip: Trip, choice: Choice, projects: tuple[str, ...]) -> TravelProp
 
 def _facts(trip: Trip, choice: Choice, code: str) -> TravelFacts:
     return TravelFacts(
-        request_ref="",
+        request_ref=trip.request_id,
         depart_date=trip.dates.depart_date,
         return_date=trip.dates.return_date,
         option_id=choice.option.option_id,
@@ -95,6 +98,10 @@ def _facts(trip: Trip, choice: Choice, code: str) -> TravelFacts:
         exception_required=choice.exception,
         charge_code=code,
     )
+
+
+def _pending(trip: Trip) -> tuple[Finding, ...]:
+    return (_finding(trip.task_id, "pending_trip_request", trip.request_id),) if trip.request_id else ()
 
 
 def _finding(

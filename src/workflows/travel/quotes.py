@@ -1,4 +1,4 @@
-"""The fare engine's options for one itinerary (ARCHITECTURE.md §4.3 step 4)."""
+"""The fare engine's options for one itinerary, or for a pending request (ARCHITECTURE.md §4.3 step 4)."""
 
 import json
 from collections.abc import Callable, Mapping
@@ -22,6 +22,10 @@ def quotes_for(employee_id: Id, origin: str, destination: str, trip: Itinerary) 
         ("return", trip.return_date.isoformat()),
     )
     return ServiceRead(route="/v1/travel/quotes", query=itinerary)
+
+
+def requote_of(request_id: Id) -> ServiceRead:
+    return ServiceRead(route="/v1/travel/requests/{id}/requote", id=request_id)
 
 
 def options(reader: ServiceReader, graph: TaskGraph, call: ServiceRead) -> list[TravelOption]:
