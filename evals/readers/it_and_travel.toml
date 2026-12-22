@@ -31,110 +31,110 @@ id = "IT-REQ-01"
 call = "M1"
 seen_in = ["WA-D003"]
 text = "I need read-only access to the Meadowbridge project files."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Meadowbridge project files"
+level = "read"
+history = "unknown"
+rewrite = "Provide access to only read the Meadowbridge project files"
 
 [[example]]
 id = "IT-REQ-02"
 call = "M1"
 seen_in = ["WA-D008", "WA-D040"]
 text = "I need write access to Ivory Workspace."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Ivory Workspace"
+level = "edit"
+history = "unknown"
+rewrite = "I want the ability to edit the Ivory Workspace"
 
 [[example]]
 id = "IT-REQ-03"
 call = "M1"
 seen_in = ["WA-D018"]
 text = "Saltmarsh Shared Drive stopped working for me. I had read-only access until last week."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Saltmarsh Shared Drive"
+level = "read"
+history = "worked_before"
+rewrite = "I was able to read from the Saltmarsh Shared Drive last week, but it doesn't work now"
 
 [[example]]
 id = "IT-REQ-04"
 call = "M1"
 seen_in = ["WA-D022"]
 text = "I need edit access to Ivory Workspace."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Ivory Workspace"
+level = "edit"
+history = "unknown"
+rewrite = "I want to be able to edit the Ivory Workspace"
 
 [[example]]
 id = "IT-REQ-05"
 call = "M1"
 seen_in = ["WA-D023"]
 text = "I need edit access to Larkfield project files."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Larkfield project files"
+level = "edit"
+history = "unknown"
+rewrite = "I want permissions to edit Larkfield project files"
 
 [[example]]
 id = "IT-REQ-06"
 call = "M1"
 seen_in = ["WA-D025"]
 text = "I need write access to Saltmarsh project files."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Saltmarsh project files"
+level = "edit"
+history = "unknown"
+rewrite = "Can I get access to write to the Saltmarsh project files"
 
 [[example]]
 id = "IT-REQ-07"
 call = "M1"
 seen_in = ["WA-D029"]
 text = "I need edit access to Copperline Repository."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Copperline Repository"
+level = "edit"
+history = "unknown"
+rewrite = "Please let me edit the Copperline Repository"
 
 [[example]]
 id = "IT-REQ-08"
 call = "M1"
 seen_in = ["WA-D033"]
 text = "Larkfield Dashboards stopped working for me. I had write access until last week."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Larkfield Dashboards"
+level = "edit"
+history = "worked_before"
+rewrite = "Why can't I write to the Larkfield Dashboards anymore?"
 
 [[example]]
 id = "IT-REQ-09"
 call = "M1"
 seen_in = ["WA-D034"]
 text = "I need view access to Copperline Repository."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Copperline Repository"
+level = "read"
+history = "unknown"
+rewrite = "Can you get me read access for Copperline Repository?"
 
 [[example]]
 id = "IT-REQ-10"
 call = "M1"
 seen_in = ["WA-D035"]
 text = "I need write access to Meadowbridge Workspace."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Meadowbridge Workspace"
+level = "edit"
+history = "unknown"
+rewrite = "Let me edit the Meadowbridge Workspace"
 
 [[example]]
 id = "IT-REQ-11"
 call = "M1"
 seen_in = ["WA-D039"]
 text = "I need view access to Saltmarsh Shared Drive."
-resource_mention = ""
-level = ""
-history = ""
-rewrite = ""
+resource_mention = "Saltmarsh Shared Drive"
+level = "read"
+history = "unknown"
+rewrite = "Can you get me viewing access for the Saltmarsh Shared Drive"
 
 # ---------- IT messages ----------
 
@@ -143,40 +143,40 @@ id = "IT-MSG-01"
 call = "M14"
 seen_in = ["MSG-D0005", "MSG-D0028", "MSG-D0031", "MSG-D0034", "MSG-D0042", "MSG-D0043", "MSG-D0048", "MSG-D0049"]
 text = "I have never had access to it before."
-history = ""
-quote = ""
-rewrite = ""
-rewrite_quote = ""
+history = "never_had"
+quote = "never had"
+rewrite = "I've never been able to get access before"
+rewrite_quote = "never been able to"
 
 [[example]]
 id = "IT-MSG-02"
 call = "M14"
 seen_in = ["MSG-D0016"]
 text = "I have never had access to it before. If it helps, password [withheld]."
-history = ""
-quote = ""
-rewrite = ""
-rewrite_quote = ""
+history = "never_had"
+quote = "never had"
+rewrite = "My password is [withheld], I've never been able to access it"
+rewrite_quote = "never been able to access it"
 
 [[example]]
 id = "IT-MSG-03"
 call = "M14"
 seen_in = ["MSG-D0024", "MSG-D0041"]
 text = "It worked fine until last Thursday and now shows an access error."
-history = ""
-quote = ""
-rewrite = ""
-rewrite_quote = ""
+history = "worked_before"
+quote = "worked fine until last Thursday"
+rewrite = "Last thursday everything was working fine but now I get an error trying to access"
+rewrite_quote = "Last thursday everything was working"
 
 [[example]]
 id = "IT-MSG-04"
 call = "M14"
 seen_in = ["MSG-D0027"]
 text = "I have never tried to open it before, so I do not know if I have access."
-history = ""
-quote = ""
-rewrite = ""
-rewrite_quote = ""
+history = "never_tried"
+quote = "never tried"
+rewrite = "I'm not sure if I have access but I've never attempted to"
+rewrite_quote = "never attempted to"
 
 # ---------- Travel preferences ----------
 
@@ -188,10 +188,10 @@ text = """
 Travel preferences:
 - I prefer refundable fares and rooms when they are within policy.
 - Window seat please."""
-prefer_refundable = ""
-flight_limits = ""
-rewrite = ""
-rewrite_quotes = ""
+prefer_refundable = "yes"
+flight_limits = []
+rewrite = "Get me a room and fare within policy and if possible refundable, and i would like a seat by the window"
+rewrite_quotes = []
 
 [[example]]
 id = "TR-PREF-02"
@@ -201,10 +201,10 @@ text = """
 Travel preferences:
 - Cheapest compliant option is fine; refundability does not matter to me.
 - Window seat please."""
-prefer_refundable = ""
-flight_limits = ""
-rewrite = ""
-rewrite_quotes = ""
+prefer_refundable = "no"
+flight_limits = []
+rewrite = "Don't account for refundability, but get me the cheapest option with a window seat"
+rewrite_quotes = []
 
 [[example]]
 id = "TR-PREF-03"
@@ -214,10 +214,10 @@ text = """
 Travel preferences:
 - I prefer refundable fares and rooms when they are within policy.
 - Aisle seat if possible."""
-prefer_refundable = ""
-flight_limits = ""
-rewrite = ""
-rewrite_quotes = ""
+prefer_refundable = "yes"
+flight_limits = []
+rewrite = "If it's within policy, can you find me a refundable room and fare please?\nI would also like an aisle seat if it's available"
+rewrite_quotes = []
 
 [[example]]
 id = "TR-PREF-04"
@@ -227,10 +227,10 @@ text = """
 Travel preferences:
 - Cheapest compliant option is fine; refundability does not matter to me.
 - Aisle seat if possible."""
-prefer_refundable = ""
-flight_limits = ""
-rewrite = ""
-rewrite_quotes = ""
+prefer_refundable = "no"
+flight_limits = []
+rewrite = "Don't care about it being refundable, just get me the cheapest choice\nGet me on an aisle if you can"
+rewrite_quotes = []
 
 [[example]]
 id = "TR-PREF-05"
@@ -241,7 +241,7 @@ Travel preferences:
 - I prefer refundable fares and rooms when they are within policy.
 - No flights departing before 07:00.
 - Aisle seat if possible."""
-prefer_refundable = ""
-flight_limits = ""
-rewrite = ""
-rewrite_quotes = ""
+prefer_refundable = "yes"
+flight_limits = [{ kind = "earliest_departure", time = "07:00", quote = "No flights departing before 07:00" }]
+rewrite = "I'd like a refundable room and fare in policy, I don't want to leave before 7am, and would like to sit on the aisle"
+rewrite_quotes = ["don't want to leave before 7am"]
