@@ -6,10 +6,11 @@ from typing import Any
 
 from core.contracts import Id
 from core.ports.graph_store import Node, TaskGraph
-from core.ports.service import ServiceRead, ServiceReader
+from core.ports.service import ServiceFailure, ServiceRead, ServiceReader
 from core.records import TravelOption, raw_text
 from workflows.travel.rules import Itinerary
 
+RETRIES = 5
 Wait = Callable[[int], None]
 
 
@@ -28,9 +29,9 @@ def requote_of(request_id: Id) -> ServiceRead:
     return ServiceRead(route="/v1/travel/requests/{id}/requote", id=request_id)
 
 
-def options(reader: ServiceReader, graph: TaskGraph, call: ServiceRead) -> list[TravelOption]:
+def options(reader: ServiceReader, graph: TaskGraph, call: ServiceRead, wait: Wait) -> list[TravelOption]:
     """Every option offered, each stored so that preflight and a citation find it."""
-    body: Mapping[str, Any] = reader.read(call)
+    body = _read(reader, call, wait)
     offered = []
     for row in body["options"]:
         option = TravelOption.model_validate_json(json.dumps(row))
@@ -38,3 +39,13 @@ def options(reader: ServiceReader, graph: TaskGraph, call: ServiceRead) -> list[
         graph.put_node(Node(id=option.option_id, type="Option", props=props, raw=raw_text(row)))
         offered.append(option)
     return offered
+
+
+def _read(reader: ServiceReader, call: ServiceRead, wait: Wait) -> Mapping[str, Any]:
+    for _ in range(RETRIES):
+        try:
+            return reader.read(call)
+        except ServiceFailure as failure:
+            pause = failure.retry_after or 1
+        wait(pause)
+    return reader.read(call)

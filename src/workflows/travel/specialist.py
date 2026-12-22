@@ -42,7 +42,7 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
             if trip.request_id
             else quotes_for(trip.employee_id, trip.origin, trip.destination, trip.dates)
         )
-        offered = options(given.service, graph, call)
+        offered = options(given.service, graph, call, wait)
         preferences = found.preferences or Preferences(source_id=trip.employee_id, prefer_refundable=False)
         ceiling = limit(city, given.policy)
         fitting = [each for each in offered if fits(each, trip.dates, event, given.policy, preferences)]
