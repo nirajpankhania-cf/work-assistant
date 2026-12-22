@@ -69,3 +69,9 @@ def test_specialist_access_not_held_drafts_a_request_to_the_owner_on_that_day(gr
 
     assert proposal.draft is not None
     assert (proposal.draft.ticket_type, proposal.draft.queue) == ("access_request", "First queue")
+
+
+def test_specialist_words_that_fit_no_single_resource_are_unresolved(graph: TaskGraph) -> None:
+    proposal = _propose(graph, Found(resource_id=None))
+
+    assert [finding.kind for finding in proposal.findings] == ["resource_unresolved"]
