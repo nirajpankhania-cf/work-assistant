@@ -43,3 +43,7 @@ def _route(proposal: ITProposal) -> tuple[str, str]:
 # ---------- rows ----------
 def test_rows_drafted_ticket_is_submitted() -> None:
     assert _route(_proposal(existing="")) == ("submit", "confirmed")
+
+
+def test_rows_comment_on_an_open_ticket_updates_it() -> None:
+    assert _route(_proposal("open_ticket", existing="TK-1")) == ("update_existing", "confirmed")
