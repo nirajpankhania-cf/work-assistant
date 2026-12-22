@@ -7,7 +7,7 @@ from core.contracts import About, Id, Preferences
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import ChargeCode, Node, PendingTrip, TaskGraph, TripProjects, UnknownNode
-from core.records import CalendarEvent, City, Employee, Project, Record
+from core.records import CalendarEvent, City, Employee, Project, Record, TravelRequest
 from core.report.outcome import IN_FORCE
 from workflows.travel.cite import cite
 from workflows.travel.evidence import Found, found_for
@@ -79,6 +79,8 @@ def _trip(given: SpecialistInput, event: CalendarEvent, city: City) -> Trip:
 
 def _charge_code(graph: TaskGraph, found: Found, trip: Trip) -> tuple[Id | None, tuple[str, ...], Id | None]:
     """The code, or else the names of the projects to ask about. With them, the answer that was read."""
+    if trip.request_id:  # a change keeps the code of its request
+        return _record(graph, trip.request_id, TravelRequest).charge_code, (), None
     dates = {"depart_date": trip.dates.depart_date, "return_date": trip.dates.return_date}
     rows = [row for each in found.client_ids for row in graph.query(TripProjects(client_id=each, **dates))]
     projects = [_record(graph, row.project_id, Project) for row in rows]
