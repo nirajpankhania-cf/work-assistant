@@ -1,7 +1,8 @@
 """The IT plug-in through `run_task` on the live mock, scored by the assessors' checker.
 
 Two parts are stand-ins. The Router's reading of the request is taken from the labels, and so is the history
-of the access, because M14 has no prompt yet. What is proved is everything between them and the outcome.
+of the access, so that no model is called. test_readers_live.py tries the real M14.
+What is proved here is everything between them and the outcome.
 """
 
 import json
