@@ -11,7 +11,7 @@ here, in memory, until `route` reads it: TaskState has no field for it.
 import json
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -38,6 +38,7 @@ from core.graph.sqlite_store import SqliteGraphStore
 from core.guards.preflight import Estimate, Refused, check_and_seal
 from core.journal import Journal, NotConfirmed, open_journal
 from core.orchestration.graph import Bodies, TaskGraphBuilder, Update, run_to_end, task_graph
+from core.orchestration.handover import Evidence
 from core.orchestration.registry import EvidenceRead, SpecialistInput, WorkflowSpec
 from core.orchestration.state import TaskState
 from core.ports.graph_store import Node, TaskGraph
@@ -71,6 +72,9 @@ class Agents:
     specs: Mapping[Workflow, WorkflowSpec[Any, Any]]  # as `load_specs` returned them
     policy: PolicyParams  # the Router's reading of the policies in force (M8)
     models: ModelPort
+    evidence: Mapping[Workflow, Evidence] = field(
+        default_factory=dict
+    )  # run by `gather`, after its own reads
     estimate: Estimate | None = None  # the Travel plug-in's rule, which preflight is owed (D-40)
 
 
