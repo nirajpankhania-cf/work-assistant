@@ -9,7 +9,7 @@ import pytest
 from core import contracts as c
 from core.graph.build import GraphBuilder
 from core.graph.sqlite_store import SqliteGraphStore
-from tests.workflows.travel.world import Service, event, frame
+from tests.workflows.travel.world import NOTE, Service, event, frame
 from workflows.travel.evidence import Found, evidence, found_for
 
 READ = c.Preferences(source_id="PREF-7", prefer_refundable=True)
@@ -67,3 +67,13 @@ def test_evidence_employee_with_no_preferences_has_none_to_read(store: SqliteGra
     found = _gather(store, Service(events=(event(),), note=None))
 
     assert (found.event_id, found.preference_id) == ("EV-1", None)
+
+
+def test_evidence_constraint_with_words_not_in_the_note_leaves_it_unread(store: SqliteGraphStore) -> None:
+    span = c.Span(source_id=str(NOTE["source_id"]), quote="never written")
+    invented = c.PreferenceConstraint(kind="other", time=None, span=span)
+    reading = READ.model_copy(update={"constraints": (invented,)})
+
+    found = _gather(store, Service(events=(event(),)), lambda _: reading)
+
+    assert (found.preference_id, found.preferences) == ("PREF-7", None)
