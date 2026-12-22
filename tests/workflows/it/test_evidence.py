@@ -11,7 +11,7 @@ from core import contracts as c
 from core.graph.build import GraphBuilder
 from core.graph.sqlite_store import SqliteGraphStore
 from core.ports.graph_store import TaskGraph
-from core.ports.service import ServiceRead
+from core.ports.service import ServiceFailure, ServiceRead
 from workflows.it.evidence import Said, evidence, found_for
 
 LEDGER = {
@@ -112,3 +112,17 @@ def test_evidence_claim_with_words_not_in_its_source_is_dropped(store: SqliteGra
     graph = _gather(store, Service(_message("M-1", WORKED)), lambda _: invented)
 
     assert found_for(graph, "T-7").claim is None
+
+
+def test_evidence_messages_that_cannot_be_loaded_stop_the_task(store: SqliteGraphStore) -> None:
+    # The builder reports a failed load as a value. Unread, it would pass for an employee who said nothing.
+    class Flaky(Service):
+        def read(self, call: ServiceRead) -> dict[str, Any]:
+            first = all(asked.route != call.route for asked in self.asked)
+            body = super().read(call)
+            if first and call.route == "/v1/employees/{id}/messages":
+                raise ServiceFailure("unavailable")
+            return body
+
+    with pytest.raises(ServiceFailure):
+        _gather(store, Flaky())
