@@ -5,11 +5,11 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 
 import pytest
 
-from core.llm.providers.azure_foundry import NoAnswer
+from core.llm.providers.azure_foundry import HttpAnswer, NoAnswer
 from core.llm.providers.http_transport import HttpxTransport
 
 Serve = Callable[[socket.socket], None]
@@ -48,13 +48,15 @@ def _silent(connection: socket.socket) -> None:
         pass
 
 
-def _post(url: str, timeout: float = 5.0) -> object:
-    return HttpxTransport()(url, {"x-test": "1"}, b"{}", timeout)
+def _post(url: str, timeout: float = 5.0) -> HttpAnswer:
+    # Closed here, because a socket left open fails whichever later test is running when it is collected.
+    with closing(HttpxTransport()) as transport:
+        return transport(url, {"x-test": "1"}, b"{}", timeout)
 
 
 def test_transport_returns_the_status_the_body_and_header_names_in_lower_case() -> None:
     with serving(lambda connection: connection.sendall(HEAD + b"busy")) as url:
-        answer = HttpxTransport()(url, {}, b"{}", 5.0)
+        answer = _post(url)
 
     assert (answer.status, answer.body, answer.headers["retry-after"]) == (429, b"busy", "7")
 
