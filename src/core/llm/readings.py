@@ -5,9 +5,11 @@ a reading into the frozen fact of `core.contracts` only after its checks have pa
 """
 
 from datetime import time
-from typing import Literal
+from typing import Literal, Self
 
-from core.contracts import Count, Minutes, Shape, Text, WorkCategory
+from pydantic import model_validator
+
+from core.contracts import Count, Minutes, Shape, Text, WorkCategory, require
 
 
 class WorkReading(Shape):
@@ -52,6 +54,11 @@ class LimitReading(Shape):
     kind: Literal["earliest_departure", "latest_arrival", "other"]
     time: time | None
     quote: Text
+
+    @model_validator(mode="after")
+    def _a_clock_limit_has_a_time(self) -> Self:
+        require((self.kind == "other") == (self.time is None), "time: null for other, and only then")
+        return self
 
 
 class PreferenceReading(Shape):
