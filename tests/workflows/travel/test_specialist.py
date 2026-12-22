@@ -173,3 +173,10 @@ def test_specialist_read_the_engine_asks_to_repeat_is_repeated_after_the_pause(d
     proposal = desk.propose(Service(options=(CHEAP,), failures=(ServiceFailure("unavailable", 3),) * 2))
 
     assert (proposal.draft.option_id, desk.waits) == ("OPT-CHEAP", [3, 3])
+
+
+def test_specialist_refused_read_is_not_repeated(desk: Desk) -> None:
+    with pytest.raises(ServiceFailure):
+        desk.propose(Service(options=(CHEAP,), failures=(ServiceFailure("refused"),)))
+
+    assert desk.waits == []
