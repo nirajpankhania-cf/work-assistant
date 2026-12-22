@@ -31,3 +31,9 @@ def test_cite_records_that_decided_the_result_are_cited_whole(graph: TaskGraph) 
     cite(graph, "T-7", records=("RES-A", "GRANT-E"), policies=(), said=None)
 
     assert _cited(graph) == {("RES-A", None), ("GRANT-E", None)}
+
+
+def test_cite_policies_that_govern_the_result_are_cited(graph: TaskGraph) -> None:
+    cite(graph, "T-7", records=("RES-A",), policies=("POL-1",), said=None)
+
+    assert ("POL-1", None) in _cited(graph)
