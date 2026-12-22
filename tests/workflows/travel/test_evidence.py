@@ -54,3 +54,10 @@ def test_evidence_calendar_is_read_for_four_windows_at_most(store: SqliteGraphSt
     _gather(store, service)
 
     assert len({each["from"] for each in service.windows()}) == 4
+
+
+# ---------- the preferences ----------
+def test_evidence_reading_of_the_preferences_is_kept(store: SqliteGraphStore) -> None:
+    found = _gather(store, Service(events=(event(),)))
+
+    assert (found.preference_id, found.preferences) == ("PREF-7", READ)
