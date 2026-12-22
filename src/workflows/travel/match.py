@@ -44,7 +44,7 @@ def business_event(
             continue
         if there or _with(event, domains):
             fitting.append(event)
-    return fitting[0] if fitting else None
+    return fitting[0] if len(fitting) == 1 else None
 
 
 def _with(event: CalendarEvent, domains: set[str]) -> bool:
