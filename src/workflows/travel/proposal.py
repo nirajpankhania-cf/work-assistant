@@ -72,8 +72,10 @@ def priced(trip: Trip, choice: Choice, limit: int, code: Id) -> TravelProposal:
 
 
 def uncoded(trip: Trip, choice: Choice, projects: tuple[str, ...]) -> TravelProposal:
-    """Priced, with no charge code. Several projects are one question."""
+    """Priced, with no charge code. Several projects are one question. With none there is nothing to ask."""
     facts = _facts(trip, choice, "")
+    if not projects:
+        return TravelProposal(facts=facts, blockers=("charge_code",))
     need = QuestionNeed(
         about=About(type="task", id=trip.task_id),
         reason="charge_code",
