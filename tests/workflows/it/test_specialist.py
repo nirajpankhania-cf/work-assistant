@@ -11,7 +11,7 @@ from core import contracts as c
 from core.graph.sqlite_store import SqliteGraphStore
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
-from core.ports.graph_store import Edge, Node, TaskGraph
+from core.ports.graph_store import Edge, Node, TaskCitations, TaskGraph
 from workflows.it.evidence import Found, Said, leave
 from workflows.it.proposal import ITProposal
 from workflows.it.specialist import specialist
@@ -119,3 +119,17 @@ def test_specialist_answer_that_settles_nothing_drafts_nothing(graph: TaskGraph)
     _answer(graph, "Not sure.")
 
     assert _propose(graph, Found(resource_id="RES-L")).draft is None
+
+
+def test_specialist_cites_its_records_the_policies_in_force_and_the_words(graph: TaskGraph) -> None:
+    _hold(graph)
+    graph.put_node(Node(id="M-1", type="Message", props={"author_role": "employee"}, raw="{}"))
+
+    _propose(graph, Found(resource_id="RES-L", claim=WORKED))
+
+    assert {(row.source_id, row.quote) for row in graph.query(TaskCitations())} == {
+        ("RES-L", None),
+        ("GRANT-E", None),
+        ("POL-NOW", None),
+        ("M-1", "opened fine"),
+    }
