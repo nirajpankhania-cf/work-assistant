@@ -45,7 +45,11 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
         offered = options(given.service, graph, call, wait)
         if offered is None:
             return _cited(unpriced(trip, None), graph, task_id, **sources)
-        preferences = found.preferences or Preferences(source_id=trip.employee_id, prefer_refundable=False)
+        preferences = found.preferences
+        if found.preference_id is None:
+            preferences = Preferences(source_id=trip.employee_id, prefer_refundable=False)
+        if preferences is None:
+            return _cited(unpriced(trip, found.preference_id), graph, task_id, **sources)
         ceiling = limit(city, given.policy)
         fitting = [each for each in offered if fits(each, trip.dates, event, given.policy, preferences)]
         choice = choose(fitting, ceiling, preferences.prefer_refundable) if ceiling is not None else None
