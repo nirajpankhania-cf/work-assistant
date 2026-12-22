@@ -9,6 +9,7 @@ import pytest
 
 from core import contracts as c
 from core.graph.sqlite_store import SqliteGraphStore
+from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import Edge, Node, TaskGraph
 from workflows.it.evidence import Found, Said, leave
@@ -91,3 +92,30 @@ def test_specialist_history_stated_in_the_request_is_used(graph: TaskGraph) -> N
     proposal = _propose(graph, Found(resource_id="RES-L"), said="worked_before")
 
     assert proposal.facts.ticket_type == "incident"
+
+
+def _answer(graph: TaskGraph, text: str) -> None:
+    graph.put_node(Node(id="ANS-1", type="Answer", props={"answer_id": "ANS-1", "text": text}, raw=text))
+    about = c.About(type="task", id="T-7")
+    graph.put_node(Node(id=answer_pointer(about), type="Finding", props={"answer_id": "ANS-1"}))
+
+
+def _reads_the_answer(said: tuple[Said, ...]) -> c.HistoryClaim:
+    [answer] = said
+    return c.HistoryClaim(history="worked_before", span=c.Span(source_id="ANS-1", quote=answer.text))
+
+
+def test_specialist_answer_settles_the_history(graph: TaskGraph) -> None:
+    _hold(graph)
+    _answer(graph, "Fine until Monday.")
+
+    proposal = _propose(graph, Found(resource_id="RES-L"), _reads_the_answer)
+
+    assert proposal.facts.ticket_type == "incident"
+
+
+def test_specialist_answer_that_settles_nothing_drafts_nothing(graph: TaskGraph) -> None:
+    _hold(graph)
+    _answer(graph, "Not sure.")
+
+    assert _propose(graph, Found(resource_id="RES-L")).draft is None
