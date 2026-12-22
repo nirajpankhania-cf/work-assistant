@@ -10,8 +10,10 @@ from core import contracts as c
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import Node, TaskCitations, TaskGraph
+from core.router.decide import decide
 from tests.workflows.travel.world import POLICY, Service, frame, option, store_with
 from workflows.travel.evidence import Found, leave
+from workflows.travel.rows import ROWS
 from workflows.travel.specialist import specialist
 
 NOTHING_STATED = c.Preferences(source_id="PREF-7", prefer_refundable=False)
@@ -91,3 +93,10 @@ def test_specialist_refundable_option_is_chosen_for_an_employee_who_prefers_it(d
     proposal = desk.propose(Service(options=(CHEAP, refundable)), _prefers(prefer_refundable=True))
 
     assert proposal.draft.option_id == "OPT-REFUND"
+
+
+def test_specialist_request_with_no_single_event_proposes_nothing(desk: Desk) -> None:
+    proposal = desk.propose(Service(), Found())
+
+    assert [finding.kind for finding in proposal.findings] == ["no_business_event"]
+    assert decide(ROWS, proposal).reason == "record_unresolved"
