@@ -30,4 +30,4 @@ def _holds(words: str, name: str) -> bool:
 
 def search_terms(mention: str) -> tuple[str, ...]:
     """What to ask the directory. It matches a whole term, so one extra word would hide every name."""
-    raise NotImplementedError
+    return tuple(dict.fromkeys((mention, *re.findall(r"\w+", mention))))
