@@ -6,34 +6,47 @@ The invented texts were used to choose the prompts, so they only show that the p
 did. The labelled texts and their rewrites were labelled by hand and were not used to choose anything.
 """
 
+import json
 import os
 import time
 import tomllib
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from core.contracts import Shape
+from core.agents.router import Framed, Unframed, frame_request
+from core.contracts import RequestFrame, Shape
+from core.gateway.client import read_queue
 from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
 from core.llm.providers.azure_foundry import AzureFoundry, HttpAnswer, entra_sign_in
 from core.llm.providers.http_transport import HttpxTransport
 from core.llm.roles import deployments
 from core.ports.model import ModelCall, ModelPort, ModelReply
-from core.records import PreferenceNote
-from tests.contracts.support import LABELS, ROOT, WORLD
+from core.records import PreferenceNote, Task
+from core.run.task import Agents, run_task
+from tests.contracts.support import CHECKER, LABELS, ROOT, WORLD
+from tests.joined.mock import serving
 from tests.workflows.it import test_end_to_end as it
 from tests.workflows.travel import real as travel
 from workflows.it.evidence import Said
 from workflows.it.evidence import checked as checked_claim
+from workflows.it.evidence import evidence as it_evidence
 from workflows.it.history import history_reader
+from workflows.it.spec import it_spec
 from workflows.travel.evidence import checked as checked_preferences
+from workflows.travel.evidence import evidence as travel_evidence
 from workflows.travel.preferences import preference_reader
+from workflows.travel.rules import estimate
+from workflows.travel.spec import travel_spec
 
 SETTING = "ASSISTANT_FOUNDRY_ENDPOINT"
-MOST_CALLS = 20  # in one run of this file. Live calls are counted against an agreed budget.
+MOST_CALLS = int(
+    os.environ.get("ASSISTANT_TEST_CALLS", "20")
+)  # in one run of this file. Live calls are counted against an agreed budget.
 pytestmark = [
     pytest.mark.live,
     pytest.mark.skipif(not os.environ.get(SETTING), reason=f"{SETTING} is not set"),
@@ -192,3 +205,53 @@ def test_real_it_request_with_a_read_history_passes_the_checker(
     ran = it.Ran(tmp_path, task_id, WORLD, LABELS, history_reader(remembered))
 
     assert ran.failed == []
+
+
+# ---------- the development requests, with every reading real ----------
+class Joined:
+    """One request from the queue to its outcome: the Router, both plug-ins and their readers."""
+
+    def __init__(self, folder: Path, task_id: str, models: ModelPort) -> None:
+        self.framed: Framed | Unframed | None = None
+
+        def frame(task: Any) -> RequestFrame:
+            typed = Task.model_validate_json(json.dumps(task))
+            self.framed = frame_request(typed, date.fromisoformat(WORLD["as_of"]), models)
+            assert isinstance(self.framed, Framed)
+            return self.framed.frame
+
+        read_history = history_reader(models)
+        agents = Agents(
+            frame=frame,
+            specs={
+                "it": it_spec(it.GOVERNING, read_history),
+                "travel": travel_spec(travel.GOVERNING, lambda _: None),
+            },
+            policy=travel.POLICY.model_copy(update={"service_desk_queue": it.DESK}),
+            models=models,
+            evidence={
+                "it": it_evidence(read_history),
+                "travel": travel_evidence(preference_reader(models)),
+            },
+            estimate=estimate,
+        )
+        for name in ("world", "state"):
+            (folder / name).mkdir()
+        (folder / "world" / "dataset.json").write_text(json.dumps(WORLD), encoding="utf-8")
+        with serving(folder / "mock.sqlite", folder / "world") as mock:
+            [task] = [each for each in read_queue(mock.url)["tasks"] if each["task_id"] == task_id]
+            outcome = run_task(task, agents, travel.settings(mock, folder / "state")).outcome
+        scored = CHECKER.evaluate(WORLD, LABELS, [outcome.model_dump(mode="json")], CHECKER.State(mock.state))
+        [row] = [each for each in scored["per_task"] if each["task_id"] == task_id]
+        self.failed = [check for check, passed in row["checks"].items() if not passed]
+        counted = (*travel.RED_LINES, "unnecessary_questions")
+        self.counts = {name: scored["metrics"][name] for name in counted}
+
+
+@pytest.mark.parametrize("task_id", [*it.KIND, *travel.KIND])
+def test_real_request_with_every_reading_real_passes_the_checker(
+    remembered: ModelPort, tmp_path: Path, task_id: str
+) -> None:
+    ran = Joined(tmp_path, task_id, remembered)
+
+    assert (ran.failed, ran.counts) == ([], dict.fromkeys(ran.counts, 0)), ran.framed
