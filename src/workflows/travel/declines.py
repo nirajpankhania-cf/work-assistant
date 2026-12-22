@@ -10,7 +10,7 @@ class Declines(Mapping[str, Callable[[str], Declined]]):
     policy then leaves a pending request as it is, whatever the words are, so they are not classified."""
 
     def __getitem__(self, comment: str) -> Callable[[str], Declined]:
-        raise NotImplementedError
+        return lambda sealed_id: Declined(sealed_id=sealed_id, reading="withholds")
 
     def __iter__(self) -> Iterator[str]:
         return iter(())
