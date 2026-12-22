@@ -83,3 +83,11 @@ def test_specialist_option_that_breaks_a_stated_constraint_is_not_chosen(desk: D
     proposal = desk.propose(Service(options=(CHEAP, late)), _prefers(constraints=(nine,)))
 
     assert proposal.draft.option_id == "OPT-LATE"
+
+
+def test_specialist_refundable_option_is_chosen_for_an_employee_who_prefers_it(desk: Desk) -> None:
+    refundable = option("OPT-REFUND", 400, refundable=True)
+
+    proposal = desk.propose(Service(options=(CHEAP, refundable)), _prefers(prefer_refundable=True))
+
+    assert proposal.draft.option_id == "OPT-REFUND"
