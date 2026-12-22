@@ -7,8 +7,20 @@ from core.orchestration.registry import ActionRow
 from workflows.travel.match import PENDING
 
 
+def _found(proposal: Proposal[Any, Any], *kinds: str) -> bool:
+    return any(finding.kind in kinds for finding in proposal.findings)
+
+
 def _drafted(proposal: Proposal[Any, Any]) -> bool:
     return proposal.draft is not None
 
 
-ROWS: tuple[ActionRow, ...] = (ActionRow(_drafted, "submit", "confirmed", PENDING),)
+ROWS: tuple[ActionRow, ...] = (
+    ActionRow(_drafted, "submit", "confirmed", PENDING),
+    ActionRow(
+        lambda p: _found(p, "no_business_event"),
+        "clarify",
+        "record_unresolved",
+        ("draft",),
+    ),
+)

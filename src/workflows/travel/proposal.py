@@ -6,8 +6,10 @@ words of the employee or of a calendar entry.
 
 from dataclasses import dataclass
 from datetime import date
+from typing import Literal
 
 from core.contracts import (
+    Finding,
     Id,
     Proposal,
     TravelDraft,
@@ -29,6 +31,20 @@ class Trip:
     destination: str
     meeting: date
     dates: Itinerary
+
+
+def no_trip(task_id: Id) -> TravelProposal:
+    """The records name no single trip, so nothing is known about it."""
+    facts = TravelFacts(
+        request_ref="",
+        depart_date=None,
+        return_date=None,
+        option_id="",
+        estimate_usd=None,
+        exception_required=False,
+        charge_code="",
+    )
+    return TravelProposal(facts=facts, findings=(_finding(task_id, "no_business_event", task_id),))
 
 
 def priced(trip: Trip, choice: Choice, limit: int, code: Id) -> TravelProposal:
@@ -62,4 +78,12 @@ def _facts(trip: Trip, choice: Choice, code: str) -> TravelFacts:
         estimate_usd=choice.estimate,
         exception_required=choice.exception,
         charge_code=code,
+    )
+
+
+def _finding(
+    task_id: Id, kind: Literal["no_business_event", "no_suitable_option", "pending_trip_request"], subject: Id
+) -> Finding:
+    return Finding(
+        finding_id=f"{task_id}:trip:{kind}", agent="travel", kind=kind, subject_id=subject, support=(subject,)
     )

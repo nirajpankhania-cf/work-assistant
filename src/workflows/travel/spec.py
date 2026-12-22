@@ -27,6 +27,10 @@ TEMPLATES: Mapping[tuple[Action, str], str] = {
     + _MANAGER_NEXT,
     ("submit", "pending_exception_approval"): "I sent the request you confirmed for {trip}, with {estimate}. "
     + _EXCEPTION_NEXT,
+    ("clarify", "draft"): (
+        "I have not sent a travel request for {trip} yet, because I could not settle everything it needs. "
+        "Nothing was sent, changed or booked. Please check the details of the trip with me."
+    ),
 }
 
 

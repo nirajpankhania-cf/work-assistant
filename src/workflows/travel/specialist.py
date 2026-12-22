@@ -10,7 +10,7 @@ from core.records import CalendarEvent, City, Employee, Record
 from core.report.outcome import IN_FORCE
 from workflows.travel.cite import cite
 from workflows.travel.evidence import Found, found_for
-from workflows.travel.proposal import TravelProposal, Trip, priced
+from workflows.travel.proposal import TravelProposal, Trip, no_trip, priced
 from workflows.travel.quotes import Wait, options, quotes_for
 from workflows.travel.rules import choose, fits, itinerary, limit
 
@@ -22,7 +22,8 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
         graph, task_id = given.graph, given.frame.task_id
         in_force = tuple(p for p in policies if graph.node(p).props.get("status") == IN_FORCE)
         found = found_for(graph, task_id)
-        assert found.event_id is not None and found.city_id is not None
+        if found.event_id is None or found.city_id is None:
+            return _cited(no_trip(task_id), graph, task_id, policies=in_force)
         event = _record(graph, found.event_id, CalendarEvent)
         city = _record(graph, found.city_id, City)
         trip = _trip(given, event, city)
