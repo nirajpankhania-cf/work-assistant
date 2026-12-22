@@ -20,6 +20,7 @@ from workflows.travel.match import business_event, named
 WINDOW_DAYS = 14  # the most the service gives in one read
 WINDOWS = 4
 _CALENDAR: GetRoute = "/v1/employees/{id}/calendar"
+_PREFERENCES: GetRoute = "/v1/employees/{id}/preferences"
 
 # M5. None when no reading is valid. The preferences are then unread, and no option is chosen.
 PreferenceReader = Callable[[PreferenceNote], Preferences | None]
@@ -62,10 +63,13 @@ def _found(
         events = _events(reader, builder, frame.employee_id, first, last)
         if event := business_event(events, destination, fitting, cities, first):
             break
+    preference_id, preferences = _preferences(reader, frame.employee_id, read_preferences)
     return Found(
         event_id=event.event_id if event else None,
         city_id=next((each.city_id for each in cities if each.city == destination), None),
         client_ids=tuple(each.client_id for each in fitting),
+        preference_id=preference_id,
+        preferences=preferences,
     )
 
 
@@ -83,6 +87,14 @@ def _events(
         raise ServiceFailure(loaded.kind, loaded.retry_after)
     window = (("from", first.isoformat()), ("to", last.isoformat()))
     return _rows(reader, ServiceRead(route=_CALENDAR, id=employee_id, query=window), "events", CalendarEvent)
+
+
+def _preferences(
+    reader: ServiceReader, employee_id: Id, read: PreferenceReader
+) -> tuple[Id | None, Preferences | None]:
+    body = reader.read(ServiceRead(route=_PREFERENCES, id=employee_id))
+    note = PreferenceNote.model_validate_json(json.dumps(body))
+    return note.source_id, read(note)
 
 
 def _rows[RecordT: Record](
