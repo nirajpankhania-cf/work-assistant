@@ -100,3 +100,11 @@ def test_specialist_request_with_no_single_event_proposes_nothing(desk: Desk) ->
 
     assert [finding.kind for finding in proposal.findings] == ["no_business_event"]
     assert decide(ROWS, proposal).reason == "record_unresolved"
+
+
+# ---------- the charge code ----------
+def test_specialist_several_projects_become_one_question_that_names_them(desk: Desk) -> None:
+    proposal = desk.propose(Service(options=(CHEAP,)), projects=("Alder", "Birch"))
+
+    assert [need.template_vars for need in proposal.needs] == [(("projects", "Alder, Birch"),)]
+    assert (proposal.facts.option_id, proposal.facts.charge_code) == ("OPT-CHEAP", "")
