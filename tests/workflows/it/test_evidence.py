@@ -104,3 +104,11 @@ def test_evidence_message_of_someone_else_never_reaches_the_history_reader(store
     _gather(store, service, given.append)
 
     assert given == [(Said(source_id="M-1", text=WORKED),)]
+
+
+def test_evidence_claim_with_words_not_in_its_source_is_dropped(store: SqliteGraphStore) -> None:
+    invented = c.HistoryClaim(history="worked_before", span=c.Span(source_id="M-1", quote="never written"))
+
+    graph = _gather(store, Service(_message("M-1", WORKED)), lambda _: invented)
+
+    assert found_for(graph, "T-7").claim is None
