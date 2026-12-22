@@ -1,7 +1,7 @@
 """Which resource a request means. Every name below is invented. None comes from the development data."""
 
 from core.records import Resource
-from workflows.it.resource import named
+from workflows.it.resource import named, search_terms
 
 
 def _resource(resource_id: str, name: str, *aliases: str) -> Resource:
@@ -41,3 +41,8 @@ def test_named_part_of_only_one_name_gives_its_resource() -> None:
 
 def test_named_part_of_two_names_is_not_guessed() -> None:
     assert named("Quillon", (LEDGER, LEDGER_ARCHIVE)) is None
+
+
+# ---------- search_terms ----------
+def test_search_terms_are_the_whole_mention_then_each_word() -> None:
+    assert search_terms("Quillon Ledger folder") == ("Quillon Ledger folder", "Quillon", "Ledger", "folder")

@@ -26,3 +26,8 @@ def _names(resource: Resource) -> set[str]:
 def _holds(words: str, name: str) -> bool:
     """The name stands in the words whole, and not as part of a longer word."""
     return re.search(rf"(?<!\w){re.escape(name)}(?!\w)", words) is not None
+
+
+def search_terms(mention: str) -> tuple[str, ...]:
+    """What to ask the directory. It matches a whole term, so one extra word would hide every name."""
+    raise NotImplementedError
