@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from core.contracts import Span
 from core.graph.sqlite_store import SqliteGraphStore
 from core.ports.graph_store import Node, TaskCitations, TaskGraph
 from workflows.it.cite import cite
@@ -37,3 +38,12 @@ def test_cite_policies_that_govern_the_result_are_cited(graph: TaskGraph) -> Non
     cite(graph, "T-7", records=("RES-A",), policies=("POL-1",), said=None)
 
     assert ("POL-1", None) in _cited(graph)
+
+
+def test_cite_employee_message_is_cited_by_its_words(graph: TaskGraph) -> None:
+    # The stored record holds an author_role the gateway added, so the checker refuses the record as a quote.
+    said = Span(source_id="MSG-1", quote="words the employee wrote")
+
+    cite(graph, "T-7", records=("RES-A",), policies=(), said=said)
+
+    assert ("MSG-1", "words the employee wrote") in _cited(graph)
