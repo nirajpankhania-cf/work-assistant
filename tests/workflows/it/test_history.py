@@ -32,3 +32,11 @@ def test_history_from_a_text_that_was_not_given_is_no_claim() -> None:
 
 def test_history_is_no_claim_when_the_model_fails() -> None:
     assert history_reader(Model(None))(LEDGER, SAID) is None
+
+
+def test_history_of_an_employee_who_wrote_nothing_asks_no_model() -> None:
+    model = Model(OPENED)
+
+    history_reader(model)(LEDGER, ())
+
+    assert model.asked == []
