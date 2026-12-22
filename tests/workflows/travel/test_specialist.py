@@ -158,3 +158,11 @@ def test_specialist_two_pending_requests_for_the_trip_change_neither(desk: Desk)
     service = Service(requoted=(DEAR,), requests=(request("TR-1"), request("TR-2")))
 
     assert desk.propose(service).draft is None
+
+
+# ---------- the fare engine ----------
+def test_specialist_no_option_for_the_dates_keeps_the_itinerary(desk: Desk) -> None:
+    proposal = desk.propose(Service())
+
+    assert (proposal.draft, str(proposal.facts.depart_date)) == (None, "2031-03-20")
+    assert decide(ROWS, proposal).reason == "record_unresolved"
