@@ -55,3 +55,7 @@ def test_rows_access_held_with_nothing_drafted_needs_no_action() -> None:
 
 def test_rows_access_held_with_an_incident_drafted_is_submitted() -> None:
     assert _route(_proposal("holds_access", existing="")) == ("submit", "confirmed")
+
+
+def test_rows_unresolved_resource_goes_back_to_the_employee() -> None:
+    assert _route(_proposal("resource_unresolved")) == ("clarify", "record_unresolved")
