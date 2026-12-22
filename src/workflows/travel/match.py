@@ -33,12 +33,15 @@ def business_event(
     first: date,
 ) -> CalendarEvent | None:
     """The one event the trip is for. With several that fit equally well, none is."""
+    elsewhere = [each.city for each in cities if each.city != destination]
     domains = {client.email_domain.casefold() for client in clients}
     fitting = []
     for event in events:
         if event.private or event.response == "declined" or event.status == "canceled" or event.day < first:
             continue
         there = holds(event.location or "", destination)
+        if not there and any(holds(event.location or "", city) for city in elsewhere):
+            continue
         if there or _with(event, domains):
             fitting.append(event)
     return fitting[0] if fitting else None
