@@ -10,6 +10,7 @@ from core import contracts as c
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import Node, TaskCitations, TaskGraph
+from core.ports.service import ServiceFailure
 from core.router.decide import decide
 from tests.workflows.travel.world import POLICY, Service, frame, option, request, store_with
 from workflows.travel.evidence import Found, leave
@@ -166,3 +167,9 @@ def test_specialist_no_option_for_the_dates_keeps_the_itinerary(desk: Desk) -> N
 
     assert (proposal.draft, str(proposal.facts.depart_date)) == (None, "2031-03-20")
     assert decide(ROWS, proposal).reason == "record_unresolved"
+
+
+def test_specialist_read_the_engine_asks_to_repeat_is_repeated_after_the_pause(desk: Desk) -> None:
+    proposal = desk.propose(Service(options=(CHEAP,), failures=(ServiceFailure("unavailable", 3),) * 2))
+
+    assert (proposal.draft.option_id, desk.waits) == ("OPT-CHEAP", [3, 3])
