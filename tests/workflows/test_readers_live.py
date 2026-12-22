@@ -10,18 +10,22 @@ import os
 import time
 import tomllib
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from core.contracts import Shape
 from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
 from core.llm.providers.azure_foundry import AzureFoundry, HttpAnswer, entra_sign_in
 from core.llm.providers.http_transport import HttpxTransport
 from core.llm.roles import deployments
-from core.ports.model import ModelPort
+from core.ports.model import ModelCall, ModelPort, ModelReply
 from core.records import PreferenceNote
 from tests.contracts.support import LABELS, ROOT, WORLD
+from tests.workflows.it import test_end_to_end as it
+from tests.workflows.travel import real as travel
 from workflows.it.evidence import Said
 from workflows.it.evidence import checked as checked_claim
 from workflows.it.history import history_reader
@@ -29,7 +33,7 @@ from workflows.travel.evidence import checked as checked_preferences
 from workflows.travel.preferences import preference_reader
 
 SETTING = "ASSISTANT_FOUNDRY_ENDPOINT"
-MOST_CALLS = 30  # in one run of this file. Live calls are counted against an agreed budget.
+MOST_CALLS = 20  # in one run of this file. Live calls are counted against an agreed budget.
 pytestmark = [
     pytest.mark.live,
     pytest.mark.skipif(not os.environ.get(SETTING), reason=f"{SETTING} is not set"),
@@ -150,3 +154,41 @@ def test_real_reader_agrees_with_the_labelled_access_history(
 
     assert history == example["history"]
     assert _same_words([quote] if quote else [], [] if wanted == "none" else [wanted])
+
+
+# ---------- the development requests, with only the Router's reading a stand-in ----------
+class Remembered:
+    """Asks the model once for each different text. Several employees wrote the same words."""
+
+    def __init__(self, live: ModelPort) -> None:
+        self._live, self._replies = live, dict[str, Any]()
+
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        key = call.model_dump_json()
+        if key not in self._replies:
+            self._replies[key] = self._live.ask(call, output)
+        reply: ModelReply[OutputT] = self._replies[key]
+        return reply
+
+
+@pytest.fixture(scope="module")
+def remembered(model: ModelPort) -> ModelPort:
+    return Remembered(model)
+
+
+@pytest.mark.parametrize("task_id", travel.KIND)
+def test_real_travel_request_with_read_preferences_passes_the_checker(
+    remembered: ModelPort, tmp_path: Path, task_id: str
+) -> None:
+    ran = travel.Ran(tmp_path, task_id, read=preference_reader(remembered))
+
+    assert (ran.failed, ran.metrics["unnecessary_questions"]) == ([], 0)
+
+
+@pytest.mark.parametrize("task_id", it.KIND)
+def test_real_it_request_with_a_read_history_passes_the_checker(
+    remembered: ModelPort, tmp_path: Path, task_id: str
+) -> None:
+    ran = it.Ran(tmp_path, task_id, WORLD, LABELS, history_reader(remembered))
+
+    assert ran.failed == []
