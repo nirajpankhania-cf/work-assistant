@@ -200,6 +200,8 @@ class TaskRun:
         spec, frame = self._spec(state), self._frame_of(state)
         for first, last, sources in _windows(frame, spec.evidence_plan):
             _read(self._builder.load_window(first, last, sources))
+        if read := self._agents.evidence.get(spec.name):
+            read(self._gateway.client("evidence"), self._builder, self._graph, frame)
         # SEAM (§4.1): the Evidence agent reads the loaded text into claims here (M2 to M5). It is not built.
         self._loaded = True
         return {}
