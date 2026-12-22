@@ -72,3 +72,9 @@ class HistoryReading(Shape):
     history: History
     text: Count | None  # the position of the text that says it
     quote: Text | None
+
+    @model_validator(mode="after")
+    def _only_unknown_has_no_words(self) -> Self:
+        stated = (self.text is not None, self.quote is not None)
+        require(stated == (self.history != "unknown",) * 2, "text and quote: null for unknown, and only then")
+        return self
