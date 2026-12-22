@@ -96,6 +96,21 @@ def test_specialist_refundable_option_is_chosen_for_an_employee_who_prefers_it(d
     assert proposal.draft.option_id == "OPT-REFUND"
 
 
+def test_specialist_preferences_nobody_could_read_leave_the_choice_open(desk: Desk) -> None:
+    proposal = desk.propose(Service(options=(CHEAP,)), FOUND.model_copy(update={"preferences": None}))
+
+    assert (proposal.draft, proposal.facts.option_id) == (None, "")
+    assert decide(ROWS, proposal).reason == "record_unresolved"
+
+
+def test_specialist_employee_who_wrote_no_preferences_gets_the_cheapest(desk: Desk) -> None:
+    none_written = FOUND.model_copy(update={"preference_id": None, "preferences": None})
+
+    proposal = desk.propose(Service(options=(DEAR, CHEAP)), none_written)
+
+    assert proposal.draft.option_id == "OPT-CHEAP"
+
+
 def test_specialist_request_with_no_single_event_proposes_nothing(desk: Desk) -> None:
     proposal = desk.propose(Service(), Found())
 
