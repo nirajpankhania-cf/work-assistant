@@ -6,6 +6,8 @@ from collections.abc import Iterable
 from core.contracts import Id
 from core.records import Resource
 
+SHORTEST_TERM = 3  # GET /v1/resources refuses a shorter one
+
 
 def named(mention: str, found: Iterable[Resource]) -> Id | None:
     """The one resource the words name, or None. Never a guess between several."""
@@ -30,4 +32,5 @@ def _holds(words: str, name: str) -> bool:
 
 def search_terms(mention: str) -> tuple[str, ...]:
     """What to ask the directory. It matches a whole term, so one extra word would hide every name."""
-    return tuple(dict.fromkeys((mention, *re.findall(r"\w+", mention))))
+    terms = dict.fromkeys((mention, *re.findall(r"\w+", mention)))
+    return tuple(term for term in terms if len(term) >= SHORTEST_TERM)
