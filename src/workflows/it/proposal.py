@@ -6,10 +6,11 @@ Every text here is a template. It holds IDs and levels, and never the words of a
 from dataclasses import dataclass
 from typing import Literal
 
-from core.contracts import Id, ITDraft, ITFacts, Proposal, TicketExtras
+from core.contracts import CommentExtras, Id, ITDraft, ITFacts, Proposal, TicketExtras
 from workflows.it.rules import Ruling, draft
 
 ITProposal = Proposal[ITFacts, ITDraft]
+COMMENT = "The requester asked about this access again in request {task_id}."
 SUMMARIES = {
     "access_request": (
         "{employee_id} needs {level} access to {resource_id}. "
@@ -33,8 +34,14 @@ class Request:
 
 def propose(request: Request, ruling: Ruling) -> ITProposal:
     made = draft(ruling, request.employee_id)
-    extras = TicketExtras(summary=_summary(request, made)) if made else None
+    extras = _extras(request, made) if made else None
     return ITProposal(facts=ruling.facts, draft=made, write_extras=extras)
+
+
+def _extras(request: Request, ticket: ITDraft) -> TicketExtras | CommentExtras:
+    if ticket.existing_ticket:
+        return CommentExtras(text=COMMENT.format(task_id=request.task_id))
+    return TicketExtras(summary=_summary(request, ticket))
 
 
 def _summary(request: Request, ticket: ITDraft) -> str:
