@@ -6,10 +6,11 @@ Every text here is a template. It holds IDs and levels, and never the words of a
 from dataclasses import dataclass
 from typing import Literal
 
-from core.contracts import CommentExtras, Id, ITDraft, ITFacts, Proposal, TicketExtras
+from core.contracts import CommentExtras, Finding, Id, ITDraft, ITFacts, Proposal, TicketExtras
 from workflows.it.rules import Ruling, draft
 
 ITProposal = Proposal[ITFacts, ITDraft]
+Kind = Literal["open_ticket", "holds_access", "resource_unresolved"]
 COMMENT = "The requester asked about this access again in request {task_id}."
 NEEDS_EDIT = " This ticket asks for read access, and the requester needs edit access."
 SUMMARIES = {
@@ -36,7 +37,9 @@ class Request:
 def propose(request: Request, ruling: Ruling) -> ITProposal:
     made = draft(ruling, request.employee_id)
     extras = _extras(request, made) if made else None
-    return ITProposal(facts=ruling.facts, draft=made, write_extras=extras)
+    return ITProposal(
+        facts=ruling.facts, draft=made, write_extras=extras, findings=_findings(request, ruling)
+    )
 
 
 def _extras(request: Request, ticket: ITDraft) -> TicketExtras | CommentExtras:
@@ -54,3 +57,14 @@ def _summary(request: Request, ticket: ITDraft) -> str:
         resource_id=ticket.resource_id,
         task_id=request.task_id,
     )
+
+
+def _findings(request: Request, ruling: Ruling) -> tuple[Finding, ...]:
+    if ruling.result == "update_ticket":
+        return (_finding(request, "open_ticket", ruling.facts.existing_ticket),)
+    return ()
+
+
+def _finding(request: Request, kind: Kind, subject: Id, support: tuple[Id, ...] = ()) -> Finding:
+    finding_id = f"{request.task_id}:{kind}"
+    return Finding(finding_id=finding_id, agent="access", kind=kind, subject_id=subject, support=support)
