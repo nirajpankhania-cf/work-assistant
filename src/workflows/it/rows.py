@@ -22,4 +22,5 @@ ROWS: tuple[ActionRow, ...] = (
     ),
     ActionRow(_drafted, "submit", "confirmed", OPEN_STATES),
     ActionRow(lambda p: _found(p, "holds_access"), "no_action", "already_held", ("no_request",)),
+    ActionRow(lambda p: _found(p, "resource_unresolved"), "clarify", "record_unresolved", ("draft",)),
 )
