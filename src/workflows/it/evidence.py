@@ -5,12 +5,17 @@ No model is called here. Who reads the history of the access (M14) is an argumen
 
 import json
 from collections.abc import Callable
+from typing import cast
 
-from core.contracts import HistoryClaim, Id, RequestFrame, Shape
+from pydantic import JsonValue
+
+from core.contracts import HistoryClaim, Id, ITIntent, RequestFrame, Shape
 from core.graph.build import GraphBuilder
 from core.orchestration.handover import Evidence
-from core.ports.graph_store import TaskGraph
-from core.ports.service import ServiceReader
+from core.ports.graph_store import Node, TaskGraph
+from core.ports.service import ServiceRead, ServiceReader
+from core.records import Resource
+from workflows.it.resource import named, search_terms
 
 
 class Said(Shape):
@@ -31,7 +36,18 @@ class Found(Shape):
 
 def evidence(read_history: HistoryReader) -> Evidence:
     def gather(reader: ServiceReader, builder: GraphBuilder, graph: TaskGraph, frame: RequestFrame) -> None:
-        raise NotImplementedError
+        assert isinstance(frame.intent, ITIntent)
+        rows: dict[str, dict[str, JsonValue]] = {}
+        for term in search_terms(frame.intent.resource_mention or ""):
+            body = reader.read(ServiceRead(route="/v1/resources", query=(("q", term),)))
+            for row in cast(list[dict[str, JsonValue]], body["resources"]):
+                rows[str(row["resource_id"])] = row
+        for row in rows.values():
+            builder.store_resource(row)
+        typed = [Resource.model_validate_json(json.dumps(row)) for row in rows.values()]
+        found = Found(resource_id=named(frame.intent.resource_mention or "", typed))
+        props = found.model_dump(mode="json")
+        graph.put_node(Node(id=_found_id(frame.task_id), type="Finding", props=props))
 
     return gather
 
