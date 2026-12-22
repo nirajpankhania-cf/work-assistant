@@ -30,7 +30,10 @@ def pending_request(
     intent: TravelIntent, requests: Iterable[TravelRequest], city: str | None
 ) -> TravelRequest | None:
     """The one pending request a change is about: the one it names, or the only one that fits."""
-    raise NotImplementedError
+    fitting = list(requests)
+    if intent.request_ref_mention is not None:
+        fitting = [each for each in fitting if holds(intent.request_ref_mention, each.request_id)]
+    return fitting[0] if fitting else None
 
 
 def business_event(
