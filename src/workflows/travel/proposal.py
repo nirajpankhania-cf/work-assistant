@@ -24,6 +24,7 @@ from workflows.travel.rules import Choice, Itinerary
 TravelProposal = Proposal[TravelFacts, TravelDraft]
 PURPOSE = "Business purpose: client meeting in {city} on {day}. Estimated total USD {estimate}."
 EXCEPTION = " No suitable option is within the USD {limit} limit, so this asks for an exception."
+CHANGE = " This replaces the earlier estimate on {request_id}."
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +55,7 @@ def no_trip(task_id: Id) -> TravelProposal:
 def priced(trip: Trip, choice: Choice, limit: int, code: Id) -> TravelProposal:
     words = PURPOSE.format(city=trip.destination, day=trip.meeting, estimate=choice.estimate)
     words += EXCEPTION.format(limit=limit) if choice.exception else ""
+    words += CHANGE.format(request_id=trip.request_id) if trip.request_id else ""
     draft = TravelDraft(
         employee_id=trip.employee_id,
         request_id=trip.request_id,
