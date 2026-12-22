@@ -12,10 +12,10 @@ from pydantic import JsonValue
 
 from core.agents.evidence import is_quoted_from
 from core.contracts import HistoryClaim, Id, ITIntent, RequestFrame, Shape
-from core.graph.build import GraphBuilder
+from core.graph.build import GraphBuilder, ReadFailed
 from core.orchestration.handover import Evidence
 from core.ports.graph_store import Node, TaskGraph
-from core.ports.service import GetRoute, ServiceRead, ServiceReader
+from core.ports.service import GetRoute, ServiceFailure, ServiceRead, ServiceReader
 from core.records import Message, Resource
 from workflows.it.resource import named, search_terms
 
@@ -71,7 +71,9 @@ def _messages(reader: ServiceReader, builder: GraphBuilder, frame: RequestFrame)
     """Stored first, so that a quote from one can be cited."""
     last = frame.received_at.date()
     first = last - timedelta(days=WINDOW_DAYS - 1)
-    builder.load_window(first, last, ("messages",))
+    loaded = builder.load_window(first, last, ("messages",))
+    if isinstance(loaded, ReadFailed):
+        raise ServiceFailure(loaded.kind, loaded.retry_after)
     window = (("from", first.isoformat()), ("to", last.isoformat()))
     body = reader.read(ServiceRead(route=_MESSAGES, id=frame.employee_id, query=window))
     rows = [Message.model_validate_json(json.dumps(row)) for row in cast(list[JsonValue], body["messages"])]
