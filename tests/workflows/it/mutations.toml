@@ -196,8 +196,8 @@ new = '''[]'''
 [[mutation]]
 name = "the message is cited as a whole record"
 file = "../../../src/workflows/it/cite.py"
-old = '''[(said.source_id, {"quote": said.quote})] if said'''
-new = '''[(said.source_id, whole)] if said'''
+old = '''{"quote": span.quote}'''
+new = '''whole'''
 
 [[mutation]]
 name = "the first of several resources is taken"

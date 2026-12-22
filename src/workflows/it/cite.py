@@ -13,7 +13,12 @@ CLAIMS = {
 
 
 def cite(
-    graph: TaskGraph, task_id: Id, *, records: tuple[Id, ...], policies: tuple[Id, ...], said: Span | None
+    graph: TaskGraph,
+    task_id: Id,
+    *,
+    records: tuple[Id, ...],
+    policies: tuple[Id, ...],
+    said: tuple[Span, ...],
 ) -> tuple[Id, ...]:
     """Stores one Decision for each kind of source and returns their IDs."""
     made: list[Id] = []
@@ -21,7 +26,7 @@ def cite(
     cited: dict[str, list[tuple[Id, dict[str, JsonValue]]]] = {
         "records": [(source_id, whole) for source_id in records],
         "policies": [(source_id, whole) for source_id in policies],
-        "said": [(said.source_id, {"quote": said.quote})] if said else [],
+        "said": [(span.source_id, {"quote": span.quote}) for span in said[:1]],
     }
     for kind, sources in cited.items():
         if not sources:
