@@ -62,7 +62,7 @@ def _summary(request: Request, ticket: ITDraft) -> str:
 def _findings(request: Request, ruling: Ruling) -> tuple[Finding, ...]:
     if ruling.result == "update_ticket":
         return (_finding(request, "open_ticket", ruling.facts.existing_ticket),)
-    if ruling.result == "nothing_to_do":
+    if ruling.result in ("nothing_to_do", "incident"):
         resource_id, *grants = ruling.cites
         return (_finding(request, "holds_access", resource_id, tuple(grants)),)
     return ()
