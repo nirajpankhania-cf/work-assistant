@@ -35,16 +35,18 @@ def business_event(
     """The one event the trip is for. With several that fit equally well, none is."""
     elsewhere = [each.city for each in cities if each.city != destination]
     domains = {client.email_domain.casefold() for client in clients}
-    fitting = []
+    ranked: dict[tuple[bool, bool], list[CalendarEvent]] = {}
     for event in events:
         if event.private or event.response == "declined" or event.status == "canceled" or event.day < first:
             continue
         there = holds(event.location or "", destination)
         if not there and any(holds(event.location or "", city) for city in elsewhere):
             continue
-        if there or _with(event, domains):
-            fitting.append(event)
-    return fitting[0] if len(fitting) == 1 else None
+        ranked.setdefault((_with(event, domains), there), []).append(event)
+    for rank in ((True, True), (True, False), (False, True)):
+        if rank in ranked:
+            return ranked[rank][0] if len(ranked[rank]) == 1 else None
+    return None
 
 
 def _with(event: CalendarEvent, domains: set[str]) -> bool:
