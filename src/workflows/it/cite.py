@@ -26,7 +26,7 @@ def cite(
     cited: dict[str, list[tuple[Id, dict[str, JsonValue]]]] = {
         "records": [(source_id, whole) for source_id in records],
         "policies": [(source_id, whole) for source_id in policies],
-        "said": [(span.source_id, {"quote": span.quote}) for span in said[:1]],
+        "said": [(span.source_id, {"quote": span.quote}) for span in said],
     }
     for kind, sources in cited.items():
         if not sources:
