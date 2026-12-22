@@ -16,7 +16,7 @@ def named(words: str | None, names: Mapping[Id, Iterable[str]]) -> Id | None:
         return None
     said = words.casefold()
     known = [(record_id, name.casefold()) for record_id, each in names.items() for name in each]
-    found = {record_id for record_id, name in known if name == said}
+    found = {record_id for record_id, name in known if holds(said, name)}
     return min(found, default=None)
 
 
