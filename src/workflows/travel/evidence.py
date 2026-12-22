@@ -18,6 +18,7 @@ from core.records import CalendarEvent, City, Client, PreferenceNote, Record
 from workflows.travel.match import business_event, named
 
 WINDOW_DAYS = 14  # the most the service gives in one read
+WINDOWS = 4
 _CALENDAR: GetRoute = "/v1/employees/{id}/calendar"
 
 # M5. None when no reading is valid. The preferences are then unread, and no option is chosen.
@@ -69,7 +70,7 @@ def _found(
 
 
 def _windows(start: date) -> list[tuple[date, date]]:
-    firsts = [start + timedelta(days=WINDOW_DAYS * count) for count in range(1)]
+    firsts = [start + timedelta(days=WINDOW_DAYS * count) for count in range(WINDOWS)]
     return [(first, first + timedelta(days=WINDOW_DAYS - 1)) for first in firsts]
 
 
