@@ -46,3 +46,7 @@ def test_named_part_of_two_names_is_not_guessed() -> None:
 # ---------- search_terms ----------
 def test_search_terms_are_the_whole_mention_then_each_word() -> None:
     assert search_terms("Quillon Ledger folder") == ("Quillon Ledger folder", "Quillon", "Ledger", "folder")
+
+
+def test_search_terms_leave_out_words_the_directory_refuses() -> None:
+    assert search_terms("my Ledger") == ("my Ledger", "Ledger")
