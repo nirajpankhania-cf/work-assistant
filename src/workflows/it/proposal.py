@@ -90,6 +90,8 @@ def _findings(request: Request, ruling: Ruling) -> tuple[Finding, ...]:
     if ruling.result in ("nothing_to_do", "incident"):
         resource_id, *grants = ruling.cites
         return (_finding(request, "holds_access", resource_id, tuple(grants)),)
+    if ruling.open_point in ("level", "owner"):
+        return (_finding(request, "resource_unresolved", ruling.facts.resource_id),)
     return ()
 
 
