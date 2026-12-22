@@ -6,11 +6,11 @@ from collections.abc import Callable
 from core.contracts import Id, Preferences
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import ChargeCode, TaskGraph, TripProjects
-from core.records import CalendarEvent, City, Employee, Record
+from core.records import CalendarEvent, City, Employee, Project, Record
 from core.report.outcome import IN_FORCE
 from workflows.travel.cite import cite
 from workflows.travel.evidence import Found, found_for
-from workflows.travel.proposal import TravelProposal, Trip, no_trip, priced
+from workflows.travel.proposal import TravelProposal, Trip, no_trip, priced, uncoded
 from workflows.travel.quotes import Wait, options, quotes_for
 from workflows.travel.rules import choose, fits, itinerary, limit
 
@@ -39,7 +39,8 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
         fitting = [each for each in offered if fits(each, trip.dates, event, given.policy, preferences)]
         choice = choose(fitting, ceiling, preferences.prefer_refundable) if ceiling is not None else None
         assert ceiling is not None and choice is not None
-        proposal = priced(trip, choice, ceiling, _charge_code(graph, found, trip))
+        code, projects = _charge_code(graph, found, trip)
+        proposal = priced(trip, choice, ceiling, code) if code else uncoded(trip, choice, projects)
         sources |= {"option": (choice.option.option_id,)}
         return _cited(proposal, graph, task_id, **sources)
 
@@ -58,11 +59,15 @@ def _trip(given: SpecialistInput, event: CalendarEvent, city: City) -> Trip:
     )
 
 
-def _charge_code(graph: TaskGraph, found: Found, trip: Trip) -> Id:
+def _charge_code(graph: TaskGraph, found: Found, trip: Trip) -> tuple[Id | None, tuple[str, ...]]:
+    """The code, or else the names of the projects to ask about."""
     dates = {"depart_date": trip.dates.depart_date, "return_date": trip.dates.return_date}
     rows = [row for each in found.client_ids for row in graph.query(TripProjects(client_id=each, **dates))]
-    codes = graph.query(ChargeCode(project_id=rows[0].project_id, day=trip.meeting))
-    return codes[0].code
+    projects = [_record(graph, row.project_id, Project) for row in rows]
+    chosen = projects[0].project_id if len(projects) == 1 else None
+    codes = graph.query(ChargeCode(project_id=chosen, day=trip.meeting)) if chosen else ()
+    code = codes[0].code if len(codes) == 1 else None
+    return code, () if chosen else tuple(project.name for project in projects)
 
 
 def _record[RecordT: Record](graph: TaskGraph, record_id: Id, shape: type[RecordT]) -> RecordT:

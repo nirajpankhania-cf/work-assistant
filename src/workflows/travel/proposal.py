@@ -9,9 +9,11 @@ from datetime import date
 from typing import Literal
 
 from core.contracts import (
+    About,
     Finding,
     Id,
     Proposal,
+    QuestionNeed,
     TravelDraft,
     TravelFacts,
     TripExtras,
@@ -67,6 +69,18 @@ def priced(trip: Trip, choice: Choice, limit: int, code: Id) -> TravelProposal:
     )
     facts = _facts(trip, choice, code)
     return TravelProposal(facts=facts, draft=draft, write_extras=new)
+
+
+def uncoded(trip: Trip, choice: Choice, projects: tuple[str, ...]) -> TravelProposal:
+    """Priced, with no charge code. Several projects are one question."""
+    facts = _facts(trip, choice, "")
+    need = QuestionNeed(
+        about=About(type="task", id=trip.task_id),
+        reason="charge_code",
+        field="charge_code",
+        template_vars=(("projects", ", ".join(projects)),),
+    )
+    return TravelProposal(facts=facts, needs=(need,))
 
 
 def _facts(trip: Trip, choice: Choice, code: str) -> TravelFacts:
