@@ -28,3 +28,7 @@ def test_history_that_no_text_states_is_no_claim() -> None:
 
 def test_history_from_a_text_that_was_not_given_is_no_claim() -> None:
     assert history_reader(Model({**OPENED, "text": 2}))(LEDGER, SAID) is None
+
+
+def test_history_is_no_claim_when_the_model_fails() -> None:
+    assert history_reader(Model(None))(LEDGER, SAID) is None
