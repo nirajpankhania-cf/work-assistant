@@ -4,8 +4,8 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 
-from core.contracts import Id
-from core.records import CalendarEvent, City, Client
+from core.contracts import Id, TravelIntent
+from core.records import CalendarEvent, City, Client, TravelRequest
 
 PENDING = ("pending_manager", "pending_exception_approval")
 
@@ -24,6 +24,13 @@ def named(words: str | None, names: Mapping[Id, Iterable[str]]) -> Id | None:
 def holds(words: str, name: str) -> bool:
     """The name stands in the words whole, and not as part of a longer word."""
     return re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", words.casefold()) is not None
+
+
+def pending_request(
+    intent: TravelIntent, requests: Iterable[TravelRequest], city: str | None
+) -> TravelRequest | None:
+    """The one pending request a change is about: the one it names, or the only one that fits."""
+    raise NotImplementedError
 
 
 def business_event(

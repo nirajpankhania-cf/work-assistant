@@ -8,8 +8,8 @@ import pytest
 
 from core import contracts as c
 from core import records as r
-from tests.workflows.travel.world import CITIES, ORRERY, event
-from workflows.travel.match import business_event, named
+from tests.workflows.travel.world import CITIES, ORRERY, event, request
+from workflows.travel.match import business_event, named, pending_request
 
 NAMES = {"CL-O": ("Orrery Glass",), "CL-T": ("Tallow",), "CL-W": ("Tallow Works",)}
 CHANGE = c.TravelIntent(kind="change")
@@ -75,3 +75,14 @@ def test_event_at_the_destination_is_preferred_to_a_call_with_the_client() -> No
 
 def test_two_events_that_fit_equally_well_give_none() -> None:
     assert _event_among(event(), event("EV-2", day="2031-03-21")) is None
+
+
+# ---------- the pending request ----------
+def test_pending_request_named_in_the_words_is_the_one() -> None:
+    held = _typed(r.TravelRequest, request("TR-1"), request("TR-2"))
+    intent = c.TravelIntent(kind="change", request_ref_mention="request TR-2")
+
+    found = pending_request(intent, held, None)
+
+    assert found is not None
+    assert found.request_id == "TR-2"
