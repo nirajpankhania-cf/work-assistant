@@ -19,3 +19,9 @@ def test_named_current_name_in_any_case_gives_its_resource() -> None:
 
 def test_named_former_name_gives_the_current_resource() -> None:
     assert named("Old Harbor vault", (LEDGER_ARCHIVE, LEDGER)) == "RES-L"
+
+
+def test_named_words_that_two_resources_carry_are_not_guessed() -> None:
+    renamed = _resource("RES-N", "Harbor Files", "Quillon Ledger")
+
+    assert named("Quillon Ledger", (LEDGER, renamed)) is None
