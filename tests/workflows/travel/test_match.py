@@ -48,5 +48,9 @@ def test_event_of_someone_else_in_no_named_place_is_not_the_trip() -> None:
     assert _event_among(event(organizer="cy@other.example", location="Room 4")) is None
 
 
+def test_event_at_the_destination_is_preferred_to_a_call_with_the_client() -> None:
+    assert _event_among(event("EV-CALL", day="2031-03-18", location=None), event()) == "EV-1"
+
+
 def test_two_events_that_fit_equally_well_give_none() -> None:
     assert _event_among(event(), event("EV-2", day="2031-03-21")) is None
