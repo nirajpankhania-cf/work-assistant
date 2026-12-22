@@ -175,6 +175,13 @@ def test_specialist_read_the_engine_asks_to_repeat_is_repeated_after_the_pause(d
     assert (proposal.draft.option_id, desk.waits) == ("OPT-CHEAP", [3, 3])
 
 
+def test_specialist_engine_that_stays_down_keeps_the_itinerary_for_a_later_run(desk: Desk) -> None:
+    proposal = desk.propose(Service(options=(CHEAP,), failures=(ServiceFailure("unavailable", 1),) * 6))
+
+    assert (str(proposal.facts.depart_date), desk.waits) == ("2031-03-20", [1] * 5)
+    assert decide(ROWS, proposal).reason == "dependency_down"
+
+
 def test_specialist_refused_read_is_not_repeated(desk: Desk) -> None:
     with pytest.raises(ServiceFailure):
         desk.propose(Service(options=(CHEAP,), failures=(ServiceFailure("refused"),)))
