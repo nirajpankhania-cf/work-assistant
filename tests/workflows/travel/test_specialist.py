@@ -11,7 +11,7 @@ from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import Node, TaskCitations, TaskGraph
 from core.router.decide import decide
-from tests.workflows.travel.world import POLICY, Service, frame, option, store_with
+from tests.workflows.travel.world import POLICY, Service, frame, option, request, store_with
 from workflows.travel.evidence import Found, leave
 from workflows.travel.rows import ROWS
 from workflows.travel.specialist import specialist
@@ -121,3 +121,13 @@ def test_specialist_trip_for_no_project_of_the_employee_misses_its_code(desk: De
     proposal = desk.propose(Service(options=(CHEAP,)), projects=())
 
     assert (proposal.blockers, proposal.facts.option_id) == (("charge_code",), "OPT-CHEAP")
+
+
+# ---------- a pending request ----------
+def test_specialist_pending_request_for_the_same_trip_is_changed_at_the_new_price(desk: Desk) -> None:
+    service = Service(options=(CHEAP,), requoted=(DEAR,), requests=(request("TR-1"),))
+
+    proposal = desk.propose(service)
+
+    assert (proposal.draft.request_id, proposal.draft.estimate_usd) == ("TR-1", 400)
+    assert decide(ROWS, proposal).action == "amend"
