@@ -1,0 +1,68 @@
+"""The Travel agent over a real graph store and an invented fare engine."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from core import contracts as c
+from core.orchestration.handover import answer_pointer
+from core.orchestration.registry import SpecialistInput
+from core.ports.graph_store import Node, TaskCitations, TaskGraph
+from tests.workflows.travel.world import POLICY, Service, frame, option, store_with
+from workflows.travel.evidence import Found, leave
+from workflows.travel.specialist import specialist
+
+NOTHING_STATED = c.Preferences(source_id="PREF-7", prefer_refundable=False)
+FOUND = Found(
+    event_id="EV-1", city_id="C-Q", client_ids=("CL-O",), preference_id="PREF-7", preferences=NOTHING_STATED
+)
+CHEAP, DEAR, OVER = option("OPT-CHEAP", 300), option("OPT-DEAR", 400), option("OPT-OVER", 501)
+
+
+class Desk:
+    """Runs the specialist over one graph, and keeps the graph and the waits for a test to read."""
+
+    def __init__(self, folder: Path) -> None:
+        self._folder, self.waits = folder, list[int]()
+        self.graph: TaskGraph
+
+    def propose(
+        self,
+        service: Service,
+        found: Found = FOUND,
+        projects: tuple[str, ...] = ("Alder",),
+        answer: str | None = None,
+    ) -> Any:
+        with store_with(self._folder, projects=projects, requests=service.requests) as graph:
+            leave(graph, "T-7", found)
+            if answer is not None:
+                graph.put_node(Node(id="ANS-1", type="Answer", raw=answer))
+                about = answer_pointer(c.About(type="task", id="T-7"))
+                graph.put_node(Node(id=about, type="Finding", props={"answer_id": "ANS-1"}))
+            given: Any = {
+                "frame": frame(),
+                "policy": POLICY,
+                "graph": graph,
+                "service": service,
+                "models": None,
+            }
+            made = specialist(("POL-NOW", "POL-OLD"), self.waits.append)(SpecialistInput(**given))
+            self.cited = {row.source_id for row in graph.query(TaskCitations())}
+        return made
+
+
+@pytest.fixture
+def desk(tmp_path: Path) -> Desk:
+    return Desk(tmp_path)
+
+
+def _prefers(**stated: Any) -> Found:
+    return FOUND.model_copy(update={"preferences": NOTHING_STATED.model_copy(update=stated)})
+
+
+# ---------- the choice ----------
+def test_specialist_trip_over_the_limit_is_drafted_as_an_exception(desk: Desk) -> None:
+    proposal = desk.propose(Service(options=(OVER,)))
+
+    assert (proposal.draft.exception, proposal.facts.exception_required) == (True, True)
