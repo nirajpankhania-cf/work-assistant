@@ -2,9 +2,21 @@
 
 from collections.abc import Mapping
 
-from core.contracts import Action, Id, ITDraft, ITFacts
+from core.contracts import (
+    Action,
+    FactPhrase,
+    Id,
+    ITDraft,
+    ITFacts,
+    ITIntent,
+    MessageBrief,
+    RouteDecision,
+)
 from core.orchestration.registry import WorkflowSpec
 from workflows.it.evidence import HistoryReader
+from workflows.it.proposal import ITProposal
+from workflows.it.rows import ROWS
+from workflows.it.specialist import specialist
 
 _OWNER_NEXT = "The owner of that resource decides next, and nothing has been granted yet."
 _DESK_NEXT = "The service desk works on it next, and it is not fixed yet."
@@ -36,4 +48,28 @@ TEMPLATES: Mapping[tuple[Action, str], str] = {
 
 
 def it_spec(policies: tuple[Id, ...], read_history: HistoryReader) -> WorkflowSpec[ITFacts, ITDraft]:
-    raise NotImplementedError
+    return WorkflowSpec(
+        name="it",
+        intent_schema=ITIntent,
+        facts_schema=ITFacts,
+        draft_schema=ITDraft,
+        material_fields=frozenset(ITDraft.model_fields),
+        evidence_plan=(),  # `evidence` reads the messages itself: it needs their IDs (D-54)
+        get_allowlist=frozenset(),
+        specialist=specialist(policies, read_history),
+        write_kinds=frozenset({"ticket_create", "ticket_comment"}),
+        action_rows=ROWS,
+        decline_map={},  # no second draft is made, so why a draft was declined changes nothing
+        brief_builder=_brief,
+        message_templates=TEMPLATES,
+        required_evidence=(frozenset({"Policy"}), frozenset({"Resource"}), frozenset({"Message", "Answer"})),
+    )
+
+
+def _brief(route: RouteDecision, proposal: ITProposal, state: str) -> MessageBrief:
+    named = proposal.facts.resource_id
+    slots = (FactPhrase(slot="resource", phrase=named),) if named else ()
+    required = tuple(slot.slot for slot in slots)
+    return MessageBrief(
+        workflow="it", action=route.action, workflow_state=state, slots=slots, required_slots=required
+    )
