@@ -54,6 +54,8 @@ def _found(
     cities = _rows(reader, ServiceRead(route="/v1/cities"), "cities", City)
     client_id = named(intent.client_mention, {each.client_id: (each.name,) for each in clients})
     city_id = named(intent.city_mention, {each.city_id: (each.city,) for each in cities})
+    if (intent.client_mention and client_id is None) or (intent.city_mention and city_id is None):
+        return Found()  # it names a client or a city that the records do not hold
     client = next((each for each in clients if each.client_id == client_id), None)
     destination = next((each.city for each in cities if each.city_id == city_id), None)
     destination = destination or (client.site.city if client else None)
