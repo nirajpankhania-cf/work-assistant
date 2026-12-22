@@ -71,6 +71,7 @@ Two facts drive most entries:
 | D-52 | 2026-12-18 | The Evidence readers give flat readings, and code sets the author, the source and the day | Chosen by Niraj. Julian reviews it with the pull request. |
 | D-53 | 2026-12-18 | The task graph asks the journal before the write, and the wiring holds what the state cannot | Chosen by Niraj |
 | D-54 | 2026-12-22 | `gather` runs each workflow's evidence function, and leaves what it found under a known ID | Chosen by Julian, Niraj to confirm |
+| D-55 | 2026-12-22 | The Travel plug-in looks for its own event, prices inside the specialist, and reads any other no as a refusal | Built for Julian, Niraj to confirm |
 
 ---
 
@@ -530,6 +531,18 @@ Two facts drive most entries:
 - **Cost:** the two nodes have the type `Finding`, because the node types are frozen and none fits. The messages are read twice, once to store them and once for their IDs. `evidence_plan` is empty for IT, because `gather` cannot run the `before_request` window. With no history claim no message is cited. The three requests for access that is already held then end as `clarify` after one question.
 - **Not settled:** M4 has no reading for an answer about the history, so the history reader is given the answer too. The airlock cuts a queue name that looks like a password out of a ticket record, and the assistant then cannot match its own ticket. The citation guard passes a whole message record as a quote, and the checker refuses it.
 - **Revisit if:** Niraj disagrees. Niraj was away on 2026-12-22, and Julian decided to go on. Also if the node types are reopened, or Travel needs another shape.
+
+## D-55 The Travel plug-in looks for its own event, prices inside the specialist, and reads any other no as a refusal
+
+- **Chose:** Travel uses the hand-off of D-54 with no change to it. Its evidence function reads the clients, the cities, the calendar and the preferences, and leaves one node with what it settled. The specialist reads the quotes or the requote with its own handle and stores each option with its fields, so that preflight can recompute the estimate (D-40). The pause between retries is an argument of `travel_spec`, so a test waits for nothing. An answer that names exactly one of the projects is read by code. The service's six fixed comments on a wrong draft name a field. Any other comment is read as `withholds`.
+- **Replaced:** the plan to list the calendar windows in `evidence_plan`. The scan stops at the first window that fits, and a fixed plan cannot stop.
+- **Why:** probed on 2026-12-22 on the real mock. With the reading of the request and of the preferences taken from the labels, all 14 development travel requests pass every check with no unnecessary question, and so do the same 14 with every client, city, project, code, event, option and request renamed. With the preferences unread, all 14 end as `clarify` with nothing shown and nothing written.
+- **Cost:** M4 has no reading for an answer that names a project, so an answer in other words ends as `clarify`. A comment that means "not yet" on a change is also reported as `no_action`. The names of the projects go into the question, and the comment on `template_vars` speaks only of IDs, dates and times.
+- **Not settled:** three points are in code that Travel does not own.
+  - A change that is killed after the specialist and run again ends as `clarify`, with nothing written. The new process's gateway has not listed the request, so it refuses the requote. `test_real_change_killed_after_the_specialist_still_ends_as_a_change` must fail until this is fixed.
+  - `still_quoted` compares the option's ID and not its price. If the fare changes after the confirmation and the ID stays, the old estimate is written.
+  - A flight limit that code cannot check, such as "no red-eye", is not applied, and the employee is not told. `Finding` has no kind for it.
+- **Revisit if:** Niraj disagrees, M4 gets a reading for a choice between records, or M10 is built.
 
 ## Open decisions
 

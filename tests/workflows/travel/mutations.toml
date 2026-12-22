@@ -1,0 +1,270 @@
+# The Travel plug-in (§4.3). Each entry breaks one behaviour on purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/workflows/travel/mutations.toml
+# The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../../tests/workflows/travel", "--deselect", "tests/workflows/travel/test_mutations_file.py",
+]
+timeout_seconds = 120
+# The private-event filter is not here. A private event reaches it with no place and no people, because
+# core.records refuses any other, so no test can tell the filter is gone.
+
+[[mutation]]
+name = "a pending request is not amended"
+file = "../../../src/workflows/travel/rows.py"
+old = '''_drafted(p) and _found(p, "pending_trip_request"), "amend"'''
+new = '''False, "amend"'''
+
+[[mutation]]
+name = "a draft is not submitted"
+file = "../../../src/workflows/travel/rows.py"
+old = '''ActionRow(_drafted, "submit"'''
+new = '''ActionRow(lambda _: False, "submit"'''
+
+[[mutation]]
+name = "no business event looks like an outage"
+file = "../../../src/workflows/travel/rows.py"
+old = '''"no_business_event", "no_suitable_option"'''
+new = '''"no_suitable_option"'''
+
+[[mutation]]
+name = "no suitable option looks like an outage"
+file = "../../../src/workflows/travel/rows.py"
+old = '''"no_business_event", "no_suitable_option"'''
+new = '''"no_business_event"'''
+
+[[mutation]]
+name = "an outage is not said to be one"
+file = "../../../src/workflows/travel/rows.py"
+old = '''"clarify", "dependency_down"'''
+new = '''"clarify", "record_unresolved"'''
+
+[[mutation]]
+name = "one question for each project"
+file = "../../../src/workflows/travel/proposal.py"
+old = '''needs=(need,)'''
+new = '''needs=(need,) * len(projects)'''
+
+[[mutation]]
+name = "no project becomes a guess"
+file = "../../../src/workflows/travel/proposal.py"
+old = '''    if not projects:
+        return TravelProposal(facts=facts, blockers=("charge_code",))'''
+new = '''    if not projects:
+        return TravelProposal(facts=facts)'''
+
+[[mutation]]
+name = "an exception is not marked in the draft"
+file = "../../../src/workflows/travel/proposal.py"
+old = '''exception=choice.exception,'''
+new = '''exception=False,'''
+
+[[mutation]]
+name = "an exception is not marked in the facts"
+file = "../../../src/workflows/travel/proposal.py"
+old = '''choice.exception if choice else False'''
+new = '''False'''
+
+[[mutation]]
+name = "the exception is not explained"
+file = "../../../src/workflows/travel/proposal.py"
+old = '''EXCEPTION.format(limit=limit) if choice.exception else ""'''
+new = '''""'''
+
+[[mutation]]
+name = "an amendment loses its request ID"
+file = "../../../src/workflows/travel/proposal.py"
+old = '''request_id=trip.request_id,
+        option_id'''
+new = '''request_id="",
+        option_id'''
+
+[[mutation]]
+name = "one retry more than allowed"
+file = "../../../src/workflows/travel/quotes.py"
+old = '''RETRIES = 5'''
+new = '''RETRIES = 6'''
+
+[[mutation]]
+name = "waits longer than thirty seconds"
+file = "../../../src/workflows/travel/quotes.py"
+old = '''LONGEST_WAIT = 30'''
+new = '''LONGEST_WAIT = 60'''
+
+[[mutation]]
+name = "the pause the engine asks for is ignored"
+file = "../../../src/workflows/travel/quotes.py"
+old = '''pause = failure.retry_after or 1'''
+new = '''pause = 1'''
+
+[[mutation]]
+name = "a refused read is repeated"
+file = "../../../src/workflows/travel/quotes.py"
+old = '''            if failure.kind != "unavailable":
+                raise
+            pause'''
+new = '''            pause'''
+
+[[mutation]]
+name = "an option is not stored"
+file = "../../../src/workflows/travel/quotes.py"
+old = '''        graph.put_node(Node(id=option.option_id, type="Option", props=props, raw=raw_text(row)))
+'''
+new = '''        del props
+'''
+
+[[mutation]]
+name = "a declined event counts"
+file = "../../../src/workflows/travel/match.py"
+old = '''event.response == "declined" or '''
+new = ''''''
+
+[[mutation]]
+name = "a canceled event counts"
+file = "../../../src/workflows/travel/match.py"
+old = '''event.status == "canceled" or '''
+new = ''''''
+
+[[mutation]]
+name = "an event before the service date counts"
+file = "../../../src/workflows/travel/match.py"
+old = ''' or event.day < first'''
+new = ''''''
+
+[[mutation]]
+name = "an event in another city counts"
+file = "../../../src/workflows/travel/match.py"
+old = '''if not there and any'''
+new = '''if False and any'''
+
+[[mutation]]
+name = "the first of two equal events is taken"
+file = "../../../src/workflows/travel/match.py"
+old = '''ranked[rank][0] if len(ranked[rank]) == 1 else None'''
+new = '''ranked[rank][0]'''
+
+[[mutation]]
+name = "a decided request is changed"
+file = "../../../src/workflows/travel/match.py"
+old = '''if each.state in PENDING]'''
+new = ''']'''
+
+[[mutation]]
+name = "the first of two pending requests is taken"
+file = "../../../src/workflows/travel/match.py"
+old = '''fitting[0] if len(fitting) == 1 else None'''
+new = '''fitting[0] if fitting else None'''
+
+[[mutation]]
+name = "a name with two readings is guessed"
+file = "../../../src/workflows/travel/match.py"
+old = '''found.pop() if len(found) == 1 else None'''
+new = '''min(found, default=None)'''
+
+[[mutation]]
+name = "only the first window is read"
+file = "../../../src/workflows/travel/evidence.py"
+old = '''WINDOWS = 4'''
+new = '''WINDOWS = 1'''
+
+[[mutation]]
+name = "a change with no pending request is a new trip"
+file = "../../../src/workflows/travel/evidence.py"
+old = '''        if request is None:
+            return Found()
+        destination = request.destination_city'''
+new = '''        destination = request.destination_city if request else destination'''
+
+[[mutation]]
+name = "an unknown client is ignored"
+file = "../../../src/workflows/travel/evidence.py"
+old = '''(intent.client_mention and client_id is None) or '''
+new = ''''''
+
+[[mutation]]
+name = "a constraint nobody wrote is kept"
+file = "../../../src/workflows/travel/evidence.py"
+old = '''return read if quoted else None'''
+new = '''return read'''
+
+[[mutation]]
+name = "unread preferences count as none"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''if found.preference_id is None:'''
+new = '''if preferences is None:'''
+
+[[mutation]]
+name = "a pending request is priced as a new trip"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''            requote_of(trip.request_id)
+            if trip.request_id
+            else '''
+new = '''            '''
+
+[[mutation]]
+name = "one of two pending requests is taken"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''len(same) > 1 or '''
+new = ''''''
+
+[[mutation]]
+name = "a change takes a new code"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''    if trip.request_id:  #'''
+new = '''    if False:  #'''
+
+[[mutation]]
+name = "the first of several projects is taken"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''if len(projects) == 1 else None
+    if'''
+new = '''if projects else None
+    if'''
+
+[[mutation]]
+name = "a superseded policy is cited"
+file = "../../../src/workflows/travel/specialist.py"
+old = ''' if graph.node(p).props.get("status") == IN_FORCE'''
+new = ''''''
+
+[[mutation]]
+name = "the policies are not cited"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''"policies": in_force,'''
+new = '''"policies": (),'''
+
+[[mutation]]
+name = "the event and the city are not cited"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''"trip": (found.event_id, found.city_id),'''
+new = '''"trip": (),'''
+
+[[mutation]]
+name = "the preferences are not cited"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''(found.preference_id,) if found.preference_id else ()'''
+new = '''()'''
+
+[[mutation]]
+name = "the request is not cited"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''"request": (trip.request_id,) if trip.request_id else ()'''
+new = '''"request": ()'''
+
+[[mutation]]
+name = "the option is not cited"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''"option": (choice.option.option_id,)'''
+new = '''"option": ()'''
+
+[[mutation]]
+name = "the answer is not cited"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''"code": (answer_id,) if answer_id else ()'''
+new = '''"code": ()'''
+
+[[mutation]]
+name = "an own word for no is not a refusal"
+file = "../../../src/workflows/travel/declines.py"
+old = '''reading="withholds"'''
+new = '''reading="unclear"'''
