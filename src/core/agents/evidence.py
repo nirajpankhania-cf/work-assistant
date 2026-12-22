@@ -1,0 +1,350 @@
+"""The Evidence agent: text read into typed facts, each held to its quote (ARCHITECTURE.md §2.2, §5.3).
+
+Authorship comes from the record, set by code. A reader says what a text states and nothing about who
+wrote it, which record it is, or what to do.
+"""
+
+import json
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import date, time
+from typing import Any, Literal
+
+from pydantic import JsonValue
+
+from core.contracts import About, AnswerFact, ContractError, EventFact, Id, Shape, Span, WorkClaim
+from core.graph.build import GraphBuilder, ReadFailed
+from core.llm.prompts.evidence import (
+    M2_VERSION,
+    M3_VERSION,
+    M4_VERSION,
+    answer_input,
+    cancel_input,
+    work_input,
+)
+from core.llm.readings import AnswerReading, AnswerReadings, CancelReading, WorkReadings
+from core.ports.graph_store import Edge, GraphStore, Node, TaskGraph
+from core.ports.model import CallId, ModelCall, ModelFailure, ModelPort
+from core.ports.service import GetRoute, ServiceRead, ServiceReader
+from core.records import Answer, CalendarEvent, Message, Note, Record
+
+_CALENDAR: GetRoute = "/v1/employees/{id}/calendar"
+_NOTES: GetRoute = "/v1/employees/{id}/notes"
+_MESSAGES: GetRoute = "/v1/employees/{id}/messages"
+
+
+Reason = Literal[
+    "quote_not_in_source",
+    "minutes_disagree",
+    "another_day",
+    "model_failure",
+    "not_in_the_list",
+    "text_withheld",
+    "contradicts_itself",
+]
+
+
+Disposition = Literal["work", "same_session", "no_work", "undecided", "generic"]
+
+
+class Unread(Shape):
+    """A reading that gave no fact. Never "nothing found": the caller ends the task as clarify (§8.1)."""
+
+    call_id: CallId
+    source_id: Id
+    reason: Reason
+
+
+class WeekEvidence(Shape):
+    """What one run over a week left in the task's graph."""
+
+    failed: ReadFailed | None = None  # the week could not be loaded, so no source was read
+    claim_ids: tuple[Id, ...] = ()
+    canceled_event_ids: tuple[Id, ...] = ()
+    unread: tuple[Unread, ...] = ()
+
+
+@dataclass
+class _Found:
+    claim_ids: list[str] = field(default_factory=list)
+    canceled: list[str] = field(default_factory=list)
+    unread: list[Unread] = field(default_factory=list)
+
+
+class _Kept:
+    """Passes each read on and keeps its body, so the week is read once for the graph and for the readers."""
+
+    def __init__(self, reader: ServiceReader) -> None:
+        self._reader = reader
+        self.bodies: dict[GetRoute, Mapping[str, Any]] = {}
+
+    def read(self, call: ServiceRead) -> dict[str, JsonValue]:
+        body = self._reader.read(call)
+        self.bodies[call.route] = body
+        return body
+
+    def rows[RecordT: Record](self, route: GetRoute, key: str, shape: type[RecordT]) -> list[RecordT]:
+        """Typed again from what the builder has already checked and stored."""
+        return [shape.model_validate_json(json.dumps(row)) for row in self.bodies[route][key]]
+
+
+def read_week(
+    *,
+    reader: ServiceReader,
+    store: GraphStore,
+    models: ModelPort,
+    task_id: str,
+    employee_id: str,
+    first: date,
+    last: date,
+    organizer_text: Callable[[str], str | None],
+) -> WeekEvidence:
+    """Loads the days the caller picked into the task's graph and reads their text into facts."""
+    kept = _Kept(reader)
+    loaded = GraphBuilder(kept, store, task_id, employee_id).load_window(first, last)
+    if isinstance(loaded, ReadFailed):
+        return WeekEvidence(failed=loaded)  # nothing was stored and nothing was read (§3.2)
+    graph = store.task(task_id, employee_id)
+    found = _Found()
+    for note in kept.rows(_NOTES, "notes", Note):
+        _read_work(graph, models, found, note.note_id, note.text, note.day)
+    for message in kept.rows(_MESSAGES, "messages", Message):
+        if message.author_role != "employee":
+            continue  # only the employee's own words state work (§5.3). The author was set at the gateway.
+        _read_work(graph, models, found, message.msg_id, _words(message), message.sent_at.date())
+    events = sorted(
+        kept.rows(_CALENDAR, "events", CalendarEvent), key=lambda each: (each.day, each.start, each.event_id)
+    )
+    for message in kept.rows(_MESSAGES, "messages", Message):
+        # The organizer rule (§5.3): a sender may cancel an entry they organize, and no other.
+        own = [each for each in events if each.organizer == message.sender]
+        if message.author_role == "third_party" and own:
+            _read_cancellation(graph, models, found, message, own, organizer_text)
+    return WeekEvidence(
+        claim_ids=tuple(found.claim_ids),
+        canceled_event_ids=tuple(found.canceled),
+        unread=tuple(found.unread),
+    )
+
+
+class AnswerEvidence(Shape):
+    """What one answer left in the task's graph."""
+
+    disposition: Disposition | None = None  # what the SETTLES edge says. None: no edge was stored.
+    claim_ids: tuple[Id, ...] = ()
+    unread: tuple[Unread, ...] = ()
+
+
+def read_answer(*, graph: TaskGraph, models: ModelPort, answer: Answer, about: About) -> AnswerEvidence:
+    """M4. The answer is the employee's own, so it may settle the entry it is about and state work."""
+    found = _Found()
+    props: dict[str, JsonValue] = {**answer.model_dump(mode="json"), "author_role": "employee"}
+    graph.put_node(Node(id=answer.answer_id, type="Answer", props=props))
+    slot = _slot(graph, about)
+    call = ModelCall(
+        call_id="M4", role="reader.mid", prompt_version=M4_VERSION, input=answer_input(answer.text, slot)
+    )
+    read = _ask(models, call, AnswerReadings, found, answer.answer_id)
+    said: list[Disposition] = []
+    for position, reading in enumerate(read.facts if read else ()):
+        fact = _checked(reading, answer, about)
+        if not isinstance(fact, AnswerFact):
+            found.unread.append(Unread(call_id="M4", source_id=answer.answer_id, reason=fact))
+            continue
+        if fact.minutes and fact.category and slot:
+            claim = WorkClaim(
+                day=slot[0],
+                minutes=fact.minutes,
+                category=fact.category,
+                project_mention=fact.project_mention,
+                span=fact.span,
+            )
+            claim_id = f"claim:{answer.answer_id}:{about.id}:{position}"
+            keep_claim(graph, claim_id, claim)
+            found.claim_ids.append(claim_id)
+        said.append(reading.disposition)
+    # One thing said settles it that way. Two different things settle nothing, and Q2a keeps the entry open.
+    disposition: Disposition | None = said[0] if len(set(said)) == 1 else "undecided" if said else None
+    if disposition is not None and about.type == "event":  # SETTLES points at a calendar entry (§3.1)
+        settles: dict[str, JsonValue] = {"disposition": disposition}
+        graph.put_edge(Edge(src=answer.answer_id, type="SETTLES", dst=about.id, props=settles))
+    return AnswerEvidence(
+        disposition=disposition, claim_ids=tuple(found.claim_ids), unread=tuple(found.unread)
+    )
+
+
+def _checked(reading: AnswerReading, answer: Answer, about: About) -> AnswerFact | Reason:
+    """The frozen fact, or why there is none. Only stated work carries minutes to read again."""
+    if not is_quoted_from(reading.quote, answer.text):
+        return "quote_not_in_source"
+    try:
+        fact = AnswerFact(
+            about=about,
+            disposition=reading.disposition,
+            minutes=reading.minutes,
+            category=reading.category,
+            project_mention=reading.project_mention,
+            span=Span(source_id=answer.answer_id, quote=reading.quote),
+        )
+    except ContractError:
+        return "contradicts_itself"
+    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes:
+        return "minutes_disagree"
+    return fact
+
+
+def _slot(graph: TaskGraph, about: About) -> tuple[date, time, time] | None:
+    """The day and times of the entry a question was about, from the graph. None for the request itself."""
+    if about.type != "event":
+        return None
+    entry = CalendarEvent.model_validate_json(json.dumps(graph.node(about.id).props))
+    return entry.day, entry.start, entry.end
+
+
+def _words(message: Message) -> str:
+    if message.text is None:
+        raise ContractError("a message without its text was put to a reader")
+    return message.text
+
+
+def _read_work(
+    graph: TaskGraph, models: ModelPort, found: _Found, source_id: str, text: str, day: date
+) -> None:
+    """M2 on one source the employee wrote. A claim's ID comes from its source and its position."""
+    call = ModelCall(call_id="M2", role="reader.mid", prompt_version=M2_VERSION, input=work_input(text, day))
+    read = _ask(models, call, WorkReadings, found, source_id)
+    for position, reading in enumerate(read.claims if read else ()):
+        # The day is the source's own, set by code. Work the text puts elsewhere is not guessed a day.
+        refused = (
+            "another_day" if reading.another_day else _work_refused(reading.quote, reading.minutes, text)
+        )
+        if refused:
+            found.unread.append(Unread(call_id="M2", source_id=source_id, reason=refused))
+            continue
+        claim = WorkClaim(
+            day=day,
+            minutes=reading.minutes,
+            category=reading.category,
+            project_mention=reading.project_mention,
+            destination_mention=reading.destination_mention,
+            span=Span(source_id=source_id, quote=reading.quote),
+        )
+        claim_id = f"claim:{source_id}:{position}"
+        keep_claim(graph, claim_id, claim)
+        found.claim_ids.append(claim_id)
+
+
+def _read_cancellation(
+    graph: TaskGraph,
+    models: ModelPort,
+    found: _Found,
+    message: Message,
+    candidates: list[CalendarEvent],
+    organizer_text: Callable[[str], str | None],
+) -> None:
+    """M3, the one reader a third party's text may reach (§5.3). All it can say is which entry is canceled."""
+    text = organizer_text(message.msg_id)
+    if text is None:
+        found.unread.append(Unread(call_id="M3", source_id=message.msg_id, reason="text_withheld"))
+        return
+    listed = [(each.day, each.start, each.end, each.title or "") for each in candidates]
+    call = ModelCall(
+        call_id="M3",
+        role="reader.mid",
+        prompt_version=M3_VERSION,
+        input=cancel_input(text, message.sent_at, listed),
+    )
+    read = _ask(models, call, CancelReading, found, message.msg_id)
+    if read is None:
+        return
+    index = _canceled_index(message.msg_id, read)
+    if index is None:
+        return
+    if not 0 <= index < len(candidates):
+        found.unread.append(Unread(call_id="M3", source_id=message.msg_id, reason="not_in_the_list"))
+        return
+    graph.put_edge(Edge(src=message.msg_id, type="CANCELS", dst=candidates[index].event_id))
+    found.canceled.append(candidates[index].event_id)
+
+
+def _canceled_index(msg_id: str, read: CancelReading) -> int | None:
+    """The index of a cancellation, None for no cancellation, and -1 for a reading that contradicts itself."""
+    try:
+        return EventFact(msg_id=msg_id, kind=read.kind, event_index=read.event_index).event_index
+    except ContractError:
+        return -1
+
+
+def _ask[OutputT: Shape](
+    models: ModelPort, call: ModelCall, output: type[OutputT], found: _Found, source_id: str
+) -> OutputT | None:
+    """One reading, or None with the failure named. A failure is not an empty reading (§8.1 rule 2)."""
+    try:
+        return models.ask(call, output).output
+    except ModelFailure:
+        found.unread.append(Unread(call_id=call.call_id, source_id=source_id, reason="model_failure"))
+        return None
+
+
+def _work_refused(quote: str, minutes: int, text: str) -> Reason | None:
+    """The span rule (§2.2): the quote is in the source, and read again it states the same minutes."""
+    if not is_quoted_from(quote, text):
+        return "quote_not_in_source"
+    if minutes_stated(quote) != minutes:
+        return "minutes_disagree"
+    return None
+
+
+def keep_claim(graph: TaskGraph, claim_id: str, claim: WorkClaim) -> None:
+    """The store refuses the link unless the source is the employee's own (D-27)."""
+    graph.put_node(Node(id=claim_id, type="WorkClaim", props=claim.model_dump(mode="json")))
+    graph.put_edge(
+        Edge(src=claim.span.source_id, type="STATES", dst=claim_id, props={"quote": claim.span.quote})
+    )
+
+
+_NAMED = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
+_WORDS = {"a": 1, "an": 1} | {name: count for count, name in enumerate(_NAMED, start=1)}
+_DIGITS, _WORD = r"\d+(?:\.\d+)?", "|".join(_WORDS)
+_HOUR_UNIT, _MINUTE_UNIT = r"(?:hours?|hrs?)", r"(?:minutes?|mins?)"
+_AND_A_HALF = r"\s+and\s+a\s+half"
+_HALF_HOUR = rf"(?P<half_hour>half(?:\s+an?\s+|\s+|-){_HOUR_UNIT})"
+# A number word needs a space and a whole unit word after it: "9 am" is not a minute.
+_HOURS = (
+    rf"(?:(?P<hours>{_DIGITS})(?:(?P<half_d>{_AND_A_HALF})\s+|\s*)(?:{_HOUR_UNIT}|h)"
+    rf"|(?P<hours_word>{_WORD})(?P<half_w>{_AND_A_HALF})?\s+{_HOUR_UNIT})"
+)
+_MINUTES = rf"(?:(?P<minutes>{_DIGITS})\s*(?:{_MINUTE_UNIT}|m)|(?P<minutes_word>{_WORD})\s+{_MINUTE_UNIT})"
+# "1h30", "1h 30m" and "an hour and a half" are one length of time, so what follows the hours rides on them.
+_AFTER_HOURS = (
+    rf"(?:(?P<bare>\d{{1,2}})|\s*(?:and\s+)?(?P<more>\d{{1,2}})\s*(?:{_MINUTE_UNIT}|m)"
+    rf"|(?P<half>{_AND_A_HALF}))?"
+)
+_DURATION = re.compile(
+    rf"(?<![\w.:-])(?:{_HALF_HOUR}|{_HOURS}{_AFTER_HOURS}|{_MINUTES})(?!\w)", re.IGNORECASE
+)
+_HALVES = ("half", "half_hour", "half_d", "half_w")
+
+
+def minutes_stated(quote: str) -> int | None:
+    """The one length of time the quote states, in whole minutes. None when it states none, or several."""
+    found = list(_DURATION.finditer(quote))
+    if len(found) != 1:
+        return None
+    part = found[0]
+    hours = _count(part["hours"], part["hours_word"]) + (0.5 if any(part[name] for name in _HALVES) else 0)
+    minutes = _count(part["minutes"], part["minutes_word"]) + int(part["bare"] or part["more"] or 0)
+    total = round(hours * 60 + minutes, 6)
+    return int(total) if total.is_integer() and total > 0 else None  # never rounded into a fact
+
+
+def _count(digits: str | None, word: str | None) -> float:
+    if word:
+        return _WORDS[word.lower()]
+    return float(digits) if digits else 0
+
+
+def is_quoted_from(quote: str, source: str) -> bool:
+    """The span rule: the quote stands in the source exactly, letter for letter."""
+    return bool(quote.strip()) and quote in source  # an empty quote is in every source

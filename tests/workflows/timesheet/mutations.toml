@@ -1,0 +1,332 @@
+# The Timesheet rules (§4.2). Each entry breaks one rule on purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/workflows/timesheet/mutations.toml
+# The first part breaks the rules' own work. The second part breaks a frozen query the rules rely on, to
+# show that these tests also guard what the rules leave to Q1, Q1b, Q2a and Q2b. The runner puts each file back.
+# The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../../tests/workflows/timesheet", "--deselect", "tests/workflows/timesheet/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+# ---------- session: the rules' own work ----------
+[[mutation]]
+name = "internal administration is charged to the training code"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''return _Charge(internal.admin, "C7")'''
+new = '''return _Charge(internal.training, "C7")'''
+
+[[mutation]]
+name = "internal training is charged to the administration code"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''return _Charge(internal.training, "C7")'''
+new = '''return _Charge(internal.admin, "C7")'''
+
+[[mutation]]
+name = "project work with two valid codes takes the first"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''if len(stated.codes) == 1 else None'''
+new = '''if stated.codes else None'''
+
+[[mutation]]
+name = "travel time with two approved trips takes the first"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''if len(stated.trips) != 1:'''
+new = '''if not stated.trips:'''
+
+[[mutation]]
+name = "travel time is cited without the approved trip"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''records=(stated.trips[0].request_id,)'''
+new = '''records=()'''
+
+[[mutation]]
+name = "a claim that is not work is reported as time with no code"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''if claim.category == "not_work" or not'''
+new = '''if not'''
+
+[[mutation]]
+name = "counted time is cited without the employee's words"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''Support(source_id=claim.span.source_id, quote=claim.span.quote),'''
+new = '''Support(source_id=claim.span.source_id, quote=None),'''
+
+[[mutation]]
+name = "time with no code is reported without its source"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''return _finding("code_unresolved", stated.claim_id, claim.span.source_id)'''
+new = '''return _finding("code_unresolved", stated.claim_id, stated.claim_id)'''
+
+# ---------- answered ----------
+[[mutation]]
+name = "an answer of no work is not cited"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''    "no_work": ("C4", '''
+new = '''    "never": ("C4", '''
+
+[[mutation]]
+name = "an answer that left the entry open is not cited"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''    "undecided": ("C6", '''
+new = '''    "never": ("C6", '''
+
+[[mutation]]
+name = "an answer about the task is cited as closing a calendar entry"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''    if fact.about.type != "event":'''
+new = '''    if False:'''
+
+# ---------- settle ----------
+[[mutation]]
+name = "a day after the Friday is in the week"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''return week_start <= day <= week_start + _MONDAY_TO_FRIDAY'''
+new = '''return week_start <= day'''
+
+[[mutation]]
+name = "a day before the Monday is in the week"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''return week_start <= day <= week_start + _MONDAY_TO_FRIDAY'''
+new = '''return day <= week_start + _MONDAY_TO_FRIDAY'''
+
+[[mutation]]
+name = "the Friday is outside the week"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''_MONDAY_TO_FRIDAY = timedelta(days=4)'''
+new = '''_MONDAY_TO_FRIDAY = timedelta(days=3)'''
+
+[[mutation]]
+name = "the open entries are left out of the facts"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''open_items=tuple(event.event_id for event in still_open),'''
+new = '''open_items=(),'''
+
+[[mutation]]
+name = "a week that already has a timesheet is submitted again"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''    if week.existing:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "an open entry is not reported as a finding"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''findings = (*uncovered, *week.unallocated)'''
+new = '''findings = week.unallocated'''
+
+[[mutation]]
+name = "an entry its answer left open is asked about again"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''for event in still_open if not event.asked)'''
+new = '''for event in still_open)'''
+
+[[mutation]]
+name = "an open entry is not put to the employee"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''    if unasked:  # C4'''
+new = '''    if False:  # C4'''
+
+[[mutation]]
+name = "a week with an entry still open is submitted"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''if still_open or week.unallocated or not entries:'''
+new = '''if week.unallocated or not entries:'''
+
+[[mutation]]
+name = "a week with time that has no code is submitted without it"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''if still_open or week.unallocated or not entries:'''
+new = '''if week.open or not entries:'''
+
+[[mutation]]
+name = "a week with no work is submitted empty"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''if still_open or week.unallocated or not entries:'''
+new = '''if week.open or week.unallocated:'''
+
+[[mutation]]
+name = "a week that waits names nothing as missing"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''blockers=("unallocated_time",), findings=findings'''
+new = '''blockers=(), findings=findings'''
+
+[[mutation]]
+name = "a hold is asked about as a meeting the notes do not cover"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''reason="hold" if event.is_hold else "uncovered_event",'''
+new = '''reason="uncovered_event",'''
+
+[[mutation]]
+name = "a question does not say which day the entry was on"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''            ("day", event.day.isoformat()),
+'''
+new = ''''''
+
+[[mutation]]
+name = "an unanswered question leaves nothing missing"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''        field="unallocated_time",'''
+new = '''        field=None,'''
+
+# ---------- draft ----------
+[[mutation]]
+name = "a week that is not settled is drafted"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''if ruling.result != "submit" or ruling.facts.week_start is None:'''
+new = '''if ruling.facts.week_start is None:'''
+
+[[mutation]]
+name = "the draft leaves out an entry"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''entries=ruling.facts.entries'''
+new = '''entries=ruling.facts.entries[:1]'''
+
+# ---------- the frozen queries the rules rely on ----------
+[[mutation]]
+name = "Q1: a code that has closed still charges"
+file = "../../../src/core/graph/queries.sql"
+old = '''AND (c.valid_to IS NULL OR c.valid_to >= :day)'''
+new = ''''''
+
+[[mutation]]
+name = "Q1: a code's successor is not followed"
+file = "../../../src/core/graph/queries.sql"
+old = "e.type='SUCCEEDED_BY'"
+new = "e.type='NEVER'"
+
+[[mutation]]
+name = "Q1: an assignment that has ended still charges"
+file = "../../../src/core/graph/queries.sql"
+old = '''AND a.valid_from <= :day AND (a.valid_to IS NULL OR a.valid_to >= :day));'''
+new = '''AND a.valid_from <= :day);'''
+
+[[mutation]]
+name = "Q1b: a trip that is not approved gives its code"
+file = "../../../src/core/graph/queries.sql"
+old = '''r.state='approved'
+  AND'''
+new = ''''''
+
+[[mutation]]
+name = "Q1b: a trip gives its code after it has ended"
+file = "../../../src/core/graph/queries.sql"
+old = '''AND r.depart_date <= :day AND r.return_date >= :day'''
+new = '''AND r.depart_date <= :day'''
+
+[[mutation]]
+name = "Q2a: an entry outside Monday to Friday is put to the employee"
+file = "../../../src/core/graph/queries.sql"
+old = '''AND ev.day BETWEEN :monday AND :friday'''
+new = ''''''
+
+[[mutation]]
+name = "Q2a: a private entry is put to the employee"
+file = "../../../src/core/graph/queries.sql"
+old = '''AND ev.private=0 AND'''
+new = '''AND'''
+
+[[mutation]]
+name = "Q2a: a declined entry is put to the employee"
+file = "../../../src/core/graph/queries.sql"
+old = '''ev.response<>'declined' AND'''
+new = ''''''
+
+[[mutation]]
+name = "Q2a: an entry canceled on the calendar is put to the employee"
+file = "../../../src/core/graph/queries.sql"
+old = " AND ev.status<>'canceled'"
+new = ""
+
+[[mutation]]
+name = "Q2a: an entry its organizer canceled by message is put to the employee"
+file = "../../../src/core/graph/queries.sql"
+old = '''AND NOT EXISTS (SELECT 1 FROM edges WHERE scope=:task AND type='CANCELS' AND dst=ev.event_id)'''
+new = ''''''
+
+[[mutation]]
+name = "Q2a: a hold that a note covers is not put to the employee"
+file = "../../../src/core/graph/queries.sql"
+old = '''(ev.is_hold=1'''
+new = '''(0=1'''
+
+[[mutation]]
+name = "Q2a: a meeting that a note covers is put to the employee"
+file = "../../../src/core/graph/queries.sql"
+old = '''OR NOT EXISTS (SELECT 1 FROM edges WHERE scope=:task AND type='CORROBORATES' AND src=ev.event_id))'''
+new = '''OR 1=1)'''
+
+[[mutation]]
+name = "Q2a: an answer that settled the entry leaves it open"
+file = "../../../src/core/graph/queries.sql"
+old = '''AND st.disposition NOT IN ('undecided','generic'));'''
+new = '''AND 0=1);'''
+
+[[mutation]]
+name = "Q2a: an answer that settled nothing closes the entry"
+file = "../../../src/core/graph/queries.sql"
+old = '''AND st.disposition NOT IN ('undecided','generic'));'''
+new = ''');'''
+
+[[mutation]]
+name = "Q2b: two sessions for one day and code are not summed"
+file = "../../../src/core/graph/queries.sql"
+old = '''SUM(s.minutes) AS minutes'''
+new = '''MAX(s.minutes) AS minutes'''
+
+[[mutation]]
+name = "Q2b: two days of one code are one total"
+file = "../../../src/core/graph/queries.sql"
+old = '''GROUP BY s.day, s.code;'''
+new = '''GROUP BY s.code;'''
+
+# ---------- added after the independent review ----------
+[[mutation]]
+name = "stated work outside the week is counted or reported"
+file = "../../../src/workflows/timesheet/rules.py"
+old = ''' or not _in_week(claim.day, week_start):'''
+new = ''':'''
+
+[[mutation]]
+name = "a total outside the week is an entry"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''if _in_week(total.day, week.week_start)'''
+new = '''if True'''
+
+[[mutation]]
+name = "an answer read as a choice or a history closes the entry"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''        case "names_choice" | "states_history":
+            return "undecided"'''
+new = '''        case "names_choice" | "states_history":
+            return "no_work"'''
+
+[[mutation]]
+name = "an answer of work that is not work is stored as work and not cited"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''return "no_work" if fact.category == "not_work" else "work"'''
+new = '''return "work"'''
+
+[[mutation]]
+name = "the open entries keep the order the query gave"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''still_open = sorted(week.open, key=lambda event: (event.day, event.start, event.event_id))'''
+new = '''still_open = list(week.open)'''
+
+[[mutation]]
+name = "internal administration cites the travel clause"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''return _Charge(internal.admin, "C7")'''
+new = '''return _Charge(internal.admin, "C8")'''
+
+[[mutation]]
+name = "internal training cites the travel clause"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''return _Charge(internal.training, "C7")'''
+new = '''return _Charge(internal.training, "C8")'''
+
+[[mutation]]
+name = "time with no code is not reported while an entry is open"
+file = "../../../src/workflows/timesheet/rules.py"
+old = '''findings = (*uncovered, *week.unallocated)'''
+new = '''findings = tuple(uncovered)'''
