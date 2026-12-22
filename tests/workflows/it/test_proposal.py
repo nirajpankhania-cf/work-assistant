@@ -1,0 +1,45 @@
+"""What the IT plug-in proposes for each ruling. Every value is invented."""
+
+from datetime import time
+from typing import Any
+
+from core import contracts as c
+from core.ports.graph_store import AccessRow, OwnerRow, TicketRow
+from workflows.it.proposal import Request, propose
+from workflows.it.rules import Case, Ruling, settle
+
+POLICY = c.PolicyParams(
+    limit_usd_by_tier=(),
+    same_day_departure_from=time(12),
+    same_day_return_until=time(16),
+    arrival_buffer_minutes=0,
+    departure_buffer_minutes=0,
+    service_desk_queue="Desk",
+)
+REQUEST = Request(task_id="T-7", employee_id="E-7", needed="edit")
+OWNER = OwnerRow(queue="Owner queue", owner_id="E-OWNER")
+GRANT = AccessRow(level="edit", source_id="GRANT-E")
+
+
+def _ticket(ticket_id: str, level: Any = "edit") -> TicketRow:
+    return TicketRow(
+        ticket_id=ticket_id, ticket_type="access_request", access_level=level, queue="Q", state="open"
+    )
+
+
+def _ruling(**known: Any) -> Ruling:
+    """Edit needed and not held, no ticket, with an owner."""
+    given = {"resource_id": "RES-A", "needed": "edit", "history": "unknown", "owner": OWNER, **known}
+    return settle(Case(**given), POLICY)
+
+
+# ---------- a new ticket ----------
+def test_propose_access_not_held_gives_the_drafted_ticket() -> None:
+    assert propose(REQUEST, _ruling()).draft == c.ITDraft(
+        employee_id="E-7",
+        ticket_type="access_request",
+        resource_id="RES-A",
+        access_level="edit",
+        queue="Owner queue",
+        existing_ticket="",
+    )
