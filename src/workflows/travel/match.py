@@ -36,6 +36,8 @@ def business_event(
     domains = {client.email_domain.casefold() for client in clients}
     fitting = []
     for event in events:
+        if event.private or event.response == "declined" or event.status == "canceled" or event.day < first:
+            continue
         there = holds(event.location or "", destination)
         if there or _with(event, domains):
             fitting.append(event)
