@@ -95,3 +95,7 @@ def test_pending_request_to_the_named_city_is_the_one() -> None:
 
     assert found is not None
     assert found.request_id == "TR-2"
+
+
+def test_pending_request_that_was_decided_is_not_changed() -> None:
+    assert pending_request(CHANGE, _typed(r.TravelRequest, request(state="approved")), None) is None
