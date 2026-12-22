@@ -29,3 +29,7 @@ def test_named_words_that_two_resources_carry_are_not_guessed() -> None:
 
 def test_named_extra_words_around_a_name_give_its_resource() -> None:
     assert named("the Quillon Ledger workspace", (LEDGER,)) == "RES-L"
+
+
+def test_named_longest_name_in_the_words_is_the_one_meant() -> None:
+    assert named("my Quillon Ledger Archive access", (LEDGER, LEDGER_ARCHIVE)) == "RES-A"
