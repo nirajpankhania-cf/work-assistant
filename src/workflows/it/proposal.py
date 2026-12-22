@@ -6,7 +6,17 @@ Every text here is a template. It holds IDs and levels, and never the words of a
 from dataclasses import dataclass
 from typing import Literal
 
-from core.contracts import CommentExtras, Finding, Id, ITDraft, ITFacts, Proposal, TicketExtras
+from core.contracts import (
+    About,
+    CommentExtras,
+    Finding,
+    Id,
+    ITDraft,
+    ITFacts,
+    Proposal,
+    QuestionNeed,
+    TicketExtras,
+)
 from workflows.it.rules import Ruling, draft
 
 ITProposal = Proposal[ITFacts, ITDraft]
@@ -38,7 +48,11 @@ def propose(request: Request, ruling: Ruling) -> ITProposal:
     made = draft(ruling, request.employee_id)
     extras = _extras(request, made) if made else None
     return ITProposal(
-        facts=ruling.facts, draft=made, write_extras=extras, findings=_findings(request, ruling)
+        facts=ruling.facts,
+        draft=made,
+        write_extras=extras,
+        needs=_needs(request, ruling),
+        findings=_findings(request, ruling),
     )
 
 
@@ -57,6 +71,14 @@ def _summary(request: Request, ticket: ITDraft) -> str:
         resource_id=ticket.resource_id,
         task_id=request.task_id,
     )
+
+
+def _needs(request: Request, ruling: Ruling) -> tuple[QuestionNeed, ...]:
+    about = About(type="task", id=request.task_id)
+    if ruling.open_point == "history_unknown":
+        told = (("resource_id", ruling.facts.resource_id),)
+        return (QuestionNeed(about=about, reason="history_unknown", field=None, template_vars=told),)
+    return ()
 
 
 def _findings(request: Request, ruling: Ruling) -> tuple[Finding, ...]:
