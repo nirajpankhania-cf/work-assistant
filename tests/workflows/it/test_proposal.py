@@ -7,7 +7,7 @@ import pytest
 
 from core import contracts as c
 from core.ports.graph_store import AccessRow, OwnerRow, TicketRow
-from workflows.it.proposal import Request, propose
+from workflows.it.proposal import Request, propose, unresolved
 from workflows.it.rules import Case, Ruling, settle
 
 POLICY = c.PolicyParams(
@@ -137,3 +137,12 @@ def test_propose_no_level_or_owner_is_an_unresolved_resource(unknown: dict[str, 
     findings = propose(REQUEST, _ruling(**unknown)).findings
 
     assert [(each.kind, each.subject_id) for each in findings] == [("resource_unresolved", "RES-A")]
+
+
+def test_unresolved_request_keeps_the_level_and_names_no_resource() -> None:
+    proposal = unresolved(REQUEST)
+
+    assert proposal.facts == c.ITFacts(
+        resource_id="", access_level="edit", ticket_type="none", queue="", existing_ticket=""
+    )
+    assert [(each.kind, each.subject_id) for each in proposal.findings] == [("resource_unresolved", "T-7")]

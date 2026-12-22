@@ -56,6 +56,11 @@ def propose(request: Request, ruling: Ruling) -> ITProposal:
     )
 
 
+def unresolved(request: Request) -> ITProposal:
+    """No resource, or more than one, fits the words of the request (clause 1). None is guessed."""
+    raise NotImplementedError
+
+
 def _extras(request: Request, ticket: ITDraft) -> TicketExtras | CommentExtras:
     if ticket.existing_ticket:
         more = NEEDS_EDIT if (ticket.access_level, request.needed) == ("read", "edit") else ""
