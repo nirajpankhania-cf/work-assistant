@@ -58,7 +58,9 @@ def propose(request: Request, ruling: Ruling) -> ITProposal:
 
 def unresolved(request: Request) -> ITProposal:
     """No resource, or more than one, fits the words of the request (clause 1). None is guessed."""
-    raise NotImplementedError
+    level = None if request.needed == "unknown" else request.needed
+    facts = ITFacts(resource_id="", access_level=level, ticket_type="none", queue="", existing_ticket="")
+    return ITProposal(facts=facts, findings=(_finding(request, "resource_unresolved", request.task_id),))
 
 
 def _extras(request: Request, ticket: ITDraft) -> TicketExtras | CommentExtras:
