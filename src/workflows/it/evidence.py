@@ -31,7 +31,8 @@ class Said(Shape):
 
 
 # M14. None when the texts say nothing about it, or no reading is valid. The history is then unknown.
-HistoryReader = Callable[[tuple[Said, ...]], HistoryClaim | None]
+# The first argument is what the request calls the resource: a text about another one says nothing.
+HistoryReader = Callable[[str, tuple[Said, ...]], HistoryClaim | None]
 
 
 class Found(Shape):
@@ -42,24 +43,25 @@ class Found(Shape):
 def evidence(read_history: HistoryReader) -> Evidence:
     def gather(reader: ServiceReader, builder: GraphBuilder, graph: TaskGraph, frame: RequestFrame) -> None:
         assert isinstance(frame.intent, ITIntent)
+        mention = frame.intent.resource_mention or ""
         rows: dict[str, dict[str, JsonValue]] = {}
-        for term in search_terms(frame.intent.resource_mention or ""):
+        for term in search_terms(mention):
             body = reader.read(ServiceRead(route="/v1/resources", query=(("q", term),)))
             for row in cast(list[dict[str, JsonValue]], body["resources"]):
                 rows[str(row["resource_id"])] = row
         for row in rows.values():
             builder.store_resource(row)
         typed = [Resource.model_validate_json(json.dumps(row)) for row in rows.values()]
-        claim = checked(read_history, _messages(reader, builder, frame))
-        found = Found(resource_id=named(frame.intent.resource_mention or "", typed), claim=claim)
+        claim = checked(read_history, mention, _messages(reader, builder, frame))
+        found = Found(resource_id=named(mention, typed), claim=claim)
         leave(graph, frame.task_id, found)
 
     return gather
 
 
-def checked(read_history: HistoryReader, texts: tuple[Said, ...]) -> HistoryClaim | None:
+def checked(read_history: HistoryReader, mention: str, texts: tuple[Said, ...]) -> HistoryClaim | None:
     """The span rule (§2.2): a claim stands only on words that are in the text it names."""
-    claim = read_history(texts)
+    claim = read_history(mention, texts)
     if claim is None:
         return None
     source = next((said.text for said in texts if said.source_id == claim.span.source_id), "")

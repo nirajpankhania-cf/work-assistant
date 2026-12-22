@@ -101,7 +101,7 @@ def test_evidence_message_of_someone_else_never_reaches_the_history_reader(store
     given: list[tuple[Said, ...]] = []
     service = Service(_message("M-1", WORKED), _message("M-2", None, "third_party"))
 
-    _gather(store, service, given.append)
+    _gather(store, service, lambda _, said: given.append(said))
 
     assert given == [(Said(source_id="M-1", text=WORKED),)]
 

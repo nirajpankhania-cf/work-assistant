@@ -251,7 +251,7 @@ new = '''request_date=frame.as_of'''
 [[mutation]]
 name = "the answer is not read"
 file = "../../../src/workflows/it/specialist.py"
-old = '''checked(read_history, (answer,)) if answer else None'''
+old = '''checked(read_history, frame.intent.resource_mention or "", (answer,)) if answer else None'''
 new = '''None'''
 
 [[mutation]]

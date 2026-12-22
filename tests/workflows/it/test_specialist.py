@@ -27,7 +27,7 @@ POLICY = c.PolicyParams(
 WORKED = c.HistoryClaim(history="worked_before", span=c.Span(source_id="M-1", quote="opened fine"))
 
 
-def _no_history(_said: tuple[Said, ...]) -> None:
+def _no_history(*_: object) -> None:
     return None
 
 
@@ -100,7 +100,7 @@ def _answer(graph: TaskGraph, text: str) -> None:
     graph.put_node(Node(id=answer_pointer(about), type="Finding", props={"answer_id": "ANS-1"}))
 
 
-def _reads_the_answer(said: tuple[Said, ...]) -> c.HistoryClaim:
+def _reads_the_answer(_mention: str, said: tuple[Said, ...]) -> c.HistoryClaim:
     [answer] = said
     return c.HistoryClaim(history="worked_before", span=c.Span(source_id="ANS-1", quote=answer.text))
 
