@@ -14,7 +14,7 @@ from workflows.travel.evidence import Found, found_for
 from workflows.travel.match import named
 from workflows.travel.proposal import TravelProposal, Trip, no_trip, priced, uncoded
 from workflows.travel.quotes import Wait, options, quotes_for, requote_of
-from workflows.travel.rules import choose, fits, itinerary, limit
+from workflows.travel.rules import Itinerary, choose, fits, itinerary, limit
 
 
 def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInput], TravelProposal]:
@@ -28,7 +28,7 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
             return _cited(no_trip(task_id), graph, task_id, policies=in_force)
         event = _record(graph, found.event_id, CalendarEvent)
         city = _record(graph, found.city_id, City)
-        trip = _trip(given, event, city)
+        trip = _trip(given, found, event, city)
         sources = {
             "policies": in_force,
             "trip": (found.event_id, found.city_id),
@@ -54,16 +54,19 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
     return propose_trip
 
 
-def _trip(given: SpecialistInput, event: CalendarEvent, city: City) -> Trip:
+def _trip(given: SpecialistInput, found: Found, event: CalendarEvent, city: City) -> Trip:
     """The itinerary, and the pending request for the same trip if there is one."""
     frame, graph = given.frame, given.graph
     dates = itinerary(event, given.policy)
+    if found.request_id is not None:
+        request = _record(graph, found.request_id, TravelRequest)
+        dates = Itinerary(request.depart_date, request.return_date)
     same = graph.query(
         PendingTrip(
-            request_ref=None,
-            destination_city=city.city,
-            depart_date=dates.depart_date,
-            return_date=dates.return_date,
+            request_ref=found.request_id,
+            destination_city=None if found.request_id else city.city,
+            depart_date=None if found.request_id else dates.depart_date,
+            return_date=None if found.request_id else dates.return_date,
         )
     )
     return Trip(
