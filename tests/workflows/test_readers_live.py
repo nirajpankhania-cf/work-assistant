@@ -1,0 +1,152 @@
+"""M5 and M14 with their real prompts and the real reader. Needs `az login` and the endpoint setting.
+
+uv run --env-file .env pytest tests/workflows/test_readers_live.py -m live -s -k invented
+
+The invented texts were used to choose the prompts, so they only show that the prompts still do what they
+did. The labelled texts and their rewrites were labelled by hand and were not used to choose anything.
+"""
+
+import os
+import time
+import tomllib
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+from core.llm.fallback import Ladder
+from core.llm.instructions import instructions
+from core.llm.providers.azure_foundry import AzureFoundry, HttpAnswer, entra_sign_in
+from core.llm.providers.http_transport import HttpxTransport
+from core.llm.roles import deployments
+from core.ports.model import ModelPort
+from core.records import PreferenceNote
+from tests.contracts.support import LABELS, ROOT, WORLD
+from workflows.it.evidence import Said
+from workflows.it.evidence import checked as checked_claim
+from workflows.it.history import history_reader
+from workflows.travel.evidence import checked as checked_preferences
+from workflows.travel.preferences import preference_reader
+
+SETTING = "ASSISTANT_FOUNDRY_ENDPOINT"
+MOST_CALLS = 30  # in one run of this file. Live calls are counted against an agreed budget.
+pytestmark = [
+    pytest.mark.live,
+    pytest.mark.skipif(not os.environ.get(SETTING), reason=f"{SETTING} is not set"),
+]
+INVENTED = tomllib.loads((ROOT / "evals/readers/m5_m14_texts.toml").read_text(encoding="utf-8"))
+LABELLED = tomllib.loads((ROOT / "evals/readers/it_and_travel.toml").read_text(encoding="utf-8"))["example"]
+Limits = list[tuple[str, str, str]]  # the kind, the time and the quote
+
+
+class Counted:
+    """The real transport. It counts the calls that leave this machine, and stops at the most allowed."""
+
+    def __init__(self) -> None:
+        self._http, self.calls = HttpxTransport(), 0
+
+    def __call__(self, url: str, headers: dict[str, str], body: bytes, timeout: float) -> HttpAnswer:
+        if self.calls >= MOST_CALLS:
+            pytest.exit(f"{MOST_CALLS} live calls were made, the most for one run")
+        self.calls += 1
+        return self._http(url, headers, body, timeout)
+
+    def close(self) -> None:
+        self._http.close()
+
+
+@pytest.fixture(scope="module")
+def model() -> Iterator[ModelPort]:
+    wire = Counted()
+    provider = AzureFoundry(os.environ[SETTING], entra_sign_in(), wire, time.monotonic)
+    yield Ladder(provider, deployments(os.environ), instructions(), time.monotonic, time.sleep)
+    print(f"\n{wire.calls} calls")
+    wire.close()
+
+
+def _preferences(model: ModelPort, text: str) -> tuple[bool, Limits] | None:
+    note = PreferenceNote(source_id="PREF-7", employee_id="E-7", text=text)
+    read = checked_preferences(preference_reader(model)(note), note)
+    if read is None:
+        return None
+    limits: Limits = [
+        (each.kind, f"{each.time:%H:%M}" if each.time else "", each.span.quote) for each in read.constraints
+    ]
+    return read.prefer_refundable, limits
+
+
+def _history(model: ModelPort, mention: str, texts: list[str]) -> tuple[str, str, str]:
+    """The history, the text it is quoted from and the quote, as the plug-in would use them."""
+    said = tuple(Said(source_id=str(number), text=text) for number, text in enumerate(texts))
+    claim = checked_claim(history_reader(model), mention, said)
+    return (claim.history, claim.span.source_id, claim.span.quote) if claim else ("unknown", "", "")
+
+
+# ---------- invented texts ----------
+@pytest.mark.parametrize("text", INVENTED["preference"], ids=lambda text: text["id"])
+def test_real_reader_reads_an_invented_preference(model: ModelPort, text: dict[str, Any]) -> None:
+    read = _preferences(model, text["text"])
+
+    assert read is not None
+    refundable, limits = read
+    assert (refundable, sorted([kind, at] for kind, at, _ in limits)) == (text["refundable"], text["limits"])
+
+
+@pytest.mark.parametrize("text", INVENTED["history"], ids=lambda text: text["id"])
+def test_real_reader_reads_an_invented_access_history(model: ModelPort, text: dict[str, Any]) -> None:
+    history, source, _ = _history(model, "Quillon Ledger", text["texts"])
+
+    assert (history, source) == (text["history"], str(text.get("says", "")))
+
+
+# ---------- hand-labelled texts, and their rewrites ----------
+def _asked_for(example: dict[str, Any]) -> str:
+    """What the employee who wrote this message calls the resource they later ask for."""
+    writer = WORLD["messages"][example["seen_in"][0]]["employee_id"]
+    asked = {task["task_id"] for task in WORLD["tasks"] if task["employee_id"] == writer}
+    [resource] = {
+        label["facts"]["resource_id"]
+        for i, label in LABELS.items()
+        if i in asked and label["workflow"] == "it"
+    }
+    return str(WORLD["resources"][resource]["name"])
+
+
+def _same_words(quotes: list[str], wanted: list[str]) -> bool:
+    """One quote holds the other. Two people seldom cut a sentence at the same word."""
+    pairs = zip(sorted(quotes), sorted(wanted), strict=False)
+    return len(quotes) == len(wanted) and all(mine in theirs or theirs in mine for mine, theirs in pairs)
+
+
+@pytest.mark.parametrize("version", ["text", "rewrite"])
+@pytest.mark.parametrize("example", [e for e in LABELLED if e["call"] == "M5"], ids=lambda e: e["id"])
+def test_real_reader_agrees_with_the_labelled_preference(
+    model: ModelPort, example: dict[str, Any], version: str
+) -> None:
+    quotes = [limit["quote"] for limit in example["flight_limits"]]
+    wanted = sorted((limit["kind"], limit["time"]) for limit in example["flight_limits"])
+
+    read = _preferences(model, example[version])
+
+    assert read is not None
+    refundable, limits = read
+    assert (refundable, sorted((kind, at) for kind, at, _ in limits)) == (
+        example["prefer_refundable"] == "yes",
+        wanted,
+    )
+    assert _same_words(
+        [quote for *_, quote in limits], quotes if version == "text" else example["rewrite_quotes"]
+    )
+
+
+@pytest.mark.parametrize("version", ["text", "rewrite"])
+@pytest.mark.parametrize("example", [e for e in LABELLED if e["call"] == "M14"], ids=lambda e: e["id"])
+def test_real_reader_agrees_with_the_labelled_access_history(
+    model: ModelPort, example: dict[str, Any], version: str
+) -> None:
+    wanted = example["quote" if version == "text" else "rewrite_quote"]
+
+    history, _, quote = _history(model, _asked_for(example), [example[version]])
+
+    assert history == example["history"]
+    assert _same_words([quote] if quote else [], [] if wanted == "none" else [wanted])
