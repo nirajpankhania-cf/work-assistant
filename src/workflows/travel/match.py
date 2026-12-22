@@ -33,6 +33,8 @@ def pending_request(
     fitting = list(requests)
     if intent.request_ref_mention is not None:
         fitting = [each for each in fitting if holds(intent.request_ref_mention, each.request_id)]
+    if city is not None:
+        fitting = [each for each in fitting if each.destination_city == city]
     return fitting[0] if fitting else None
 
 
