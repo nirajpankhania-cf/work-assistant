@@ -182,6 +182,12 @@ def test_specialist_engine_that_stays_down_keeps_the_itinerary_for_a_later_run(d
     assert decide(ROWS, proposal).reason == "dependency_down"
 
 
+def test_specialist_waits_for_the_engine_thirty_seconds_at_most(desk: Desk) -> None:
+    desk.propose(Service(options=(CHEAP,), failures=(ServiceFailure("unavailable", 14),) * 5))
+
+    assert desk.waits == [14, 14]
+
+
 def test_specialist_refused_read_is_not_repeated(desk: Desk) -> None:
     with pytest.raises(ServiceFailure):
         desk.propose(Service(options=(CHEAP,), failures=(ServiceFailure("refused"),)))
