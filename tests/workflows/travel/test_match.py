@@ -9,7 +9,7 @@ import pytest
 from core import contracts as c
 from core import records as r
 from tests.workflows.travel.world import CITIES, ORRERY, event
-from workflows.travel.match import business_event
+from workflows.travel.match import business_event, named
 
 NAMES = {"CL-O": ("Orrery Glass",), "CL-T": ("Tallow",), "CL-W": ("Tallow Works",)}
 CHANGE = c.TravelIntent(kind="change")
@@ -23,6 +23,19 @@ def _event_among(*events: dict[str, Any]) -> str | None:
     clients, cities = _typed(r.Client, ORRERY), _typed(r.City, *CITIES)
     found = business_event(_typed(r.CalendarEvent, *events), "Quillon", clients, cities, date(2031, 3, 3))
     return found.event_id if found else None
+
+
+# ---------- named ----------
+def test_named_extra_words_around_a_name_do_not_hide_it() -> None:
+    assert named("the orrery glass people", NAMES) == "CL-O"
+
+
+def test_named_name_inside_a_longer_word_is_not_that_name() -> None:
+    assert named("Tallowfield", {"CL-T": ("Tallow",)}) is None
+
+
+def test_named_no_words_give_none_even_with_one_record() -> None:
+    assert named(None, {"CL-T": ("Tallow",)}) is None
 
 
 # ---------- the event ----------
