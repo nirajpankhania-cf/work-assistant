@@ -40,3 +40,16 @@ def test_history_of_an_employee_who_wrote_nothing_asks_no_model() -> None:
     history_reader(model)(LEDGER, ())
 
     assert model.asked == []
+
+
+def test_history_reader_is_given_the_resource_and_each_text_by_its_number() -> None:
+    model = Model(OPENED)
+
+    history_reader(model)(LEDGER, SAID)
+
+    [call] = model.asked
+    assert call.input == (
+        "<resource>the Quillon Ledger folder</resource>\n"
+        '<text number="0">\nLunch on Friday?\n</text>\n'
+        '<text number="1">\nThe ledger opened fine until Monday.\n</text>'
+    )

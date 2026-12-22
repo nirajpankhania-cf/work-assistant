@@ -265,3 +265,21 @@ name = "the first reading of the request is ignored"
 file = "../../../src/workflows/it/specialist.py"
 old = '''else frame.intent.history'''
 new = '''else "unknown"'''
+
+[[mutation]]
+name = "the history reader is not told the resource"
+file = "../../../src/workflows/it/history.py"
+old = '''<resource>{mention}</resource>'''
+new = '''<resource></resource>'''
+
+[[mutation]]
+name = "a text that was not given is quoted"
+file = "../../../src/workflows/it/history.py"
+old = ''' or reading.text >= len(texts)'''
+new = ''''''
+
+[[mutation]]
+name = "the claim names the first text"
+file = "../../../src/workflows/it/history.py"
+old = '''texts[reading.text].source_id'''
+new = '''texts[0].source_id'''

@@ -22,3 +22,11 @@ def test_preference_reading_becomes_limits_quoted_from_the_note() -> None:
 
 def test_preferences_are_unread_when_the_model_fails() -> None:
     assert preference_reader(Model(None))(NOTE) is None
+
+
+def test_preference_reader_is_given_the_words_of_the_note() -> None:
+    model = Model({"prefer_refundable": False, "limits": []})
+
+    preference_reader(model)(NOTE)
+
+    assert [call.input for call in model.asked] == ["<note>\nNothing that leaves ahead of 07:40.\n</note>"]
