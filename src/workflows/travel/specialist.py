@@ -29,6 +29,8 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
         event = _record(graph, found.event_id, CalendarEvent)
         city = _record(graph, found.city_id, City)
         trip = _trip(given, found, event, city)
+        if trip is None:
+            return _cited(no_trip(task_id), graph, task_id, policies=in_force)
         sources = {
             "policies": in_force,
             "trip": (found.event_id, found.city_id),
@@ -54,8 +56,8 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
     return propose_trip
 
 
-def _trip(given: SpecialistInput, found: Found, event: CalendarEvent, city: City) -> Trip:
-    """The itinerary, and the pending request for the same trip if there is one."""
+def _trip(given: SpecialistInput, found: Found, event: CalendarEvent, city: City) -> Trip | None:
+    """The itinerary, and the pending request for the same trip if there is one. None: several fit."""
     frame, graph = given.frame, given.graph
     dates = itinerary(event, given.policy)
     if found.request_id is not None:
@@ -69,6 +71,8 @@ def _trip(given: SpecialistInput, found: Found, event: CalendarEvent, city: City
             return_date=None if found.request_id else dates.return_date,
         )
     )
+    if len(same) > 1 or (found.request_id is not None and not same):
+        return None
     return Trip(
         task_id=frame.task_id,
         employee_id=frame.employee_id,
