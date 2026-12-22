@@ -77,6 +77,10 @@ def test_evidence_change_finds_the_pending_request_and_its_event(store: SqliteGr
     assert (found.request_id, found.event_id, found.city_id) == ("TR-1", "EV-1", "C-Q")
 
 
+def test_evidence_change_with_no_pending_request_is_not_a_new_trip(store: SqliteGraphStore) -> None:
+    assert _gather(store, Service(events=(event(),)), kind="change") == Found()
+
+
 # ---------- the preferences ----------
 def test_evidence_reading_of_the_preferences_is_kept(store: SqliteGraphStore) -> None:
     found = _gather(store, Service(events=(event(),)))
