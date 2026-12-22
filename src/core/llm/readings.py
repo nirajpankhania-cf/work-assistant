@@ -4,6 +4,7 @@ No shape here holds an author, an employee ID or a source ID. Code fills those i
 a reading into the frozen fact of `core.contracts` only after its checks have passed.
 """
 
+from datetime import time
 from typing import Literal
 
 from core.contracts import Count, Minutes, Shape, Text, WorkCategory
@@ -43,3 +44,16 @@ class AnswerReading(Shape):
 
 class AnswerReadings(Shape):
     facts: tuple[AnswerReading, ...]
+
+
+class LimitReading(Shape):
+    """M5: one limit that a flight has to keep. Only a limit of another kind has no clock time."""
+
+    kind: Literal["earliest_departure", "latest_arrival", "other"]
+    time: time | None
+    quote: Text
+
+
+class PreferenceReading(Shape):
+    prefer_refundable: bool
+    limits: tuple[LimitReading, ...]

@@ -1,13 +1,30 @@
-"""M5: the model that reads an employee's travel preferences (ARCHITECTURE.md §2.4)."""
+"""M5: the model that reads an employee's travel preferences (ARCHITECTURE.md §2.4).
 
-from core.contracts import Preferences
-from core.ports.model import ModelPort
+The model gives flat readings (D-52). Code names the source. `evidence` holds each quote to the note.
+"""
+
+from core.contracts import PreferenceConstraint, Preferences, Span
+from core.llm.readings import PreferenceReading
+from core.ports.model import ModelCall, ModelPort
 from core.records import PreferenceNote
 from workflows.travel.evidence import PreferenceReader
+
+PROMPT = "v1"
 
 
 def preference_reader(models: ModelPort) -> PreferenceReader:
     def read(note: PreferenceNote) -> Preferences | None:
-        raise NotImplementedError
+        text = f"<note>\n{note.text}\n</note>"
+        call = ModelCall(call_id="M5", role="reader.mid", prompt_version=PROMPT, input=text)
+        reading = models.ask(call, PreferenceReading).output
+        limits = tuple(
+            PreferenceConstraint(
+                kind=limit.kind, time=limit.time, span=Span(source_id=note.source_id, quote=limit.quote)
+            )
+            for limit in reading.limits
+        )
+        return Preferences(
+            source_id=note.source_id, prefer_refundable=reading.prefer_refundable, constraints=limits
+        )
 
     return read
