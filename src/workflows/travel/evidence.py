@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 from pydantic import JsonValue
 
+from core.agents.evidence import is_quoted_from
 from core.contracts import Id, Preferences, RequestFrame, Shape, TravelIntent
 from core.graph.build import GraphBuilder, ReadFailed
 from core.orchestration.handover import Evidence
@@ -99,7 +100,16 @@ def _preferences(
             return None, None
         raise
     note = PreferenceNote.model_validate_json(json.dumps(body))
-    return note.source_id, read(note)
+    return note.source_id, checked(read(note), note)
+
+
+def checked(read: Preferences | None, note: PreferenceNote) -> Preferences | None:
+    """The span rule (§2.2): a constraint stands only on words that are in the note."""
+    if read is None or read.source_id != note.source_id:
+        return None
+    spans = [each.span for each in read.constraints]
+    quoted = all(s.source_id == note.source_id and is_quoted_from(s.quote, note.text) for s in spans)
+    return read if quoted else None
 
 
 def _rows[RecordT: Record](
