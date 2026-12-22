@@ -60,3 +60,18 @@ def test_propose_open_ticket_gives_a_comment_that_names_the_request() -> None:
 
     assert isinstance(extras, c.CommentExtras)
     assert "T-7" in extras.text
+
+
+def test_propose_comment_on_a_read_ticket_says_that_edit_is_needed() -> None:
+    # A comment does not raise the ticket's level, so its text has to say so (D-45).
+    extras = propose(REQUEST, _ruling(tickets=(_ticket("TK-1", "read"),))).write_extras
+
+    assert isinstance(extras, c.CommentExtras)
+    assert "edit access" in extras.text
+
+
+def test_propose_comment_on_an_edit_ticket_asks_for_no_other_level() -> None:
+    extras = propose(REQUEST, _ruling(tickets=(_ticket("TK-1"),))).write_extras
+
+    assert isinstance(extras, c.CommentExtras)
+    assert "edit access" not in extras.text
