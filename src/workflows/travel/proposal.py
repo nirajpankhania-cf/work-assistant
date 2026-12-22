@@ -52,10 +52,11 @@ def no_trip(task_id: Id) -> TravelProposal:
     return TravelProposal(facts=facts, findings=(_finding(task_id, "no_business_event", task_id),))
 
 
-def unpriced(trip: Trip, no_option_from: Id) -> TravelProposal:
-    """The itinerary with no option. `no_option_from` is the record that left none to choose."""
-    found = _finding(trip.task_id, "no_suitable_option", no_option_from)
-    return TravelProposal(facts=_facts(trip, None, ""), findings=(*_pending(trip), found))
+def unpriced(trip: Trip, no_option_from: Id | None) -> TravelProposal:
+    """The itinerary with no option. `no_option_from` is the record that left none to choose. None: the fare
+    engine is down, and a later run can still price the trip."""
+    found = (_finding(trip.task_id, "no_suitable_option", no_option_from),) if no_option_from else ()
+    return TravelProposal(facts=_facts(trip, None, ""), findings=(*_pending(trip), *found))
 
 
 def priced(trip: Trip, choice: Choice, limit: int, code: Id) -> TravelProposal:

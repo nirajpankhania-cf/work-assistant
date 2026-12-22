@@ -24,4 +24,6 @@ ROWS: tuple[ActionRow, ...] = (
         "record_unresolved",
         ("draft",),
     ),
+    # No option and no record that explains it: the fare engine is down. Only this end is tried again.
+    ActionRow(lambda _: True, "clarify", "dependency_down", ("draft",)),
 )

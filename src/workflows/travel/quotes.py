@@ -29,9 +29,13 @@ def requote_of(request_id: Id) -> ServiceRead:
     return ServiceRead(route="/v1/travel/requests/{id}/requote", id=request_id)
 
 
-def options(reader: ServiceReader, graph: TaskGraph, call: ServiceRead, wait: Wait) -> list[TravelOption]:
-    """Every option offered, each stored so that preflight and a citation find it."""
+def options(
+    reader: ServiceReader, graph: TaskGraph, call: ServiceRead, wait: Wait
+) -> list[TravelOption] | None:
+    """Every option offered, each stored so that preflight and a citation find it. None: it is down."""
     body = _read(reader, call, wait)
+    if body is None:
+        return None
     offered = []
     for row in body["options"]:
         option = TravelOption.model_validate_json(json.dumps(row))
@@ -41,7 +45,7 @@ def options(reader: ServiceReader, graph: TaskGraph, call: ServiceRead, wait: Wa
     return offered
 
 
-def _read(reader: ServiceReader, call: ServiceRead, wait: Wait) -> Mapping[str, Any]:
+def _read(reader: ServiceReader, call: ServiceRead, wait: Wait) -> Mapping[str, Any] | None:
     """Only a read the engine asked to have again is made again."""
     for _ in range(RETRIES):
         try:
@@ -51,4 +55,9 @@ def _read(reader: ServiceReader, call: ServiceRead, wait: Wait) -> Mapping[str, 
                 raise
             pause = failure.retry_after or 1
         wait(pause)
-    return reader.read(call)
+    try:
+        return reader.read(call)
+    except ServiceFailure as failure:
+        if failure.kind != "unavailable":
+            raise
+        return None
