@@ -1,0 +1,33 @@
+"""What an IT result is cited to, read back through Q7 from a real store. Every value is invented."""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from core.graph.sqlite_store import SqliteGraphStore
+from core.ports.graph_store import Node, TaskCitations, TaskGraph
+from workflows.it.cite import cite
+
+
+@pytest.fixture
+def graph(tmp_path: Path) -> Iterator[TaskGraph]:
+    store = SqliteGraphStore(tmp_path / "graph.sqlite")
+    task = store.task("T-7", "E-7")
+    task.put_node(Node(id="RES-A", type="Resource", raw="{}"))
+    task.put_node(Node(id="GRANT-E", type="Grant", raw="{}"))
+    task.put_node(Node(id="POL-1", type="Policy", raw="Policy text"))
+    task.put_node(Node(id="MSG-1", type="Message", raw="{}"))
+    yield task
+    store.close()
+
+
+def _cited(graph: TaskGraph) -> set[tuple[str, str | None]]:
+    return {(row.source_id, row.quote) for row in graph.query(TaskCitations())}
+
+
+# ---------- cite ----------
+def test_cite_records_that_decided_the_result_are_cited_whole(graph: TaskGraph) -> None:
+    cite(graph, "T-7", records=("RES-A", "GRANT-E"), policies=(), said=None)
+
+    assert _cited(graph) == {("RES-A", None), ("GRANT-E", None)}
