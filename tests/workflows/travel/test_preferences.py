@@ -18,3 +18,7 @@ def test_preference_reading_becomes_limits_quoted_from_the_note() -> None:
     span = c.Span(source_id="PREF-7", quote=QUOTE)
     limit = c.PreferenceConstraint(kind="earliest_departure", time=time(7, 40), span=span)
     assert read == c.Preferences(source_id="PREF-7", prefer_refundable=True, constraints=(limit,))
+
+
+def test_preferences_are_unread_when_the_model_fails() -> None:
+    assert preference_reader(Model(None))(NOTE) is None
