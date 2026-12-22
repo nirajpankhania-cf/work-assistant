@@ -116,3 +116,103 @@ name = "any access held counts when the level is not known"
 file = "../../../src/workflows/it/rules.py"
 old = '''    grants = () if case.needed == "unknown" else _grants(case)'''
 new = '''    grants = _grants(case)'''
+
+# What the plug-in makes of a ruling (§4.4), its rows (§4.1), its citations (§6.2) and clause 1.
+[[mutation]]
+name = "access never used names the open ticket"
+file = "../../../src/workflows/it/proposal.py"
+old = '''        return (_finding(request, "holds_access", resource_id, tuple(grants)),)'''
+new = '''        return (_finding(request, "open_ticket", resource_id, tuple(grants)),)'''
+
+[[mutation]]
+name = "an answer that settles nothing drops the question"
+file = "../../../src/workflows/it/proposal.py"
+old = '''    if ruling.open_point == "history_unknown":'''
+new = '''    if ruling.result == "ask" and ruling.open_point == "history_unknown":'''
+
+[[mutation]]
+name = "a comment never says that edit is needed"
+file = "../../../src/workflows/it/proposal.py"
+old = '''("read", "edit") else ""'''
+new = '''("read", "none") else ""'''
+
+[[mutation]]
+name = "every comment says that edit is needed"
+file = "../../../src/workflows/it/proposal.py"
+old = '''        more = NEEDS_EDIT if (ticket.access_level, request.needed) == ("read", "edit") else ""'''
+new = '''        more = NEEDS_EDIT'''
+
+[[mutation]]
+name = "a comment does not name the request"
+file = "../../../src/workflows/it/proposal.py"
+old = '''again in request {task_id}."'''
+new = '''again."'''
+
+[[mutation]]
+name = "an unknown level or owner is not reported"
+file = "../../../src/workflows/it/proposal.py"
+old = '''    if ruling.open_point in ("level", "owner"):'''
+new = '''    if ruling.open_point == "level":'''
+
+[[mutation]]
+name = "a comment is routed as a new ticket"
+file = "../../../src/workflows/it/rows.py"
+old = '''        lambda p: _drafted(p) and _found(p, "open_ticket"), "update_existing", "confirmed", OPEN_STATES'''
+new = '''        lambda p: False, "update_existing", "confirmed", OPEN_STATES'''
+
+[[mutation]]
+name = "a drafted ticket has no row"
+file = "../../../src/workflows/it/rows.py"
+old = '''    ActionRow(_drafted, "submit", "confirmed", OPEN_STATES),
+'''
+new = ''''''
+
+[[mutation]]
+name = "access held has no row"
+file = "../../../src/workflows/it/rows.py"
+old = '''    ActionRow(lambda p: _found(p, "holds_access"), "no_action", "already_held", ("no_request",)),
+'''
+new = ''''''
+
+[[mutation]]
+name = "an unresolved resource has no row"
+file = "../../../src/workflows/it/rows.py"
+old = '''    ActionRow(lambda p: _found(p, "resource_unresolved"), "clarify", "record_unresolved", ("draft",)),
+'''
+new = ''''''
+
+[[mutation]]
+name = "the deciding records are not cited"
+file = "../../../src/workflows/it/cite.py"
+old = '''[(source_id, whole) for source_id in records]'''
+new = '''[(source_id, whole) for source_id in records[:1]]'''
+
+[[mutation]]
+name = "the policies are not cited"
+file = "../../../src/workflows/it/cite.py"
+old = '''[(source_id, whole) for source_id in policies]'''
+new = '''[]'''
+
+[[mutation]]
+name = "the message is cited as a whole record"
+file = "../../../src/workflows/it/cite.py"
+old = '''[(said.source_id, {"quote": said.quote})] if said'''
+new = '''[(said.source_id, whole)] if said'''
+
+[[mutation]]
+name = "the first of several resources is taken"
+file = "../../../src/workflows/it/resource.py"
+old = '''    return carrying.pop() if len(carrying) == 1 else None'''
+new = '''    return min(carrying, default=None)'''
+
+[[mutation]]
+name = "a name counts inside a longer word"
+file = "../../../src/workflows/it/resource.py"
+old = '''rf"(?<!\w){re.escape(name)}(?!\w)"'''
+new = '''re.escape(name)'''
+
+[[mutation]]
+name = "a shorter name inside a longer one is meant"
+file = "../../../src/workflows/it/resource.py"
+old = '''longest = max('''
+new = '''longest = min('''

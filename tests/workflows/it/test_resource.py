@@ -43,6 +43,10 @@ def test_named_part_of_two_names_is_not_guessed() -> None:
     assert named("Quillon", (LEDGER, LEDGER_ARCHIVE)) is None
 
 
+def test_named_name_inside_a_longer_word_is_not_that_name() -> None:
+    assert named("Quillon Ledgerdemain", (LEDGER,)) is None
+
+
 # ---------- search_terms ----------
 def test_search_terms_are_the_whole_mention_then_each_word() -> None:
     assert search_terms("Quillon Ledger folder") == ("Quillon Ledger folder", "Quillon", "Ledger", "folder")
