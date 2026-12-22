@@ -15,8 +15,8 @@ from core.graph.build import GraphBuilder, ReadFailed
 from core.orchestration.handover import Evidence
 from core.ports.graph_store import Node, TaskGraph
 from core.ports.service import GetRoute, ServiceFailure, ServiceRead, ServiceReader
-from core.records import CalendarEvent, City, Client, PreferenceNote, Record
-from workflows.travel.match import business_event, named
+from core.records import CalendarEvent, City, Client, PreferenceNote, Record, TravelRequest
+from workflows.travel.match import business_event, named, pending_request
 
 WINDOW_DAYS = 14  # the most the service gives in one read
 WINDOWS = 4
@@ -59,10 +59,18 @@ def _found(
     client = next((each for each in clients if each.client_id == client_id), None)
     destination = next((each.city for each in cities if each.city_id == city_id), None)
     destination = destination or (client.site.city if client else None)
+    request = None
+    if intent.kind == "change" or intent.request_ref_mention is not None:
+        own = (("employee_id", frame.employee_id),)
+        requests = _rows(
+            reader, ServiceRead(route="/v1/travel/requests", query=own), "requests", TravelRequest
+        )
+        request = pending_request(intent, requests, destination)
+        destination = request.destination_city if request else destination
     if destination is None:
         return Found()
     fitting = [client] if client else [each for each in clients if each.site.city == destination]
-    windows = _windows(frame.as_of)
+    windows = [(request.depart_date, request.return_date)] if request else _windows(frame.as_of)
     event = None
     for first, last in windows:
         events = _events(reader, builder, frame.employee_id, first, last)
@@ -73,6 +81,7 @@ def _found(
         event_id=event.event_id if event else None,
         city_id=next((each.city_id for each in cities if each.city == destination), None),
         client_ids=tuple(each.client_id for each in fitting),
+        request_id=request.request_id if request else None,
         preference_id=preference_id,
         preferences=preferences,
     )
