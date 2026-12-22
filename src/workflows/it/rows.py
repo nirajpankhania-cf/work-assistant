@@ -21,4 +21,5 @@ ROWS: tuple[ActionRow, ...] = (
         lambda p: _drafted(p) and _found(p, "open_ticket"), "update_existing", "confirmed", OPEN_STATES
     ),
     ActionRow(_drafted, "submit", "confirmed", OPEN_STATES),
+    ActionRow(lambda p: _found(p, "holds_access"), "no_action", "already_held", ("no_request",)),
 )
