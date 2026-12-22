@@ -108,3 +108,10 @@ def test_specialist_several_projects_become_one_question_that_names_them(desk: D
 
     assert [need.template_vars for need in proposal.needs] == [(("projects", "Alder, Birch"),)]
     assert (proposal.facts.option_id, proposal.facts.charge_code) == ("OPT-CHEAP", "")
+
+
+def test_specialist_answer_that_names_a_project_gives_its_code(desk: Desk) -> None:
+    proposal = desk.propose(Service(options=(CHEAP,)), projects=("Alder", "Birch"), answer="Birch, please.")
+
+    assert proposal.draft.charge_code == "CODE-Birch"
+    assert "ANS-1" in desk.cited
