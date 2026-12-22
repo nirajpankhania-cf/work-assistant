@@ -6,10 +6,15 @@ is left under an ID the specialist can work out.
 
 from collections.abc import Callable
 
-from core.contracts import RequestFrame
+from core.contracts import About, Id, RequestFrame
 from core.graph.build import GraphBuilder
 from core.ports.graph_store import TaskGraph
 from core.ports.service import ServiceReader
 
 # Reads one workflow's evidence into the graph. The reader is the Evidence agent's, so its allowlist holds.
 Evidence = Callable[[ServiceReader, GraphBuilder, TaskGraph, RequestFrame], None]
+
+
+def answer_pointer(about: About) -> Id:
+    """The node that names the answer to a question about this. The service picks an answer's own ID."""
+    return f"{about.key}:answer"
