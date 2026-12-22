@@ -18,3 +18,9 @@ def test_history_reading_becomes_a_claim_on_the_text_it_points_to() -> None:
 
     span = c.Span(source_id="MSG-2", quote="opened fine until Monday")
     assert claim == c.HistoryClaim(history="worked_before", span=span)
+
+
+def test_history_that_no_text_states_is_no_claim() -> None:
+    nothing = {"history": "unknown", "text": None, "quote": None}
+
+    assert history_reader(Model(nothing))(LEDGER, SAID) is None
