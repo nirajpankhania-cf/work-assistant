@@ -115,3 +115,9 @@ def test_specialist_answer_that_names_a_project_gives_its_code(desk: Desk) -> No
 
     assert proposal.draft.charge_code == "CODE-Birch"
     assert "ANS-1" in desk.cited
+
+
+def test_specialist_trip_for_no_project_of_the_employee_misses_its_code(desk: Desk) -> None:
+    proposal = desk.propose(Service(options=(CHEAP,)), projects=())
+
+    assert (proposal.blockers, proposal.facts.option_id) == (("charge_code",), "OPT-CHEAP")
