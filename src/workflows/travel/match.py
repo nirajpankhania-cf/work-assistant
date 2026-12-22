@@ -30,7 +30,7 @@ def pending_request(
     intent: TravelIntent, requests: Iterable[TravelRequest], city: str | None
 ) -> TravelRequest | None:
     """The one pending request a change is about: the one it names, or the only one that fits."""
-    fitting = list(requests)
+    fitting = [each for each in requests if each.state in PENDING]
     if intent.request_ref_mention is not None:
         fitting = [each for each in fitting if holds(intent.request_ref_mention, each.request_id)]
     if city is not None:
