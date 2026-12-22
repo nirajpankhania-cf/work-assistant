@@ -1,0 +1,17 @@
+"""Which resource a request means. Every name below is invented. None comes from the development data."""
+
+from core.records import Resource
+from workflows.it.resource import named
+
+
+def _resource(resource_id: str, name: str, *aliases: str) -> Resource:
+    return Resource(resource_id=resource_id, name=name, aliases=aliases, project_id=None, owner_history=())
+
+
+LEDGER = _resource("RES-L", "Quillon Ledger", "Old Harbor vault")
+LEDGER_ARCHIVE = _resource("RES-A", "Quillon Ledger Archive")
+
+
+# ---------- named ----------
+def test_named_current_name_in_any_case_gives_its_resource() -> None:
+    assert named("quillon LEDGER", (LEDGER,)) == "RES-L"
