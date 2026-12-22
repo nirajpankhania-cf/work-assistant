@@ -6,7 +6,7 @@ its number, and code names the source (D-52). `evidence` holds the quote to that
 
 from core.contracts import HistoryClaim, Span
 from core.llm.readings import HistoryReading
-from core.ports.model import ModelCall, ModelPort
+from core.ports.model import ModelCall, ModelFailure, ModelPort
 from workflows.it.evidence import HistoryReader, Said
 
 PROMPT = "v1"
@@ -19,7 +19,10 @@ def history_reader(models: ModelPort) -> HistoryReader:
         )
         asked = f"<resource>{mention}</resource>\n{listed}"
         call = ModelCall(call_id="M14", role="reader.mid", prompt_version=PROMPT, input=asked)
-        reading = models.ask(call, HistoryReading).output
+        try:
+            reading = models.ask(call, HistoryReading).output
+        except ModelFailure:
+            return None
         if reading.text is None or reading.quote is None or reading.text >= len(texts):
             return None
         span = Span(source_id=texts[reading.text].source_id, quote=reading.quote)
