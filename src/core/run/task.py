@@ -16,6 +16,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from pydantic import JsonValue
+
 from core.agents.liaison import Liaison
 from core.contracts import (
     Agent,
@@ -38,7 +40,7 @@ from core.graph.sqlite_store import SqliteGraphStore
 from core.guards.preflight import Estimate, Refused, check_and_seal
 from core.journal import Journal, NotConfirmed, open_journal
 from core.orchestration.graph import Bodies, TaskGraphBuilder, Update, run_to_end, task_graph
-from core.orchestration.handover import Evidence
+from core.orchestration.handover import Evidence, answer_pointer
 from core.orchestration.registry import EvidenceRead, SpecialistInput, WorkflowSpec
 from core.orchestration.state import TaskState
 from core.ports.graph_store import Node, TaskGraph
@@ -233,6 +235,8 @@ class TaskRun:
                 return {}  # the needs stay in the state, which is the stop
             told = {"answer_id": reply.answer_id, "about": need.about.key, "text": reply.text}
             self._graph.put_node(Node(id=reply.answer_id, type="Answer", props={**told}, raw=reply.text))
+            pointer: dict[str, JsonValue] = {"answer_id": reply.answer_id}
+            self._graph.put_node(Node(id=answer_pointer(need.about), type="Finding", props=pointer))
         return {"need_ids": ()}
 
     def _route(self, state: TaskState) -> Update:
