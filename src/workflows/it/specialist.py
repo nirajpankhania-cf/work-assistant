@@ -19,15 +19,18 @@ def specialist(
         frame, graph = given.frame, given.graph
         assert isinstance(frame.intent, ITIntent)
         request = Request(frame.task_id, frame.employee_id, frame.intent.level)
-        resource_id = found_for(graph, frame.task_id).resource_id
+        found = found_for(graph, frame.task_id)
+        resource_id = found.resource_id
         if resource_id is None:
             return unresolved(request)
+        stated = found.claim.history if found.claim else "unknown"
+        history = stated if stated != "unknown" else frame.intent.history
         # Clause 3: the owner on the date of the request, not on the day of the run.
         owners = graph.query(OwnerQueue(resource_id=resource_id, request_date=frame.received_at.date()))
         case = Case(
             resource_id=resource_id,
             needed=frame.intent.level,
-            history=frame.intent.history,
+            history=history,
             access=graph.query(EffectiveAccess(resource_id=resource_id)),
             tickets=graph.query(OpenTicket(resource_id=resource_id)),
             owner=owners[0] if owners else None,
