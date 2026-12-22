@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from core.contracts import ContractError
-from core.llm.readings import LimitReading
+from core.llm.readings import HistoryReading, LimitReading
 
 
 @pytest.mark.parametrize(
@@ -17,3 +17,17 @@ from core.llm.readings import LimitReading
 def test_limit_reading_that_contradicts_itself_is_refused(reading: dict[str, Any]) -> None:
     with pytest.raises(ContractError):
         LimitReading.model_validate_json(json.dumps({"quote": "home by a quarter past nine", **reading}))
+
+
+@pytest.mark.parametrize(
+    "reading",
+    [
+        {"history": "never_had", "text": 0, "quote": None},
+        {"history": "never_had", "text": None, "quote": "never had it"},
+        {"history": "unknown", "text": 0, "quote": "never had it"},
+    ],
+    ids=["no quote", "no text", "words for unknown"],
+)
+def test_history_reading_that_contradicts_itself_is_refused(reading: dict[str, Any]) -> None:
+    with pytest.raises(ContractError):
+        HistoryReading.model_validate_json(json.dumps(reading))
