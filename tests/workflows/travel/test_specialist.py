@@ -139,6 +139,15 @@ def test_specialist_change_names_its_request_in_the_justification(desk: Desk) ->
     assert "TR-1" in proposal.write_extras.justification
 
 
+def test_specialist_change_keeps_the_dates_of_its_request(desk: Desk) -> None:
+    held = request("TR-1", depart_date="2031-03-19")
+    asked = FOUND.model_copy(update={"request_id": "TR-1"})
+
+    proposal = desk.propose(Service(requoted=(DEAR,), requests=(held,)), asked)
+
+    assert (proposal.facts.request_ref, str(proposal.facts.depart_date)) == ("TR-1", "2031-03-19")
+
+
 def test_specialist_change_keeps_the_code_of_its_request(desk: Desk) -> None:
     service = Service(requoted=(DEAR,), requests=(request("TR-1"),))
 
