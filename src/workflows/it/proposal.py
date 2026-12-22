@@ -78,6 +78,9 @@ def _needs(request: Request, ruling: Ruling) -> tuple[QuestionNeed, ...]:
     if ruling.open_point == "history_unknown":
         told = (("resource_id", ruling.facts.resource_id),)
         return (QuestionNeed(about=about, reason="history_unknown", field=None, template_vars=told),)
+    if ruling.open_point == "which_record":
+        records = (("records", ", ".join(ruling.cites[1:])),)
+        return (QuestionNeed(about=about, reason="which_record", field=None, template_vars=records),)
     return ()
 
 
