@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 from core.contracts import (
     Action,
+    FactPhrase,
     Id,
     MessageBrief,
     RouteDecision,
@@ -69,5 +70,18 @@ def travel_spec(policies: tuple[Id, ...], wait: Wait) -> WorkflowSpec[TravelFact
     )
 
 
-def _brief(_route: RouteDecision, _proposal: TravelProposal, _state: str) -> MessageBrief:
-    raise NotImplementedError
+def _brief(route: RouteDecision, proposal: TravelProposal, state: str) -> MessageBrief:
+    facts = proposal.facts
+    trip = "your trip"
+    if facts.depart_date and facts.return_date:
+        trip += f" leaving on {facts.depart_date} and returning on {facts.return_date}"
+    slots = [FactPhrase(slot="trip", phrase=trip)]
+    if facts.estimate_usd is not None:
+        slots.append(FactPhrase(slot="estimate", phrase=f"an estimate of USD {facts.estimate_usd}"))
+    return MessageBrief(
+        workflow="travel",
+        action=route.action,
+        workflow_state=state,
+        slots=tuple(slots),
+        required_slots=("trip",),
+    )
