@@ -38,3 +38,7 @@ def _event_among(*events: dict[str, Any]) -> str | None:
 )
 def test_event_that_will_not_take_place_for_the_employee_is_not_the_trip(changed: dict[str, Any]) -> None:
     assert _event_among(event("EV-NO", **{"day": "2031-03-18", **changed}), event()) == "EV-1"
+
+
+def test_event_with_the_client_in_another_city_is_not_the_trip() -> None:
+    assert _event_among(event(location="Our office, Rookhope")) is None
