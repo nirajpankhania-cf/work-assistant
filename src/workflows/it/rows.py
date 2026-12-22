@@ -12,4 +12,13 @@ def _drafted(proposal: Proposal[Any, Any]) -> bool:
     return proposal.draft is not None
 
 
-ROWS: tuple[ActionRow, ...] = (ActionRow(_drafted, "submit", "confirmed", OPEN_STATES),)
+def _found(proposal: Proposal[Any, Any], kind: str) -> bool:
+    return any(finding.kind == kind for finding in proposal.findings)
+
+
+ROWS: tuple[ActionRow, ...] = (
+    ActionRow(
+        lambda p: _drafted(p) and _found(p, "open_ticket"), "update_existing", "confirmed", OPEN_STATES
+    ),
+    ActionRow(_drafted, "submit", "confirmed", OPEN_STATES),
+)
