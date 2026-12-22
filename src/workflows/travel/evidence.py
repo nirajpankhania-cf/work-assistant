@@ -66,7 +66,9 @@ def _found(
             reader, ServiceRead(route="/v1/travel/requests", query=own), "requests", TravelRequest
         )
         request = pending_request(intent, requests, destination)
-        destination = request.destination_city if request else destination
+        if request is None:
+            return Found()
+        destination = request.destination_city
     if destination is None:
         return Found()
     fitting = [client] if client else [each for each in clients if each.site.city == destination]
