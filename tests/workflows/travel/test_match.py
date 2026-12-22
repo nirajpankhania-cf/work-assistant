@@ -1,0 +1,40 @@
+"""Which client, event and pending request a request means. Every value is invented."""
+
+import json
+from datetime import date
+from typing import Any
+
+import pytest
+
+from core import contracts as c
+from core import records as r
+from tests.workflows.travel.world import CITIES, ORRERY, event
+from workflows.travel.match import business_event
+
+NAMES = {"CL-O": ("Orrery Glass",), "CL-T": ("Tallow",), "CL-W": ("Tallow Works",)}
+CHANGE = c.TravelIntent(kind="change")
+
+
+def _typed[RecordT: r.Record](shape: type[RecordT], *rows: Any) -> list[RecordT]:
+    return [shape.model_validate_json(json.dumps(row)) for row in rows]
+
+
+def _event_among(*events: dict[str, Any]) -> str | None:
+    clients, cities = _typed(r.Client, ORRERY), _typed(r.City, *CITIES)
+    found = business_event(_typed(r.CalendarEvent, *events), "Quillon", clients, cities, date(2031, 3, 3))
+    return found.event_id if found else None
+
+
+# ---------- the event ----------
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"private": True, "title": None, "location": None, "organizer": None, "attendees": []},
+        {"response": "declined"},
+        {"status": "canceled"},
+        {"day": "2031-03-02"},
+    ],
+    ids=["private", "declined", "canceled", "before the service date"],
+)
+def test_event_that_will_not_take_place_for_the_employee_is_not_the_trip(changed: dict[str, Any]) -> None:
+    assert _event_among(event("EV-NO", **{"day": "2031-03-18", **changed}), event()) == "EV-1"
