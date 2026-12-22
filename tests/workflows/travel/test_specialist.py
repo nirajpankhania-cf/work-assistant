@@ -66,3 +66,9 @@ def test_specialist_trip_over_the_limit_is_drafted_as_an_exception(desk: Desk) -
     proposal = desk.propose(Service(options=(OVER,)))
 
     assert (proposal.draft.exception, proposal.facts.exception_required) == (True, True)
+
+
+def test_specialist_exception_is_explained_in_the_justification(desk: Desk) -> None:
+    proposal = desk.propose(Service(options=(OVER,)))
+
+    assert "USD 500 limit" in proposal.write_extras.justification
