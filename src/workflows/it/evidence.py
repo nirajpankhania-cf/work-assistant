@@ -65,7 +65,9 @@ def _messages(reader: ServiceReader, builder: GraphBuilder, frame: RequestFrame)
     window = (("from", first.isoformat()), ("to", last.isoformat()))
     body = reader.read(ServiceRead(route=_MESSAGES, id=frame.employee_id, query=window))
     rows = [Message.model_validate_json(json.dumps(row)) for row in cast(list[JsonValue], body["messages"])]
-    return tuple(Said(source_id=row.msg_id, text=row.text or "") for row in rows)
+    # The gateway set the author, and holds back the text of anyone else (D-20).
+    own = [row for row in rows if row.author_role == "employee"]
+    return tuple(Said(source_id=row.msg_id, text=row.text or "") for row in own)
 
 
 def found_for(graph: TaskGraph, task_id: Id) -> Found:
