@@ -43,3 +43,11 @@ def test_propose_access_not_held_gives_the_drafted_ticket() -> None:
         queue="Owner queue",
         existing_ticket="",
     )
+
+
+def test_propose_ticket_summary_states_what_the_policy_asks_for() -> None:
+    # Clause 7. The business reason is a fixed line, because no words of the employee may leave.
+    extras = propose(REQUEST, _ruling()).write_extras
+
+    assert isinstance(extras, c.TicketExtras)
+    assert [word for word in ("E-7", "RES-A", "edit", "T-7") if word not in extras.summary] == []
