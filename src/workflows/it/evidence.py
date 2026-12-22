@@ -5,6 +5,7 @@ No model is called here. Who reads the history of the access (M14) is an argumen
 
 import json
 from collections.abc import Callable
+from datetime import timedelta
 from typing import cast
 
 from pydantic import JsonValue
@@ -13,9 +14,12 @@ from core.contracts import HistoryClaim, Id, ITIntent, RequestFrame, Shape
 from core.graph.build import GraphBuilder
 from core.orchestration.handover import Evidence
 from core.ports.graph_store import Node, TaskGraph
-from core.ports.service import ServiceRead, ServiceReader
-from core.records import Resource
+from core.ports.service import GetRoute, ServiceRead, ServiceReader
+from core.records import Message, Resource
 from workflows.it.resource import named, search_terms
+
+WINDOW_DAYS = 14  # the most the service gives in one read
+_MESSAGES: GetRoute = "/v1/employees/{id}/messages"
 
 
 class Said(Shape):
@@ -45,11 +49,23 @@ def evidence(read_history: HistoryReader) -> Evidence:
         for row in rows.values():
             builder.store_resource(row)
         typed = [Resource.model_validate_json(json.dumps(row)) for row in rows.values()]
-        found = Found(resource_id=named(frame.intent.resource_mention or "", typed))
+        claim = read_history(_messages(reader, builder, frame))
+        found = Found(resource_id=named(frame.intent.resource_mention or "", typed), claim=claim)
         props = found.model_dump(mode="json")
         graph.put_node(Node(id=_found_id(frame.task_id), type="Finding", props=props))
 
     return gather
+
+
+def _messages(reader: ServiceReader, builder: GraphBuilder, frame: RequestFrame) -> tuple[Said, ...]:
+    """Stored first, so that a quote from one can be cited."""
+    last = frame.received_at.date()
+    first = last - timedelta(days=WINDOW_DAYS - 1)
+    builder.load_window(first, last, ("messages",))
+    window = (("from", first.isoformat()), ("to", last.isoformat()))
+    body = reader.read(ServiceRead(route=_MESSAGES, id=frame.employee_id, query=window))
+    rows = [Message.model_validate_json(json.dumps(row)) for row in cast(list[JsonValue], body["messages"])]
+    return tuple(Said(source_id=row.msg_id, text=row.text or "") for row in rows)
 
 
 def found_for(graph: TaskGraph, task_id: Id) -> Found:
