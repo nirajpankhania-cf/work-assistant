@@ -38,7 +38,7 @@ def priced(trip: Trip, choice: Choice, code: Id) -> TravelProposal:
         option_id=choice.option.option_id,
         estimate_usd=choice.estimate,
         charge_code=code,
-        exception=False,
+        exception=choice.exception,
     )
     new = TripExtras(
         origin_city=trip.origin,
@@ -58,6 +58,6 @@ def _facts(trip: Trip, choice: Choice, code: str) -> TravelFacts:
         return_date=trip.dates.return_date,
         option_id=choice.option.option_id,
         estimate_usd=choice.estimate,
-        exception_required=False,
+        exception_required=choice.exception,
         charge_code=code,
     )
