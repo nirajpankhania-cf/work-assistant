@@ -92,7 +92,12 @@ def _events(
 def _preferences(
     reader: ServiceReader, employee_id: Id, read: PreferenceReader
 ) -> tuple[Id | None, Preferences | None]:
-    body = reader.read(ServiceRead(route=_PREFERENCES, id=employee_id))
+    try:
+        body = reader.read(ServiceRead(route=_PREFERENCES, id=employee_id))
+    except ServiceFailure as failure:
+        if failure.kind == "not_found":  # the employee has written none
+            return None, None
+        raise
     note = PreferenceNote.model_validate_json(json.dumps(body))
     return note.source_id, read(note)
 
