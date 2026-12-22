@@ -33,3 +33,11 @@ def test_named_extra_words_around_a_name_give_its_resource() -> None:
 
 def test_named_longest_name_in_the_words_is_the_one_meant() -> None:
     assert named("my Quillon Ledger Archive access", (LEDGER, LEDGER_ARCHIVE)) == "RES-A"
+
+
+def test_named_part_of_only_one_name_gives_its_resource() -> None:
+    assert named("Old Harbor", (LEDGER, LEDGER_ARCHIVE)) == "RES-L"
+
+
+def test_named_part_of_two_names_is_not_guessed() -> None:
+    assert named("Quillon", (LEDGER, LEDGER_ARCHIVE)) is None
