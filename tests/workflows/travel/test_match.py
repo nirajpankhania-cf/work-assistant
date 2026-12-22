@@ -86,3 +86,12 @@ def test_pending_request_named_in_the_words_is_the_one() -> None:
 
     assert found is not None
     assert found.request_id == "TR-2"
+
+
+def test_pending_request_to_the_named_city_is_the_one() -> None:
+    held = _typed(r.TravelRequest, request("TR-1"), request("TR-2", destination_city="Rookhope"))
+
+    found = pending_request(CHANGE, held, "Rookhope")
+
+    assert found is not None
+    assert found.request_id == "TR-2"
