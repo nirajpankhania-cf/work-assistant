@@ -118,6 +118,23 @@ def test_specialist_request_with_no_single_event_proposes_nothing(desk: Desk) ->
     assert decide(ROWS, proposal).reason == "record_unresolved"
 
 
+def test_specialist_new_trip_with_a_draft_is_submitted(desk: Desk) -> None:
+    assert decide(ROWS, desk.propose(Service(options=(CHEAP,)))).action == "submit"
+
+
+# ---------- the sources ----------
+def test_specialist_new_trip_cites_the_policies_in_force_and_each_record_it_used(desk: Desk) -> None:
+    desk.propose(Service(options=(CHEAP, DEAR)))
+
+    assert desk.cited == {"POL-NOW", "EV-1", "C-Q", "PREF-7", "OPT-CHEAP"}
+
+
+def test_specialist_change_cites_its_request(desk: Desk) -> None:
+    desk.propose(Service(requoted=(DEAR,), requests=(request("TR-1"),)))
+
+    assert "TR-1" in desk.cited
+
+
 # ---------- the charge code ----------
 def test_specialist_several_projects_become_one_question_that_names_them(desk: Desk) -> None:
     proposal = desk.propose(Service(options=(CHEAP,)), projects=("Alder", "Birch"))
