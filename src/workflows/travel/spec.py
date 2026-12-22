@@ -1,12 +1,58 @@
 """The Travel plug-in, as the composition root registers it (ARCHITECTURE.md §2.5)."""
 
-from collections.abc import Callable
+from collections.abc import Mapping
 
-from core.contracts import Id, TravelDraft, TravelFacts
+from core.contracts import (
+    Action,
+    Id,
+    MessageBrief,
+    RouteDecision,
+    TravelDraft,
+    TravelFacts,
+    TravelIntent,
+)
 from core.orchestration.registry import WorkflowSpec
+from workflows.travel.proposal import TravelProposal
+from workflows.travel.quotes import Wait
+from workflows.travel.rows import ROWS
+from workflows.travel.specialist import specialist
+
+_MANAGER_NEXT = "Your manager decides next. Nothing is approved or booked yet."
+_EXCEPTION_NEXT = (
+    "It is over the limit for that city, so it waits for exception approval. Nothing is approved or "
+    "booked yet."
+)
+TEMPLATES: Mapping[tuple[Action, str], str] = {
+    ("submit", "pending_manager"): "I sent the request you confirmed for {trip}, with {estimate}. "
+    + _MANAGER_NEXT,
+    ("submit", "pending_exception_approval"): "I sent the request you confirmed for {trip}, with {estimate}. "
+    + _EXCEPTION_NEXT,
+}
 
 
-def travel_spec(
-    policies: tuple[Id, ...], wait: Callable[[int], None]
-) -> WorkflowSpec[TravelFacts, TravelDraft]:
+def travel_spec(policies: tuple[Id, ...], wait: Wait) -> WorkflowSpec[TravelFacts, TravelDraft]:
+    return WorkflowSpec(
+        name="travel",
+        intent_schema=TravelIntent,
+        facts_schema=TravelFacts,
+        draft_schema=TravelDraft,
+        material_fields=frozenset(TravelDraft.model_fields),
+        evidence_plan=(),  # `evidence` scans the calendar itself: it stops at the first window that fits
+        get_allowlist=frozenset({"/v1/travel/quotes", "/v1/travel/requests/{id}/requote"}),
+        specialist=specialist(policies, wait),
+        write_kinds=frozenset({"travel_create", "travel_amend"}),
+        action_rows=ROWS,
+        decline_map={},
+        brief_builder=_brief,
+        message_templates=TEMPLATES,
+        required_evidence=(
+            frozenset({"Policy"}),
+            frozenset({"CalendarEvent"}),
+            frozenset({"Option"}),
+            frozenset({"City"}),
+        ),
+    )
+
+
+def _brief(_route: RouteDecision, _proposal: TravelProposal, _state: str) -> MessageBrief:
     raise NotImplementedError
