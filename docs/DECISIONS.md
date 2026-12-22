@@ -551,7 +551,8 @@ Two facts drive most entries:
 - **Replaced:** the `HistoryReader` that took only the texts. It could not tell a message about one system from a message about another.
 - **Why:** measured on 2026-12-22 in 49 live calls. The prompts were written without opening the hand labels, and tried on 14 invented texts, all read right. They were then frozen as v1 and scored once on Julian's labels: 9 of 9 texts and 9 of 9 rewrites, with the kind, the time, the history and the quoted words. In the plug-ins, 14 of 14 development travel requests and 12 of 12 IT requests pass every check, with only the Router's reading a stand-in.
 - **Cost:** the development requests hold only 5 different preference notes, and the labels hold only 4 different history texts, so 18 of 18 is a small sample. The same session wrote the prompts and the invented texts. Code compares a quote with its text and does not read the clock time in it again, so a wrong time with a right quote is not caught. A limit of the kind `other` is still applied by nothing (D-55).
-- **Not measured:** `reader.small`, repeated runs of the same text, and the Router, M14 and M5 together in one run.
+- **Joined run (2026-12-22):** the Router, M14 and M5 together, with one assistant that holds both plug-ins and takes each request from the queue. 26 of 26 development requests pass every check, 12 IT and 14 travel, with no red line and no unnecessary question. It took 37 live calls. Timesheet was not in it.
+- **Not measured:** `reader.small`, and repeated runs of the same text.
 - **Revisit if:** rewritten texts from the other person are read wrong, or Niraj disagrees.
 
 ## Open decisions
