@@ -34,6 +34,10 @@ def test_named_part_of_one_name_gives_its_record() -> None:
     assert named("Orrery", NAMES) == "CL-O"
 
 
+def test_named_words_that_fit_two_names_give_none() -> None:
+    assert named("Tallow Works", NAMES) is None
+
+
 def test_named_name_inside_a_longer_word_is_not_that_name() -> None:
     assert named("Tallowfield", {"CL-T": ("Tallow",)}) is None
 
