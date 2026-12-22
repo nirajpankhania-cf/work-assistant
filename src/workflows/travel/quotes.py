@@ -11,6 +11,7 @@ from core.records import TravelOption, raw_text
 from workflows.travel.rules import Itinerary
 
 RETRIES = 5
+LONGEST_WAIT = 30  # seconds, over all the retries of one read
 Wait = Callable[[int], None]
 
 
@@ -47,6 +48,7 @@ def options(
 
 def _read(reader: ServiceReader, call: ServiceRead, wait: Wait) -> Mapping[str, Any] | None:
     """Only a read the engine asked to have again is made again."""
+    waited = 0
     for _ in range(RETRIES):
         try:
             return reader.read(call)
@@ -54,7 +56,10 @@ def _read(reader: ServiceReader, call: ServiceRead, wait: Wait) -> Mapping[str, 
             if failure.kind != "unavailable":
                 raise
             pause = failure.retry_after or 1
+        if waited + pause > LONGEST_WAIT:
+            return None
         wait(pause)
+        waited += pause
     try:
         return reader.read(call)
     except ServiceFailure as failure:
