@@ -2,10 +2,12 @@
 
 from collections.abc import Callable
 
-from core.contracts import Id
+from core.contracts import Id, ITIntent
 from core.orchestration.registry import SpecialistInput
-from workflows.it.evidence import HistoryReader
-from workflows.it.proposal import ITProposal
+from core.ports.graph_store import EffectiveAccess, OpenTicket, OwnerQueue
+from workflows.it.evidence import HistoryReader, found_for
+from workflows.it.proposal import ITProposal, Request, propose
+from workflows.it.rules import Case, settle
 
 
 def specialist(
@@ -14,6 +16,21 @@ def specialist(
     """`policies` are the IDs of the policies that govern an access request, as the caller read them."""
 
     def propose_access(given: SpecialistInput) -> ITProposal:
-        raise NotImplementedError
+        frame, graph = given.frame, given.graph
+        assert isinstance(frame.intent, ITIntent)
+        request = Request(frame.task_id, frame.employee_id, frame.intent.level)
+        resource_id = found_for(graph, frame.task_id).resource_id
+        assert resource_id is not None
+        # Clause 3: the owner on the date of the request, not on the day of the run.
+        owners = graph.query(OwnerQueue(resource_id=resource_id, request_date=frame.received_at.date()))
+        case = Case(
+            resource_id=resource_id,
+            needed=frame.intent.level,
+            history=frame.intent.history,
+            access=graph.query(EffectiveAccess(resource_id=resource_id)),
+            tickets=graph.query(OpenTicket(resource_id=resource_id)),
+            owner=owners[0] if owners else None,
+        )
+        return propose(request, settle(case, given.policy))
 
     return propose_access
