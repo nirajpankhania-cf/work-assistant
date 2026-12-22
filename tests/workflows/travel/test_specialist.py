@@ -152,3 +152,9 @@ def test_specialist_change_keeps_the_code_of_its_request(desk: Desk) -> None:
     service = Service(requoted=(DEAR,), requests=(request("TR-1"),))
 
     assert desk.propose(service, projects=("Alder", "Birch")).draft.charge_code == "CODE-OLD"
+
+
+def test_specialist_two_pending_requests_for_the_trip_change_neither(desk: Desk) -> None:
+    service = Service(requoted=(DEAR,), requests=(request("TR-1"), request("TR-2")))
+
+    assert desk.propose(service).draft is None
