@@ -216,3 +216,52 @@ name = "a shorter name inside a longer one is meant"
 file = "../../../src/workflows/it/resource.py"
 old = '''longest = max('''
 new = '''longest = min('''
+
+# What gather hands over (D-54) and what the specialist makes of it.
+[[mutation]]
+name = "a claim with invented words is kept"
+file = "../../../src/workflows/it/evidence.py"
+old = '''    return claim if is_quoted_from(claim.span.quote, source) else None'''
+new = '''    return claim'''
+
+[[mutation]]
+name = "anyone's message can state the history"
+file = "../../../src/workflows/it/evidence.py"
+old = '''[row for row in rows if row.author_role == "employee"]'''
+new = '''rows'''
+
+[[mutation]]
+name = "messages that could not be loaded pass for silence"
+file = "../../../src/workflows/it/evidence.py"
+old = '''    if isinstance(loaded, ReadFailed):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "one day of messages is left out"
+file = "../../../src/workflows/it/evidence.py"
+old = '''timedelta(days=WINDOW_DAYS - 1)'''
+new = '''timedelta(days=WINDOW_DAYS - 2)'''
+
+[[mutation]]
+name = "the owner is taken on the day of the run"
+file = "../../../src/workflows/it/specialist.py"
+old = '''request_date=frame.received_at.date()'''
+new = '''request_date=frame.as_of'''
+
+[[mutation]]
+name = "the answer is not read"
+file = "../../../src/workflows/it/specialist.py"
+old = '''checked(read_history, (answer,)) if answer else None'''
+new = '''None'''
+
+[[mutation]]
+name = "a policy that has ended is cited"
+file = "../../../src/workflows/it/specialist.py"
+old = '''if graph.node(each).props.get("status") == IN_FORCE'''
+new = '''if graph.node(each)'''
+
+[[mutation]]
+name = "the first reading of the request is ignored"
+file = "../../../src/workflows/it/specialist.py"
+old = '''else frame.intent.history'''
+new = '''else "unknown"'''
