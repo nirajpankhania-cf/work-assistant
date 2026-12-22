@@ -51,3 +51,9 @@ def test_decline_in_the_employees_own_words_leaves_the_request_as_it_is() -> Non
     route = decide(ROWS, proposal, reading("T-7/draft-1"))
 
     assert (route.action, route.reason) == ("no_action", "withheld")
+
+
+def test_decline_that_says_what_is_wrong_names_the_field() -> None:
+    read = Declines()["That is the wrong charge code."]("T-7/draft-1")
+
+    assert (read.reading, read.fields) == ("field_wrong", ("charge_code",))
