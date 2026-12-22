@@ -72,6 +72,7 @@ Two facts drive most entries:
 | D-53 | 2026-12-18 | The task graph asks the journal before the write, and the wiring holds what the state cannot | Chosen by Niraj |
 | D-54 | 2026-12-22 | `gather` runs each workflow's evidence function, and leaves what it found under a known ID | Chosen by Julian, Niraj to confirm |
 | D-55 | 2026-12-22 | The Travel plug-in looks for its own event, prices inside the specialist, and reads any other no as a refusal | Built for Julian, Niraj to confirm |
+| D-56 | 2026-12-22 | M5 and M14 give flat readings with a quote, and M14 is told which resource the request is about | Built for Julian, Niraj to confirm |
 
 ---
 
@@ -543,6 +544,15 @@ Two facts drive most entries:
   - `still_quoted` compares the option's ID and not its price. If the fare changes after the confirmation and the ID stays, the old estimate is written.
   - A flight limit that code cannot check, such as "no red-eye", is not applied, and the employee is not told. `Finding` has no kind for it.
 - **Revisit if:** Niraj disagrees, M4 gets a reading for a choice between records, or M10 is built.
+
+## D-56 M5 and M14 give flat readings with a quote, and M14 is told which resource the request is about
+
+- **Chose:** `preference_reader` and `history_reader` turn a `ModelPort` into the reader each plug-in takes as an argument (D-54, D-55). Both use `reader.mid` and a flat shape, as D-52 does. M5 gives the refundable wish and a list of limits, each with a kind, a clock time and a quote. M14 makes one call over all the employee's texts, and points at one of them by its number. A shape that contradicts itself goes back to the model. A model that fails leaves the preferences unread or the history unknown.
+- **Replaced:** the `HistoryReader` that took only the texts. It could not tell a message about one system from a message about another.
+- **Why:** measured on 2026-12-22 in 49 live calls. The prompts were written without opening the hand labels, and tried on 14 invented texts, all read right. They were then frozen as v1 and scored once on Julian's labels: 9 of 9 texts and 9 of 9 rewrites, with the kind, the time, the history and the quoted words. In the plug-ins, 14 of 14 development travel requests and 12 of 12 IT requests pass every check, with only the Router's reading a stand-in.
+- **Cost:** the development requests hold only 5 different preference notes, and the labels hold only 4 different history texts, so 18 of 18 is a small sample. The same session wrote the prompts and the invented texts. Code compares a quote with its text and does not read the clock time in it again, so a wrong time with a right quote is not caught. A limit of the kind `other` is still applied by nothing (D-55).
+- **Not measured:** `reader.small`, repeated runs of the same text, and the Router, M14 and M5 together in one run.
+- **Revisit if:** rewritten texts from the other person are read wrong, or Niraj disagrees.
 
 ## Open decisions
 

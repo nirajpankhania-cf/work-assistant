@@ -268,3 +268,15 @@ name = "an own word for no is not a refusal"
 file = "../../../src/workflows/travel/declines.py"
 old = '''reading="withholds"'''
 new = '''reading="unclear"'''
+
+[[mutation]]
+name = "the refundable wish is not passed on"
+file = "../../../src/workflows/travel/preferences.py"
+old = '''prefer_refundable=reading.prefer_refundable'''
+new = '''prefer_refundable=False'''
+
+[[mutation]]
+name = "the limits are not passed on"
+file = "../../../src/workflows/travel/preferences.py"
+old = '''constraints=limits'''
+new = '''constraints=()'''

@@ -52,7 +52,7 @@ def _frame(mention: str | None = "the Quillon Ledger folder") -> c.RequestFrame:
     )
 
 
-def _no_history(_said: tuple[Said, ...]) -> None:
+def _no_history(*_: object) -> None:
     return None
 
 
@@ -92,7 +92,7 @@ def test_evidence_history_is_read_from_the_14_days_up_to_the_request(store: Sqli
 
 
 def test_evidence_claim_of_the_history_reader_is_kept(store: SqliteGraphStore) -> None:
-    graph = _gather(store, Service(_message("M-1", WORKED)), lambda _: CLAIM)
+    graph = _gather(store, Service(_message("M-1", WORKED)), lambda *_: CLAIM)
 
     assert found_for(graph, "T-7").claim == CLAIM
 
@@ -101,7 +101,7 @@ def test_evidence_message_of_someone_else_never_reaches_the_history_reader(store
     given: list[tuple[Said, ...]] = []
     service = Service(_message("M-1", WORKED), _message("M-2", None, "third_party"))
 
-    _gather(store, service, given.append)
+    _gather(store, service, lambda _, said: given.append(said))
 
     assert given == [(Said(source_id="M-1", text=WORKED),)]
 
@@ -109,7 +109,7 @@ def test_evidence_message_of_someone_else_never_reaches_the_history_reader(store
 def test_evidence_claim_with_words_not_in_its_source_is_dropped(store: SqliteGraphStore) -> None:
     invented = c.HistoryClaim(history="worked_before", span=c.Span(source_id="M-1", quote="never written"))
 
-    graph = _gather(store, Service(_message("M-1", WORKED)), lambda _: invented)
+    graph = _gather(store, Service(_message("M-1", WORKED)), lambda *_: invented)
 
     assert found_for(graph, "T-7").claim is None
 
@@ -126,3 +126,14 @@ def test_evidence_messages_that_cannot_be_loaded_stop_the_task(store: SqliteGrap
 
     with pytest.raises(ServiceFailure):
         _gather(store, Flaky())
+
+
+def test_evidence_history_reader_is_told_what_the_request_calls_the_resource(store: SqliteGraphStore) -> None:
+    told: list[object] = []
+
+    def read(*given: object) -> None:
+        told.append(given[0])
+
+    _gather(store, Service(_message("MSG-1", "It opened last week.")), read)
+
+    assert told == ["the Quillon Ledger folder"]

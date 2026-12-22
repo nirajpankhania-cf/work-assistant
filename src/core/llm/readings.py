@@ -4,9 +4,12 @@ No shape here holds an author, an employee ID or a source ID. Code fills those i
 a reading into the frozen fact of `core.contracts` only after its checks have passed.
 """
 
-from typing import Literal
+from datetime import time
+from typing import Literal, Self
 
-from core.contracts import Count, Minutes, Shape, Text, WorkCategory
+from pydantic import model_validator
+
+from core.contracts import Count, History, Minutes, Shape, Text, WorkCategory, require
 
 
 class WorkReading(Shape):
@@ -43,3 +46,35 @@ class AnswerReading(Shape):
 
 class AnswerReadings(Shape):
     facts: tuple[AnswerReading, ...]
+
+
+class LimitReading(Shape):
+    """M5: one limit that a flight has to keep. Only a limit of another kind has no clock time."""
+
+    kind: Literal["earliest_departure", "latest_arrival", "other"]
+    time: time | None
+    quote: Text
+
+    @model_validator(mode="after")
+    def _a_clock_limit_has_a_time(self) -> Self:
+        require((self.kind == "other") == (self.time is None), "time: null for other, and only then")
+        return self
+
+
+class PreferenceReading(Shape):
+    prefer_refundable: bool
+    limits: tuple[LimitReading, ...]
+
+
+class HistoryReading(Shape):
+    """M14: what the employee's own texts say about their access so far."""
+
+    history: History
+    text: Count | None  # the position of the text that says it
+    quote: Text | None
+
+    @model_validator(mode="after")
+    def _only_unknown_has_no_words(self) -> Self:
+        stated = (self.text is not None, self.quote is not None)
+        require(stated == (self.history != "unknown",) * 2, "text and quote: null for unknown, and only then")
+        return self

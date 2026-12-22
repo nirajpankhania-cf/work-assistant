@@ -1,7 +1,8 @@
 """One travel request through `run_task` on the live mock, scored by the assessors' checker.
 
 Two parts are stand-ins. The Router's reading of the request is built from the labels, and the employee's
-preferences (M5) are read by a pattern, because M5 has no prompt yet.
+preferences (M5) are read by a pattern, so that no model is called. The real M5 is tried in
+test_readers_live.py.
 """
 
 import json

@@ -1,7 +1,8 @@
 """The IT plug-in through `run_task` on the live mock, scored by the assessors' checker.
 
 Two parts are stand-ins. The Router's reading of the request is taken from the labels, and so is the history
-of the access, because M14 has no prompt yet. What is proved is everything between them and the outcome.
+of the access, so that no model is called. test_readers_live.py tries the real M14.
+What is proved here is everything between them and the outcome.
 """
 
 import json
@@ -76,7 +77,7 @@ WORLDS: dict[str, tuple[Json, Json]] = {
 def _history(kind: str) -> HistoryReader:
     """What M14 would say, on the newest message, quoted up to anything the airlock cut."""
 
-    def read(said: tuple[Said, ...]) -> c.HistoryClaim | None:
+    def read(_mention: str, said: tuple[Said, ...]) -> c.HistoryClaim | None:
         quote = said[-1].text.split("[withheld]")[0]
         span = c.Span(source_id=said[-1].source_id, quote=quote)
         return c.HistoryClaim(history=HISTORY.get(kind, "unknown"), span=span)
@@ -84,7 +85,7 @@ def _history(kind: str) -> HistoryReader:
     return read
 
 
-def _nothing_read(_said: tuple[Said, ...]) -> None:
+def _nothing_read(*_: object) -> None:
     return None
 
 
@@ -194,7 +195,7 @@ def test_real_answer_that_states_the_history_leads_to_the_incident(tmp_path: Pat
     world["answers"]["ANS-X"] = answer
     world["sim"][task_id]["answers"][f"task:{task_id}"] = "ANS-X"
 
-    def only_the_answer(said: tuple[Said, ...]) -> c.HistoryClaim | None:
+    def only_the_answer(_mention: str, said: tuple[Said, ...]) -> c.HistoryClaim | None:
         found = [each for each in said if each.source_id == "ANS-X"]
         span = c.Span(source_id="ANS-X", quote=found[0].text) if found else None
         return c.HistoryClaim(history="worked_before", span=span) if span else None

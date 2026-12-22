@@ -27,7 +27,7 @@ def specialist(
         if resource_id is None:
             return unresolved(request)
         answer = _answer(graph, frame.task_id)
-        answered = checked(read_history, (answer,)) if answer else None
+        answered = checked(read_history, frame.intent.resource_mention or "", (answer,)) if answer else None
         claims = [claim for claim in (answered, found.claim) if claim]  # the newest word first
         stated = [claim.history for claim in claims if claim.history != "unknown"]
         history = stated[0] if stated else frame.intent.history

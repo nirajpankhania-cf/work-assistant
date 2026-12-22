@@ -9,7 +9,7 @@ from workflows.it.spec import TEMPLATES, it_spec
 
 
 def _spec() -> WorkflowSpec[c.ITFacts, c.ITDraft]:
-    return it_spec(("POL-NOW",), lambda _: None)
+    return it_spec(("POL-NOW",), lambda *_: None)
 
 
 def test_it_spec_is_accepted_by_the_kernel() -> None:
