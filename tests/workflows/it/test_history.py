@@ -1,0 +1,20 @@
+"""M14 with an invented model reply: what becomes of the reading. Every value is invented."""
+
+from core import contracts as c
+from tests.workflows.reader_model import Model
+from workflows.it.evidence import Said
+from workflows.it.history import history_reader
+
+LEDGER = "the Quillon Ledger folder"
+SAID = (
+    Said(source_id="MSG-1", text="Lunch on Friday?"),
+    Said(source_id="MSG-2", text="The ledger opened fine until Monday."),
+)
+OPENED = {"history": "worked_before", "text": 1, "quote": "opened fine until Monday"}
+
+
+def test_history_reading_becomes_a_claim_on_the_text_it_points_to() -> None:
+    claim = history_reader(Model(OPENED))(LEDGER, SAID)
+
+    span = c.Span(source_id="MSG-2", quote="opened fine until Monday")
+    assert claim == c.HistoryClaim(history="worked_before", span=span)
