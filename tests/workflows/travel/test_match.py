@@ -42,3 +42,11 @@ def test_event_that_will_not_take_place_for_the_employee_is_not_the_trip(changed
 
 def test_event_with_the_client_in_another_city_is_not_the_trip() -> None:
     assert _event_among(event(location="Our office, Rookhope")) is None
+
+
+def test_event_of_someone_else_in_no_named_place_is_not_the_trip() -> None:
+    assert _event_among(event(organizer="cy@other.example", location="Room 4")) is None
+
+
+def test_two_events_that_fit_equally_well_give_none() -> None:
+    assert _event_among(event(), event("EV-2", day="2031-03-21")) is None
