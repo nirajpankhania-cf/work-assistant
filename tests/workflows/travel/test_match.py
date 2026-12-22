@@ -30,6 +30,10 @@ def test_named_extra_words_around_a_name_do_not_hide_it() -> None:
     assert named("the orrery glass people", NAMES) == "CL-O"
 
 
+def test_named_part_of_one_name_gives_its_record() -> None:
+    assert named("Orrery", NAMES) == "CL-O"
+
+
 def test_named_name_inside_a_longer_word_is_not_that_name() -> None:
     assert named("Tallowfield", {"CL-T": ("Tallow",)}) is None
 
