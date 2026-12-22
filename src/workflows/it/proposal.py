@@ -11,6 +11,7 @@ from workflows.it.rules import Ruling, draft
 
 ITProposal = Proposal[ITFacts, ITDraft]
 COMMENT = "The requester asked about this access again in request {task_id}."
+NEEDS_EDIT = " This ticket asks for read access, and the requester needs edit access."
 SUMMARIES = {
     "access_request": (
         "{employee_id} needs {level} access to {resource_id}. "
@@ -40,7 +41,8 @@ def propose(request: Request, ruling: Ruling) -> ITProposal:
 
 def _extras(request: Request, ticket: ITDraft) -> TicketExtras | CommentExtras:
     if ticket.existing_ticket:
-        return CommentExtras(text=COMMENT.format(task_id=request.task_id))
+        more = NEEDS_EDIT if (ticket.access_level, request.needed) == ("read", "edit") else ""
+        return CommentExtras(text=COMMENT.format(task_id=request.task_id) + more)
     return TicketExtras(summary=_summary(request, ticket))
 
 
