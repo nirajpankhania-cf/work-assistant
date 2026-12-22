@@ -70,6 +70,7 @@ Two facts drive most entries:
 | D-51 | 2026-12-18 | The Timesheet rules are one function on each side of the graph write, and an unsettled week waits | Chosen by Niraj. Julian to review, and to write the expected answers |
 | D-52 | 2026-12-18 | The Evidence readers give flat readings, and code sets the author, the source and the day | Chosen by Niraj. Julian reviews it with the pull request. |
 | D-53 | 2026-12-18 | The task graph asks the journal before the write, and the wiring holds what the state cannot | Chosen by Niraj |
+| D-54 | 2026-12-22 | `gather` runs each workflow's evidence function, and leaves what it found under a known ID | Chosen by Julian, Niraj to confirm |
 
 ---
 
@@ -520,6 +521,15 @@ Two facts drive most entries:
 - **Why:** `TaskState` is frozen, and each of these works with the fields it has. A probe showed that `Command` and `Send` bypass declared edges, so the journal check and the write boundary must not depend on the path.
 - **Cost:** a restart between `submit` and the second `route` loses the event held in memory, and the second process then routes with no event. The `|` form is a second spelling of one ID. `verify` and `message` are empty nodes.
 - **Revisit if:** `TaskState` is reopened (add a field for the stop and widen the ID pattern), or the Messenger needs the record's state before `report`.
+
+## D-54 `gather` runs each workflow's evidence function, and leaves what it found under a known ID
+
+- **Chose:** `Agents` takes an optional evidence function for each workflow. `gather` runs it after its own reads, with the Evidence agent's reader, the graph builder and the task's graph. For IT it searches the directory, stores the resource, loads the 14 days of messages up to the request and asks the history reader (M14). It leaves the resource ID and the claim on one node, and `ask` leaves the ID of each answer on another. The specialist works out both IDs. The IDs of the governing policies are an argument of `it_spec`.
+- **Replaced:** nothing that was built. The other candidate was a reader for each task, handed to the plug-in by the composition root. It needs no kernel change.
+- **Why:** probed on 2026-12-22 on the real mock. The specialist had no way to the resource, the messages, the answer, the history or the policy IDs. Both candidates passed the checker on a new ticket and on a question with its answer, and after a kill at four points. The second makes a specialist read as the Evidence agent and open the journal, which goes round the allowlists of §2.3. With the reading of the request and of the history taken from the labels, all 12 development IT requests pass every check, and so do the same 12 with every resource, group, grant and queue renamed.
+- **Cost:** the two nodes have the type `Finding`, because the node types are frozen and none fits. The messages are read twice, once to store them and once for their IDs. `evidence_plan` is empty for IT, because `gather` cannot run the `before_request` window. With no history claim no message is cited. The three requests for access that is already held then end as `clarify` after one question.
+- **Not settled:** M4 has no reading for an answer about the history, so the history reader is given the answer too. The airlock cuts a queue name that looks like a password out of a ticket record, and the assistant then cannot match its own ticket. The citation guard passes a whole message record as a quote, and the checker refuses it.
+- **Revisit if:** Niraj disagrees. Niraj was away on 2026-12-22, and Julian decided to go on. Also if the node types are reopened, or Travel needs another shape.
 
 ## Open decisions
 
