@@ -129,3 +129,11 @@ def test_propose_several_tickets_asks_which_is_meant() -> None:
     [need] = propose(REQUEST, _ruling(tickets=both)).needs
 
     assert (need.reason, need.template_vars) == ("which_record", (("records", "TK-1, TK-2"),))
+
+
+# ---------- what nobody can settle now ----------
+@pytest.mark.parametrize("unknown", [{"needed": "unknown"}, {"owner": None}], ids=["the level", "the owner"])
+def test_propose_no_level_or_owner_is_an_unresolved_resource(unknown: dict[str, Any]) -> None:
+    findings = propose(REQUEST, _ruling(**unknown)).findings
+
+    assert [(each.kind, each.subject_id) for each in findings] == [("resource_unresolved", "RES-A")]
