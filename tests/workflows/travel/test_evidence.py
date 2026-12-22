@@ -61,3 +61,9 @@ def test_evidence_reading_of_the_preferences_is_kept(store: SqliteGraphStore) ->
     found = _gather(store, Service(events=(event(),)))
 
     assert (found.preference_id, found.preferences) == ("PREF-7", READ)
+
+
+def test_evidence_employee_with_no_preferences_has_none_to_read(store: SqliteGraphStore) -> None:
+    found = _gather(store, Service(events=(event(),), note=None))
+
+    assert (found.event_id, found.preference_id) == ("EV-1", None)
