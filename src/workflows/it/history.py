@@ -20,7 +20,7 @@ def history_reader(models: ModelPort) -> HistoryReader:
         asked = f"<resource>{mention}</resource>\n{listed}"
         call = ModelCall(call_id="M14", role="reader.mid", prompt_version=PROMPT, input=asked)
         reading = models.ask(call, HistoryReading).output
-        if reading.text is None or reading.quote is None:
+        if reading.text is None or reading.quote is None or reading.text >= len(texts):
             return None
         span = Span(source_id=texts[reading.text].source_id, quote=reading.quote)
         return HistoryClaim(history=reading.history, span=span)
