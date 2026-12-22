@@ -6,8 +6,8 @@ Every text here is a template. It holds IDs and levels, and never the words of a
 from dataclasses import dataclass
 from typing import Literal
 
-from core.contracts import Id, ITDraft, ITFacts, Proposal
-from workflows.it.rules import Ruling
+from core.contracts import Id, ITDraft, ITFacts, Proposal, TicketExtras
+from workflows.it.rules import Ruling, draft
 
 ITProposal = Proposal[ITFacts, ITDraft]
 
@@ -22,4 +22,6 @@ class Request:
 
 
 def propose(request: Request, ruling: Ruling) -> ITProposal:
-    raise NotImplementedError
+    made = draft(ruling, request.employee_id)
+    extras = TicketExtras(summary="Access ticket") if made else None
+    return ITProposal(facts=ruling.facts, draft=made, write_extras=extras)
