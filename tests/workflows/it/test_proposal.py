@@ -3,6 +3,8 @@
 from datetime import time
 from typing import Any
 
+import pytest
+
 from core import contracts as c
 from core.ports.graph_store import AccessRow, OwnerRow, TicketRow
 from workflows.it.proposal import Request, propose
@@ -103,3 +105,19 @@ def test_propose_access_that_stopped_working_is_reported_as_held() -> None:
     findings = propose(REQUEST, _ruling(access=(GRANT,), history="worked_before")).findings
 
     assert [each.kind for each in findings] == ["holds_access"]
+
+
+# ---------- what only the employee can say ----------
+@pytest.mark.parametrize("asked", [False, True], ids=["not asked yet", "asked and not settled"])
+def test_propose_unknown_history_needs_one_question_about_the_request(asked: bool) -> None:
+    # The need stays after an answer that settled nothing: the kernel does not ask twice, and ends the task.
+    needs = propose(REQUEST, _ruling(access=(GRANT,), asked=asked)).needs
+
+    assert needs == (
+        c.QuestionNeed(
+            about=c.About(type="task", id="T-7"),
+            reason="history_unknown",
+            field=None,
+            template_vars=(("resource_id", "RES-A"),),
+        ),
+    )
