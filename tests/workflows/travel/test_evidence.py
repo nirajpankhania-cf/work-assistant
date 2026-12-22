@@ -9,7 +9,7 @@ import pytest
 from core import contracts as c
 from core.graph.build import GraphBuilder
 from core.graph.sqlite_store import SqliteGraphStore
-from tests.workflows.travel.world import NOTE, Service, event, frame
+from tests.workflows.travel.world import NOTE, Service, event, frame, request
 from workflows.travel.evidence import Found, evidence, found_for
 
 READ = c.Preferences(source_id="PREF-7", prefer_refundable=True)
@@ -66,6 +66,15 @@ def test_evidence_city_alone_gives_the_clients_who_are_there(store: SqliteGraphS
     found = _gather(store, Service(events=(event(),)), client_mention=None, city_mention="Quillon")
 
     assert (found.event_id, found.client_ids) == ("EV-1", ("CL-O",))
+
+
+# ---------- a change ----------
+def test_evidence_change_finds_the_pending_request_and_its_event(store: SqliteGraphStore) -> None:
+    held = Service(events=(event(),), requests=(request("TR-1"),))
+
+    found = _gather(store, held, kind="change", client_mention=None)
+
+    assert (found.request_id, found.event_id, found.city_id) == ("TR-1", "EV-1", "C-Q")
 
 
 # ---------- the preferences ----------
