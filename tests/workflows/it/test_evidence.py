@@ -95,3 +95,12 @@ def test_evidence_claim_of_the_history_reader_is_kept(store: SqliteGraphStore) -
     graph = _gather(store, Service(_message("M-1", WORKED)), lambda _: CLAIM)
 
     assert found_for(graph, "T-7").claim == CLAIM
+
+
+def test_evidence_message_of_someone_else_never_reaches_the_history_reader(store: SqliteGraphStore) -> None:
+    given: list[tuple[Said, ...]] = []
+    service = Service(_message("M-1", WORKED), _message("M-2", None, "third_party"))
+
+    _gather(store, service, given.append)
+
+    assert given == [(Said(source_id="M-1", text=WORKED),)]
