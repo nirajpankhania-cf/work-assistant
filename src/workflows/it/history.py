@@ -14,6 +14,8 @@ PROMPT = "v1"
 
 def history_reader(models: ModelPort) -> HistoryReader:
     def read(mention: str, texts: tuple[Said, ...]) -> HistoryClaim | None:
+        if not texts:
+            return None
         listed = "\n".join(
             f'<text number="{number}">\n{said.text}\n</text>' for number, said in enumerate(texts)
         )
