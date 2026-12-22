@@ -51,3 +51,12 @@ def test_propose_ticket_summary_states_what_the_policy_asks_for() -> None:
 
     assert isinstance(extras, c.TicketExtras)
     assert [word for word in ("E-7", "RES-A", "edit", "T-7") if word not in extras.summary] == []
+
+
+# ---------- an open ticket ----------
+def test_propose_open_ticket_gives_a_comment_that_names_the_request() -> None:
+    # The name is how a comment whose acknowledgment was lost is found again.
+    extras = propose(REQUEST, _ruling(tickets=(_ticket("TK-1"),))).write_extras
+
+    assert isinstance(extras, c.CommentExtras)
+    assert "T-7" in extras.text
