@@ -15,3 +15,7 @@ LEDGER_ARCHIVE = _resource("RES-A", "Quillon Ledger Archive")
 # ---------- named ----------
 def test_named_current_name_in_any_case_gives_its_resource() -> None:
     assert named("quillon LEDGER", (LEDGER,)) == "RES-L"
+
+
+def test_named_former_name_gives_the_current_resource() -> None:
+    assert named("Old Harbor vault", (LEDGER_ARCHIVE, LEDGER)) == "RES-L"
