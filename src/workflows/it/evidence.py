@@ -52,8 +52,7 @@ def evidence(read_history: HistoryReader) -> Evidence:
         typed = [Resource.model_validate_json(json.dumps(row)) for row in rows.values()]
         claim = checked(read_history, _messages(reader, builder, frame))
         found = Found(resource_id=named(frame.intent.resource_mention or "", typed), claim=claim)
-        props = found.model_dump(mode="json")
-        graph.put_node(Node(id=_found_id(frame.task_id), type="Finding", props=props))
+        leave(graph, frame.task_id, found)
 
     return gather
 
@@ -80,6 +79,10 @@ def _messages(reader: ServiceReader, builder: GraphBuilder, frame: RequestFrame)
     # The gateway set the author, and holds back the text of anyone else (D-20).
     own = [row for row in rows if row.author_role == "employee"]
     return tuple(Said(source_id=row.msg_id, text=row.text or "") for row in own)
+
+
+def leave(graph: TaskGraph, task_id: Id, found: Found) -> None:
+    graph.put_node(Node(id=_found_id(task_id), type="Finding", props=found.model_dump(mode="json")))
 
 
 def found_for(graph: TaskGraph, task_id: Id) -> Found:
