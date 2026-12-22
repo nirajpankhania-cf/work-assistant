@@ -36,7 +36,7 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
         preferences = found.preferences or Preferences(source_id=trip.employee_id, prefer_refundable=False)
         ceiling = limit(city, given.policy)
         fitting = [each for each in offered if fits(each, trip.dates, event, given.policy, preferences)]
-        choice = choose(fitting, ceiling, prefer_refundable=False) if ceiling is not None else None
+        choice = choose(fitting, ceiling, preferences.prefer_refundable) if ceiling is not None else None
         assert ceiling is not None and choice is not None
         proposal = priced(trip, choice, ceiling, _charge_code(graph, found, trip))
         sources |= {"option": (choice.option.option_id,)}
