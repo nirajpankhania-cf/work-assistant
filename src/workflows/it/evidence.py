@@ -10,6 +10,7 @@ from typing import cast
 
 from pydantic import JsonValue
 
+from core.agents.evidence import is_quoted_from
 from core.contracts import HistoryClaim, Id, ITIntent, RequestFrame, Shape
 from core.graph.build import GraphBuilder
 from core.orchestration.handover import Evidence
@@ -49,12 +50,21 @@ def evidence(read_history: HistoryReader) -> Evidence:
         for row in rows.values():
             builder.store_resource(row)
         typed = [Resource.model_validate_json(json.dumps(row)) for row in rows.values()]
-        claim = read_history(_messages(reader, builder, frame))
+        claim = checked(read_history, _messages(reader, builder, frame))
         found = Found(resource_id=named(frame.intent.resource_mention or "", typed), claim=claim)
         props = found.model_dump(mode="json")
         graph.put_node(Node(id=_found_id(frame.task_id), type="Finding", props=props))
 
     return gather
+
+
+def checked(read_history: HistoryReader, texts: tuple[Said, ...]) -> HistoryClaim | None:
+    """The span rule (§2.2): a claim stands only on words that are in the text it names."""
+    claim = read_history(texts)
+    if claim is None:
+        return None
+    source = next((said.text for said in texts if said.source_id == claim.span.source_id), "")
+    return claim if is_quoted_from(claim.span.quote, source) else None
 
 
 def _messages(reader: ServiceReader, builder: GraphBuilder, frame: RequestFrame) -> tuple[Said, ...]:
