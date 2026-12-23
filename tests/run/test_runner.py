@@ -2,8 +2,10 @@
 
 from collections.abc import Callable, Sequence
 from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -18,6 +20,7 @@ from tests.journal import rows
 LATE = {"task_id": "T-late", "received_at": "2031-03-07T10:00:00Z", "utterance": "Book me a flight"}
 EARLY = {"task_id": "T-early", "received_at": "2031-03-07T09:00:00Z", "utterance": "I need access"}
 QUEUE = (LATE, EARLY)
+NOW, LASTS = datetime(2031, 3, 7, 11, tzinfo=UTC), timedelta(seconds=10)
 LIMITS = Limits(request_seconds=60, run_seconds=600)
 
 
@@ -47,8 +50,14 @@ def _both() -> dict[str, list[Outcome | None]]:
 
 
 def _run(
-    worker: Worker, folder: Path, limits: Limits = LIMITS, queue: Sequence[Received] = QUEUE, **given: Any
+    worker: Worker,
+    folder: Path,
+    limits: Limits = LIMITS,
+    queue: Sequence[Received] = QUEUE,
+    lease: Path | None = None,
+    **given: Any,
 ) -> Sequence[Outcome]:
+    """One run with a lease of its own. `lease`: the folder of its journal, when that is another one."""
     defaults: dict[str, Any] = {
         "clock": lambda: worker.now,
         "keep": lambda _: None,
@@ -56,7 +65,15 @@ def _run(
         "tell": lambda _id, _outcome: None,
         "still_up": lambda: None,
     }
-    return run_queue(queue, worker, folder, limits, **{**defaults, **given})
+    with closing(open_journal(lease or folder)) as opened:
+        journal = opened.for_run(uuid4().hex)
+        assert journal.take_lease(NOW, LASTS) is None
+        try:
+            return run_queue(
+                queue, worker, folder, limits, journal=journal, now=lambda: NOW, **{**defaults, **given}
+            )
+        finally:
+            journal.release(NOW)
 
 
 # ---------- one outcome for each request ----------
@@ -82,7 +99,7 @@ def test_run_queue_request_with_no_outcome_is_a_clarify_of_its_nearest_workflow(
     assert found == (nothing_done("T-late", "travel"), _done("T-early"))
 
 
-def _journal(folder: Path, write: Callable[[Journal], None]) -> None:
+def _journal(folder: Path, write: Callable[[Journal], object]) -> None:
     with closing(open_journal(folder)) as journal:
         write(journal)
 
@@ -312,9 +329,25 @@ def test_run_queue_outages_of_an_earlier_run_are_not_counted(tmp_path: Path) -> 
 def test_run_queue_journal_that_cannot_be_read_leaves_a_complete_file(tmp_path: Path) -> None:
     (tmp_path / "journal.sqlite").write_text("not a database", encoding="utf-8")
 
-    found = _run(Worker({}), tmp_path)
+    found = _run(Worker({}), tmp_path, lease=tmp_path / "lease")
 
     assert found == (nothing_done("T-late", "travel"), nothing_done("T-early", "it"))
+
+
+# ---------- the lease ----------
+def test_run_queue_run_that_lost_its_lease_stops_and_leaves_the_file_to_the_other(tmp_path: Path) -> None:
+    class LosesTheLease(Worker):
+        def __call__(self, task: Received, attempt: int, seconds: float) -> Outcome | None:
+            later = NOW + 2 * LASTS
+            _journal(tmp_path, lambda journal: journal.for_run("another").take_lease(later, LASTS))
+            return super().__call__(task, attempt, seconds)
+
+    worker, kept = LosesTheLease(_both()), Kept()
+
+    with pytest.raises(RunStopped, match="another run"):
+        _run(worker, tmp_path, keep=kept)
+
+    assert (len(worker.asked), len(kept.versions)) == (1, 1)
 
 
 def test_run_queue_run_that_cannot_go_on_stops_there(tmp_path: Path) -> None:
