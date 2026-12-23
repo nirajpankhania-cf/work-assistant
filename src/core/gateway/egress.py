@@ -5,10 +5,11 @@ never what it is, so its result may be logged.
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 from core.gateway.airlock import Register, is_id
 from core.gateway.secret_scan import secret_spans
+from core.ports.telemetry import Value
 
 # Fields of our drafts and facts that hold an ID of the company's, beside those the airlock knows.
 _OUR_IDS = frozenset({"queue", "existing_ticket", "request_ref", "open_items"})
@@ -41,3 +42,8 @@ def _texts(value: object, place: str = "") -> Iterator[tuple[str, str]]:
     elif isinstance(value, list | tuple):
         for index, item in enumerate(value):
             yield from _texts(item, f"{place}.{index}" if place else str(index))
+
+
+def cleaned(attributes: Mapping[str, Value], register: Register) -> dict[str, Value]:
+    """The attributes of a span as they may be exported (§7.2). Nothing calls it until an exporter is built."""
+    return dict(attributes)

@@ -3,7 +3,7 @@
 import pytest
 
 from core.gateway.airlock import Register
-from core.gateway.egress import scan
+from core.gateway.egress import cleaned, scan
 
 PRIVATE = "Quillfern Lattice"
 
@@ -64,3 +64,14 @@ def test_scan_company_text_about_passwords_is_not_a_hit() -> None:
 
 def test_scan_company_text_with_a_private_string_is_a_hit() -> None:
     assert scan(f"{CLAUSE} {PRIVATE}", _register(), company=True) == ("text",)
+
+
+# ---------- what a span may show ----------
+def test_cleaned_span_attributes_show_the_marker_in_place_of_a_private_value() -> None:
+    attributes = {"assistant.rule": "hold", "assistant.output": f"at {PRIVATE}", "assistant.attempts": 2}
+
+    assert cleaned(attributes, _register()) == {**attributes, "assistant.output": "[withheld]"}
+
+
+def test_cleaned_list_attribute_loses_only_its_private_item() -> None:
+    assert cleaned({"ids": ("N-1", PRIVATE)}, _register()) == {"ids": ("N-1", "[withheld]")}
