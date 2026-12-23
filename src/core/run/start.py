@@ -4,12 +4,15 @@ A failure of the service, of every reader or of the state folder stops the run h
 asked, confirmed or written. Everything else has a fallback, and is only a warning.
 """
 
+import json
 from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
+from core.agents.router import Unframed, frame_request
 from core.ports.model import ModelPort
 from core.ports.service import ServiceFailure, ServiceRead, ServiceReader
+from core.records import Task
 from core.run.queue import Received
 from core.run.worker import RunStopped
 
@@ -38,4 +41,6 @@ def served_policies(router: ServiceReader) -> dict[str, str]:
 
 def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> None:
     """Has the first request read once. The reader tries every model before it gives up (§8.1)."""
-    raise NotImplementedError
+    framed = frame_request(Task.model_validate_json(json.dumps(tasks[0])), on, models)
+    if isinstance(framed, Unframed) and framed.error.kind == "dependency_down":
+        raise RunStopped("no reader model answers")
