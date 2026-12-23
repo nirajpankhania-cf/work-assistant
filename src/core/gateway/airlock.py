@@ -60,7 +60,7 @@ class Register:
         """Whether a string that was cut stands in the text, as whole words in any capitals or spacing."""
         # A single word must keep its capitals: a title such as "Review" is also a common word.
         plain = folded(outbound)
-        return any(_stands_in(folded(text), plain) for text in self._cut)
+        return any(_stands_in(folded(text), plain, text in self._secrets) for text in self._cut)
 
     def __repr__(self) -> str:
         return f"<Register: {len(self._cut)} withheld>"
@@ -69,10 +69,10 @@ class Register:
         raise TypeError("the restricted register is never saved")
 
 
-def _stands_in(private: str, outbound: str) -> bool:
+def _stands_in(private: str, outbound: str, is_secret: bool) -> bool:
     """Both texts folded."""
     words = _WORD.findall(private)
-    if len(words) == 1:
+    if len(words) == 1 and not is_secret:
         return words[0] in _WORD.findall(outbound)
     return _joined(words).casefold() in _joined(_WORD.findall(outbound)).casefold()
 
