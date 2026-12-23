@@ -74,6 +74,15 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
         write_submission(options.out, ())
         return 0
     tasks, setup = prepared
+
+    def last_read(outcomes: Sequence[Outcome]) -> Sequence[Outcome]:
+        try:
+            with no_longer_than(options.request_seconds):
+                return fresh_states(outcomes, tasks, partial(TaskGateway, url))
+        except TimeUp:
+            _say("warning: the states of the receipts were not read again in time")
+            return outcomes
+
     worker = Worker(partial(start, setup))
     try:
         outcomes = run_queue(
@@ -83,7 +92,7 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
             Limits(options.request_seconds, options.run_seconds),
             clock=time.monotonic,
             keep=partial(write_submission, options.out),
-            fresh=lambda outcomes: fresh_states(outcomes, tasks, partial(TaskGateway, url)),
+            fresh=last_read,
             tell=_tell,
         )
     finally:
