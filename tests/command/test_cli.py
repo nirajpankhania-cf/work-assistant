@@ -139,6 +139,29 @@ def test_run_again_with_a_damaged_outcome_in_the_journal_still_works_the_queue(
     assert (exit_code, _actions(tmp_path / "out")) == (0, {"T-1": "clarify", "T-2": "clarify"})
 
 
+@pytest.mark.parametrize("odd", [_request("T-1", ""), _request("T/1")], ids=["no employee", "a slash"])
+def test_run_whose_first_request_has_odd_ids_still_works_the_queue(
+    tmp_path: Path, recording: Path, odd: dict[str, object]
+) -> None:
+    tasks = [odd, _request("T-2")]
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=tasks)) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    assert (exit_code, list(_actions(tmp_path / "out"))) == (0, [odd["task_id"], "T-2"])
+
+
+def test_run_with_no_usable_ids_at_all_stops_and_says_why(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tasks = [_request("T-1", "")]
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=tasks)) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    assert (exit_code, "no request in the queue has IDs" in capsys.readouterr().err) == (2, True)
+
+
 # ---------- the output ----------
 def test_run_whose_output_cannot_be_written_exits_with_1(
     tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
