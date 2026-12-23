@@ -65,3 +65,11 @@ def test_found_in_part_of_a_long_message_is_found() -> None:
 
 def test_found_in_five_common_words_of_a_long_message_is_not_found() -> None:
     assert not _holding("Can you send me the plan for Marrow Lane").found_in("Can you send me the hours")
+
+
+@pytest.mark.parametrize(
+    "escaped", [r"Quillfern\nLattice", r"Quillf\u0065rn Lattice"], ids=["line_break", "letter"]
+)
+def test_found_in_words_behind_json_escapes_is_found(escaped: str) -> None:
+    # A citation quotes a whole record as JSON text.
+    assert _holding(PLACE).found_in(f'{{"text": "{escaped}"}}')
