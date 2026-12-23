@@ -21,8 +21,6 @@ from core.run.start import check_readers, check_state_folder, day_of_the_run, se
 from core.run.submission import SUBMISSION, write_submission
 from core.run.worker import RunStopped, Worker
 
-RUN_SECONDS = 3600.0
-
 
 def parser() -> argparse.ArgumentParser:
     commands = argparse.ArgumentParser(prog="assistant")
@@ -35,6 +33,7 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--replay", type=Path, help="play back recorded model replies. Local service only")
     # PLACEHOLDERS, until a run with the live readers is timed (PLAN.md section 9).
     run.add_argument("--request-seconds", type=float, default=300, help="the most one request may take")
+    run.add_argument("--run-seconds", type=float, default=3600, help="the most the whole queue may take")
     return commands
 
 
@@ -84,7 +83,7 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
             tasks,
             worker,
             state_folder,
-            Limits(options.request_seconds, RUN_SECONDS),
+            Limits(options.request_seconds, options.run_seconds),
             clock=time.monotonic,
             keep=partial(write_submission, options.out),
             fresh=lambda outcomes: fresh_states(outcomes, tasks, partial(TaskGateway, url)),
