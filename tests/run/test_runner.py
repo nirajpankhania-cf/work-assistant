@@ -292,10 +292,9 @@ def _six(folder: Path) -> tuple[Worker, tuple[Received, ...]]:
     class Outage(Worker):
         def __call__(self, task: Received, attempt: int, seconds: float) -> Outcome | None:
             self.asked.append((task["task_id"], seconds))
-            outcome = nothing_done(task["task_id"], "it").model_copy(
-                update={"employee_message": "The service is down. " * 7}
-            )
-            row = StoredOutcome(outcome=outcome, final=False, retryable=True)
+            self.attempts.append(attempt)
+            outcome = _outage(task["task_id"])
+            row = StoredOutcome(outcome=outcome, final=attempt > 1, retryable=attempt == 1)
             _journal(folder, lambda journal: journal.for_drafts().record_outcome(row))
             return outcome
 
@@ -341,6 +340,19 @@ def test_run_queue_five_timed_out_requests_in_a_row_with_the_service_down_stops_
         _run(worker, tmp_path, queue=queue, still_up=_down)
 
     assert len(worker.asked) == 5
+
+
+def test_run_queue_five_failed_second_tries_in_a_row_with_the_service_down_stops_the_run(
+    tmp_path: Path,
+) -> None:
+    # A second try is the last one, so the sixth request would lose it for nothing.
+    worker, queue = _six(tmp_path)
+    _run(worker, tmp_path, queue=queue)
+
+    with pytest.raises(RunStopped):
+        _run(worker, tmp_path, queue=queue, still_up=_down)
+
+    assert worker.attempts == [1] * 6 + [2] * 5
 
 
 def test_run_queue_failed_requests_of_an_earlier_run_are_not_counted(tmp_path: Path) -> None:
