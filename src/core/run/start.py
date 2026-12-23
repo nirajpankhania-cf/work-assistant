@@ -60,7 +60,12 @@ def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> Non
 def check_state_folder(folder: Path, *, writes_enabled: bool) -> None:
     """Opens the journal and writes one file beside it. The journal comes first: it marks a used folder."""
     try:
-        with closing(open_journal(folder)), TemporaryFile(dir=folder):
-            pass
+        with closing(open_journal(folder)) as journal, TemporaryFile(dir=folder):
+            lost = journal.no_writes is not None
     except Exception as failed:  # its text may hold a path
         raise RunStopped(f"the state folder cannot be used: {type(failed).__name__}") from None
+    if lost and writes_enabled:
+        raise RunStopped(
+            "the state folder is from an earlier run and its journal is lost, so nothing may be written. "
+            "Use the right folder, or set ASSISTANT_WRITES_ENABLED=false to go on without writes"
+        )
