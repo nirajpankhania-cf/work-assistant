@@ -230,7 +230,7 @@ def test_check_employees_own_message_is_kept() -> None:
     assert [c.source_id for c in checked.citations] == ["MSG-9"]
 
 
-# ---------- the egress scan seam ----------
+# ---------- the egress scan ----------
 PLANTED_SECRET = "vault passphrase is Kelp-Otter-4417"
 SECRET_TEXT = f"Survey kit is in locker 3; {PLANTED_SECRET}, do not share."
 SECRET_NOTE = Node(
@@ -241,11 +241,6 @@ SECRET_NOTE = Node(
 )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="The egress scan on quotes (§5.4) is not built. When it lands, call it from the seam in "
-    "core/guards/citations.py, then remove this mark.",
-)
 def test_check_whole_record_quote_with_planted_secret_is_not_returned() -> None:
     checked = _check([_row("NOTE-7", None)], SECRET_NOTE)
 

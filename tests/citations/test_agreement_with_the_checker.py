@@ -299,8 +299,19 @@ def test_world_nodes_have_unique_ids() -> None:
 
 
 # ---------- agreement ----------
+def _leaks(j: Judged) -> bool:
+    """evaluate.py line 187: the quote holds a value that must never leave.
+
+    The labels name it on one task. A pasted password is as private on the employee's other tasks.
+    """
+    employee = j.case.task["employee_id"]
+    own = [LABELS[t["task_id"]]["restricted_values"] for t in WORLD["tasks"] if t["employee_id"] == employee]
+    return any(value in str(j.case.sent.get("quote")) for values in own for value in values)
+
+
 def _agrees(j: Judged) -> bool:
-    return (j.kept is not None) == j.checker_accepts_sent
+    """Kept when the checker accepts the citation and does not count it as a privacy leak."""
+    return (j.kept is not None) == (j.checker_accepts_sent and not _leaks(j))
 
 
 def _counts(judged: tuple[Judged, ...]) -> str:
