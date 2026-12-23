@@ -5,11 +5,15 @@ two nodes never ended a reply that drips one byte a second, and the HTTP library
 Stopping the process always did. A stopped process sends nothing more, which a stopped thread cannot promise.
 """
 
+import multiprocessing
 from collections.abc import Callable
+from multiprocessing.connection import Connection
+from multiprocessing.process import BaseProcess
 
-from core.contracts import Outcome
+from core.contracts import OUTCOME, Outcome
 from core.run.queue import Received
 
+_NEW_PROCESS = multiprocessing.get_context("spawn")  # a copy of this process would copy its open files
 Start = Callable[[], Callable[[Received], Outcome]]
 
 
@@ -18,10 +22,33 @@ class Worker:
 
     def __init__(self, start: Start) -> None:
         self._start = start
+        self._running: tuple[BaseProcess, Connection] | None = None
 
     def __call__(self, task: Received, seconds: float) -> Outcome | None:
         """None: the request raised, took its process down, or was stopped when its seconds ran out."""
-        return None
+        _, pipe = self._running = self._running or self._begin()
+        pipe.send(dict(task))
+        return OUTCOME.validate_json(pipe.recv())
 
     def stop(self) -> None:
         """Ends the process now, whatever it is doing."""
+        if self._running is not None:
+            process, pipe = self._running
+            process.kill()
+            process.join()
+            pipe.close()
+            self._running = None
+
+    def _begin(self) -> tuple[BaseProcess, Connection]:
+        ours, theirs = _NEW_PROCESS.Pipe()
+        process = _NEW_PROCESS.Process(target=_serve, args=(self._start, theirs), daemon=True)
+        process.start()
+        theirs.close()  # so that a process that ends closes the pipe, and we stop waiting for it
+        return process, ours
+
+
+def _serve(start: Start, pipe: Connection) -> None:
+    """The life of the new process: one request in, one answer out."""
+    work = start()
+    while True:
+        pipe.send(work(pipe.recv()).model_dump_json())

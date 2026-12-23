@@ -55,6 +55,8 @@ WAYS_OUT = {
     "core/report/outcome.py": {"self._journal.record_outcome"},
     # Kept: fixed words about a request that was stopped. No model or record gave any of them.
     "core/run/runner.py": {"journal.for_drafts().record_outcome"},
+    # Between a run and its own worker, on this machine: the request, and the outcome the Reporter scanned.
+    "core/run/worker.py": {"pipe.send"},
     # The wire below the Liaison and the write boundary.
     "core/gateway/client.py": {"_post", "http.send", "self._post"},
     # The readers. They are sent the employee's own words after the airlock, and no private event or
