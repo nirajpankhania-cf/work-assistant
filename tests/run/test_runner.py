@@ -218,3 +218,12 @@ def test_run_queue_tells_each_request_as_it_ends(tmp_path: Path) -> None:
     _run(worker, tmp_path, Limits(80, 70), tell=lambda task_id, outcome: told.append((task_id, outcome)))
 
     assert told == [("T-early", _done("T-early")), ("T-late", None)]
+
+
+# ---------- a journal that fails ----------
+def test_run_queue_journal_that_cannot_be_read_leaves_a_complete_file(tmp_path: Path) -> None:
+    (tmp_path / "journal.sqlite").write_text("not a database", encoding="utf-8")
+
+    found = _run(Worker({}), tmp_path)
+
+    assert found == (nothing_done("T-late", "travel"), nothing_done("T-early", "it"))
