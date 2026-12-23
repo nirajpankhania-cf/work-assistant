@@ -52,3 +52,15 @@ def test_scan_id_that_the_register_holds_is_a_hit() -> None:
     register.add("Marrowgate")
 
     assert scan({"queue": "Marrowgate"}, register) == ("queue",)
+
+
+CLAUSE = "The password is Heron42lake in every example of this policy."
+
+
+def test_scan_company_text_about_passwords_is_not_a_hit() -> None:
+    # Measured: the patterns took a clause of the IT policy for a secret in all 12 IT development requests.
+    assert scan(CLAUSE, Register(), company=True) == ()
+
+
+def test_scan_company_text_with_a_private_string_is_a_hit() -> None:
+    assert scan(f"{CLAUSE} {PRIVATE}", _register(), company=True) == ("text",)

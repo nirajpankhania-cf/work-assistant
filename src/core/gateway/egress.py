@@ -14,7 +14,7 @@ from core.gateway.secret_scan import secret_spans
 _OUR_IDS = frozenset({"queue", "existing_ticket", "request_ref", "open_items"})
 
 
-def scan(value: object, register: Register) -> tuple[str, ...]:
+def scan(value: object, register: Register, *, company: bool = False) -> tuple[str, ...]:
     """The place of each text that may not leave, such as `entries.0.code`. Empty: the value may leave."""
     return tuple(
         place or "text" for place, text in _texts(value) if register.found_in(text) or _is_secret(place, text)
