@@ -7,9 +7,10 @@ import time
 from collections.abc import Mapping, Sequence
 from functools import partial
 from pathlib import Path
+from typing import get_args
 
-from assistant.agents import Setup, models_for, start
-from core.contracts import Outcome
+from assistant.agents import PLUG_INS, Setup, models_for, start
+from core.contracts import Outcome, Workflow
 from core.gateway.client import TaskGateway, read_queue
 from core.ports.service import ServiceFailure
 from core.run.queue import Received, by_time, usable
@@ -64,6 +65,8 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     router = TaskGateway(url, tasks[0]["task_id"], tasks[0]["employee_id"]).client("router")
     on = day_of_the_run(router)
     check_readers(by_time(tasks), on, models)
+    for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
+        _say(f"warning: {workflow} requests end as clarify, because their plug-in is not built")
     setup = Setup(url, state_folder, on, served_policies(router), writes_enabled, options.replay)
     worker = Worker(partial(start, setup))
     try:
