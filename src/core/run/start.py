@@ -8,9 +8,12 @@ import json
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import date
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryFile
 from typing import Any
+
+from pydantic import JsonValue
 
 from core.agents.router import Unframed, frame_request
 from core.contracts import ContractError
@@ -30,6 +33,16 @@ def tried[AnswerT](read: Callable[[], AnswerT], wait: Callable[[float], None]) -
         except ServiceFailure:
             wait(pause)
     return read()
+
+
+class Patient:
+    """A handle that tries each read three times."""
+
+    def __init__(self, service: ServiceReader, wait: Callable[[float], None]) -> None:
+        self._service, self._wait = service, wait
+
+    def read(self, call: ServiceRead) -> dict[str, JsonValue]:
+        return tried(partial(self._service.read, call), self._wait)
 
 
 def day_of_the_run(router: ServiceReader) -> date:

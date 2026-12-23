@@ -18,7 +18,14 @@ from core.run.deadline import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
 from core.run.runner import Limits, held_outcome, run_queue
-from core.run.start import check_readers, check_state_folder, day_of_the_run, served_policies
+from core.run.start import (
+    Patient,
+    check_readers,
+    check_state_folder,
+    day_of_the_run,
+    served_policies,
+    tried,
+)
 from core.run.submission import SUBMISSION, write_submission
 from core.run.worker import RunStopped, Worker
 
@@ -128,7 +135,7 @@ def _prepared(
     if not tasks:
         _say("warning: the queue is empty")
         return None
-    router = TaskGateway(url, tasks[0]["task_id"], str(tasks[0].get("employee_id"))).client("router")
+    router = _router(url, tasks)
     on = day_of_the_run(router)
     check_readers([t for t in by_time(tasks) if held_outcome(state_folder, t["task_id"]) is None], on, models)
     if not writes_enabled:
@@ -151,10 +158,16 @@ def _say(line: str) -> None:
     print(line, flush=True)
 
 
+def _router(url: str, tasks: Sequence[Received]) -> Patient:
+    """The run's own reads carry the ID of the first request, so that none is counted as nobody's (§7.2)."""
+    gateway = TaskGateway(url, tasks[0]["task_id"], str(tasks[0].get("employee_id")))
+    return Patient(gateway.client("router"), time.sleep)
+
+
 def _queue(url: str) -> Received:
     """The one read of the run that has no task ID to send (§7.2)."""
     try:
-        return read_queue(url)
+        return tried(partial(read_queue, url), time.sleep)
     except ServiceFailure as failed:  # its text is a route and a status
         raise RunStopped(f"the service is not ready: {failed}") from None
 
