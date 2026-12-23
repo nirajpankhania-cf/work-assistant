@@ -1,0 +1,129 @@
+"""One run over the whole queue (ARCHITECTURE.md §8.3): each request once, and an outcome for every one.
+
+The runner works no request itself. `work` does, in a process that can be stopped. What a stopped request
+left behind is read from the journal, which says what the outside world was told (§4.1 rule 9).
+"""
+
+from collections.abc import Callable, Sequence
+from contextlib import closing, suppress
+from dataclasses import dataclass
+from pathlib import Path
+
+from core.agents.router import nearest_workflow
+from core.contracts import Outcome
+from core.journal import StoredOutcome, open_journal
+from core.report.outcome import nothing_done
+from core.run.queue import Received, by_time
+from core.run.worker import RunStopped
+
+# Works one request for at most so many seconds. None: it raised, it took its process down or it was stopped.
+# Either way nothing of it is still running.
+Work = Callable[[Received, float], Outcome | None]
+
+
+# Then `still_up` looks at the service and the readers, and raises RunStopped when they are down (X2).
+OUTAGES_IN_A_ROW = 5
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    request_seconds: float
+    run_seconds: float
+
+
+def run_queue(
+    tasks: Sequence[Received],
+    work: Work,
+    state_folder: Path,
+    limits: Limits,
+    *,
+    clock: Callable[[], float],
+    keep: Callable[[Sequence[Outcome]], None],
+    fresh: Callable[[Sequence[Outcome]], Sequence[Outcome]],
+    tell: Callable[[str, Outcome | None], None],
+    still_up: Callable[[], None],
+) -> Sequence[Outcome]:
+    """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt."""
+    end = clock() + limits.run_seconds
+    found: dict[str, Outcome | None] = {}
+
+    def every() -> tuple[Outcome, ...]:
+        return tuple(found.get(task["task_id"]) or _unfinished(task) for task in tasks)
+
+    for task in tasks:
+        with suppress(Exception):  # the loop below meets the same row, and deals with it there
+            found[task["task_id"]] = held_outcome(state_folder, task["task_id"])
+    keep(every())
+    outages = 0  # in a row, among the requests that this run worked
+    for task in by_time(tasks):
+        # Whatever else is raised, by the journal say, costs this request its outcome and not the run.
+        held, left = None, end - clock()
+        try:
+            held = held_outcome(state_folder, task["task_id"])
+            found[task["task_id"]] = held or _worked(task, work, state_folder, limits, left)
+        except RunStopped:
+            raise
+        except Exception:
+            found[task["task_id"]] = None
+        tell(task["task_id"], found[task["task_id"]])
+        with suppress(OSError):  # the journal has the outcome, and the last file of the run is still to come
+            keep(every())
+        if held or left <= 0:
+            continue
+        outages = outages + 1 if _was_an_outage(state_folder, task) else 0
+        if outages == OUTAGES_IN_A_ROW:
+            still_up()
+            outages = 0
+    last = fresh(every())
+    keep(last)
+    return last
+
+
+def _was_an_outage(state_folder: Path, task: Received) -> bool:
+    """Also a request that was stopped, because a call that hangs reports no failure. A wrong yes costs one
+    check, and the run goes on."""
+    try:
+        with closing(open_journal(state_folder)) as journal:
+            stored = journal.reader().outcome_for(task["task_id"])
+    except Exception:  # a journal that cannot be read
+        return True
+    if stored is None or stored.retryable:
+        return True
+    # A read that timed out leaves this too, in the workflow that the Router read.
+    return stored.outcome == nothing_done(task["task_id"], stored.outcome.workflow)
+
+
+def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
+    if left <= 0:
+        return None
+    outcome = work(task, min(limits.request_seconds, left)) or held_outcome(state_folder, task["task_id"])
+    if outcome is None and _may_have_written(state_folder, task["task_id"]):
+        # Worked again from where it stopped. The write boundary finds the intent and only looks (D-07).
+        return work(task, limits.request_seconds) or held_outcome(state_folder, task["task_id"])
+    if outcome is None and left >= limits.request_seconds:
+        return _closed(state_folder, task)
+    return outcome
+
+
+def _may_have_written(state_folder: Path, task_id: str) -> bool:
+    with closing(open_journal(state_folder)) as journal:
+        return journal.reader().write_intent_for(task_id) is not None
+
+
+def _unfinished(task: Received) -> Outcome:
+    return nothing_done(task["task_id"], nearest_workflow(str(task.get("utterance", ""))))
+
+
+def held_outcome(state_folder: Path, task_id: str) -> Outcome | None:
+    """The outcome in the journal, also one that may be tried again: the table takes one row for each task."""
+    with closing(open_journal(state_folder)) as journal:
+        stored = journal.reader().outcome_for(task_id)
+    return stored.outcome if stored else None
+
+
+def _closed(state_folder: Path, task: Received) -> Outcome:
+    """Ends a request that was stopped before any write. Fixed words, so there is nothing to scan."""
+    outcome = _unfinished(task)
+    with closing(open_journal(state_folder)) as journal:
+        journal.for_drafts().record_outcome(StoredOutcome(outcome=outcome, final=True, retryable=False))
+    return outcome

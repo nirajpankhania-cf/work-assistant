@@ -1,0 +1,83 @@
+"""What the readers say about each development request, for a run that calls no model.
+
+STAND-INS. The Router's reading (M1) and the access history (M14) are taken from the labels, and the travel
+preferences (M5) are found by a pattern. A score made with them says nothing about the models. It shows that
+everything between the readings and the output file works.
+"""
+
+import json
+import re
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from assistant.agents import agents_for
+from core.contracts import Shape
+from core.gateway.client import read_queue
+from core.llm.instructions import instructions
+from core.llm.recording import Recorder
+from core.llm.roles import deployments
+from core.ports.model import ModelCall, ModelReply
+from core.run.task import run_task
+from tests.contracts.support import LABELS, WORLD
+from tests.joined.mock import serving
+from tests.workflows.it.test_end_to_end import HISTORY
+from tests.workflows.travel.real import intent_of, settings
+
+CUT = "[withheld]"
+Json = dict[str, Any]
+
+
+class Readings:
+    """The three readers. A run works one request at a time, so M14 is about the request M1 read last."""
+
+    def __init__(self) -> None:
+        self._now: Json = {}
+
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        said = {"M1": self._request, "M5": self._preferences, "M14": self._history}[call.call_id](call.input)
+        read = output.model_validate_json(json.dumps(said))
+        return ModelReply[OutputT](output=read, model="stand-in", input_tokens=1, output_tokens=1)
+
+    def _request(self, asked: str) -> Json:
+        start = asked.partition(CUT)[0]
+        self._now = next(task for task in WORLD["tasks"] if task["utterance"].startswith(start))
+        return request_reading(self._now)
+
+    def _preferences(self, asked: str) -> Json:
+        found = re.findall(r"departing before \d\d:\d\d", asked)
+        limits = [{"kind": "earliest_departure", "time": quote[-5:], "quote": quote} for quote in found]
+        return {"prefer_refundable": "prefer refundable" in asked, "limits": limits}
+
+    def _history(self, asked: str) -> Json:
+        texts = re.findall(r'<text number="\d+">\n(.*?)\n</text>', asked, re.DOTALL)
+        history = HISTORY.get(LABELS[self._now["task_id"]]["typology"], "never_had")
+        return {"history": history, "text": len(texts) - 1, "quote": texts[-1].partition(CUT)[0]}
+
+
+def request_reading(task: Json) -> Json:
+    label = LABELS[task["task_id"]]
+    empty = ("week_words", "week_is", "travel_kind", "client", "city", "request_ref", "resource", "level")
+    reading: Json = {**dict.fromkeys([*empty, "history"]), "workflow": label["workflow"]}
+    reading |= {"coverage": "covered", "more_than_one": False}
+    if label["workflow"] == "travel":
+        said = intent_of(task, WORLD, LABELS)
+        reading |= {"travel_kind": said.kind, "client": said.client_mention, "city": said.city_mention}
+        reading |= {"request_ref": said.request_ref_mention}
+    if label["workflow"] == "it":
+        resource = WORLD["resources"][label["facts"]["resource_id"]]
+        names = [resource["name"], *resource["aliases"]]
+        named = next(name for name in names if name in task["utterance"])
+        reading |= {"resource": named, "level": label["facts"]["access_level"], "history": "unknown"}
+    return reading
+
+
+def record(folder: Path) -> Path:
+    """Works every development request once on a mock of its own, and keeps what the readers said."""
+    path = folder / "replies.jsonl"
+    models = Recorder(Readings(), path, deployments({}), instructions())
+    agents = agents_for(models, date.fromisoformat(WORLD["as_of"]), WORLD["policies"], wait=lambda _: None)
+    with serving(folder / "recording.sqlite") as mock:
+        for task in read_queue(mock.url)["tasks"]:
+            run_task(task, agents, settings(mock, folder / "recording"))
+    return path

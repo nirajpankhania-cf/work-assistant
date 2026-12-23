@@ -357,6 +357,11 @@ def _unread(ended: Ended, message: str) -> tuple[Outcome, StateFrom]:
     return outcome, receipt.came_from
 
 
+def nothing_done(task_id: str, workflow: Workflow) -> Outcome:
+    """The outcome of a request that no run finished. Fixed words only: it claims nothing."""
+    return _unread(Ended(task_id, "", workflow, ()), LAST_RESORT_MESSAGE)[0]
+
+
 def _policies_in_force(sources: dict[str, Node]) -> tuple[str, ...]:
     """Cited policies in force. A superseded or out-of-scope policy is never listed, even when cited."""
     return tuple(

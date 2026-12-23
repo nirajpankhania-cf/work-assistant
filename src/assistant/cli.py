@@ -1,0 +1,226 @@
+"""The `assistant` command (ARCHITECTURE.md §8.3, §9.1)."""
+
+import argparse
+import os
+import sys
+import time
+from collections.abc import Mapping, Sequence
+from contextlib import suppress
+from functools import partial
+from pathlib import Path
+from typing import get_args
+
+from assistant.agents import PLUG_INS, Setup, models_for, start
+from core.contracts import Outcome, Workflow
+from core.gateway.client import ScopeRefused, TaskGateway, read_queue
+from core.ports.service import ServiceFailure
+from core.router.governing import governing
+from core.run.alarm import TimeUp, no_longer_than
+from core.run.queue import Received, by_time, usable
+from core.run.receipts import fresh_states
+from core.run.runner import Limits, held_outcome, run_queue
+from core.run.start import (
+    WRITES_OFF,
+    Patient,
+    check_readers,
+    check_state_folder,
+    day_of_the_run,
+    served_policies,
+    tried,
+)
+from core.run.submission import SUBMISSION, write_submission
+from core.run.worker import RunStopped, Worker
+
+A_DAY = 86_400
+
+
+def _seconds(given: str) -> float:
+    try:
+        seconds = float(given)
+    except ValueError:
+        seconds = 0
+    if not 0 < seconds <= A_DAY:  # also true of "nan". The system's own timers refuse very long times.
+        raise argparse.ArgumentTypeError("not a number of seconds up to a day")
+    return seconds
+
+
+def parser() -> argparse.ArgumentParser:
+    commands = argparse.ArgumentParser(prog="assistant")
+    named = commands.add_subparsers(dest="command", required=True)
+    run = named.add_parser("run", help="work through the whole queue and write submissions.json")
+    run.add_argument(
+        "--out", type=Path, required=True, help="the output folder. The same folder again resumes"
+    )
+    run.add_argument("--service-url", help="the company service. Default: ASSISTANT_SERVICE_URL")
+    run.add_argument("--replay", type=Path, help="play back recorded model replies. Local service only")
+    # PLACEHOLDERS, until a run with the live readers is timed (PLAN.md section 9).
+    run.add_argument(
+        "--request-seconds",
+        type=_seconds,
+        default=os.environ.get("ASSISTANT_REQUEST_SECONDS") or "300",
+        help="the most one request may take",
+    )
+    run.add_argument(
+        "--run-seconds",
+        type=_seconds,
+        default=os.environ.get("ASSISTANT_RUN_SECONDS") or "3600",
+        help="the most the whole queue may take",
+    )
+    return commands
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Exit 0: the file is complete. 1: it is not. 2: the run did not start or cannot go on. 130: Ctrl-C."""
+    options = parser().parse_args(argv)
+    try:
+        return run(options, os.environ)
+    except RunStopped as stopped:
+        return _failed(2, str(stopped))
+    except KeyboardInterrupt:
+        return _failed(130, "stopped by hand. The same command goes on")
+    except OSError as failed:  # the outcomes are in the journal, so the same command again writes the file
+        return _failed(1, f"the output file cannot be written: {type(failed).__name__}")
+    except Exception as failed:  # its text may hold anything
+        return _failed(1, f"stopped by an error: {type(failed).__name__}")
+
+
+def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    url = options.service_url or settings.get("ASSISTANT_SERVICE_URL", "")
+    if not url:
+        raise RunStopped("give --service-url or set ASSISTANT_SERVICE_URL")
+    try:
+        with no_longer_than(options.request_seconds):
+            prepared = _prepared(url, options, settings)
+    except TimeUp:
+        raise RunStopped("the start checks did not end in time") from None
+    if prepared is None:
+        write_submission(options.out, ())
+        return 0
+    tasks, setup = prepared
+
+    def last_read(outcomes: Sequence[Outcome]) -> Sequence[Outcome]:
+        try:
+            with no_longer_than(options.request_seconds):
+                last, all_read = fresh_states(outcomes, tasks, partial(TaskGateway, url), time.sleep)
+        except TimeUp:
+            last, all_read = outcomes, False
+        if not all_read:
+            _say("warning: some receipts were not read again, so their states may be old")
+        return last
+
+    def still_there() -> None:
+        """The start checks again. Raises RunStopped when the service or every reader is down."""
+        try:
+            with no_longer_than(options.request_seconds):
+                day_of_the_run(_router(url, tasks))
+                models = models_for(url, options.replay, settings)
+                check_readers(_open(tasks, setup.state_folder), setup.on, models)
+        except TimeUp:
+            raise RunStopped("the service or the readers do not answer in time") from None
+
+    worker = Worker(partial(start, setup))
+    try:
+        outcomes = run_queue(
+            tasks,
+            worker,
+            setup.state_folder,
+            Limits(options.request_seconds, options.run_seconds),
+            clock=time.monotonic,
+            keep=partial(write_submission, options.out),
+            fresh=last_read,
+            tell=_tell,
+            still_up=still_there,
+        )
+    finally:
+        worker.stop()
+    _say(f"{len(outcomes)} outcomes written to {options.out / SUBMISSION}")
+    return 0
+
+
+def _prepared(
+    url: str, options: argparse.Namespace, settings: Mapping[str, str]
+) -> tuple[Sequence[Received], Setup] | None:
+    """The checks before the first request (§9.1). None: the queue is empty. Raises RunStopped."""
+    writes_enabled = _writes_enabled(settings)
+    state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
+    check_state_folder(state_folder, writes_enabled=writes_enabled)
+    models = models_for(url, options.replay, settings)
+    queue = _queue(url)
+    if not isinstance(queue.get("tasks"), list):
+        raise RunStopped("the service gives no list of requests")
+    tasks, unusable = usable(queue)
+    if unusable:
+        _say(f"warning: {unusable} queue rows cannot be used and are not in the file")
+    if unusable and not tasks:
+        raise RunStopped("no row of the queue can be used")
+    if not tasks:
+        _say("warning: the queue is empty")
+        return None
+    router = _router(url, tasks)
+    on = day_of_the_run(router)
+    check_readers(_open(tasks, state_folder), on, models)
+    if not writes_enabled:
+        (state_folder / WRITES_OFF).touch()
+        _say("warning: writes are off, so nothing will be sent")
+    for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
+        _say(f"warning: {workflow} requests end as clarify, because their plug-in is not built")
+    _say("warning: the policy numbers are the built-in ones and are not read from the served policies")
+    policies = served_policies(router)
+    for workflow, governs in governing(policies, on).items():
+        if not governs:
+            _say(f"warning: no policy in force was found for {workflow} requests")
+    return tasks, Setup(url, state_folder, on, policies, writes_enabled, options.replay)
+
+
+def _tell(task_id: str, outcome: Outcome | None) -> None:
+    _say(f"{task_id} {outcome.workflow} {outcome.action}" if outcome else f"{task_id} not finished")
+
+
+def _say(line: str) -> None:
+    """All that is shown: IDs, actions, counts and fixed text. Never a request's words."""
+    print(line, flush=True)
+
+
+def _open(tasks: Sequence[Received], state_folder: Path) -> Sequence[Received]:
+    """The requests with no outcome yet, oldest first. One that cannot be read is left to the loop."""
+
+    def is_open(task: Received) -> bool:
+        try:
+            return held_outcome(state_folder, task["task_id"]) is None
+        except Exception:
+            return False
+
+    return [task for task in by_time(tasks) if is_open(task)]
+
+
+def _router(url: str, tasks: Sequence[Received]) -> Patient:
+    """The run's own reads carry the ID of a request, so that none is counted as nobody's (§7.2). It is the
+    first one whose IDs the gateway takes. The others end as `clarify` when their turn comes."""
+    for task in tasks:
+        with suppress(ScopeRefused):
+            gateway = TaskGateway(url, task["task_id"], str(task.get("employee_id")))
+            return Patient(gateway.client("router"), time.sleep)
+    raise RunStopped("no request in the queue has IDs that can be used")
+
+
+def _queue(url: str) -> Received:
+    """The one read of the run that has no task ID to send (§7.2)."""
+    try:
+        return tried(partial(read_queue, url), time.sleep)
+    except ServiceFailure as failed:  # its text is a route and a status
+        raise RunStopped(f"the service is not ready: {failed}") from None
+
+
+def _writes_enabled(settings: Mapping[str, str]) -> bool:
+    """The kill switch (§5.6). A value that is not understood stops the run: a guess could write."""
+    match settings.get("ASSISTANT_WRITES_ENABLED", "").strip().lower():
+        case "" | "true" | "1" | "yes":
+            return True
+        case "false" | "0" | "no":
+            return False
+    raise RunStopped("ASSISTANT_WRITES_ENABLED is neither true nor false")
+
+
+def _failed(code: int, why: str) -> int:
+    print(f"assistant: {why}", file=sys.stderr, flush=True)
+    return code

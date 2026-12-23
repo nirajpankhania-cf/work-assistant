@@ -53,6 +53,10 @@ WAYS_OUT = {
     "core/write_boundary.py": {"self._writer.post"},
     # Scanned by the Reporter: the message, each citation and the facts.
     "core/report/outcome.py": {"self._journal.record_outcome"},
+    # Kept: fixed words about a request that was stopped. No model or record gave any of them.
+    "core/run/runner.py": {"journal.for_drafts().record_outcome"},
+    # Between a run and its own worker, on this machine: the request, and the outcome the Reporter scanned.
+    "core/run/worker.py": {"pipe.send"},
     # The wire below the Liaison and the write boundary.
     "core/gateway/client.py": {"_post", "http.send", "self._post"},
     # The readers. They are sent the employee's own words after the airlock, and no private event or
@@ -61,6 +65,7 @@ WAYS_OUT = {
     "core/agents/router.py": {"models.ask"},
     "workflows/it/history.py": {"models.ask"},
     "workflows/travel/preferences.py": {"models.ask"},
+    "assistant/agents.py": {"self._models.ask"},  # hands the readers' calls on as they are
     "core/llm/fallback.py": {"self._provider.send"},
     "core/llm/providers/azure_foundry.py": {"self._post"},
     "core/llm/recording.py": {"self._live.ask"},
@@ -78,11 +83,12 @@ def test_no_way_out_of_src_is_missing_from_the_list() -> None:
     assert {file: found for file, text in _files().items() if (found := _ways_out(text))} == WAYS_OUT
 
 
-def test_nothing_in_src_prints_or_logs_text() -> None:
+def test_only_the_command_prints_and_nothing_logs_text() -> None:
+    # The command prints task IDs, actions, counts and fixed words. tests/command/ holds it to that.
     # http_transport.py only turns two loggers down.
     loggers = {"print", "logging.info", "logging.error", "logging.warning", "logging.exception"}
     named = {
         file: {ast.unparse(call.func) for call in _calls(text)} & loggers for file, text in _files().items()
     }
 
-    assert {file: found for file, found in named.items() if found} == {}
+    assert {file: found for file, found in named.items() if found} == {"assistant/cli.py": {"print"}}

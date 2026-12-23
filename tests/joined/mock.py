@@ -45,6 +45,9 @@ class Mock:
         )
         return [{**row, "detail": json.loads(row["detail"])} for row in rows]
 
+    def reads_without_a_task(self) -> int:
+        return len(self._rows("SELECT seq FROM audit WHERE event = 'read' AND task_id = ''"))
+
     def events(self) -> list[str]:
         """What reached the service besides reads: questions, confirmations, writes and refusals."""
         return [row["event"] for row in self.audit()]

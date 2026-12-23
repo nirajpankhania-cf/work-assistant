@@ -31,8 +31,8 @@ new = '''        return None'''
 [[mutation]]
 name = "a model failure becomes an empty frame"
 file = "../../src/core/agents/router.py"
-old = '''        return Unframed(NodeError(node="frame", kind=_ERRORS[failure.kind]), _nearest(task.utterance))'''
-new = '''        return Framed(_frame(task, as_of, _EMPTY[_nearest(task.utterance)]))'''
+old = '''        return Unframed(NodeError(node="frame", kind=_ERRORS[failure.kind]), nearest_workflow(task.utterance))'''
+new = '''        return Framed(_frame(task, as_of, _EMPTY[nearest_workflow(task.utterance)]))'''
 
 [[mutation]]
 name = "a reply in the wrong shape is reported as an outage"
@@ -100,5 +100,5 @@ new = '''tuple(said.unread))'''
 [[mutation]]
 name = "a message with no words goes to the model"
 file = "../../src/core/agents/router.py"
-old = '''    if not re.search(r"\w", task.utterance.replace(WITHHELD, "")):'''
+old = '''    if has_no_words(task):'''
 new = '''    if not task.utterance:'''

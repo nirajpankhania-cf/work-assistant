@@ -191,6 +191,9 @@ def run_to_end(graph: TaskGraphBuilder, checkpoints: Path, start: TaskState) -> 
     config: Any = {"configurable": {"thread_id": thread_id(start)}, "recursion_limit": STEP_LIMIT}
     with SqliteSaver.from_conn_string(str(checkpoints)) as saver:
         compiled = graph.compile(checkpointer=saver)
-        interrupted = bool(compiled.get_state(config).next)
+        # `tasks`, not `next`: a kill between a node's result and the checkpoint after it leaves a node that
+        # has its result, and none that waits. The framework goes on from that result. A finished thread has
+        # no tasks.
+        interrupted = bool(compiled.get_state(config).tasks)
         ended = compiled.invoke(None if interrupted else start, config, durability="sync")
     return TaskState.model_validate(ended)

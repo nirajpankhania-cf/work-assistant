@@ -1,0 +1,259 @@
+"""The command itself, called in this process: its settings, its exit codes and what it says when it stops."""
+
+import json
+import sqlite3
+import threading
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import pytest
+
+from assistant.cli import main
+from core.journal import JOURNAL_FILE, open_journal
+from tests.contracts.support import WORLD
+from tests.joined.mock import serving
+
+NOWHERE = "http://127.0.0.1:9"  # nothing listens there
+
+
+# ---------- the settings ----------
+def test_run_with_no_service_url_names_the_setting(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exit_code = main(["run", "--out", str(tmp_path / "out")])
+
+    assert (exit_code, "ASSISTANT_SERVICE_URL" in capsys.readouterr().err) == (2, True)
+
+
+def test_run_with_an_unclear_writes_setting_stops(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ASSISTANT_WRITES_ENABLED", "off?")
+
+    exit_code = main(["run", "--service-url", NOWHERE, "--out", str(tmp_path)])
+
+    assert (exit_code, "ASSISTANT_WRITES_ENABLED" in capsys.readouterr().err) == (2, True)
+
+
+@pytest.mark.parametrize("seconds", ["0", "-5", "nan", "soon", "inf", "86401"])
+@pytest.mark.parametrize("limit", ["--request-seconds", "--run-seconds"])
+def test_run_with_a_limit_that_is_no_time_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], limit: str, seconds: str
+) -> None:
+    with pytest.raises(SystemExit):
+        main(["run", "--service-url", NOWHERE, "--out", str(tmp_path), limit, seconds])
+
+    assert f"argument {limit}: not a number of seconds" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("setting", ["ASSISTANT_REQUEST_SECONDS", "ASSISTANT_RUN_SECONDS"])
+def test_run_takes_its_limits_from_the_environment(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, setting: str
+) -> None:
+    monkeypatch.setenv(setting, "soon")
+
+    with pytest.raises(SystemExit):
+        main(["run", "--service-url", NOWHERE, "--out", str(tmp_path)])
+
+    assert "not a number of seconds" in capsys.readouterr().err
+
+
+# ---------- the service ----------
+@pytest.fixture
+def recording(tmp_path: Path) -> Path:
+    """No reply at all: enough for a run that ends before it asks a model."""
+    path = tmp_path / "replies.jsonl"
+    path.touch()
+    return path
+
+
+def test_run_with_the_service_down_stops_and_says_why(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exit_code = main(["run", "--service-url", NOWHERE, "--out", str(tmp_path), "--replay", str(recording)])
+
+    assert (exit_code, "GET /v1/tasks failed" in capsys.readouterr().err) == (2, True)
+
+
+def _world(folder: Path, **changed: object) -> Path:
+    """The development world with some parts changed, as a folder the mock can serve."""
+    folder.mkdir()
+    (folder / "dataset.json").write_text(json.dumps({**WORLD, **changed}), encoding="utf-8")
+    return folder
+
+
+def _run(url: str, out: Path, recording: Path) -> int:
+    return main(["run", "--service-url", url, "--out", str(out), "--replay", str(recording)])
+
+
+def test_run_with_an_empty_queue_writes_an_empty_file_with_a_warning(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[])) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    written = (tmp_path / "out" / "submissions.json").read_text(encoding="utf-8")
+    assert (exit_code, written, "warning: the queue is empty" in capsys.readouterr().out) == (0, "[]", True)
+
+
+def test_run_whose_only_request_names_no_employee_still_writes_the_file(
+    tmp_path: Path, recording: Path
+) -> None:
+    row = {**WORLD["tasks"][0], "employee_id": None}
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[row])) as mock:
+        _run(mock.url, tmp_path / "out", recording)
+
+    [outcome] = json.loads((tmp_path / "out" / "submissions.json").read_text(encoding="utf-8"))
+    assert (outcome["task_id"], outcome["action"]) == (row["task_id"], "clarify")
+
+
+def test_run_reads_the_queue_once_and_nothing_else_without_a_task(tmp_path: Path, recording: Path) -> None:
+    # Fast twin of the audit check in test_run.py: the assessors count these reads.
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[])) as mock:
+        _run(mock.url, tmp_path / "out", recording)
+
+        assert mock.reads_without_a_task() == 1
+
+
+def _request(task_id: str, employee_id: str | None = None) -> dict[str, object]:
+    """A request that ends as `clarify` before any model is asked: it names no employee."""
+    return {**WORLD["tasks"][0], "task_id": task_id, "employee_id": employee_id}
+
+
+def _actions(out: Path) -> dict[str, str]:
+    rows = json.loads((out / "submissions.json").read_text(encoding="utf-8"))
+    return {row["task_id"]: row["action"] for row in rows}
+
+
+def test_run_again_with_a_damaged_outcome_in_the_journal_still_works_the_queue(
+    tmp_path: Path, recording: Path
+) -> None:
+    open_journal(tmp_path / "out" / "state").close()
+    with closing(sqlite3.connect(tmp_path / "out" / "state" / JOURNAL_FILE)) as db, db:
+        db.execute("INSERT INTO outcomes VALUES ('T-1', '{}', 1, 0)")
+    tasks = [_request("T-1"), _request("T-2")]
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=tasks)) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    assert (exit_code, _actions(tmp_path / "out")) == (0, {"T-1": "clarify", "T-2": "clarify"})
+
+
+@pytest.mark.parametrize("odd", [_request("T-1", ""), _request("T/1")], ids=["no employee", "a slash"])
+def test_run_whose_first_request_has_odd_ids_still_works_the_queue(
+    tmp_path: Path, recording: Path, odd: dict[str, object]
+) -> None:
+    tasks = [odd, _request("T-2")]
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=tasks)) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    assert (exit_code, list(_actions(tmp_path / "out"))) == (0, [odd["task_id"], "T-2"])
+
+
+def test_run_with_no_usable_ids_at_all_stops_and_says_why(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tasks = [_request("T-1", "")]
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=tasks)) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    assert (exit_code, "no request in the queue has IDs" in capsys.readouterr().err) == (2, True)
+
+
+@contextmanager
+def _answering(body: object) -> Iterator[str]:
+    """A service, or something in front of it, that gives this body for every route."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            said = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(said)))
+            self.end_headers()
+            self.wfile.write(said)
+
+        def log_message(self, *_: object) -> None:
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+        server.shutdown()
+        thread.join()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"message": "starting"}, {"tasks": {}}, {"tasks": [{"task_id": ""}]}],
+    ids=["no tasks", "tasks in another shape", "no usable row"],
+)
+def test_run_whose_queue_cannot_be_understood_stops_and_leaves_the_file(
+    tmp_path: Path, recording: Path, body: object
+) -> None:
+    earlier = tmp_path / "out" / "submissions.json"
+    earlier.parent.mkdir()
+    earlier.write_text("an earlier run", encoding="utf-8")
+
+    with _answering(body) as url:
+        exit_code = _run(url, tmp_path / "out", recording)
+
+    assert (exit_code, earlier.read_text(encoding="utf-8")) == (2, "an earlier run")
+
+
+def test_run_with_writes_on_in_a_folder_used_with_writes_off_stops_and_says_why(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # What the first run finished is final in the journal, so the second would send none of it.
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+        monkeypatch.setenv("ASSISTANT_WRITES_ENABLED", "false")
+        off = _run(mock.url, tmp_path / "out", recording)
+        monkeypatch.setenv("ASSISTANT_WRITES_ENABLED", "true")
+        on = _run(mock.url, tmp_path / "out", recording)
+
+    said = capsys.readouterr().err
+    assert (off, on, "used with writes off" in said, "only if nothing was written" in said) == (
+        0,
+        2,
+        True,
+        True,
+    )
+
+
+def test_run_warns_that_the_policy_numbers_are_built_in(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+        _run(mock.url, tmp_path / "out", recording)
+
+    assert "warning: the policy numbers are the built-in ones and are not read from the served policies" in (
+        capsys.readouterr().out
+    )
+
+
+# ---------- the output ----------
+def test_run_whose_output_cannot_be_written_exits_with_1(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "out" / "submissions.json").mkdir(parents=True)  # no file can take its place
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[])) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    assert (exit_code, "the output file cannot be written" in capsys.readouterr().err) == (1, True)
+
+
+def test_run_with_an_unexpected_error_shows_only_its_type(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], recording: Path
+) -> None:
+    # The HTTP library refuses this port, and its message repeats it.
+    exit_code = _run("http://127.0.0.1:planted", tmp_path / "out", recording)
+
+    said = capsys.readouterr().err
+    assert (exit_code, "InvalidURL" in said, "planted" in said) == (1, True, False)

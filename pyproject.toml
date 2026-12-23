@@ -24,10 +24,19 @@ dev = [
     "types-jsonschema>=4.25,<5",
 ]
 
-[tool.uv]
-# Not installed as a package. Code lives under src/ and is imported from there
-# (for example `from core.contracts import ...`). The tree grows as the code is written.
-package = false
+[project.scripts]
+assistant = "assistant.cli:main"
+
+# Installed in place, so that `uv run assistant` finds our command from any folder. Without it, a machine with
+# another program of that name starts the other one. The backend is part of uv, so it needs no download.
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "src"
+module-name = ["assistant", "core", "workflows"]
+namespace = true  # `core` and `workflows` have no __init__.py
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

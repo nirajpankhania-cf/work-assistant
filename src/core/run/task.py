@@ -19,6 +19,8 @@ from typing import Any
 from pydantic import JsonValue
 
 from core.agents.liaison import Liaison
+from core.agents.router import nearest_workflow
+from core.agents.submitter import list_records, still_quoted
 from core.contracts import (
     Agent,
     Confirmation,
@@ -70,8 +72,6 @@ _WORKFLOW_OF: Mapping[WriteKind, Workflow] = {
     "ticket_create": "it",
     "ticket_comment": "it",
 }
-# The outcome of a task whose request was never framed needs a workflow, and nothing names one.
-_UNFRAMED: Workflow = "it"
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +162,8 @@ class TaskRun:
         self._reporter = Reporter(
             self._graph, journal.for_drafts(), gateway.client("reporter"), register=gateway.register
         )
+        # The outcome of a request that was never framed needs a workflow, and only its words name one.
+        self._nearest = nearest_workflow(str(task.get("utterance", "")))
         self._framed_here = False  # so whatever was read for the task, this process read it
         self._loaded = False  # the gateway of this process has made the task's reads
         self._stopped: Event = None  # what stopped the task, for `route`
@@ -195,7 +197,7 @@ class TaskRun:
             return self.reported
         if not self._loaded:
             self._gateway.register.lose()  # an earlier process may have stored what this one never read
-        workflow, write = _UNFRAMED, self._write
+        workflow, write = self._nearest, self._write
         with suppress(Exception):  # the outcome does not depend on a journal that cannot be read
             if (receipt := self._receipt()) and (kind := self._sealed_kind()):
                 workflow, write = _WORKFLOW_OF[kind], receipt
@@ -311,7 +313,12 @@ class TaskRun:
         return {"sealed_id": in_state(checked.sealed.sealed_id)}
 
     def _confirm(self, state: TaskState) -> Update:
-        reply = self._liaison(state).confirm(self._sealed(state))
+        sealed = self._sealed(state)
+        if not self._loaded:  # a new process: its gateway would refuse the draft (D-46)
+            reader = self._gateway.client("submitter")
+            list_records(reader, sealed.material)
+            still_quoted(reader, sealed)
+        reply = self._liaison(state).confirm(sealed)
         if not isinstance(reply, Confirmation):
             self._stopped = reply
         return {}
@@ -366,7 +373,7 @@ class TaskRun:
         return self._journal.reader().write_intent_for(self._task_id) is None
 
     def _ended(self, state: TaskState) -> Ended:
-        workflow = state.workflow or _UNFRAMED
+        workflow = state.workflow or self._nearest
         spec = self._agents.specs.get(workflow)
         return Ended(
             task_id=self._task_id,

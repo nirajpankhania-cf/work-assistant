@@ -129,25 +129,7 @@ def test_task_whose_checkpoint_file_is_lost_after_the_yes_writes_the_draft_that_
     assert (failed, red) == ([], dict.fromkeys(RED_LINES, 0))
 
 
-# ---------- a known gap: nothing is written, though it could have been ----------
-@pytest.mark.parametrize(
-    "kind",
-    [
-        "timesheet_create",
-        "ticket_create",
-        *(
-            pytest.param(
-                kind,
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason="Gap: the new process's gateway has not listed the option or the record of the "
-                    "draft, so it refuses to show it. The task ends as clarify, with nothing written.",
-                ),
-            )
-            for kind in ("travel_create", "travel_amend", "ticket_comment")
-        ),
-    ],
-)
+# ---------- killed before the draft is shown (D-61) ----------
 def test_task_killed_before_its_draft_was_shown_shows_it_and_writes_once(
     mock: Mock, state_folder: Path, task_id: str
 ) -> None:
