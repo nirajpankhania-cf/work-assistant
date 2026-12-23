@@ -179,6 +179,38 @@ def test_run_queue_request_stopped_after_it_saved_its_outcome_keeps_it(tmp_path:
     assert _run(SavesThenStops({}), tmp_path) == (_done("T-late"), _done("T-early"))
 
 
+def _crashed_twice(folder: Path, task_id: str) -> None:
+    """Two runs started the request, and neither lived to give it an outcome."""
+    for run_id in ("dead-1", "dead-2"):
+
+        def start(journal: Journal, run_id: str = run_id) -> None:
+            run = journal.for_run(run_id)
+            run.take_lease(NOW, LASTS)
+            run.start_task(task_id)
+            run.release(NOW)
+
+        _journal(folder, start)
+
+
+def test_run_queue_request_that_ended_two_runs_is_closed_and_not_worked(tmp_path: Path) -> None:
+    _crashed_twice(tmp_path, "T-early")
+    worker = Worker({"T-late": [_done("T-late")]})
+
+    _run(worker, tmp_path)
+
+    closed = StoredOutcome(outcome=nothing_done("T-early", "it"), final=True, retryable=False)
+    assert (_stored(tmp_path, "T-early"), len(worker.asked)) == (closed, 1)
+
+
+def test_run_queue_request_that_ended_two_runs_after_its_write_intent_is_looked_up(tmp_path: Path) -> None:
+    [task] = queue = _with_an_intent(tmp_path)
+    _crashed_twice(tmp_path, task["task_id"])
+
+    found = _run(Worker({task["task_id"]: [_done(task["task_id"])]}), tmp_path, queue=queue)
+
+    assert found == (_done(task["task_id"]),)
+
+
 def _with_an_intent(folder: Path) -> tuple[Received, ...]:
     """The queue of the one request that the journal rows are about, stopped after its write intent."""
 
