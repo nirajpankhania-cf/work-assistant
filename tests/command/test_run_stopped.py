@@ -133,6 +133,18 @@ def test_run_stopped_by_ctrl_c_says_so_in_one_line(mock: Mock, tmp_path: Path, r
     assert (process.returncode, said) == (130, b"assistant: stopped by hand. The same command goes on\n")
 
 
+# ---------- a service that fails for a moment ----------
+@pytest.mark.parametrize("path", ["/v1/tasks", "/health", "/v1/policies"])
+def test_run_whose_service_stumbles_at_the_start_works_the_queue(
+    mock: Mock, tmp_path: Path, replies: Path, path: str
+) -> None:
+    with relaying(mock, lambda _, asked: asked == path, fails=2) as relay:
+        process = finished(relay.url, tmp_path / "out", replies)
+
+    warned = "no policy in force" in process.stdout
+    assert (process.returncode, warned, _written(mock)) == (0, False, sorted(BOTH_WRITTEN))
+
+
 # ---------- a command that is killed ----------
 def _is_confirmation(method: str, path: str) -> bool:
     return method == "POST" and path == "/v1/confirmations"

@@ -19,8 +19,9 @@ Holds = Callable[[str, str], bool]  # the method and the path of a call: is this
 class Relay(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, mock: Mock, holds: Holds, pass_on: bool) -> None:
+    def __init__(self, mock: Mock, holds: Holds, pass_on: bool, fails: int) -> None:
         self.host, self.holds, self.pass_on = mock.url.removeprefix("http://"), holds, pass_on
+        self.fails = fails  # so many of the chosen calls get a 503, and none is held
         self.held = threading.Event()  # set when the chosen call is being held. Only the first one is.
         super().__init__(("127.0.0.1", 0), _Handler)
         self.url = f"http://127.0.0.1:{self.server_address[1]}"
@@ -38,7 +39,12 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _relay(self) -> None:
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        hold = not self.server.held.is_set() and self.server.holds(self.command, self.path)
+        chosen = self.server.holds(self.command, self.path)
+        if chosen and self.server.fails:
+            self.server.fails -= 1
+            self.server.held.set()
+            return self.send_error(503)
+        hold = chosen and not self.server.held.is_set()
         if hold and not self.server.pass_on:
             return self._drip()
         onward = http.client.HTTPConnection(self.server.host)
@@ -69,8 +75,8 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def relaying(mock: Mock, holds: Holds, *, pass_on: bool = True) -> Iterator[Relay]:
-    relay = Relay(mock, holds, pass_on)
+def relaying(mock: Mock, holds: Holds, *, pass_on: bool = True, fails: int = 0) -> Iterator[Relay]:
+    relay = Relay(mock, holds, pass_on, fails)
     thread = threading.Thread(target=relay.serve_forever, daemon=True)
     thread.start()
     try:
