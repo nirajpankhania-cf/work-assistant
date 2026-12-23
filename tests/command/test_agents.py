@@ -69,3 +69,10 @@ URL = "http://127.0.0.1:8775"
 def test_models_for_no_endpoint_names_the_setting() -> None:
     with pytest.raises(RunStopped, match="ASSISTANT_FOUNDRY_ENDPOINT is not set"):
         models_for(URL, None, {})
+
+
+def test_models_for_a_blank_deployment_names_the_setting() -> None:
+    settings = {"ASSISTANT_FOUNDRY_ENDPOINT": "https://planted.invalid", "ASSISTANT_MODEL_READER_MID": " "}
+
+    with pytest.raises(RunStopped, match="ASSISTANT_MODEL_READER_MID is blank"):
+        models_for(URL, None, settings)
