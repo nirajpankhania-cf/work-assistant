@@ -18,7 +18,7 @@ from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
 from core.llm.providers.azure_foundry import AzureFoundry, entra_sign_in
 from core.llm.providers.http_transport import HttpxTransport
-from core.llm.roles import deployments
+from core.llm.roles import RoleError, deployments
 from core.orchestration.handover import Evidence
 from core.orchestration.registry import WorkflowSpec, load_specs
 from core.ports.model import ModelPort
@@ -99,5 +99,9 @@ def models_for(service_url: str, replay: Path | None, settings: Mapping[str, str
     endpoint = settings.get(ENDPOINT, "").strip()
     if not endpoint:
         raise RunStopped(f"{ENDPOINT} is not set")
+    try:
+        roles = deployments(settings)
+    except RoleError as wrong:  # names the setting, never its value
+        raise RunStopped(str(wrong)) from None
     provider = AzureFoundry(endpoint, entra_sign_in(), HttpxTransport(), monotonic)
-    return Ladder(provider, deployments(settings), instructions(), monotonic, sleep)
+    return Ladder(provider, roles, instructions(), monotonic, sleep)
