@@ -40,3 +40,11 @@ def test_found_in_one_word_secret_in_other_capitals_is_found() -> None:
     register.add_secret("Heron42lake")
 
     assert register.found_in("the word is HERON42LAKE")
+
+
+def test_found_in_number_that_is_part_of_a_date_is_not_found() -> None:
+    assert not _holding("2031").found_in("Out on 2031-03-20")
+
+
+def test_found_in_number_on_its_own_is_found() -> None:
+    assert _holding("2031").found_in("The code is 2031.")
