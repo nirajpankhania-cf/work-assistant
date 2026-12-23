@@ -31,6 +31,17 @@ def test_run_with_an_unclear_writes_setting_stops(
     assert (exit_code, "ASSISTANT_WRITES_ENABLED" in capsys.readouterr().err) == (2, True)
 
 
+@pytest.mark.parametrize("seconds", ["0", "-5", "nan", "soon"])
+@pytest.mark.parametrize("limit", ["--request-seconds", "--run-seconds"])
+def test_run_with_a_limit_that_is_no_time_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], limit: str, seconds: str
+) -> None:
+    with pytest.raises(SystemExit):
+        main(["run", "--service-url", NOWHERE, "--out", str(tmp_path), limit, seconds])
+
+    assert f"argument {limit}: not a number of seconds" in capsys.readouterr().err
+
+
 # ---------- the service ----------
 @pytest.fixture
 def recording(tmp_path: Path) -> Path:
