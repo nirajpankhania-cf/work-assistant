@@ -3,8 +3,10 @@
 from datetime import date
 
 from assistant.agents import agents_for
+from core.contracts import ITIntent, RequestFrame
 from tests.contracts.support import WORLD
 from tests.run.standins import NoModel
+from tests.workflows.reader_model import Model
 
 ON = date.fromisoformat(WORLD["as_of"])
 
@@ -14,3 +16,35 @@ def test_agents_for_registers_every_plug_in_with_its_evidence() -> None:
     agents = agents_for(NoModel(), ON, WORLD["policies"], wait=lambda _: None)
 
     assert set(agents.specs) == set(agents.evidence) == {"it", "travel"}
+
+
+# ---------- the request ----------
+TASK = {
+    "task_id": "T-1",
+    "employee_id": "E-1",
+    "received_at": "2031-03-07T09:00:00Z",
+    "utterance": "I need to read Quillon Ledger.",
+}
+NOTHING_ELSE = dict.fromkeys(["week_words", "week_is", "travel_kind", "client", "city", "request_ref"])
+READING = {
+    **NOTHING_ELSE,
+    "workflow": "it",
+    "coverage": "covered",
+    "more_than_one": False,
+    "resource": "Quillon Ledger",
+    "level": "read",
+    "history": "unknown",
+}
+
+
+def _frame(model: Model) -> RequestFrame:
+    return agents_for(model, ON, WORLD["policies"], wait=lambda _: None).frame(TASK)
+
+
+def test_frame_of_a_covered_request_is_the_routers_frame() -> None:
+    frame = _frame(Model(READING))
+
+    assert (frame.as_of, frame.intent) == (
+        ON,
+        ITIntent(resource_mention="Quillon Ledger", level="read", history="unknown"),
+    )
