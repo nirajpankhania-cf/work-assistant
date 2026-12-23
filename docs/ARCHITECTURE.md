@@ -1013,10 +1013,10 @@ The holdout is one command launched by hand. A pilot would run on a schedule, an
 
 - **The queue and the journal are the record of work, not the schedule.** A run handles every task in the queue that has no final outcome in the journal. A fire that is missed loses nothing: the next run picks the same tasks up. A missed fire costs time only.
 - **A run that does not fire is noticed.** Each run writes a heartbeat to the journal lease and a `last_finished` time to the `runs` table (§5.5). `assistant watchdog`, on its own schedule entry, raises an alert when no run has finished inside the expected window, and starts one. The watchdog shares nothing with the run except the journal, so one broken launch does not stop both.
-- **Two runs never work at once.** A run takes the lease in the journal before it reads the queue. A second run that finds a live lease exits and says so. A lease whose heartbeat is older than its time limit belongs to a dead run, and the next run takes it over.
+- **Two runs never work at once.** A run takes the lease in the journal before it reads the queue. A second run that finds a live lease exits and says so. A lease whose heartbeat is older than its time limit belongs to a dead run, and the next run takes it over. The heartbeat is renewed every 2 seconds and the lease lasts 10 (D-60). The lease is built in `src/assistant/lease.py`, and nothing calls it yet.
 - **A run that dies midway resumes.** The next run takes the lease and continues each unfinished task from its checkpoint. A task with a write intent and no receipt reconciles by lookup first (§5.5). Finished tasks keep their journaled outcome and are not run again.
-- **A task stopped by an outage is tried again.** A task that ended as `clarify` because a dependency was down, before any confirmation was given, is marked retryable in the journal. It is reported as `clarify` in that run's file, and the next run handles it once more, as a new attempt on a new thread (§4.1 rule 9). A task that ended for any other reason is final.
-- **One bad task cannot hold the queue.** The journal counts how many times each task has been started. A task that has taken the process down twice is closed as `clarify` after its write intent, if any, is reconciled. The run moves on, and the task is listed in the ops report.
+- **A task stopped by an outage is tried again.** A task that ended as `clarify` because a dependency was down, before any confirmation was given, is marked retryable in the journal. It is reported as `clarify` in that run's file, and the next run handles it once more, as a new attempt on a new thread (§4.1 rule 9). A task that ended for any other reason is final. The journal gives the new attempt its number and lets its outcome take the place of the first (D-60). No runner asks for it yet.
+- **One bad task cannot hold the queue.** The journal counts how many times each task has been started. A task that has taken the process down twice is closed as `clarify` after its write intent, if any, is reconciled. The run moves on, and the task is listed in the ops report. The journal counts the starts (D-60). Closing the task is the runner's work and is not built.
 - **A run that hangs is stopped.** Each task has a time limit and each run has one. A task over its limit is ended as `clarify`, under rule 1 of §8.1. The limit for a task is 4 minutes (D-58). It is checked before each node and before each model call, and no thread is stopped, so a task can pass it by the length of one node. `route`, `verify`, `message` and `report` always run. A task with a write intent is not stopped: it goes on to `submit`, which looks the write up. The run command has to pass the task limit in, and it is not built yet. Neither is the limit for a run. The watchdog treats a stale heartbeat as a dead run.
 - **Partial results are usable.** `submissions.json` is rebuilt from the journaled outcomes at the end of every run, complete or not, and written by rename. A task with no outcome yet gets a placeholder `clarify` object, so the file always has one object per request.
 
@@ -1062,13 +1062,14 @@ src/
     router/             decide.py (the action table), week.py (the Monday an employee means), policy.py (the policy values)
     guards/             material.py, preflight.py, citations.py
     write_boundary.py   the only holder of the write client
-    journal.py          the tables in §5.5, the lease
+    journal.py          the tables in §5.5, the lease row, the starts of each task
     journal.sql         those tables and their triggers
     orchestration/      graph.py (builds the LangGraph graph), state.py, registry.py
     messaging/          brief.py, checks.py (C1 to C6), style.py
     report/             outcome.py, ops.py
     telemetry/          spans.py (allowlist), scrub.py, exporters.py
     run/                runner.py, watchdog.py, cli.py
+  assistant/            lease.py (holds the lease while a run works)
   assistant/            reviewed.py and reviewed_policies/ (the policies as a person last read them, with no values)
   workflows/            the plug-ins
     timesheet/          spec.py, agent.py, rules.py, templates.py

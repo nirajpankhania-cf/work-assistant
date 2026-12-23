@@ -76,7 +76,7 @@ Two facts drive most entries:
 | D-57 | 2026-12-23 | The egress scan matches whole words, and blocks a word that is both private and honest | Built for Julian, Niraj to confirm |
 | D-58 | 2026-12-23 | A task has a time limit that is checked between nodes, and the journal says how a restarted task ended | Chosen by Niraj, Julian to review |
 | D-59 | 2026-12-23 | The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way | Chosen by Niraj, Julian to review |
-| D-60 | 2026-12-23 | Code reads the policy values, and only from a policy that matches a reviewed copy | Chosen by Niraj, Julian to agree |
+| D-60 | 2026-12-23 | One run holds the lease at a time, and the journal counts the starts of a request | Chosen by Niraj, Julian to review |
 
 ---
 
@@ -619,24 +619,24 @@ Two facts drive most entries:
 - **Not measured yet:** M2, M3, M4 and M6 on a real model. `tests/workflows/timesheet/test_readers_live.py` does it with 118 calls.
 - **Revisit if:** Julian disagrees, the live scores show M6 choosing wrongly, or real notes name projects by the client only.
 
-## D-60 Code reads the policy values, and only from a policy that matches a reviewed copy
+## D-60 One run holds the lease at a time, and the journal counts the starts of a request
 
-- **State:** the reader and its tests are in. **Nothing calls it yet.** `assistant run` is on Julian's branch and must call it.
+- **State:** the code and its tests are in. **Nothing calls it yet.** `assistant run` is on Julian's branch and must call it. Until then, two runs must not be started on one state folder.
 - **Chose:**
-  - `read_policies` in `src/core/router/policy.py` reads M8 with no model: the limits by tier, both cut-off times, both buffers, the service desk queue and the two internal charge codes. It also gives the policies that govern each workflow.
-  - `src/assistant/reviewed_policies/` holds a copy of the served policies as a person last read them, with the values left blank. A served policy is compared with that copy sentence by sentence. Only a sentence that states a value may differ, and it must fit a known form from its first word to its last.
-  - A policy is known by its text, not by its ID or its date.
-  - There is no compiled value. When a value cannot be read, the reading names the workflow and the value, and no rule of that workflow may run. The other workflows go on.
-  - `PolicyParams` is frozen and has no field for the two internal codes, so they travel beside it.
-- **Replaced:** the reading by a model under the span rule, and the compiled values as the fallback (D-08).
-- **Why:** a compiled value is certainly wrong when the policy has changed, and it would be wrong in every request of the run. Two earlier designs looked for known words around a number. A tester who had read the code got 54 of 75 wrong values through the first and 70 of 103 through the second. "Those are for the fare only" changes every limit and holds no number.
-- **Proof:** no wrong value in 86 rewordings and in the 178 edits of those two attacks. All 3 mutations in `tests/router/policy_mutations.toml` are killed.
+  - `held(state_folder, run_id)` in `src/assistant/lease.py` takes the lease for as long as a run works. A thread with its own connection renews the heartbeat every 2 seconds, and a lease lasts 10 seconds after the last one.
+  - A second run watches the heartbeat. One that moves belongs to a live run, and the second run ends with `Busy`. One that stays still for 10 seconds belongs to a dead run, and the lease is taken over. Nothing asks the system whether a process is alive.
+  - `start_task` in `src/core/journal.py` checks the lease and counts the start in one transaction. It raises `LeaseLost` when another run has the lease, and gives nothing when the request has its last outcome. Otherwise it gives the attempt number and the number of earlier starts that ended with no outcome.
+  - A request that an outage ended is started once more, as attempt 2. Its new outcome takes the place of the first and is final. Any other second outcome is still refused.
+  - Closing a request after two crashes is the runner's work. The journal gives the count only.
+- **Replaced:** an outcome row that could never change, so that a second try had nowhere to go. The tables in `journal.sql` are the same.
+- **Why:** measured on 2026-12-23 with real processes. The longest gap between two heartbeats was 2.1 seconds with every processor busy. A run took over 8 to 10 seconds after a kill. A second run beside a live one was refused in 1.4 to 2.8 seconds. On Windows `os.kill(pid, 0)` is not a harmless check, so it was not used.
+- **Proof:** `tests/journal/test_runs.py` and `tests/assistant/test_lease.py`, two of them with real processes. `test_real_second_run_beside_a_busy_one_is_refused` attacks the lease. All 10 mutations in `tests/assistant/mutations.toml` are killed.
 - **Cost:**
-  - **One reworded sentence in a workflow's policy ends every request of that workflow as `clarify`.** 61 of the 86 rewordings leave their workflow unread. BRIEF.md lists what the holdout words differently, and policies are not on that list.
-  - **This third design was not attacked with new cases.** It was tested only with the edits made against the first two.
-  - Policy text from development is kept in `src/`, without its values. It is there to notice a change and not to supply an answer, but it is close to the rule against development wording. Julian has not agreed to it yet.
-  - A person must read a changed policy and update the copy.
-- **Revisit if:** Julian does not agree to the copies, or the holdout service serves a policy with other words.
+  - The first run after a kill waits up to 10 seconds.
+  - When another program holds the journal without a break, no heartbeat gets through and the lease can be lost. The run then starts no further request, but it does finish the one it is on.
+  - A run stopped by hand in the middle of a request counts as a crash of that request.
+  - The times come from the machine's clock, so the lease is for runs on one machine.
+- **Revisit if:** the state folder moves to a shared disk, or a live run loses its lease.
 
 ## Open decisions
 
