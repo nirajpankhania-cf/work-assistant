@@ -10,3 +10,8 @@ def test_usable_row_without_a_task_id_is_counted_and_left_out() -> None:
     rows = [ROW, {**ROW, "task_id": None}, "not a row"]
 
     assert queue.usable({"tasks": rows}) == ((ROW,), 2)
+
+
+def test_usable_second_row_with_one_task_id_is_left_out() -> None:
+    # The assessors' checker refuses a file that names a task twice.
+    assert queue.usable({"tasks": [ROW, {**ROW, "utterance": "Again"}]}) == ((ROW,), 1)
