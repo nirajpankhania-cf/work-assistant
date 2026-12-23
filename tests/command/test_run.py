@@ -59,3 +59,14 @@ def test_run_says_how_each_request_ended_and_what_it_wrote(ran: Ran) -> None:
     ended = {f"{each['task_id']} {each['workflow']} {each['action']}" for each in ran.outcomes()}
 
     assert (ended - set(said), said[-1].partition(" to ")[0]) == (set(), "44 outcomes written")
+
+
+# ---------- the warnings ----------
+def _warnings(said: str) -> list[str]:
+    return [line for line in said.splitlines() if line.startswith("warning: ")]
+
+
+def test_run_warns_of_the_workflow_that_has_no_plug_in(ran: Ran) -> None:
+    assert _warnings(ran.process.stdout) == [
+        "warning: timesheet requests end as clarify, because their plug-in is not built"
+    ]
