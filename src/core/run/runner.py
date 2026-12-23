@@ -11,7 +11,7 @@ from pathlib import Path
 
 from core.agents.router import nearest_workflow
 from core.contracts import Outcome
-from core.journal import open_journal
+from core.journal import StoredOutcome, open_journal
 from core.report.outcome import nothing_done
 from core.run.queue import Received, by_time
 
@@ -41,7 +41,8 @@ def run_queue(
     found: dict[str, Outcome | None] = {}
     for task in by_time(tasks):
         held = _held(state_folder, task["task_id"])
-        found[task["task_id"]] = held or work(task, limits.request_seconds)
+        outcome = held or work(task, limits.request_seconds)
+        found[task["task_id"]] = outcome or _closed(state_folder, task)
     return tuple(found[task["task_id"]] or _unfinished(task) for task in tasks)
 
 
@@ -54,3 +55,11 @@ def _held(state_folder: Path, task_id: str) -> Outcome | None:
     with closing(open_journal(state_folder)) as journal:
         stored = journal.reader().outcome_for(task_id)
     return stored.outcome if stored else None
+
+
+def _closed(state_folder: Path, task: Received) -> Outcome:
+    """Ends a request that was stopped before any write. Fixed words, so there is nothing to scan."""
+    outcome = _unfinished(task)
+    with closing(open_journal(state_folder)) as journal:
+        journal.for_drafts().record_outcome(StoredOutcome(outcome=outcome, final=True, retryable=False))
+    return outcome
