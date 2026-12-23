@@ -180,6 +180,8 @@ class TaskRun:
             run_to_end(graph, self._checkpoints, self._start)
         if self.reported is not None:
             return self.reported
+        if not self._loaded:
+            self._gateway.register.lose()  # an earlier process may have stored what this one never read
         failed = NodeError(node="graph", kind="bug")
         ended = Ended(self._task_id, self._employee_id, _UNFRAMED, (), write=self._write, error=failed)
         return self._reporter.report(ended)
