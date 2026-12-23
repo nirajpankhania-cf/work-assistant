@@ -65,6 +65,7 @@ WAYS_OUT = {
     "core/agents/router.py": {"models.ask"},
     "workflows/it/history.py": {"models.ask"},
     "workflows/travel/preferences.py": {"models.ask"},
+    "assistant/agents.py": {"self._models.ask"},  # hands the readers' calls on as they are
     "core/llm/fallback.py": {"self._provider.send"},
     "core/llm/providers/azure_foundry.py": {"self._post"},
     "core/llm/recording.py": {"self._live.ask"},

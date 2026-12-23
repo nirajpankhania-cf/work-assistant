@@ -13,7 +13,7 @@ from time import monotonic, sleep
 from typing import Any, Literal
 
 from core.agents.router import Unframed, frame_request
-from core.contracts import Id, Outcome, PolicyParams, RequestFrame, Workflow
+from core.contracts import Id, Outcome, PolicyParams, RequestFrame, Shape, Workflow
 from core.guards.preflight import Estimate
 from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
@@ -23,7 +23,7 @@ from core.llm.recording import Replay, ReplayError
 from core.llm.roles import RoleError, deployments
 from core.orchestration.handover import Evidence
 from core.orchestration.registry import WorkflowSpec, load_specs
-from core.ports.model import ModelPort
+from core.ports.model import ModelCall, ModelPort, ModelReply
 from core.ports.service import ServiceFailure
 from core.records import Task
 from core.router.governing import governing
@@ -96,6 +96,22 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
     )
 
 
+class Watched:
+    """Notes a call that a recording does not hold. The task graph turns every exception into a `clarify`, so
+    the miss would otherwise look like an outcome. A recording that does not fit stops the run (D-44)."""
+
+    def __init__(self, models: ModelPort) -> None:
+        self._models = models
+        self.missed: str | None = None
+
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        try:
+            return self._models.ask(call, output)
+        except ReplayError as miss:
+            self.missed = str(miss)
+            raise RunStopped(self.missed) from None
+
+
 def models_for(service_url: str, replay: Path | None, settings: Mapping[str, str]) -> ModelPort:
     """The readers, or a recording of them. `settings` is the environment. Raises RunStopped."""
     try:
@@ -128,7 +144,7 @@ class Setup:
 
 def start(setup: Setup) -> Callable[[Received], Outcome]:
     """Builds the agents once, in the worker's process, and works each request with them."""
-    models = models_for(setup.service_url, setup.replay, os.environ)
+    models = Watched(models_for(setup.service_url, setup.replay, os.environ))
     agents = agents_for(models, setup.on, setup.policies, wait=sleep)
     settings = Settings(
         service_url=setup.service_url,
@@ -140,6 +156,9 @@ def start(setup: Setup) -> Callable[[Received], Outcome]:
     )
 
     def work(task: Received) -> Outcome:
-        return run_task(task, agents, settings).outcome
+        outcome = run_task(task, agents, settings).outcome
+        if models.missed is not None:
+            raise RunStopped(models.missed)
+        return outcome
 
     return work
