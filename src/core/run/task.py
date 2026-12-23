@@ -257,6 +257,7 @@ class TaskRun:
         return {"need_ids": ()}
 
     def _route(self, state: TaskState) -> Update:
+        self._recall_the_write()
         spec = self._agents.specs.get(state.workflow) if state.workflow is not None else None
         rows = spec.action_rows if spec is not None else ()
         proposal = self._proposal_of(state) if state.proposal_id is not None else None
@@ -307,11 +308,20 @@ class TaskRun:
         )
         return {"write_status": result.status, "receipt_ref": result.record_id}
 
+    def _recall_the_write(self) -> None:
+        """What an earlier process wrote, from the journal. That process may have died before it told `route`
+        or the Reporter, and a record that exists must be in the outcome."""
+        receipt = self._journal.reader().receipt_for(self._task_id) if self._write is None else None
+        if receipt is not None and (kind := self._sealed_kind()):
+            self._write = receipt
+            self._stopped = WriteEnded(kind=kind, result=receipt)
+
     def _report(self, state: TaskState) -> Update:
         try:
             self._read_again(state)
         except Exception:  # the last node ends the task with an outcome, whatever the reads do
             self._gateway.register.lose()
+        self._recall_the_write()
         self.reported = self._reporter.report(self._ended(state))
         return {}
 
