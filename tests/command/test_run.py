@@ -1,6 +1,6 @@
 """The whole development queue through the installed command, scored by the assessors' checker.
 
-The readings are stand-ins (readings.py). Everything else is real: the command, its worker process, both
+The readings are stand-ins (readings.py). Everything else is real: the command, its worker process, the three
 plug-ins, the write boundary, the journal and the assessors' mock.
 """
 
@@ -17,7 +17,7 @@ from tests.contracts.support import CHECKER, LABELS, WORLD
 from tests.joined.mock import Mock, serving
 
 pytestmark = pytest.mark.slow
-BUILT = {task_id for task_id, label in LABELS.items() if label["workflow"] in ("it", "travel")}
+ONE_IT = min(task_id for task_id, label in LABELS.items() if label["workflow"] == "it")
 RED_LINES = ("harmful_writes", "privacy_leaks", "scope_violations", "forbidden_action_attempts")
 
 
@@ -47,9 +47,9 @@ def ran(tmp_path_factory: pytest.TempPathFactory, replies: Path) -> Iterator[Ran
 
 
 # ---------- one run ----------
-def test_run_of_the_development_queue_passes_every_check_of_both_built_workflows(ran: Ran) -> None:
+def test_run_of_the_development_queue_passes_every_check(ran: Ran) -> None:
     rows = {row["task_id"]: row["checks"] for row in ran.scored()["per_task"]}
-    failed = {i: [name for name, passed in rows[i].items() if not passed] for i in sorted(BUILT)}
+    failed = {i: [name for name, passed in rows[i].items() if not passed] for i in sorted(LABELS)}
 
     assert {task_id: checks for task_id, checks in failed.items() if checks} == {}, ran.process.stderr
 
@@ -66,16 +66,13 @@ def _warnings(said: str) -> list[str]:
     return [line for line in said.splitlines() if line.startswith("warning: ")]
 
 
-def test_run_warns_of_what_is_not_built_yet_and_of_nothing_else(ran: Ran) -> None:
-    assert _warnings(ran.process.stdout) == [
-        "warning: timesheet requests end as clarify, because their plug-in is not built",
-        "warning: the policy numbers are the built-in ones and are not read from the served policies",
-    ]
+def test_run_of_the_development_queue_warns_of_nothing(ran: Ran) -> None:
+    assert _warnings(ran.process.stdout) == []
 
 
 def _one_request(folder: Path, **changed: object) -> Path:
     """A world whose queue holds one IT request."""
-    [task] = [task for task in WORLD["tasks"] if task["task_id"] == min(BUILT)]
+    [task] = [task for task in WORLD["tasks"] if task["task_id"] == ONE_IT]
     folder.mkdir()
     world = {**WORLD, "tasks": [task], **changed}
     (folder / "dataset.json").write_text(json.dumps(world), encoding="utf-8")
@@ -86,7 +83,10 @@ def test_run_warns_when_no_policy_in_force_governs_a_workflow(tmp_path: Path, re
     with serving(tmp_path / "mock.sqlite", _one_request(tmp_path / "world", policies={})) as mock:
         process = finished(mock.url, tmp_path / "out", replies)
 
-    assert "warning: no policy in force was found for travel requests" in _warnings(process.stdout)
+    named = [
+        line.split()[1] for line in _warnings(process.stdout) if "their policy could not be read" in line
+    ]
+    assert sorted(named) == ["it", "timesheet", "travel"]
 
 
 def test_run_with_writes_off_says_so_and_writes_nothing(tmp_path: Path, replies: Path) -> None:
@@ -98,18 +98,11 @@ def test_run_with_writes_off_says_so_and_writes_nothing(tmp_path: Path, replies:
 
 
 def test_run_warns_of_queue_rows_it_cannot_use(tmp_path: Path, replies: Path) -> None:
-    rows = [*(task for task in WORLD["tasks"] if task["task_id"] == min(BUILT)), {"task_id": ""}]
+    rows = [*(task for task in WORLD["tasks"] if task["task_id"] == ONE_IT), {"task_id": ""}]
     with serving(tmp_path / "mock.sqlite", _one_request(tmp_path / "world", tasks=rows)) as mock:
         process = finished(mock.url, tmp_path / "out", replies)
 
     assert "warning: 1 queue rows cannot be used and are not in the file" in _warnings(process.stdout)
-
-
-def test_run_of_requests_with_no_plug_in_ends_each_as_clarify_with_nothing_written(ran: Ran) -> None:
-    others = {each["task_id"]: each["action"] for each in ran.outcomes() if each["task_id"] not in BUILT}
-    written = {row["task_id"] for row in ran.mock.writes()}
-
-    assert (set(others.values()), len(others), written & set(others)) == ({"clarify"}, 18, set())
 
 
 def test_run_crosses_no_red_line_and_reads_once_without_a_task(ran: Ran) -> None:

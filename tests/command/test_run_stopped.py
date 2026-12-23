@@ -149,7 +149,7 @@ def test_run_whose_service_stumbles_at_the_start_works_the_queue(
     with relaying(mock, lambda _, asked: asked == path, fails=2) as relay:
         process = finished(relay.url, tmp_path / "out", replies)
 
-    warned = "no policy in force" in process.stdout
+    warned = "warning" in process.stdout
     assert (process.returncode, warned, _written(mock)) == (0, False, sorted(BOTH_WRITTEN))
 
 
@@ -177,7 +177,9 @@ def _is_up_to(checks: int) -> Holds:
     return down
 
 
-def test_run_in_a_long_outage_stops_and_the_next_one_does_the_rest(tmp_path: Path, replies: Path) -> None:
+def test_run_in_a_long_outage_stops_and_the_next_one_does_every_request(
+    tmp_path: Path, replies: Path
+) -> None:
     travel = [task for task in WORLD["tasks"] if LABELS[task["task_id"]]["workflow"] == "travel"]
     with _serving(tmp_path, travel) as mock:
         with relaying(mock, _is_up_to(1), fails=10_000) as relay:
@@ -188,11 +190,10 @@ def test_run_in_a_long_outage_stops_and_the_next_one_does_the_rest(tmp_path: Pat
             len(_actions(tmp_path / "out")),
         )
 
-        finished(mock.url, tmp_path / "out", replies)
+        again = finished(mock.url, tmp_path / "out", replies)
 
     expected = {task["task_id"]: LABELS[task["task_id"]]["action"] for task in travel}
-    done = [task_id for task_id, action in _actions(tmp_path / "out").items() if action == expected[task_id]]
-    assert (stopped, len(done)) == ((2, 5, len(travel)), len(travel) - 5)
+    assert (stopped, _actions(tmp_path / "out")) == ((2, 5, len(travel)), expected), again.stdout
 
 
 # ---------- a command that is killed ----------
@@ -258,3 +259,24 @@ def test_run_killed_while_a_write_was_leaving_is_never_sent_again(
 
     lost = {**BOTH_WRITTEN, IT["task_id"]: "clarify"}
     assert (_actions(tmp_path / "out"), _written(mock)) == (lost, [TRAVEL["task_id"]])
+
+
+# ---------- two runs at once ----------
+def test_run_beside_a_live_one_stops_and_the_first_writes_each_once(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    with (
+        relaying(mock, _is_it_write) as relay,
+        subprocess.Popen(
+            command(relay.url, out, replies, "--request-seconds", "12"), cwd=out, stdout=subprocess.PIPE
+        ) as first,
+    ):
+        assert relay.held.wait(30)
+        second = finished(mock.url, out, replies)
+        first.communicate(timeout=60)
+
+    said = "assistant: another run is at work on this state folder\n"
+    assert (second.returncode, second.stderr, first.returncode) == (2, said, 0)
+    assert (_actions(out), _written(mock)) == (BOTH_WRITTEN, sorted(BOTH_WRITTEN))
