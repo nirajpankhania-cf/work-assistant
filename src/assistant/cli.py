@@ -8,13 +8,11 @@ from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from functools import partial
 from pathlib import Path
-from typing import get_args
 
-from assistant.agents import PLUG_INS, Setup, models_for, start
-from core.contracts import Outcome, Workflow
+from assistant.agents import Setup, models_for, policies_read, start
+from core.contracts import Outcome
 from core.gateway.client import ScopeRefused, TaskGateway, read_queue
 from core.ports.service import ServiceFailure
-from core.router.governing import governing
 from core.run.alarm import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
@@ -162,13 +160,10 @@ def _prepared(
     if not writes_enabled:
         (state_folder / WRITES_OFF).touch()
         _say("warning: writes are off, so nothing will be sent")
-    for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
-        _say(f"warning: {workflow} requests end as clarify, because their plug-in is not built")
-    _say("warning: the policy numbers are the built-in ones and are not read from the served policies")
     policies = served_policies(router)
-    for workflow, governs in governing(policies, on).items():
-        if not governs:
-            _say(f"warning: no policy in force was found for {workflow} requests")
+    for workflow, values in policies_read(policies, on).unread.items():
+        why = f"their policy could not be read: {', '.join(values)}"
+        _say(f"warning: {workflow} requests end as clarify, because {why}")
     return tasks, Setup(url, state_folder, on, policies, writes_enabled, options.replay)
 
 
