@@ -151,3 +151,16 @@ def test_preflight_in_a_second_process_seals_no_draft_with_a_private_title(secon
         store.put_reference(Node(id=PRIVATE, type="Code"))  # so that only the scan can refuse the draft
 
     assert second_process.bodies().preflight(_state()) == {"sealed_id": None}
+
+
+# ---------- the outcome ----------
+def _reported(running: TaskRun) -> str:
+    running.bodies().report(_state(action="clarify", reason="record_unresolved"))
+    assert running.reported is not None
+    return running.reported.outcome.model_dump_json()
+
+
+def test_report_in_a_second_process_leaves_a_private_title_out_of_the_outcome(
+    second_process: TaskRun,
+) -> None:
+    assert PRIVATE not in _reported(second_process)
