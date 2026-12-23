@@ -26,6 +26,9 @@ class Relay(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), _Handler)
         self.url = f"http://127.0.0.1:{self.server_address[1]}"
 
+    def handle_error(self, request: object, client_address: object) -> None:
+        """A killed command leaves its calls half read. That is the test, and not news."""
+
 
 # Set again for each connection.
 _OWN = {"host", "connection", "content-length", "accept-encoding", "transfer-encoding"}

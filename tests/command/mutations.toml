@@ -81,3 +81,15 @@ name = "a request that wrote is not looked up after a stop"
 file = "../../src/core/run/runner.py"
 old = '''    if outcome is None and _may_have_written(state_folder, task["task_id"]):'''
 new = '''    if False:'''
+
+[[mutation]]
+name = "outages in a row are never counted"
+file = "../../src/core/run/runner.py"
+old = '''outages + 1 if _was_an_outage(state_folder, task) else 0'''
+new = '''0'''
+
+[[mutation]]
+name = "a receipt of an earlier process is not read again"
+file = "../../src/core/run/task.py"
+old = '''        if receipt is not None and (kind := self._sealed_kind()):'''
+new = '''        if False and (kind := self._sealed_kind()):'''
