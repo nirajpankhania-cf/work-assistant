@@ -28,7 +28,8 @@ class Worker:
         """None: the request raised, took its process down, or was stopped when its seconds ran out."""
         _, pipe = self._running = self._running or self._begin()
         pipe.send(dict(task))
-        return OUTCOME.validate_json(pipe.recv())
+        said: str | None = pipe.recv()
+        return OUTCOME.validate_json(said) if said else None
 
     def stop(self) -> None:
         """Ends the process now, whatever it is doing."""
@@ -51,4 +52,9 @@ def _serve(start: Start, pipe: Connection) -> None:
     """The life of the new process: one request in, one answer out."""
     work = start()
     while True:
-        pipe.send(work(pipe.recv()).model_dump_json())
+        task = pipe.recv()
+        try:
+            said: str | None = work(task).model_dump_json()
+        except Exception:  # its text may hold anything, so it is not passed on
+            said = None
+        pipe.send(said)
