@@ -254,6 +254,17 @@ def test_run_queue_five_outages_in_a_row_with_the_service_down_stops_the_run(tmp
     assert len(worker.asked) == 5  # the sixth stays open for the next run
 
 
+def test_run_queue_five_stopped_requests_in_a_row_with_the_service_down_stops_the_run(tmp_path: Path) -> None:
+    # A model that hangs gives no failure to read. Each request takes its whole limit and is stopped.
+    _, queue = _six(tmp_path)
+    worker = Worker({task["task_id"]: [None] for task in queue})
+
+    with pytest.raises(RunStopped):
+        _run(worker, tmp_path, queue=queue, still_up=_down)
+
+    assert len(worker.asked) == 5
+
+
 # ---------- a journal that fails ----------
 def test_run_queue_journal_that_cannot_be_read_leaves_a_complete_file(tmp_path: Path) -> None:
     (tmp_path / "journal.sqlite").write_text("not a database", encoding="utf-8")
