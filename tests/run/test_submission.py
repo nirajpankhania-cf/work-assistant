@@ -25,3 +25,10 @@ def test_write_submission_that_fails_leaves_the_last_file_whole(tmp_path: Path) 
         write_submission(tmp_path, [unwritable])
 
     assert {file.name: file.read_bytes() for file in tmp_path.iterdir()} == {"submissions.json": before}
+
+
+def test_write_submission_to_a_folder_that_is_not_there_makes_it(tmp_path: Path) -> None:
+    # With ASSISTANT_STATE_DIR set, nothing else of the run makes the output folder.
+    write_submission(tmp_path / "runs" / "new", OUTCOMES)
+
+    assert (tmp_path / "runs" / "new" / "submissions.json").is_file()
