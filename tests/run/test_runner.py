@@ -105,6 +105,16 @@ def test_run_queue_request_with_a_journaled_outcome_is_not_worked_again(tmp_path
     assert found == (_done("T-late"), _done("T-early"))
 
 
+def test_run_queue_first_file_holds_what_an_earlier_run_finished(tmp_path: Path) -> None:
+    # A rerun that is stopped at once must not leave a poorer file than the one it found.
+    _journal(tmp_path, _save(_done("T-late")))
+    kept = Kept()
+
+    _run(Worker({"T-early": [_done("T-early")]}), tmp_path, keep=kept)
+
+    assert kept.versions[0] == (_done("T-late"), nothing_done("T-early", "it"))
+
+
 # ---------- a request that was stopped ----------
 def test_run_queue_stopped_request_that_wrote_nothing_is_closed_in_the_journal(tmp_path: Path) -> None:
     _run(Worker({"T-early": [_done("T-early")], "T-late": [None]}), tmp_path)
