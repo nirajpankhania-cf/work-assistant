@@ -43,8 +43,18 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--service-url", help="the company service. Default: ASSISTANT_SERVICE_URL")
     run.add_argument("--replay", type=Path, help="play back recorded model replies. Local service only")
     # PLACEHOLDERS, until a run with the live readers is timed (PLAN.md section 9).
-    run.add_argument("--request-seconds", type=_seconds, default=300, help="the most one request may take")
-    run.add_argument("--run-seconds", type=_seconds, default=3600, help="the most the whole queue may take")
+    run.add_argument(
+        "--request-seconds",
+        type=_seconds,
+        default=os.environ.get("ASSISTANT_REQUEST_SECONDS") or "300",
+        help="the most one request may take",
+    )
+    run.add_argument(
+        "--run-seconds",
+        type=_seconds,
+        default=os.environ.get("ASSISTANT_RUN_SECONDS") or "3600",
+        help="the most the whole queue may take",
+    )
     return commands
 
 
