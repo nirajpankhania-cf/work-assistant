@@ -29,3 +29,11 @@ def _named(outcome: Outcome | None) -> str | None:
 # ---------- a request that ends ----------
 def test_worker_answers_with_the_outcome_of_the_request(worker: Worker) -> None:
     assert _named(worker(_task("T-1"), LONG)) == "T-1"
+
+
+# ---------- a request that does not end ----------
+@pytest.mark.parametrize("trouble", ["raises"])
+def test_worker_goes_on_after_a_request_with_no_outcome(worker: Worker, trouble: str) -> None:
+    ended = [worker(_task(trouble), LONG), worker(_task("T-2"), LONG)]
+
+    assert [_named(outcome) for outcome in ended] == [None, "T-2"]
