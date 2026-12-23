@@ -86,6 +86,15 @@ def test_run_over_its_limit_writes_a_complete_file_and_the_next_run_goes_on(
     assert (first, _actions(tmp_path / "out")) == ({**BOTH_WRITTEN, IT["task_id"]: "clarify"}, BOTH_WRITTEN)
 
 
+def test_run_whose_queue_read_never_ends_stops_and_says_why(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    with relaying(mock, lambda _, path: path == "/v1/tasks") as relay:
+        process = finished(relay.url, tmp_path / "out", replies, "--request-seconds", "2", wait=15)
+
+    assert (process.returncode, process.stderr) == (2, "assistant: the start checks did not end in time\n")
+
+
 # ---------- a command that is killed ----------
 def _is_confirmation(method: str, path: str) -> bool:
     return method == "POST" and path == "/v1/confirmations"
