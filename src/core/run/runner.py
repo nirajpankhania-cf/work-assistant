@@ -37,6 +37,7 @@ def run_queue(
     keep: Callable[[Sequence[Outcome]], None],
     fresh: Callable[[Sequence[Outcome]], Sequence[Outcome]],
     tell: Callable[[str, Outcome | None], None],
+    still_up: Callable[[], None],
 ) -> Sequence[Outcome]:
     """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt."""
     end = clock() + limits.run_seconds

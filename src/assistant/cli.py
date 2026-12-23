@@ -106,6 +106,7 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
             keep=partial(write_submission, options.out),
             fresh=last_read,
             tell=_tell,
+            still_up=lambda: None,
         )
     finally:
         worker.stop()

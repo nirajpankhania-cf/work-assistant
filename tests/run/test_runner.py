@@ -52,6 +52,7 @@ def _run(
         "keep": lambda _: None,
         "fresh": lambda outcomes: outcomes,
         "tell": lambda _id, _outcome: None,
+        "still_up": lambda: None,
     }
     return run_queue(queue, worker, folder, limits, **{**defaults, **given})
 
@@ -221,6 +222,36 @@ def test_run_queue_tells_each_request_as_it_ends(tmp_path: Path) -> None:
     _run(worker, tmp_path, Limits(80, 70), tell=lambda task_id, outcome: told.append((task_id, outcome)))
 
     assert told == [("T-early", _done("T-early")), ("T-late", None)]
+
+
+# ---------- an outage ----------
+def _down() -> None:
+    raise RunStopped("the service is not ready")
+
+
+def _six(folder: Path) -> tuple[Worker, tuple[Received, ...]]:
+    """Six requests, each of which ends as an outage does: a `clarify` that may be tried again."""
+
+    class Outage(Worker):
+        def __call__(self, task: Received, seconds: float) -> Outcome | None:
+            self.asked.append((task["task_id"], seconds))
+            outcome = nothing_done(task["task_id"], "it").model_copy(
+                update={"employee_message": "The service is down. " * 7}
+            )
+            row = StoredOutcome(outcome=outcome, final=False, retryable=True)
+            _journal(folder, lambda journal: journal.for_drafts().record_outcome(row))
+            return outcome
+
+    return Outage({}), tuple({**EARLY, "task_id": f"T-{number}"} for number in range(6))
+
+
+def test_run_queue_five_outages_in_a_row_with_the_service_down_stops_the_run(tmp_path: Path) -> None:
+    worker, queue = _six(tmp_path)
+
+    with pytest.raises(RunStopped):
+        _run(worker, tmp_path, queue=queue, still_up=_down)
+
+    assert len(worker.asked) == 5  # the sixth stays open for the next run
 
 
 # ---------- a journal that fails ----------
