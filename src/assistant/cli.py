@@ -13,6 +13,7 @@ from assistant.agents import PLUG_INS, Setup, models_for, start
 from core.contracts import Outcome, Workflow
 from core.gateway.client import TaskGateway, read_queue
 from core.ports.service import ServiceFailure
+from core.router.governing import governing
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
 from core.run.runner import Limits, run_queue
@@ -67,7 +68,11 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     check_readers(by_time(tasks), on, models)
     for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
         _say(f"warning: {workflow} requests end as clarify, because their plug-in is not built")
-    setup = Setup(url, state_folder, on, served_policies(router), writes_enabled, options.replay)
+    policies = served_policies(router)
+    for workflow, governs in governing(policies, on).items():
+        if not governs:
+            _say(f"warning: no policy in force was found for {workflow} requests")
+    setup = Setup(url, state_folder, on, policies, writes_enabled, options.replay)
     worker = Worker(partial(start, setup))
     try:
         outcomes = run_queue(
