@@ -7,14 +7,15 @@ import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, time
-from typing import Any
+from typing import Any, Literal
 
-from core.agents.router import Framed, frame_request
+from core.agents.router import Unframed, frame_request
 from core.contracts import Id, PolicyParams, RequestFrame, Workflow
 from core.guards.preflight import Estimate
 from core.orchestration.handover import Evidence
 from core.orchestration.registry import WorkflowSpec, load_specs
 from core.ports.model import ModelPort
+from core.ports.service import ServiceFailure
 from core.records import Task
 from core.router.governing import governing
 from core.run.queue import Received
@@ -55,6 +56,8 @@ def _travel(policies: tuple[Id, ...], models: ModelPort, wait: Wait) -> PlugIn:
     return PlugIn(travel_spec(policies, wait), travel_evidence(preference_reader(models)), estimate)
 
 
+# A node reports an error by the kind of failure it is given (§4.1 rule 3), so a reading that failed is one.
+_UNREAD: Mapping[str, Literal["refused", "bad_shape"]] = {"refused": "refused", "bad_shape": "bad_shape"}
 PLUG_INS: Mapping[Workflow, Callable[[tuple[Id, ...], ModelPort, Wait], PlugIn]] = {
     "it": _it,
     "travel": _travel,
@@ -68,7 +71,8 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
 
     def frame(task: Received) -> RequestFrame:
         framed = frame_request(Task.model_validate_json(json.dumps(task)), on, models)
-        assert isinstance(framed, Framed)
+        if isinstance(framed, Unframed):
+            raise ServiceFailure(_UNREAD.get(framed.error.kind, "unavailable"))
         return framed.frame
 
     return Agents(
