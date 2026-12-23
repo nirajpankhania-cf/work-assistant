@@ -3,16 +3,19 @@
 The kernel may not import a plug-in, so the parts meet here. A new workflow is one more entry in PLUG_INS.
 """
 
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, time
 from typing import Any
 
+from core.agents.router import Framed, frame_request
 from core.contracts import Id, PolicyParams, RequestFrame, Workflow
 from core.guards.preflight import Estimate
 from core.orchestration.handover import Evidence
 from core.orchestration.registry import WorkflowSpec, load_specs
 from core.ports.model import ModelPort
+from core.records import Task
 from core.router.governing import governing
 from core.run.queue import Received
 from core.run.task import Agents
@@ -64,7 +67,9 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
     made = {name: build(governs[name], models, wait) for name, build in PLUG_INS.items()}
 
     def frame(task: Received) -> RequestFrame:
-        raise NotImplementedError
+        framed = frame_request(Task.model_validate_json(json.dumps(task)), on, models)
+        assert isinstance(framed, Framed)
+        return framed.frame
 
     return Agents(
         frame=frame,
