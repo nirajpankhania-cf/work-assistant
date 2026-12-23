@@ -154,7 +154,7 @@ def test_assistant_command_runs_assistant_run_against_the_mock_into_the_folder(
     assert command == [
         "uv", "run", "assistant", "run",
         "--service-url", "http://127.0.0.1:9",
-        "--out", "runs/x",
+        "--out", str(Path("runs/x")),
         *expected_tail,
     ]  # fmt: skip
 

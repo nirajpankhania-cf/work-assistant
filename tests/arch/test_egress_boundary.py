@@ -29,7 +29,7 @@ def _without_a_register(source: str) -> list[str]:
 
 
 def _files() -> dict[str, str]:
-    return {str(path.relative_to(SRC)): path.read_text(encoding="utf-8") for path in SRC.rglob("*.py")}
+    return {path.relative_to(SRC).as_posix(): path.read_text(encoding="utf-8") for path in SRC.rglob("*.py")}
 
 
 def test_every_caller_in_src_hands_the_scan_its_register() -> None:

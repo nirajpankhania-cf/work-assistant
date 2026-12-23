@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import sys
 import threading
 import urllib.error
@@ -21,6 +22,8 @@ Json = dict[str, Any]
 WORLD: Json = json.loads((ROOT / "data/dev/dataset.json").read_text(encoding="utf-8"))
 LABELS: dict[str, Json] = json.loads((ROOT / "feedback/dev_labels.json").read_text(encoding="utf-8"))
 CHECKER = evaluate
+# What Popen.kill() leaves behind. On Windows 1 is also a crash, so check the child is alive before the kill.
+KILLED_EXIT = 1 if os.name == "nt" else -9
 
 
 def service_raw(record: Json) -> str:
