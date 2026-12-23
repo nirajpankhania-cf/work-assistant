@@ -17,6 +17,7 @@ def parser() -> argparse.ArgumentParser:
         "--out", type=Path, required=True, help="the output folder. The same folder again resumes"
     )
     run.add_argument("--service-url", help="the company service. Default: ASSISTANT_SERVICE_URL")
+    run.add_argument("--replay", type=Path, help="play back recorded model replies. Local service only")
     return commands
 
 
