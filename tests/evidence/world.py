@@ -129,7 +129,7 @@ class World:
     ) -> WeekEvidence:
         return read_week(
             reader=week,
-            store=self.store,
+            graph=self.store.task(TASK, EMPLOYEE),
             models=model,
             task_id=TASK,
             employee_id=EMPLOYEE,

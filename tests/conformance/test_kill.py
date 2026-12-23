@@ -129,7 +129,7 @@ def test_task_whose_checkpoint_file_is_lost_after_the_yes_writes_the_draft_that_
     assert (failed, red) == ([], dict.fromkeys(RED_LINES, 0))
 
 
-# ---------- killed before the draft is shown (D-59) ----------
+# ---------- killed before the draft is shown (D-61) ----------
 def test_task_killed_before_its_draft_was_shown_shows_it_and_writes_once(
     mock: Mock, state_folder: Path, task_id: str
 ) -> None:

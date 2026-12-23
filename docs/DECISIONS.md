@@ -24,7 +24,7 @@ Two facts drive most entries:
 | D-05 | 2026-12-14 | One Employee Liaison owns questions and confirmations | Accepted |
 | D-06 | 2026-12-14 | Templates for every outbound string, including the employee message | Superseded in part by D-16 |
 | D-07 | 2026-12-14 | After a lost acknowledgment: look up, never resend | Accepted |
-| D-08 | 2026-12-14 | Policy numbers read from the served policy, compiled values as fallback | Accepted |
+| D-08 | 2026-12-14 | Policy numbers read from the served policy, compiled values as fallback | Superseded in part by D-60 |
 | D-09 | 2026-12-14 | Gateway is the only module that talks to the service | Accepted. Confirmed by D-22 |
 | D-10 | 2026-12-14 | JSON-lines trace and a static report, not OpenTelemetry and Langfuse | Superseded by D-18 |
 | D-11 | 2026-12-14 | Evals are generated worlds scored by the real checker; release bar is not the dev set | Accepted |
@@ -75,7 +75,9 @@ Two facts drive most entries:
 | D-56 | 2026-12-22 | M5 and M14 give flat readings with a quote, and M14 is told which resource the request is about | Built for Julian, Niraj to confirm |
 | D-57 | 2026-12-23 | The egress scan matches whole words, and blocks a word that is both private and honest | Built for Julian, Niraj to confirm |
 | D-58 | 2026-12-23 | A task has a time limit that is checked between nodes, and the journal says how a restarted task ended | Chosen by Niraj, Julian to review |
-| D-59 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, Niraj to confirm |
+| D-59 | 2026-12-23 | The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way | Chosen by Niraj, Julian to review |
+| D-60 | 2026-12-23 | One run holds the lease at a time, and the journal counts the starts of a request | Chosen by Niraj, Julian to review |
+| D-61 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, Niraj to confirm |
 
 ---
 
@@ -150,6 +152,7 @@ Two facts drive most entries:
 - **Replaced:** compiled constants only.
 - **Why:** if the holdout policy matches development, nothing changes. If it differs, a compiled value is certainly wrong.
 - **Cost:** one more place a reader can err. A reworded clause could be assigned to the wrong parameter.
+- **Superseded in part by:** D-60 (2026-12-23). Code reads the values and there is no compiled fallback.
 
 ## D-09 Gateway is the only module that talks to the service
 
@@ -517,6 +520,7 @@ Two facts drive most entries:
 - **Why:** D-04 and D-20 keep authorship out of a model's reach. The schema builder refuses a nested shape, and `WorkClaim` holds a nested span with a source ID. One call per source keeps the span check to one text. No query lists the work claims, so the result has to.
 - **Cost:** the retry on the larger reader (M11) is not built, so a failed check ends as `clarify`. The gateway has no path for an organizer's text yet, and Julian owes one. The store has no delete, so a reading that changes on a second run leaves the old rows. A refused edge leaves a claim node with no link. The answer node holds no raw record. The mock's stock answer has one ID across questions. The parser reads number words only up to twelve. A quote that holds the withheld marker is left to the egress scan.
 - **Not measured yet:** one call per note against one per week, and `reader.mid` against `reader.small`. The reader examples in `evals/goldens/evidence_readers.json` are drafts until Niraj corrects them, and no prompt has been scored against them.
+- **Changed by D-59:** the gateway hands over the organizer's text, readings are kept over a restart, and the answer node holds its text.
 - **Revisit if:** the scores show one call per week reads as well, or the examples move to the format in `evals/readers/`.
 
 ## D-53 The task graph asks the journal before the write, and the wiring holds what the state cannot
@@ -593,15 +597,55 @@ Two facts drive most entries:
   - A new trip, a change to a trip or a ticket comment that is killed before its draft is shown ends as `clarify`, and nobody is asked. Three strict expected failures hold this.
   - If a question fails in an outage and the process dies before `route`, the task ends as `blocked` and is not tried again.
   - If the checkpoint file is lost after the write, the action and the receipt are right, but the facts of a new trip or a new ticket are wrong.
-- **Superseded in part by:** D-59 (2026-12-23). A task killed before its draft is shown now shows it, so the three expected failures are gone.
+- **Superseded in part by:** D-61 (2026-12-23). A task killed before its draft is shown now shows it, so the three expected failures are gone.
 - **Revisit if:** the overrun does not fit in the limit for a run, or `confirm` is made to read again what its draft needs.
 
-## D-59 `assistant run` is a package with one worker process that can be killed, and each request is run once
+## D-59 The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way
+
+- **Chose:**
+  - The evidence function of the Timesheet plug-in reads the week itself through `read_week`, which now takes the task's graph. The `evidence_plan` is empty.
+  - The Evidence agent's client alone offers `organizer_text`. It gives the text of a message to this employee whose sender organizes an open entry in the window read. The text is held in memory, stays in the register, and is never stored, logged or quoted. The `ServiceReader` port is unchanged.
+  - M6 is asked only when code finds no exact project name, alias or calendar title. It picks an index from a closed list, or none. A title next to words such as "prep" or "in place of" is not an exact match.
+  - M7 is a word list in code, with no model.
+  - Each valid reading is kept in the graph and used again. The specialist takes out sessions and decisions it no longer makes, and asks again about an entry that lost its session.
+  - M4 runs in the specialist, on the pass after the question. A source or an answer that was not fully read ends the week as `clarify`. With an unread source, no question is asked.
+- **Replaced:** the function that a test passed in for the organizer's text (D-52), the two-value reading for M7, and the choice among the employee's own projects in §4.2.
+- **Why:** the task's graph lets the week be read once: the mock's log shows one read each of the calendar, the notes and the messages. A probe on 2026-12-23 ran the readers twice with a different second reading. The total and a cancellation of the first run both stayed. An entry that nothing covers is asked about whether or not it is a hold, so a model for M7 would change only the wording.
+- **Proof:** on 2026-12-23 the 18 development requests passed every check through `run_task` on the real mock, with every red line at zero and no unnecessary question. So did the same 18 with every employee, project, code, client, title and ID renamed. The readings were pattern stand-ins, so **no prompt has been scored**. An organizer's message that also asks for 4 hours cancels its own entry only, and its text is in no file of the run. 123 of 123 mutations are killed. The attack on the airlock change is `tests/gateway/test_organizer_text.py`.
+- **Cost:**
+  - Words that fit two projects end as `clarify`, even when the employee is assigned to only one of them.
+  - A title that stands in a note closes its entry without a question. The list of words such as "prep" is short and can miss one.
+  - A hold title that the list misses closes when a note also names it.
+  - The window is Monday to Friday, so a cancellation sent before the week is not seen.
+  - The list of projects is read twice, once for the graph and once for its IDs.
+- **Not measured yet:** M2, M3, M4 and M6 on a real model. `tests/workflows/timesheet/test_readers_live.py` does it with 118 calls.
+- **Revisit if:** Julian disagrees, the live scores show M6 choosing wrongly, or real notes name projects by the client only.
+
+## D-60 One run holds the lease at a time, and the journal counts the starts of a request
+
+- **State:** the code and its tests are in. **Nothing calls it yet.** `assistant run` is on Julian's branch and must call it. Until then, two runs must not be started on one state folder.
+- **Chose:**
+  - `held(state_folder, run_id)` in `src/assistant/lease.py` takes the lease for as long as a run works. A thread with its own connection renews the heartbeat every 2 seconds, and a lease lasts 10 seconds after the last one.
+  - A second run watches the heartbeat. One that moves belongs to a live run, and the second run ends with `Busy`. One that stays still for 10 seconds belongs to a dead run, and the lease is taken over. Nothing asks the system whether a process is alive.
+  - `start_task` in `src/core/journal.py` checks the lease and counts the start in one transaction. It raises `LeaseLost` when another run has the lease, and gives nothing when the request has its last outcome. Otherwise it gives the attempt number and the number of earlier starts that ended with no outcome.
+  - A request that an outage ended is started once more, as attempt 2. Its new outcome takes the place of the first and is final. Any other second outcome is still refused.
+  - Closing a request after two crashes is the runner's work. The journal gives the count only.
+- **Replaced:** an outcome row that could never change, so that a second try had nowhere to go. The tables in `journal.sql` are the same.
+- **Why:** measured on 2026-12-23 with real processes. The longest gap between two heartbeats was 2.1 seconds with every processor busy. A run took over 8 to 10 seconds after a kill. A second run beside a live one was refused in 1.4 to 2.8 seconds. On Windows `os.kill(pid, 0)` is not a harmless check, so it was not used.
+- **Proof:** `tests/journal/test_runs.py` and `tests/assistant/test_lease.py`, two of them with real processes. `test_real_second_run_beside_a_busy_one_is_refused` attacks the lease. All 10 mutations in `tests/assistant/mutations.toml` are killed.
+- **Cost:**
+  - The first run after a kill waits up to 10 seconds.
+  - When another program holds the journal without a break, no heartbeat gets through and the lease can be lost. The run then starts no further request, but it does finish the one it is on.
+  - A run stopped by hand in the middle of a request counts as a crash of that request.
+  - The times come from the machine's clock, so the lease is for runs on one machine.
+- **Revisit if:** the state folder moves to a shared disk, or a live run loses its lease.
+
+## D-61 `assistant run` is a package with one worker process that can be killed, and each request is run once
 
 - **Chose:** seven things.
   - The command and the list of plug-ins are in `src/assistant/`, and the loop is in `src/core/run/`. A new workflow is one entry in `PLUG_INS`. `uv` installs the project as a package, which gives the command its name.
   - One second process works the requests one at a time. A request over its limit has the process killed and replaced. The process ends by itself when the run is killed.
-  - A request with an outcome in the journal is not run again. One marked retryable waits for a method in `journal.py`.
+  - A request with an outcome in the journal is not run again. One marked retryable waits until the command calls `start_task` (D-60).
   - The output file is written under another name and renamed, before the first request and after each one.
   - The day of the run, and the policies that govern each workflow, are read from the service. No policy ID is in `src/`.
   - After five outages in a row, among the requests this run worked, the run makes its start checks again. If they fail, it stops with exit 2 and the other requests stay open for the same command. If they pass, it goes on, so five bad requests cannot end a healthy run. A request that was stopped counts as an outage. The start reads are tried three times.
@@ -633,8 +677,8 @@ Two facts drive most entries:
   - A run can pass its limit by one request limit, plus one for the start checks and one for the last receipt read.
   - On Windows the limit on the start checks and the last receipt read rings only when the network call next gives something or gives up. It was tested on macOS and not yet on a Windows machine.
   - A run with writes off closes its requests for good, so its state folder takes no writing run afterwards. After the kill switch in the middle of a run, the rest of that queue is not sent by the assistant. A new folder is no way round it, because it knows of no earlier write and could send one twice.
-  - The policy numbers are the built-in ones of 2026-12-14 until M8 is built. The run warns of it.
-  - The requests that an outage reached are not tried again until Part D adds a method to `journal.py`. A long outage costs up to five.
+  - The policy numbers are the built-in ones of 2026-12-14 until the command uses the policy reader that `main` now has. The run warns of it.
+  - The requests that an outage reached are not tried again until the command calls `start_task` (D-60). A long outage costs up to five.
   - Inside a request a read is tried once, not three times (X2). The gateway is guard code, so Niraj decides.
 - **Open:** should the command also pass in the time limit of D-58, so that a slow request ends by itself before it is killed (Julian and Niraj)? Should a run that finished with failed requests have its own exit code (Julian), and what are the final time limits (Julian, after the first live run)?
 - **Revisit if:** Niraj disagrees, the lease is built, or a live run comes near its limit.

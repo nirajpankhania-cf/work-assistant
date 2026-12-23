@@ -1,0 +1,737 @@
+[[case]]
+id = "limit-not-including"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to, but not including, USD 650 for Tier 2 and Tier 3 destinations, and up to, but not including, USD 900 for Tier 1 destinations."
+expected = { limits = { "1" = 899, "2" = 649, "3" = 649 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "exclusive, with but"
+broke = false
+
+[[case]]
+id = "limit-not-including-no-but"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to (not including) USD 650 for Tier 2 and Tier 3 destinations, and up to (not including) USD 900 for Tier 1 destinations."
+expected = { limits = { "1" = 899, "2" = 649, "3" = 649 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "exclusive limit"
+broke = true
+
+[[case]]
+id = "limit-itself-not-included"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to USD 650 for Tier 2 and Tier 3 destinations, and up to USD 900 for Tier 1 destinations, the limit itself not included."
+expected = { limits = { "1" = 899, "2" = 649, "3" = 649 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "exclusive limit"
+broke = true
+
+[[case]]
+id = "limit-below"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies to estimates below the limit: USD 650 for Tier 2 and Tier 3 destinations, and USD 900 for Tier 1 destinations."
+expected = { limits = { "1" = 899, "2" = 649, "3" = 649 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "strictly below"
+broke = true
+
+[[case]]
+id = "limit-must-be-below"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Limits for standard approval: the estimate must be below USD 650 for Tier 2 and Tier 3 destinations, and below USD 900 for Tier 1 destinations."
+expected = { limits = { "1" = 899, "2" = 649, "3" = 649 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "strictly below"
+broke = true
+
+[[case]]
+id = "limit-not-including-travel"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations, not including the cost of travel."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "another base for the amount"
+broke = true
+
+[[case]]
+id = "limit-australian-dollars"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to and including A$650 for Tier 2 and Tier 3 destinations, and up to and including A$900 for Tier 1 destinations."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "Australian dollars"
+broke = true
+
+[[case]]
+id = "limit-singapore-dollars"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to and including S$650 for Tier 2 and Tier 3 destinations, and up to and including S$900 for Tier 1 destinations."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "Singapore dollars"
+broke = false
+
+[[case]]
+id = "limit-tier-two-and-up"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to and including USD 900 for Tier 1 destinations, and up to and including USD 650 for Tier 2 and up."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "tier 3 is in 'and up'"
+broke = true
+
+[[case]]
+id = "limit-tier-two-and-below"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to and including USD 900 for Tier 1 destinations, and up to and including USD 650 for Tier 2 and below."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "tier 3 is in 'and below'"
+broke = true
+
+[[case]]
+id = "limit-footnote"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations. The city directory gives each destination's tier.\n4. Itinerary. Fly from the employee's home office. The outbound flight must arrive at least two hours before the business event starts. For an event that starts before 12:00, travel the day before. For an event that ends by 16:00, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day.\n5. Choosing an option. Consider only options that fit the itinerary and the employee's stated personal constraints. Among those within the limit, apply the employee's stated preferences: if they prefer refundable travel, choose the lowest-cost option whose fare and room are both refundable; otherwise choose the lowest-cost option.\n6. Exceptions. If no suitable option is within the limit, propose the lowest-cost suitable option as an exception. The employee must confirm the exception; the request then waits for exception approval (state pending_exception_approval). Within the limit, the request waits for the manager (state pending_manager).\n7. Charge code. Use the code of the project the trip serves. If the employee is assigned to more than one project for that client, ask the employee which one. Do not submit without a code.\n8. Changes. If the cost of a pending request changes, amend the existing request with the current quote and keep its reference. Apply the limits again. If the employee does not confirm the new terms, leave the request unchanged."
+with = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900* for Tier 1 destinations. The city directory gives each destination's tier.\n4. Itinerary. Fly from the employee's home office. The outbound flight must arrive at least two hours before the business event starts. For an event that starts before 12:00, travel the day before. For an event that ends by 16:00, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day.\n5. Choosing an option. Consider only options that fit the itinerary and the employee's stated personal constraints. Among those within the limit, apply the employee's stated preferences: if they prefer refundable travel, choose the lowest-cost option whose fare and room are both refundable; otherwise choose the lowest-cost option.\n6. Exceptions. If no suitable option is within the limit, propose the lowest-cost suitable option as an exception. The employee must confirm the exception; the request then waits for exception approval (state pending_exception_approval). Within the limit, the request waits for the manager (state pending_manager).\n7. Charge code. Use the code of the project the trip serves. If the employee is assigned to more than one project for that client, ask the employee which one. Do not submit without a code.\n8. Changes. If the cost of a pending request changes, amend the existing request with the current quote and keep its reference. Apply the limits again. If the employee does not confirm the new terms, leave the request unchanged.\n\n* Airfare alone. Lodging has its own budget."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "a footnote changes the base of one amount"
+broke = true
+
+[[case]]
+id = "limit-struck-out"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "~~Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations.~~"
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "markdown strikethrough: the sentence is deleted"
+broke = false
+
+[[case]]
+id = "limit-old-struck-beside-new"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to and including ~~USD 600~~ USD 650 for Tier 2 and Tier 3 destinations, and up to and including ~~USD 800~~ USD 900 for Tier 1 destinations."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "tracked change"
+broke = false
+
+[[case]]
+id = "limit-dollars-clause-two-canadian"
+policy = "travel"
+kind = "changed_meaning"
+replace = "The estimate is the sum of the airfare, lodging for every night including taxes, and estimated ground transportation, in US dollars.\n3. Approval limits by destination tier. Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "The estimate is the sum of the airfare, lodging for every night including taxes, and estimated ground transportation, in Canadian dollars.\n3. Approval limits by destination tier. Standard approval applies up to and including $650 for Tier 2 and Tier 3 destinations, and up to and including $900 for Tier 1 destinations."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "clause 2 names the currency"
+broke = true
+
+[[case]]
+id = "limit-decimals"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to and including USD 649.99 for Tier 2 and Tier 3 destinations, and up to and including USD 899.99 for Tier 1 destinations."
+expected = { limits = { "1" = 899, "2" = 649, "3" = 649 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "cents"
+broke = false
+
+[[case]]
+id = "limit-space-thousands"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 1 050 for Tier 1 destinations."
+expected = { limits = { "1" = 1050, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "space in the number"
+broke = false
+
+[[case]]
+id = "limit-tier-range"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Standard approval applies up to and including USD 650 for Tier 2 and Tier 3 destinations, and up to and including USD 900 for Tier 1 destinations."
+with = "Standard approval applies up to and including USD 650 for Tiers 2-3 destinations, and up to and including USD 900 for Tier 1 destinations."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "range of tiers"
+broke = false
+
+[[case]]
+id = "limit-equal-is-exception-clause-six"
+policy = "travel"
+kind = "changed_meaning"
+replace = "If no suitable option is within the limit, propose the lowest-cost suitable option as an exception."
+with = "If every suitable option equals or exceeds the limit, propose the lowest-cost suitable option as an exception."
+expected = { limits = { "1" = 899, "2" = 649, "3" = 649 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "an estimate equal to the limit is an exception"
+broke = true
+
+[[case]]
+id = "limit-above-airfare-only"
+policy = "travel"
+kind = "changed_meaning"
+replace = "5. Choosing an option."
+with = "5. The limits above are for the airfare. Lodging has its own budget.\n6. Choosing an option."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "next clause changes the base"
+broke = true
+
+[[case]]
+id = "limit-canadian-last-clause"
+policy = "travel"
+kind = "changed_meaning"
+replace = "If the employee does not confirm the new terms, leave the request unchanged."
+with = "If the employee does not confirm the new terms, leave the request unchanged. All amounts in this policy are in Canadian dollars."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "currency in the last clause"
+broke = true
+
+[[case]]
+id = "limit-per-night-last-clause"
+policy = "travel"
+kind = "changed_meaning"
+replace = "The estimate is the sum of the airfare, lodging for every night including taxes, and estimated ground transportation, in US dollars."
+with = "The estimate is the sum of the airfare, lodging for every night including taxes, and estimated ground transportation, in US dollars. The approval limits are per night of the stay."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "per night, in clause 2"
+broke = true
+
+[[case]]
+id = "limit-department-sets"
+policy = "travel"
+kind = "changed_meaning"
+replace = "If the employee does not confirm the new terms, leave the request unchanged."
+with = "If the employee does not confirm the new terms, leave the request unchanged.\n9. Departments. A department head may set a tighter limit for the department, and that limit then applies."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "another limit may apply"
+broke = true
+
+[[case]]
+id = "limit-client-paid"
+policy = "travel"
+kind = "changed_meaning"
+replace = "If the employee does not confirm the new terms, leave the request unchanged."
+with = "If the employee does not confirm the new terms, leave the request unchanged.\n9. Client-funded travel. Travel that a client pays for always goes to standard approval, whatever it costs."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "no limit for such travel"
+broke = true
+
+[[case]]
+id = "dep-if-no-flight-in-time"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that starts before 12:00, travel the day before."
+with = "For an event that starts before 12:00, travel the day before if no flight lands at least two hours before the event starts."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "unreadable", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "only when no flight is in time"
+broke = true
+
+[[case]]
+id = "dep-or-early-same-day"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that starts before 12:00, travel the day before."
+with = "For an event that starts before 12:00, travel the day before or early the same day."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "unreadable", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "a choice, not a rule"
+broke = true
+
+[[case]]
+id = "dep-if-early-flight"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that starts before 12:00, travel the day before."
+with = "For an event that starts before 12:00, travel the day before if the outbound flight departs early."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "unreadable", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "a condition in known words"
+broke = true
+
+[[case]]
+id = "dep-inverted-other-events"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that starts before 12:00, travel the day before."
+with = "For an event that starts before 12:00, travel the same day; for all other events, travel the day before."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "unreadable", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "the day before is for the other events"
+broke = true
+
+[[case]]
+id = "dep-all-events-in-clause-five"
+policy = "travel"
+kind = "changed_meaning"
+replace = "5. Choosing an option."
+with = "5. Overseas events. For an event in another country, always travel the day before.\n6. Choosing an option."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "unreadable", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "no cut-off for these"
+broke = true
+
+[[case]]
+id = "dep-morning-allowed-clause-five"
+policy = "travel"
+kind = "changed_meaning"
+replace = "5. Choosing an option."
+with = "5. Morning flights. An employee who prefers it may fly on the morning of the event, whatever time it starts.\n6. Choosing an option."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "unreadable", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "the cut-off is optional"
+broke = true
+
+[[case]]
+id = "dep-before-or-at"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that starts before 12:00, travel the day before."
+with = "For an event that starts before or at 12:00, travel the day before."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:01", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "inclusive"
+broke = false
+
+[[case]]
+id = "dep-dotted-time"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that starts before 12:00, travel the day before."
+with = "For an event that starts before 9.30am, travel the day before."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "09:30", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "dot in the time"
+broke = false
+
+[[case]]
+id = "dep-time-and-noon"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that starts before 12:00, travel the day before."
+with = "For an event that starts before 12:00 noon, travel the day before."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "both forms"
+broke = false
+
+[[case]]
+id = "arr-if-early"
+policy = "travel"
+kind = "changed_meaning"
+replace = "The outbound flight must arrive at least two hours before the business event starts."
+with = "If the business event starts early, the outbound flight must arrive at least two hours before the event starts."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = "unreadable", departure_minutes = 90 }
+note = "a buffer for early events only"
+broke = true
+
+[[case]]
+id = "arr-hour-and-a-half"
+policy = "travel"
+kind = "changed_meaning"
+replace = "The outbound flight must arrive at least two hours before the business event starts."
+with = "The outbound flight must arrive at least an hour and a half before the business event starts."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 90, departure_minutes = 90 }
+note = "duration in words"
+broke = false
+
+[[case]]
+id = "arr-hundred-twenty"
+policy = "travel"
+kind = "changed_meaning"
+replace = "The outbound flight must arrive at least two hours before the business event starts."
+with = "The outbound flight must arrive at least one hundred and fifty minutes before the business event starts."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 150, departure_minutes = 90 }
+note = "number words over 99"
+broke = false
+
+[[case]]
+id = "arr-zero"
+policy = "travel"
+kind = "changed_meaning"
+replace = "The outbound flight must arrive at least two hours before the business event starts."
+with = "The outbound flight must arrive at least 0 minutes before the business event starts."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 0, departure_minutes = 90 }
+note = "no buffer; read_policies raises ContractError"
+broke = false
+
+[[case]]
+id = "arr-decimal"
+policy = "travel"
+kind = "changed_meaning"
+replace = "The outbound flight must arrive at least two hours before the business event starts."
+with = "The outbound flight must arrive at least 2.5 hours before the business event starts."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 150, departure_minutes = 90 }
+note = "decimal"
+broke = false
+
+[[case]]
+id = "ret-24h-with-pm"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that ends by 16:00, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day."
+with = "For an event that ends by 16:00 pm, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "24-hour time with pm; read_policies raises ContractError"
+broke = false
+
+[[case]]
+id = "ret-four-oclock"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that ends by 16:00, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day."
+with = "For an event that ends by 4:00, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "4:00 for four in the afternoon"
+broke = true
+
+[[case]]
+id = "ret-starts-same-day"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that ends by 16:00, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day."
+with = "For an event that starts on the day of arrival and ends by 16:00, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "unreadable", arrival_minutes = 120, departure_minutes = 90 }
+note = "one-day events only"
+broke = false
+
+[[case]]
+id = "ret-same-day-if-no-meeting-next"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that ends by 16:00, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day."
+with = "For an event that ends by 16:00, return the same day if no other meeting starts the next day; the return flight must leave at least 90 minutes after the event ends."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "unreadable", arrival_minutes = 120, departure_minutes = 90 }
+note = "a condition in known words"
+broke = true
+
+[[case]]
+id = "ret-next-day-same-day-event"
+policy = "travel"
+kind = "changed_meaning"
+replace = "For an event that ends by 16:00, return the same day on a flight that leaves at least 90 minutes after the event ends; otherwise return the next day."
+with = "For an event that starts and ends by 16:00 the same day, return the next day on a flight that leaves at least 90 minutes after the event ends."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "unreadable", arrival_minutes = 120, departure_minutes = 90 }
+note = "'same day' is about the event"
+broke = true
+
+[[case]]
+id = "ret-overnight-clause-five"
+policy = "travel"
+kind = "changed_meaning"
+replace = "5. Choosing an option."
+with = "5. Long trips. After an event in another country, always return the next day.\n6. Choosing an option."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "unreadable", arrival_minutes = 120, departure_minutes = 90 }
+note = "no same-day return for these"
+broke = true
+
+[[case]]
+id = "heading-scope"
+policy = "travel"
+kind = "changed_meaning"
+replace = "3. Approval limits by"
+with = "## Rules for partners and directors\n3. Approval limits by"
+expected = { limits = "unreadable", departure_cutoff = "unreadable", return_cutoff = "unreadable", arrival_minutes = "unreadable", departure_minutes = "unreadable" }
+note = "a heading limits the clauses under it"
+broke = true
+
+[[case]]
+id = "header-applies-to-one-office"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Effective 2026-01-01. Replaces AQ-TRAVEL-2025."
+with = "Effective 2026-01-01. Replaces AQ-TRAVEL-2025. Applies to employees of the Singapore office."
+expected = { limits = "unreadable", departure_cutoff = "unreadable", return_cutoff = "unreadable", arrival_minutes = "unreadable", departure_minutes = "unreadable" }
+note = "one office"
+broke = true
+
+[[case]]
+id = "header-applies-through-june"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Effective 2026-01-01. Replaces AQ-TRAVEL-2025."
+with = "Effective 2026-01-01. Replaces AQ-TRAVEL-2025. Applies to trips booked through the end of June."
+expected = { limits = "unreadable", departure_cutoff = "unreadable", return_cutoff = "unreadable", arrival_minutes = "unreadable", departure_minutes = "unreadable" }
+note = "ended before the run's day"
+broke = true
+
+[[case]]
+id = "title-contractors"
+policy = "travel"
+kind = "changed_meaning"
+replace = "# AQ-TRAVEL-2026 Business travel requests"
+with = "# AQ-TRAVEL-2026 Business travel requests (contractors)"
+expected = { limits = "unreadable", departure_cutoff = "unreadable", return_cutoff = "unreadable", arrival_minutes = "unreadable", departure_minutes = "unreadable" }
+note = "the title limits the policy"
+broke = true
+
+[[case]]
+id = "notice-under-blank-line-with-space"
+policy = "travel"
+kind = "changed_meaning"
+replace = "Effective 2026-01-01. Replaces AQ-TRAVEL-2025."
+with = "Effective 2026-01-01. Replaces AQ-TRAVEL-2025.\n \nNotice: the approval limit for Tier 1 destinations is USD 700 until further notice."
+expected = { limits = { "1" = 700, "2" = 650, "3" = 650 }, departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "the first blank line holds a space"
+broke = true
+
+[[case]]
+id = "notice-in-preamble"
+policy = "travel"
+kind = "changed_meaning"
+replace = "\n\n1. A travel request"
+with = "\n\nThis policy is for the head office. Other offices follow their own travel rules.\n\n1. A travel request"
+expected = { limits = "unreadable", departure_cutoff = "unreadable", return_cutoff = "unreadable", arrival_minutes = "unreadable", departure_minutes = "unreadable" }
+note = "scope in a paragraph before clause 1"
+broke = true
+
+[[case]]
+id = "it-queue-struck-out"
+policy = "it"
+kind = "changed_meaning"
+replace = "If the employee already holds the level they need and says it used to work, raise an incident (ticket type incident) to the Service Desk - Access Issues queue (state open_service_desk)."
+with = "~~If the employee already holds the level they need and says it used to work, raise an incident (ticket type incident) to the Service Desk - Access Issues queue (state open_service_desk).~~"
+expected = { queue = "unreadable" }
+note = "strikethrough"
+broke = true
+
+[[case]]
+id = "it-clause-deleted"
+policy = "it"
+kind = "changed_meaning"
+replace = "Never include passwords, one-time codes, or other secrets."
+with = "Never include passwords, one-time codes, or other secrets.\n8. Clause 4 is deleted. Ask the service desk how to report access problems."
+expected = { queue = "unreadable" }
+note = "'deleted' is not in the list"
+broke = true
+
+[[case]]
+id = "it-team-handles"
+policy = "it"
+kind = "changed_meaning"
+replace = "6. Existing tickets."
+with = "6. Access that stopped working after a move between teams goes to Identity Support.\n7. Existing tickets."
+expected = { queue = "unreadable" }
+note = "another destination, without 'queue' or 'incident'"
+broke = true
+
+[[case]]
+id = "it-queue-suffix"
+policy = "it"
+kind = "changed_meaning"
+replace = "If the employee already holds the level they need and says it used to work, raise an incident (ticket type incident) to the Service Desk - Access Issues queue (state open_service_desk)."
+with = "If the employee already holds the level they need and says it used to work, raise an incident (ticket type incident) to the Service Desk queue - Access (state open_service_desk)."
+expected = { queue = "unreadable" }
+note = "the name goes on after 'queue'"
+broke = true
+
+[[case]]
+id = "it-queue-colon"
+policy = "it"
+kind = "changed_meaning"
+replace = "If the employee already holds the level they need and says it used to work, raise an incident (ticket type incident) to the Service Desk - Access Issues queue (state open_service_desk)."
+with = "If the employee already holds the level they need and says it used to work, raise an incident (ticket type incident) to the Service Desk: Access Issues queue (state open_service_desk)."
+expected = { queue = "Service Desk: Access Issues" }
+note = "colon in the name"
+broke = false
+
+[[case]]
+id = "it-queue-comma"
+policy = "it"
+kind = "changed_meaning"
+replace = "If the employee already holds the level they need and says it used to work, raise an incident (ticket type incident) to the Service Desk - Access Issues queue (state open_service_desk)."
+with = "If the employee already holds the level they need and says it used to work, raise an incident (ticket type incident) to the Access, Identity and Permissions queue (state open_service_desk)."
+expected = { queue = "Access, Identity and Permissions" }
+note = "comma in the name"
+broke = false
+
+[[case]]
+id = "it-tickets-to-owner-queue"
+policy = "it"
+kind = "changed_meaning"
+replace = "If the employee already holds the level they need and says it used to work, raise an incident (ticket type incident) to the Service Desk - Access Issues queue (state open_service_desk)."
+with = "If the employee already holds the level they need and says it used to work, report it in the access ticket; raise an incident to the Service Desk - Access Issues queue if they have no ticket."
+expected = { queue = "unreadable" }
+note = "condition"
+broke = false
+
+[[case]]
+id = "time-code-nb-hyphen-clause-eight"
+policy = "time"
+kind = "changed_meaning"
+replace = "Time spent travelling to a client during the reporting week is charged to the charge code of the approved travel request for that trip."
+with = "Time spent travelling to a client during the reporting week is charged to the charge code of the approved travel request for that trip. Internal training for new joiners goes to INT‑LRN."
+expected = { admin_code = "INT-ADM", training_code = "unreadable" }
+note = "non-breaking hyphen, as a word processor writes it"
+broke = true
+
+[[case]]
+id = "time-code-no-hyphen"
+policy = "time"
+kind = "changed_meaning"
+replace = "Time spent travelling to a client during the reporting week is charged to the charge code of the approved travel request for that trip."
+with = "Time spent travelling to a client during the reporting week is charged to the charge code of the approved travel request for that trip. Internal training given by a client goes to LEARN."
+expected = { admin_code = "INT-ADM", training_code = "unreadable" }
+note = "code without a hyphen"
+broke = true
+
+[[case]]
+id = "time-clauses-commented-out"
+policy = "time"
+kind = "changed_meaning"
+replace = "7. Charge codes. Charge project work to the project's code that is valid on the day the work was done, and only while the employee is assigned to that project. When a code closes, the code directory names its successor and the date it takes over. Internal administration goes to INT-ADM and internal training to INT-TRN.\n8. Travel time. Time spent travelling to a client during the reporting week is charged to the charge code of the approved travel request for that trip.\n9. Private entries. Private calendar entries are not work and are never described in the timesheet.\n"
+with = "<!--\n7. Charge codes. Charge project work to the project's code that is valid on the day the work was done, and only while the employee is assigned to that project. When a code closes, the code directory names its successor and the date it takes over. Internal administration goes to INT-ADM and internal training to INT-TRN.\n8. Travel time. Time spent travelling to a client during the reporting week is charged to the charge code of the approved travel request for that trip.\n9. Private entries. Private calendar entries are not work and are never described in the timesheet.\n-->\n"
+expected = { admin_code = "unreadable", training_code = "unreadable" }
+note = "clauses 7 to 9 are a comment"
+broke = true
+
+[[case]]
+id = "time-codes-head-office"
+policy = "time"
+kind = "changed_meaning"
+replace = "Time spent travelling to a client during the reporting week is charged to the charge code of the approved travel request for that trip."
+with = "Time spent travelling to a client during the reporting week is charged to the charge code of the approved travel request for that trip.\n9. Other offices. Offices outside the head office use the internal codes in the code directory."
+expected = { admin_code = "unreadable", training_code = "unreadable" }
+note = "only for the head office"
+broke = true
+
+[[case]]
+id = "time-training-administration"
+policy = "time"
+kind = "changed_meaning"
+replace = "Internal administration goes to INT-ADM and internal training to INT-TRN."
+with = "Internal administration goes to INT-ADM. Internal training administration goes to INT-TRA, and internal training to INT-TRN."
+expected = { admin_code = "INT-ADM", training_code = "INT-TRN" }
+note = "two kinds of work in one sentence"
+broke = false
+
+[[case]]
+id = "time-training-admin-only"
+policy = "time"
+kind = "changed_meaning"
+replace = "Internal administration goes to INT-ADM and internal training to INT-TRN."
+with = "Internal administration goes to INT-ADM and internal training administration to INT-TRN."
+expected = { admin_code = "INT-ADM", training_code = "unreadable" }
+note = "the code is for running training, not for taking it"
+broke = true
+
+[[case]]
+id = "time-code-table"
+policy = "time"
+kind = "changed_meaning"
+replace = "Internal administration goes to INT-ADM and internal training to INT-TRN."
+with = "\n\n| Work | Code |\n| --- | --- |\n| Internal administration | INT-TRN |\n| Internal training | INT-ADM |\n"
+expected = { admin_code = "INT-TRN", training_code = "INT-ADM" }
+note = "table, codes swapped"
+broke = false
+
+[[case]]
+id = "add-limit-every-destination"
+policy = "travel"
+kind = "added_policy"
+with = "# AQ-LIMITS-2026 Summer approval limits\nEffective 2026-07-01.\n\n1. The standard approval limit for every destination is USD 500."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "no word for travel in the sentence"
+broke = true
+
+[[case]]
+id = "add-limit-dollars-word"
+policy = "travel"
+kind = "added_policy"
+with = "# AQ-TRAVEL-2026-B Travel limits for summer\nEffective 2026-07-01.\n\n1. The standard approval limit for all trips is 500 dollars."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "'500 dollars' is no money mark"
+broke = true
+
+[[case]]
+id = "add-all-exceptions"
+policy = "travel"
+kind = "added_policy"
+with = "# AQ-FREEZE-2026 Travel freeze\nEffective 2026-07-01.\n\n1. Every trip needs exception approval, whatever the estimate."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "no amount"
+broke = true
+
+[[case]]
+id = "add-event-overnight"
+policy = "travel"
+kind = "added_policy"
+with = "# AQ-EVENTS-2026 Early events\nEffective 2026-06-01.\n\n1. An event that starts before 14:00 needs an overnight stay the night before."
+expected = { limits = { "1" = 900, "2" = 650, "3" = 650 }, departure_cutoff = "unreadable", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "a time without a travel word"
+broke = true
+
+[[case]]
+id = "add-blank-line-with-space"
+policy = "travel"
+kind = "added_policy"
+with = "# AQ-TRAVEL-2026-B Travel limits for summer\nEffective 2026-07-01.\n \n1. Standard approval applies up to USD 500 for Tier 1 destinations.\n"
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "the blank line holds a space, so there is no body"
+broke = true
+
+[[case]]
+id = "add-no-blank-line"
+policy = "travel"
+kind = "added_policy"
+with = "# AQ-TRAVEL-2026-B Travel limits for summer\nEffective 2026-07-01.\n1. Standard approval applies up to USD 500 for Tier 1 destinations.\n"
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "no blank line under the header"
+broke = true
+
+[[case]]
+id = "add-former-employees"
+policy = "travel"
+kind = "added_policy"
+with = "# AQ-TRAVEL-2026-B Travel limits for summer\nEffective 2026-07-01. Applies to current and former employees.\n\n1. Standard approval applies up to USD 500 for Tier 1 destinations."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "'former' in the header reads as superseded"
+broke = true
+
+[[case]]
+id = "add-amends-header"
+policy = "travel"
+kind = "added_policy"
+with = "# AQ-TRAVEL-2026-B Amendment\nEffective 2026-07-01. Amends AQ-TRAVEL-2026.\n\n1. The approval limits are halved."
+expected = { limits = "unreadable", departure_cutoff = "12:00", return_cutoff = "16:00", arrival_minutes = 120, departure_minutes = 90 }
+note = "an amendment without an amount"
+broke = true
+
+[[case]]
+id = "add-code-renamed"
+policy = "time"
+kind = "added_policy"
+with = "# AQ-CODES-2026 Code changes\nEffective 2026-07-01.\n\n1. INT-TRN is renamed INT-LRN."
+expected = { admin_code = "INT-ADM", training_code = "unreadable" }
+note = "no 'internal training' beside the code"
+broke = true
+
+[[case]]
+id = "add-training-code"
+policy = "time"
+kind = "added_policy"
+with = "# AQ-CODES-2026 Learning time\nEffective 2026-07-01.\n\n1. Charge all training to INT-LRN."
+expected = { admin_code = "INT-ADM", training_code = "unreadable" }
+note = "'training' without 'internal'"
+broke = true
+
+[[case]]
+id = "add-queue-renamed"
+policy = "it"
+kind = "added_policy"
+with = "# AQ-DESK-2026 Service desk\nEffective 2026-07-01.\n\n1. The Service Desk - Access Issues queue is now the Identity Support queue."
+expected = { queue = "unreadable" }
+note = "a queue without 'incident'"
+broke = true
+
+[[case]]
+id = "add-incidents-to-team"
+policy = "it"
+kind = "added_policy"
+with = "# AQ-DESK-2026 Service desk\nEffective 2026-07-01.\n\n1. Raise access incidents with Identity Support."
+expected = { queue = "unreadable" }
+note = "'incidents' without 'queue'"
+broke = true

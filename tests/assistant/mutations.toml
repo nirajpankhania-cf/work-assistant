@@ -1,0 +1,71 @@
+# Negative controls for the lease and the retry rule (§8.3): each breaks one, and a test must fail. By hand, in
+# a clone with no uncommitted changes:
+#   uv run python scripts/mutation_check.py tests/assistant/mutations.toml
+test_command = [
+    "uv", "run", "pytest", "-x", "-q", "-p", "no:cacheprovider", "-m", "not slow and not live",
+    "../../tests/journal", "../../tests/assistant",
+    "--deselect", "tests/assistant/test_mutations_file.py",
+]
+timeout_seconds = 300
+
+[[mutation]]
+name = "a second run takes the lease of a live one"
+file = "../../src/core/journal.py"
+old = "if abs(now - beat) < lasts:"
+new = "if False:"
+
+[[mutation]]
+name = "the lease of a dead run is never taken over"
+file = "../../src/core/journal.py"
+old = "if abs(now - beat) < lasts:"
+new = "if True:"
+
+[[mutation]]
+name = "a heartbeat takes the lease back from the run that has it now"
+file = "../../src/core/journal.py"
+old = 'sql = "UPDATE lease SET heartbeat = ?, expires = ? WHERE run_id = ?"'
+new = 'sql = "UPDATE lease SET heartbeat = ?, expires = ? WHERE ? != char(0)"'
+
+[[mutation]]
+name = "a run that lost its lease starts another task"
+file = "../../src/core/journal.py"
+old = '''            if not self.holds_lease():
+                raise LeaseLost
+'''
+new = ""
+
+[[mutation]]
+name = "a run lets go of a lease that another run holds"
+file = "../../src/core/journal.py"
+old = '"DELETE FROM lease WHERE run_id = ?", (self._run_id,)'
+new = '"DELETE FROM lease"'
+
+[[mutation]]
+name = "a run waits for a live one and never says that it is busy"
+file = "../../src/assistant/lease.py"
+old = "if beat != first:"
+new = "if False:"
+
+[[mutation]]
+name = "a finished task is worked again"
+file = "../../src/core/journal.py"
+old = "if stored is not None and not stored.retryable:"
+new = "if False:"
+
+[[mutation]]
+name = "a task stopped by an outage is never tried again"
+file = "../../src/core/journal.py"
+old = "if stored is not None and not stored.retryable:"
+new = "if stored is not None:"
+
+[[mutation]]
+name = "a task stopped by an outage is tried again on its old thread"
+file = "../../src/core/journal.py"
+old = "attempt = 2 if stored is not None else max(attempts, 1)"
+new = "attempt = 1"
+
+[[mutation]]
+name = "the first attempt that ended in an outage counts as a crash"
+file = "../../src/core/journal.py"
+old = "crashes=starts - (attempt - 1)"
+new = "crashes=starts"

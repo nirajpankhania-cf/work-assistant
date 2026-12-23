@@ -24,7 +24,7 @@ from core.contracts import (
     TravelDraft,
     WriteKind,
 )
-from core.gateway.airlock import Register, admit, cut_text
+from core.gateway.airlock import OrganizerTexts, Register, admit, cut_text
 from core.ports.employee_channel import ChannelClosed, Confirmed, DeclineReply
 from core.ports.service import (
     GET_ROUTES,
@@ -335,6 +335,7 @@ class TaskGateway:
         self._employee_id = employee_id
         self._listed: set[str] = set()
         self._own_address: str | None = None
+        self._organizers = OrganizerTexts(employee_id)
         self.register = Register()  # what the airlock cut for this task, for the outbound scan
         self._http = httpx.Client(
             base_url=service_url, transport=transport, timeout=TIMEOUT_SECONDS, headers={"X-Task-Id": task_id}
@@ -343,7 +344,14 @@ class TaskGateway:
     def client(self, agent: Agent) -> "GatewayClient":
         if type(agent) is not str or agent not in _AGENTS:
             raise GatewayError("not an agent")
-        return GatewayClient(agent, partial(self._get, agent))
+        read = partial(self._get, agent)
+        return (
+            EvidenceClient(read, self._organizer_text) if agent == "evidence" else GatewayClient(agent, read)
+        )
+
+    def _organizer_text(self, msg_id: str) -> str | None:
+        text = self._organizers.text(msg_id)
+        return cut_text(text, self.register) if text is not None else None
 
     def channel(self) -> "EmployeeLine":
         return EmployeeLine(self._ask, self._confirm)
@@ -467,7 +475,10 @@ class TaskGateway:
             with suppress(ServiceFailure):
                 self._get(agent, _EMPLOYEE_ROUTE, None, ())
         # The airlock (§5.4). Every body an agent is given leaves by this return.
-        return admit(route, body, self.register, self._own_address)
+        admitted = admit(route, body, self.register, self._own_address)
+        if agent == "evidence":
+            self._organizers.keep(route, body, admitted)
+        return admitted
 
     def _params(self, route: GetRoute, query: Iterable[tuple[str, str]]) -> dict[str, str]:
         """Only keys the route takes, each once. The employee in a query comes from the binding."""
@@ -526,6 +537,22 @@ class GatewayClient:
     def post(self, path: str, body: JsonObject) -> NoReturn:
         """A reader never posts. The Liaison's and the Submitter's POSTs are on their own handles."""
         raise RouteRefused(self._agent, "POST")
+
+
+class EvidenceClient(GatewayClient):
+    """The Evidence agent's handle. It alone can ask for an organizer's text, for M3 (§5.3)."""
+
+    def __init__(
+        self,
+        read: Callable[[GetRoute, str | None, Iterable[tuple[str, str]]], JsonObject],
+        organizer_text: Callable[[str], str | None],
+    ) -> None:
+        super().__init__("evidence", read)
+        self._organizer_text = organizer_text
+
+    def organizer_text(self, msg_id: str) -> str | None:
+        """None: withheld. The text goes to M3 and is never stored, logged or quoted."""
+        return self._organizer_text(msg_id)
 
 
 class EmployeeLine:

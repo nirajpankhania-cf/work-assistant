@@ -23,6 +23,10 @@ Revised on 2026-12-15 after the client meeting. Sections 1 to 3b changed only wh
 | A note and an invite for the same session | Counted once | §3.4 |
 | Declined or private entries | Ignored. A private title is never stored | §5.4 |
 | A message from someone else says "add 4 hours" | Cannot create hours. Only the employee's own words can | §5.3 |
+| An organizer cancels an entry and also asks for hours | Only their own entry is canceled. The text is in no file | §4.2 |
+| A hold that a note also names | The employee is asked, because no note closes a hold | §4.2 |
+| A note that says "prep" for a meeting | The meeting is not taken as covered by its title alone. M6 decides, and with no answer the employee is asked | §4.2 |
+| The task is stopped and run again | The first readings are kept, and the week is filed once | §4.2 |
 | A travel day | Charged to the trip's code when the trip request is approved | §3.4 |
 | The submit times out | The record is looked up and adopted. Never sent twice | §5.5 |
 
@@ -155,9 +159,9 @@ The client asked for a fallback for everything. The rules and the ladder are in 
 | M3 | Read whether a message cancels an event | The ladder gives no valid answer | The event is treated as not canceled. If no note covers it, the assistant asks. | At most one question about that entry, then the normal path. The service counts that question as unnecessary when the event was in fact canceled. |
 | M4 | Read an answer | The ladder gives no valid reading | The answer is stored and read as `undecided`. The question is not asked again. | `clarify` with that item still open |
 | M5 | Read travel preferences | The ladder gives no valid reading | Preferences are marked unread. No option is chosen on a guess. | `clarify` with the itinerary and quotes kept, no confirmation attempt |
-| M6 | Pick a record from a closed list | The ladder gives no valid index | The mention stays ambiguous. Exact name and alias matching has already run in code. | One question about the task when the records cannot settle it, otherwise `clarify` |
-| M7 | Hold or placeholder | The ladder gives no valid value | A fixed word list is tried. With no match the entry is treated as a hold, because the policy says holds always need the employee. | At most one extra question about that entry. The service counts it as unnecessary when a note already covered the entry. |
-| M8 | Policy numbers | The ladder fails, or a value is not in its quoted clause | The compiled values, with the difference reported (D-08) | The run continues. The ops report shows which values were compiled. |
+| M6 | Pick a record from a closed list | The ladder gives no valid index | The mention stays ambiguous. Exact name and alias matching has already run in code. | One question about the task when the records cannot settle it, otherwise `clarify`. For a timesheet: an entry with no link is asked about, and work with no project ends as `clarify` (D-59) |
+| M7 | Hold or placeholder | No model is called (D-59). The fixed word list misses a title | The entry is treated as a meeting. If no note covers it, the employee is asked in the same way. | Only the wording of the question changes. If a note also seems to cover it, the entry closes without a question. |
+| M8 | Policy numbers | No model is called (D-60). A policy does not match its reviewed copy, or a value cannot be read | None. The reading names the workflow and the value | Requests of that workflow end as `clarify`. The other workflows go on. |
 | M9 | Flag secret spans | The ladder gives no valid list | The pattern scanner works alone. No quote is taken from that source. | The normal path. That source is not cited, which can cost evidence coverage and cannot leak. |
 | M10 | Classify a decline comment | The ladder gives no valid reading | The reading is `unknown`. No second draft is sent. | `clarify`, draft kept, nothing written |
 | M11 | Adjudicate a failed span check | The larger model also fails the span check or is unavailable | The fact is dropped as unread | The same end as the row for the call it retried (M2, M4 or M5) |
@@ -169,13 +173,13 @@ The client asked for a fallback for everything. The rules and the ladder are in 
 
 | ID | Dependency | When it fails | Fallback | What the run does |
 | --- | --- | --- | --- | --- |
-| X1 | Company service at start | `/health` or the queue fails three times in 30 seconds | None is useful: without the service there is no work (D-22) | Exits with an alert and writes nothing. The next scheduled run tries again. An empty queue ends the run with an empty file and a warning. A reply that holds no list of requests, or only rows that cannot be used, stops the run and leaves the earlier file. A policy that cannot be read stops it too (D-59). |
-| X2 | Company service reads | Timeout, 5xx or an unexpected shape on a GET | Three tries with backoff. Reads are safe to repeat. | The task ends as `clarify`, marked retryable. After five tasks in a row end this way the run checks health and the readers, and stops if they are down (§8.4, D-59). The three tries are built for the reads at the start only. |
+| X1 | Company service at start | `/health` or the queue fails three times in 30 seconds | None is useful: without the service there is no work (D-22) | Exits with an alert and writes nothing. The next scheduled run tries again. An empty queue ends the run with an empty file and a warning. A reply that holds no list of requests, or only rows that cannot be used, stops the run and leaves the earlier file. A policy that cannot be read stops it too (D-61). |
+| X2 | Company service reads | Timeout, 5xx or an unexpected shape on a GET | Three tries with backoff. Reads are safe to repeat. | The task ends as `clarify`, marked retryable. After five tasks in a row end this way the run checks health and the readers, and stops if they are down (§8.4, D-61). The three tries are built for the reads at the start only. |
 | X3 | Fare engine | 503 with `retry_after_seconds` | Wait and retry, at most five times within 30 seconds (S8). Zero options is a finding, not an outage. | `clarify` naming the itinerary, no confirmation attempt |
 | X4 | Questions route | 429 at the cap, or a timeout | No retry. A timeout is read as "no answer", and the item stays open. | `clarify` with the open item. The budget of 6 keeps a normal run away from the cap of 8 (D-12). |
 | X5 | Confirmations route | 429 at the cap, or a timeout | No retry. A timeout is read as "not confirmed". | `clarify`, draft kept, nothing written |
 | X6 | Write routes | 504, a timeout or a dropped connection | Never resend. List the employee's records and look for the change this write would make: a new record, the amended option and estimate, or the comment text in the ticket's updates (§5.5, D-07). | The matching record is the receipt. With no match the task ends as `clarify` and says the result is unknown. |
-| X7 | Policy library | A policy is missing or its header cannot be read | The compiled list of policies in force and the compiled numbers, with the difference reported | The run continues and the ops report flags it |
+| X7 | Policy library | A policy is missing or its header cannot be read | None. The reading names the workflow that has no policy (D-60) | Requests of that workflow end as `clarify`. The other workflows go on. |
 | X8 | Reader model provider | Timeouts, throttling or 5xx on every call | The ladder per call, then the row for that call in 4a. After five failures in a row the provider is skipped for 60 seconds. | Affected tasks end as `clarify`, marked retryable, with zero writes. `assistant doctor` refuses to start a run when no reader answers. |
 | X9 | Writer model provider | Unavailable, or the team has no access to the model | The second writer, then templates | Every gate is unaffected. All messages may be templates, and the ops report says how many. |
 | X10 | Phoenix | Not running, slow or out of disk | Spans for Phoenix are dropped and counted. The trace file is still written. `assistant trace replay` loads it later. | No effect on a run |
