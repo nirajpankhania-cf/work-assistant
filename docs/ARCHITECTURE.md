@@ -195,7 +195,7 @@ There are 14 model calls. Each has an ID, because each needs a named fallback (�
 | M5 | What a preference means | Evidence | `Preferences`, under the span rule | `reader.mid` |
 | M6 | Which project, resource, event or session a mention refers to | Evidence and the plug-ins | An index, under the closed-set rule. Code tries an exact name or alias first. Still ambiguous becomes a question, or for the project of stated work a `clarify` (D-59). | `reader.small` |
 | M7 | Whether a calendar title is a hold or placeholder | Timesheet | Code with a fixed word list, and no model call (D-59). For non-private events only, stored as `is_hold`. The calendar has no hold field; only the title says so. | none |
-| M8 | The policy's numbers: limits by tier, the 12:00 and 16:00 cut-offs, the 120 and 90 minutes, the service desk queue | Router, once per run | `PolicyParams` under the span rule. Code checks each value appears in its quoted clause. | `reader.mid` |
+| M8 | The policy's numbers: limits by tier, the 12:00 and 16:00 cut-offs, the 120 and 90 minutes, the service desk queue, the two internal charge codes | Router, once per run | Code, and no model call (D-60). A served policy must match a reviewed copy sentence by sentence, apart from its values. `PolicyParams`, with the two codes beside it. Built, and nothing calls it yet. | none |
 | M9 | Secret spans in the employee's own text that the patterns miss | Gateway airlock | A list of spans to cut. It can only remove text. | `reader.mid` |
 | M10 | A decline comment the fixed map does not cover | Liaison | `Declined.reading`, a five-value enum | `reader.small` |
 | M11 | Adjudicate a failed span check on M2, M4 or M5 | Evidence | The same schema as the call it retries | `reader.large` |
@@ -210,7 +210,7 @@ Everything else is code:
 | Decision | Who | Why |
 | --- | --- | --- |
 | Which policies are in force | Code reads each policy header (effective, superseded, out of scope) | A fixed header format |
-| Which values of M8 to trust | Code. Compiled values are the fallback, and any difference is reported. | The served policy is the authority. If it matches development, nothing changes. If it differs, the compiled value is certainly wrong. |
+| Which values of M8 to trust | Code. Only a value read from the served policy. There is no compiled value (D-60). | The served policy is the authority. If it differs from development, a compiled value is certainly wrong. |
 | Itinerary, option filter, estimate, limit, exception, option choice | Code (`src/workflows/travel/rules.py`) | Arithmetic and policy |
 | Coverage, deduplication, charge codes, weekly entries | Code over graph queries (§3.4) | Policy and sums |
 | Effective access, owner queue, ticket type, existing ticket | Code over graph queries (§3.4) | Graph closure and dated lookups |
@@ -967,7 +967,7 @@ A model call that fails walks the same ladder. A rung that does not apply to a c
 | 1 | The output fails its schema | One repair retry on the same model, with the validation error |
 | 2 | Timeout, 429 or 5xx | Two retries with backoff |
 | 3 | Still failing, or a failed span check | The next model in the role's chain. For readers that is the larger model (M11). For the writer it is the second writer. |
-| 4 | No model can answer | The deterministic fallback named for that call, where one exists: compiled policy values, the secret patterns alone, the message template |
+| 4 | No model can answer | The deterministic fallback named for that call, where one exists: the secret patterns alone, the message template |
 | 5 | No fallback gives an answer | The safe end for that call: a question the policy requires anyway, or `clarify` with no write |
 
 A provider that fails five calls in a row is skipped for 60 seconds, so a dead provider costs each task one timeout and not ten.
@@ -1059,7 +1059,7 @@ src/
     graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py
     llm/                roles.py, roles.toml, schemas.py, readings.py, instructions.py (reads prompts/), fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
     agents/             router.py, evidence.py, liaison.py, submitter.py, messenger.py
-    router/             decide.py (the action table), week.py (the Monday an employee means)
+    router/             decide.py (the action table), week.py (the Monday an employee means), policy.py (the policy values)
     guards/             material.py, preflight.py, citations.py
     write_boundary.py   the only holder of the write client
     journal.py          the tables in §5.5, the lease
@@ -1069,6 +1069,7 @@ src/
     report/             outcome.py, ops.py
     telemetry/          spans.py (allowlist), scrub.py, exporters.py
     run/                runner.py, watchdog.py, cli.py
+  assistant/            reviewed.py and reviewed_policies/ (the policies as a person last read them, with no values)
   workflows/            the plug-ins
     timesheet/          spec.py, agent.py, rules.py, templates.py
     travel/             spec.py, agent.py, rules.py, templates.py
@@ -1103,7 +1104,7 @@ Risks:
 3. **A message can pass every check and still mislead.** The slots fix IDs, numbers, dates, states and owners, and their roles. A false impression made with the words between the slots is caught only by C4's word lists and the claim check M13, which is a model. Mitigation: the forbidden-claims list grows from every miss found in the bake-off, and the template is one setting away.
 4. **The build has more parts than it had.** A framework, a dashboard and a plug-in registry were added with the timeline unchanged. Mitigation: the write path and the graph skeleton are built first, each port has one adapter, and the run does not need Phoenix or the writer model.
 5. **Framework behaviour can change under us.** The design depends on three LangGraph behaviours: a resumed node restarts from its first line and earlier nodes do not rerun, state is saved after each step, and an uncaught exception is saved with its text. The structure tests and the kill-and-resume world check all three on the pinned version. An upgrade reruns them.
-6. **Policy numbers may differ in the holdout** (650, 900, 12:00, 16:00, 120 and 90 minutes, the service desk queue name). They are read from the served policy at run start (§2.4), with compiled values as the fallback. `assistant doctor` reports any difference. The run never refuses to start on a policy difference, because an unattended run that stops produces nothing. Residual risk: a reworded clause the reader assigns to the wrong parameter; the span check and a `policy-edges` world with edited limits cover it.
+6. **Policy numbers may differ in the holdout** (650, 900, 12:00, 16:00, 120 and 90 minutes, the service desk queue name). Code reads them from the served policy at run start (§2.4), and there are no compiled values (D-60). The run never refuses to start on a policy difference, because an unattended run that stops produces nothing. Residual risk: one reworded sentence in a policy ends every request of its workflow as `clarify`, and the reader's present design was not attacked with new cases.
 7. **The holdout service is assumed to be this mock with other data.** Routes, the 14-day window and the simulator are taken as fixed. `assistant doctor` and the `renamed` world cover data changes, not a changed route.
 8. **"Is it multi-agent if code decides?"** Each agent has its own contract, client identity, allowlist and span, and three handoffs change another agent's work. The reason for bounded models is the gate arithmetic in §1. Prepare this as a Q&A answer.
 9. **A SQLite property graph may read as "not a graph database".** The client has accepted SQLite or MySQL. The schema, the recursive queries and the exported evidence graph are the answer for the assessors.

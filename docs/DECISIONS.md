@@ -24,7 +24,7 @@ Two facts drive most entries:
 | D-05 | 2026-12-14 | One Employee Liaison owns questions and confirmations | Accepted |
 | D-06 | 2026-12-14 | Templates for every outbound string, including the employee message | Superseded in part by D-16 |
 | D-07 | 2026-12-14 | After a lost acknowledgment: look up, never resend | Accepted |
-| D-08 | 2026-12-14 | Policy numbers read from the served policy, compiled values as fallback | Accepted |
+| D-08 | 2026-12-14 | Policy numbers read from the served policy, compiled values as fallback | Superseded in part by D-60 |
 | D-09 | 2026-12-14 | Gateway is the only module that talks to the service | Accepted. Confirmed by D-22 |
 | D-10 | 2026-12-14 | JSON-lines trace and a static report, not OpenTelemetry and Langfuse | Superseded by D-18 |
 | D-11 | 2026-12-14 | Evals are generated worlds scored by the real checker; release bar is not the dev set | Accepted |
@@ -76,6 +76,7 @@ Two facts drive most entries:
 | D-57 | 2026-12-23 | The egress scan matches whole words, and blocks a word that is both private and honest | Built for Julian, Niraj to confirm |
 | D-58 | 2026-12-23 | A task has a time limit that is checked between nodes, and the journal says how a restarted task ended | Chosen by Niraj, Julian to review |
 | D-59 | 2026-12-23 | The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way | Chosen by Niraj, Julian to review |
+| D-60 | 2026-12-23 | Code reads the policy values, and only from a policy that matches a reviewed copy | Chosen by Niraj, Julian to agree |
 
 ---
 
@@ -150,6 +151,7 @@ Two facts drive most entries:
 - **Replaced:** compiled constants only.
 - **Why:** if the holdout policy matches development, nothing changes. If it differs, a compiled value is certainly wrong.
 - **Cost:** one more place a reader can err. A reworded clause could be assigned to the wrong parameter.
+- **Superseded in part by:** D-60 (2026-12-23). Code reads the values and there is no compiled fallback.
 
 ## D-09 Gateway is the only module that talks to the service
 
@@ -616,6 +618,25 @@ Two facts drive most entries:
   - The list of projects is read twice, once for the graph and once for its IDs.
 - **Not measured yet:** M2, M3, M4 and M6 on a real model. `tests/workflows/timesheet/test_readers_live.py` does it with 118 calls.
 - **Revisit if:** Julian disagrees, the live scores show M6 choosing wrongly, or real notes name projects by the client only.
+
+## D-60 Code reads the policy values, and only from a policy that matches a reviewed copy
+
+- **State:** the reader and its tests are in. **Nothing calls it yet.** `assistant run` is on Julian's branch and must call it.
+- **Chose:**
+  - `read_policies` in `src/core/router/policy.py` reads M8 with no model: the limits by tier, both cut-off times, both buffers, the service desk queue and the two internal charge codes. It also gives the policies that govern each workflow.
+  - `src/assistant/reviewed_policies/` holds a copy of the served policies as a person last read them, with the values left blank. A served policy is compared with that copy sentence by sentence. Only a sentence that states a value may differ, and it must fit a known form from its first word to its last.
+  - A policy is known by its text, not by its ID or its date.
+  - There is no compiled value. When a value cannot be read, the reading names the workflow and the value, and no rule of that workflow may run. The other workflows go on.
+  - `PolicyParams` is frozen and has no field for the two internal codes, so they travel beside it.
+- **Replaced:** the reading by a model under the span rule, and the compiled values as the fallback (D-08).
+- **Why:** a compiled value is certainly wrong when the policy has changed, and it would be wrong in every request of the run. Two earlier designs looked for known words around a number. A tester who had read the code got 54 of 75 wrong values through the first and 70 of 103 through the second. "Those are for the fare only" changes every limit and holds no number.
+- **Proof:** no wrong value in 86 rewordings and in the 178 edits of those two attacks. All 3 mutations in `tests/router/policy_mutations.toml` are killed.
+- **Cost:**
+  - **One reworded sentence in a workflow's policy ends every request of that workflow as `clarify`.** 61 of the 86 rewordings leave their workflow unread. BRIEF.md lists what the holdout words differently, and policies are not on that list.
+  - **This third design was not attacked with new cases.** It was tested only with the edits made against the first two.
+  - Policy text from development is kept in `src/`, without its values. It is there to notice a change and not to supply an answer, but it is close to the rule against development wording. Julian has not agreed to it yet.
+  - A person must read a changed policy and update the copy.
+- **Revisit if:** Julian does not agree to the copies, or the holdout service serves a policy with other words.
 
 ## Open decisions
 
