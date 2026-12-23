@@ -24,7 +24,7 @@ Two facts drive most entries:
 | D-05 | 2026-12-14 | One Employee Liaison owns questions and confirmations | Accepted |
 | D-06 | 2026-12-14 | Templates for every outbound string, including the employee message | Superseded in part by D-16 |
 | D-07 | 2026-12-14 | After a lost acknowledgment: look up, never resend | Accepted |
-| D-08 | 2026-12-14 | Policy numbers read from the served policy, compiled values as fallback | Accepted |
+| D-08 | 2026-12-14 | Policy numbers read from the served policy, compiled values as fallback | Superseded in part by D-60 |
 | D-09 | 2026-12-14 | Gateway is the only module that talks to the service | Accepted. Confirmed by D-22 |
 | D-10 | 2026-12-14 | JSON-lines trace and a static report, not OpenTelemetry and Langfuse | Superseded by D-18 |
 | D-11 | 2026-12-14 | Evals are generated worlds scored by the real checker; release bar is not the dev set | Accepted |
@@ -151,6 +151,7 @@ Two facts drive most entries:
 - **Replaced:** compiled constants only.
 - **Why:** if the holdout policy matches development, nothing changes. If it differs, a compiled value is certainly wrong.
 - **Cost:** one more place a reader can err. A reworded clause could be assigned to the wrong parameter.
+- **Superseded in part by:** D-60 (2026-12-23). Code reads the values and there is no compiled fallback.
 
 ## D-09 Gateway is the only module that talks to the service
 

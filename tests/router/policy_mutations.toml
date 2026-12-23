@@ -1,0 +1,25 @@
+# The policy reader (§2.4). Each entry breaks one guard on purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/router/policy_mutations.toml
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/router/test_policy.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "a policy that says something nobody reviewed is still read"
+file = "../../src/core/router/policy.py"
+old = "return read if served.header == reviewed.header and others == known else None"
+new = "return read"
+
+[[mutation]]
+name = "another policy on the same subject is not looked at"
+file = "../../src/core/router/policy.py"
+old = "if len(found) != 1 or any(_SUBJECT[workflow].search(each) for each in unreviewed):"
+new = "if len(found) != 1:"
+
+[[mutation]]
+name = "a value stated twice with two numbers is still read"
+file = "../../src/core/router/policy.py"
+old = "if any(value in read and read[value] != stated for value, stated in found.items()):"
+new = "if False:"
