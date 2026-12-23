@@ -17,6 +17,7 @@ from core.ports.service import GetRoute
 Row = dict[str, Any]
 WITHHELD = "[withheld]"  # visible, so that a quote across a cut cannot pass for the source's own text
 _DEEPEST = 12  # no record is nested half as deep
+_RUN = 6  # this many words in a row from a longer text are a quote of it
 _LONG_ENOUGH = 6  # a shorter secret is also a year, a time or a word
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -78,7 +79,9 @@ def _stands_in(private: str, outbound: str, is_secret: bool) -> bool:
         return words[0] in _WORD.findall(outbound) and (
             not words[0].isdigit() or re.search(whole, outbound) is not None
         )
-    return _joined(words).casefold() in _joined(_WORD.findall(outbound)).casefold()
+    said = _joined(_WORD.findall(outbound)).casefold()
+    starts = range(max(len(words) - _RUN, 0) + 1)
+    return any(_joined(words[at : at + _RUN]).casefold() in said for at in starts)
 
 
 def _is_moment(text: str) -> bool:
