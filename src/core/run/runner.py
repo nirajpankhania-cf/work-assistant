@@ -49,7 +49,7 @@ def _worked(task: Received, work: Work, state_folder: Path, limits: Limits) -> O
     outcome = work(task, limits.request_seconds) or _held(state_folder, task["task_id"])
     if outcome is None and _may_have_written(state_folder, task["task_id"]):
         # Worked again from where it stopped. The write boundary finds the intent and only looks (D-07).
-        outcome = work(task, limits.request_seconds)
+        return work(task, limits.request_seconds) or _held(state_folder, task["task_id"])
     return outcome or _closed(state_folder, task)
 
 
