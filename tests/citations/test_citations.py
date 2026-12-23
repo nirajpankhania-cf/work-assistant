@@ -266,6 +266,12 @@ def test_check_quote_with_a_registered_string_is_dropped() -> None:
     )
 
 
+def test_check_claim_with_a_registered_string_is_dropped() -> None:
+    checked = _checked_with("Quillfern Lattice", _row("POL-3", None, claim="Held at Quillfern Lattice."))
+
+    assert (checked.citations, [d.reason for d in checked.dropped]) == ((), ["never_quoted"])
+
+
 def test_check_policy_clause_about_passwords_is_still_cited() -> None:
     checked = _checked_with("Quillfern Lattice", _row("POL-3", None))
 
