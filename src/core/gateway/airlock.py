@@ -40,7 +40,7 @@ class Register:
         self._secrets: set[str] = set()
 
     def add(self, text: str) -> None:
-        if text.strip():  # a blank is in every output
+        if text.strip() and not _is_moment(text):  # a blank or a day is in every output
             self._cut.add(text)
 
     def add_secret(self, text: str) -> None:
@@ -79,6 +79,10 @@ def _stands_in(private: str, outbound: str, is_secret: bool) -> bool:
             not words[0].isdigit() or re.search(whole, outbound) is not None
         )
     return _joined(words).casefold() in _joined(_WORD.findall(outbound)).casefold()
+
+
+def _is_moment(text: str) -> bool:
+    return any(_fits(shape, text) for shape in (_DAY, _TIME, _MOMENT))
 
 
 def _joined(words: list[str]) -> str:
