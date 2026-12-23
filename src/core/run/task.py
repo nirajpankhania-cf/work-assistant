@@ -146,7 +146,10 @@ class TaskRun:
         self._boundary: WriteBoundary = boundary_for(
             gateway, journal, writes_enabled=settings.writes_enabled, now=settings.now, wait=settings.wait
         )
-        self._reporter = Reporter(self._graph, journal.for_drafts(), gateway.client("reporter"))
+        self._reporter = Reporter(
+            self._graph, journal.for_drafts(), gateway.client("reporter"), register=gateway.register
+        )
+        self._framed_here = False  # so whatever was read for the task, this process read it
         self._loaded = False  # the gateway of this process has made the task's reads
         self._stopped: Event = None  # what stopped the task, for `route`
         self._write: WriteResult | None = None
@@ -177,12 +180,15 @@ class TaskRun:
             run_to_end(graph, self._checkpoints, self._start)
         if self.reported is not None:
             return self.reported
+        if not self._loaded:
+            self._gateway.register.lose()  # an earlier process may have stored what this one never read
         failed = NodeError(node="graph", kind="bug")
         ended = Ended(self._task_id, self._employee_id, _UNFRAMED, (), write=self._write, error=failed)
         return self._reporter.report(ended)
 
     # ---------- the nodes ----------
     def _frame(self, _state: TaskState) -> Update:
+        self._framed_here = True
         frame = self._agents.frame(self._record)
         if (frame.task_id, frame.employee_id) != (self._task_id, self._employee_id):
             raise ContractError("a frame of another task")  # both come from the queue record, never a model
@@ -226,7 +232,16 @@ class TaskRun:
         unasked = tuple(n.about.key for n in proposal.needs if answered(self._task_id, n.about) is None)
         return {"proposal_id": proposal_id, "need_ids": unasked}
 
+    def _read_again(self, state: TaskState) -> None:
+        """What an earlier process read (§4.1 rule 5). The register is never saved, so in a new process it is
+        empty, and the gateway has listed no record. Raises what a failed read raises: nothing may be sent
+        past an empty register."""
+        nothing_was_read = state.frame_id is None or state.reason == "unsupported"
+        if not (self._framed_here or self._loaded or nothing_was_read):
+            self._gather(state)
+
     def _ask(self, state: TaskState) -> Update:
+        self._read_again(state)
         liaison = self._liaison(state)
         for need in (n for n in self._proposal_of(state).needs if n.about.key in state.need_ids):
             reply = liaison.ask(need)
@@ -247,6 +262,7 @@ class TaskRun:
         return routed(decide(rows, proposal, stopped), stopped)
 
     def _preflight(self, state: TaskState) -> Update:
+        self._read_again(state)
         proposal = self._proposal_of(state)
         if proposal.draft is None or proposal.write_extras is None:
             raise ContractError("a planned write with no draft")
@@ -257,6 +273,7 @@ class TaskRun:
             proposal.draft,
             proposal.write_extras,
             self._agents.estimate,
+            register=self._gateway.register,
         )
         if isinstance(checked, Refused):
             self._stopped = checked
@@ -282,6 +299,10 @@ class TaskRun:
         return {"write_status": result.status, "receipt_ref": result.record_id}
 
     def _report(self, state: TaskState) -> Update:
+        try:
+            self._read_again(state)
+        except Exception:  # the last node ends the task with an outcome, whatever the reads do
+            self._gateway.register.lose()
         self.reported = self._reporter.report(self._ended(state))
         return {}
 
@@ -322,7 +343,13 @@ class TaskRun:
 
     def _liaison(self, state: TaskState) -> Liaison:
         decline_map = self._spec(state).decline_map
-        return Liaison(self._task_id, self._journal.for_liaison(), self._gateway.channel(), decline_map)
+        return Liaison(
+            self._task_id,
+            self._journal.for_liaison(),
+            self._gateway.channel(),
+            decline_map,
+            register=self._gateway.register,
+        )
 
     def _sealed(self, state: TaskState) -> SealedDraft:
         drafts = self._journal.reader().sealed_drafts(self._task_id)

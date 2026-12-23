@@ -61,9 +61,9 @@ new = '''        if False:'''
 name = "preflight is not given the estimate rule"
 file = "../../src/core/run/task.py"
 old = '''            self._agents.estimate,
-        )'''
+            register='''
 new = '''            None,
-        )'''
+            register='''
 
 [[mutation]]
 name = "the reference load is given no day, so a policy not yet in force is read as in force"

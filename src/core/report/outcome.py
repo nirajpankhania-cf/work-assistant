@@ -4,7 +4,7 @@ The receipt and the state come from a fresh read of the record, the citations fr
 guard, and the outcome is saved to the journal when the task ends.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, NamedTuple
 
 from core.contracts import (
@@ -27,6 +27,8 @@ from core.contracts import (
     Workflow,
     WriteResult,
 )
+from core.gateway.airlock import Register
+from core.gateway.egress import scan
 from core.guards.citations import Checked, Dropped, check
 from core.journal import DraftJournal, StoredOutcome
 from core.ports.graph_store import CitationRow, Node, NodeType, TaskCitations, TaskGraph, UnknownNode
@@ -116,6 +118,9 @@ class _Receipt(NamedTuple):
     came_from: StateFrom
 
 
+# Of the outcome. The message and the citations are scanned one by one, so that one hit loses only itself. The
+# rest is fixed wording, or the ID and the state the service gave its own record.
+_SCANNED = {"facts", "policy_ids"}
 _NO_RECEIPT = _Receipt("", CLARIFYING, "none")
 _UNCHECKED = Checked(citations=(), dropped=(), gaps=())
 
@@ -140,20 +145,31 @@ class Report(Shape):
 
 
 class Reporter:
-    def __init__(self, graph: TaskGraph, journal: DraftJournal, service: ServiceReader) -> None:
+    def __init__(
+        self,
+        graph: TaskGraph,
+        journal: DraftJournal,
+        service: ServiceReader,
+        register: Register | None = None,
+    ) -> None:
+        self._register = register or Register()
         self._graph = graph
         self._journal = journal
         self._service = service
 
     def report(self, ended: Ended) -> Report:
         """Total: whatever failed before or inside the Reporter, the task ends with one outcome (§6.1)."""
-        message, last_resort = _message(ended.message)
+        message, last_resort = _message(ended.message, self._register)
         try:
             built = self._build(ended, message)
         # The Reporter is the last node, so nothing after it can turn a failure into an outcome. Whatever
         # a port raises that its contract did not name, the task still ends with one.
         except Exception:
             built = _Built(*_unread(ended, message), unexpected_failure=True)
+        if scan(built.outcome.model_dump(mode="json", include=_SCANNED), self._register):
+            # Nothing of the proposal leaves. A record that was written is still reported.
+            outcome, state_from = _unread(replace(ended, route=None, proposal=None), message)
+            built = _Built(outcome, state_from, built.checked, built.unexpected_failure)
         return self._finish(ended, built, last_resort)
 
     def _build(self, ended: Ended, message: str) -> _Built:
@@ -173,6 +189,7 @@ class Reporter:
             task_id=ended.task_id,
             employee_id=ended.employee_id,
             required=ended.required_evidence,
+            register=self._register,
         )
         action = _action(ended)
         missing = _missing(ended, action)
@@ -347,8 +364,10 @@ def _policies_in_force(sources: dict[str, Node]) -> tuple[str, ...]:
     )
 
 
-def _message(given: str | None) -> tuple[str, bool]:
+def _message(given: str | None, register: Register) -> tuple[str, bool]:
     """The Messenger's message, or the last resort and True. The checker strips before it counts."""
+    if given is not None and scan(given, register):
+        return LAST_RESORT_MESSAGE, True
     if given is not None and len(given.strip()) >= MIN_MESSAGE:
         return given, False
     return LAST_RESORT_MESSAGE, True

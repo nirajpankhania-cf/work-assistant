@@ -19,6 +19,8 @@ from core.contracts import (
     WriteExtras,
     load,
 )
+from core.gateway.airlock import Register
+from core.gateway.egress import scan
 from core.guards.material import material, material_hash
 from core.journal import DraftJournal
 from core.ports.graph_store import NodeType, TaskGraph, UnknownNode
@@ -49,8 +51,12 @@ def check_and_seal(
     draft: Draft,
     write_extras: WriteExtras,
     estimate: Estimate | None,
+    register: Register | None = None,
 ) -> Checked | Refused:
-    """The only way a draft should reach the journal: nothing is sealed that a check refuses."""
+    """The only way a draft should reach the journal: nothing is sealed that a check refuses.
+
+    With no register the egress scan (§5.4) knows the secret patterns only. src/ always gives it one.
+    """
     try:
         # Read again through the contract: a draft or extras built around the validators stop here.
         draft = load(DRAFT, draft.model_dump_json())
@@ -60,8 +66,9 @@ def check_and_seal(
     found = _refusal_or_checks_not_run(graph, draft, estimate)
     if isinstance(found, Refused):
         return found
-    # SEAM (§5.4, D-40): the egress scan of the draft and its extras runs here, before the seal.
-    # It refuses with check="scan". It is not built (gateway/egress.py).
+    leaving = {**write_extras.model_dump(mode="json"), **draft.model_dump(mode="json")}
+    if scan(leaving, register or Register()):
+        return Refused(check="scan", field=None)
     try:
         return Checked(sealed=seal(journal, task_id, draft, write_extras), not_run=found)
     except ContractError:  # extras of another kind. SealedDraft refuses before a row is written.

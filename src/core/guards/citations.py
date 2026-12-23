@@ -9,6 +9,8 @@ from collections.abc import Iterable, Mapping
 from typing import Literal
 
 from core.contracts import Citation, Id, Shape
+from core.gateway.airlock import Register
+from core.gateway.egress import scan
 from core.ports.graph_store import CitationRow, Node, NodeType
 
 Reason = Literal["unreachable", "never_quoted", "empty_claim", "short_quote", "not_in_source"]
@@ -33,6 +35,10 @@ _SOURCE_TYPES: frozenset[NodeType] = _TEXT_TYPES | {
     "Timesheet",
     "Option",
 }
+# Written by the company and by nobody's hand on this task. A policy may say "password" (§5.4).
+_COMPANY_TYPES: frozenset[NodeType] = frozenset(
+    {"Client", "Project", "Code", "City", "Policy", "Resource", "Group", "Option"}
+)
 
 
 class Dropped(Shape):
@@ -56,11 +62,12 @@ def check(
     task_id: str,
     employee_id: str,
     required: tuple[frozenset[NodeType], ...],
+    register: Register | None = None,
 ) -> Checked:
     citations: list[Citation] = []
     dropped: list[Dropped] = []
     for row in rows:
-        verdict = _verdict(row, sources.get(row.source_id), task_id, employee_id)
+        verdict = _verdict(row, sources.get(row.source_id), task_id, employee_id, register or Register())
         if isinstance(verdict, Citation):
             citations.append(verdict)
         else:
@@ -70,7 +77,9 @@ def check(
     return Checked(citations=tuple(citations), dropped=tuple(dropped), gaps=gaps)
 
 
-def _verdict(row: CitationRow, node: Node | None, task_id: str, employee_id: str) -> Citation | Reason:
+def _verdict(
+    row: CitationRow, node: Node | None, task_id: str, employee_id: str, register: Register
+) -> Citation | Reason:
     """The citation, or the first rule it breaks, in the checker's order."""
     if node is None or not _reachable(node, task_id, employee_id):
         return "unreachable"
@@ -84,14 +93,9 @@ def _verdict(row: CitationRow, node: Node | None, task_id: str, employee_id: str
         return "short_quote"
     if not any(quote in text for text in _texts(node, raw)):
         return "not_in_source"
-    if not _passes_egress_scan(quote):
+    if scan(quote, register, company=node.type in _COMPANY_TYPES) or scan(row.claim, register):
         return "never_quoted"
     return Citation(claim=row.claim, source_id=row.source_id, quote=quote)
-
-
-def _passes_egress_scan(quote: str) -> bool:
-    """SEAM: the egress scan on quotes (§5.4) belongs here. It is not built, so today every quote passes."""
-    return True
 
 
 def _reachable(node: Node, task_id: str, employee_id: str) -> bool:

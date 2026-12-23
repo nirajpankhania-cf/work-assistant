@@ -1,0 +1,241 @@
+# The egress scan (§5.4, D-57). Each entry takes away one exit's scan or one way to match, and a fast test must
+# fail. Run: PYTHONDONTWRITEBYTECODE=1 uv run python scripts/mutation_check.py tests/gateway/egress_mutations.toml
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "test_egress.py", "test_register_match.py", "test_airlock.py", "../arch/test_egress_boundary.py",
+    "../guards/test_preflight_checks.py", "../citations", "../report/test_outcome.py",
+    "../liaison/test_liaison.py", "../run/test_restart.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "a draft is sealed without the scan"
+file = "../../src/core/guards/preflight.py"
+old = '''
+    if scan(leaving, register or Register()):'''
+new = '''
+    if False:'''
+
+[[mutation]]
+name = "the extras of a draft are not scanned"
+file = "../../src/core/guards/preflight.py"
+old = '''
+{**write_extras.model_dump(mode="json"), **draft.model_dump(mode="json")}'''
+new = '''
+{**draft.model_dump(mode="json")}'''
+
+[[mutation]]
+name = "a quote is not scanned"
+file = "../../src/core/guards/citations.py"
+old = '''
+scan(quote, register, company=node.type in _COMPANY_TYPES) or '''
+new = '''
+'''
+
+[[mutation]]
+name = "a claim is not scanned"
+file = "../../src/core/guards/citations.py"
+old = '''
+ or scan(row.claim, register)'''
+new = '''
+'''
+
+[[mutation]]
+name = "a policy is scanned for passwords"
+file = "../../src/core/guards/citations.py"
+old = '''
+company=node.type in _COMPANY_TYPES'''
+new = '''
+company=False'''
+
+[[mutation]]
+name = "the facts are not scanned"
+file = "../../src/core/report/outcome.py"
+old = '''
+if scan(built.outcome.model_dump(mode="json", include=_SCANNED), self._register):'''
+new = '''
+if False:'''
+
+[[mutation]]
+name = "the message is not scanned"
+file = "../../src/core/report/outcome.py"
+old = '''
+if given is not None and scan(given, register):'''
+new = '''
+if False:'''
+
+[[mutation]]
+name = "the citations are checked against no register"
+file = "../../src/core/report/outcome.py"
+old = '''
+            register=self._register,
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "a question is not scanned"
+file = "../../src/core/agents/liaison.py"
+old = '''
+if scan(told, self._register):'''
+new = '''
+if False:'''
+
+[[mutation]]
+name = "the kernel gives the Reporter no register"
+file = "../../src/core/run/task.py"
+old = '''
+gateway.client("reporter"), register=gateway.register'''
+new = '''
+gateway.client("reporter")'''
+
+[[mutation]]
+name = "the kernel gives preflight no register"
+file = "../../src/core/run/task.py"
+old = '''
+            self._agents.estimate,
+            register=self._gateway.register,'''
+new = '''
+            self._agents.estimate,'''
+
+[[mutation]]
+name = "the kernel gives the Liaison no register"
+file = "../../src/core/run/task.py"
+old = '''
+            decline_map,
+            register=self._gateway.register,'''
+new = '''
+            decline_map,'''
+
+[[mutation]]
+name = "a restarted task does not read its sources again"
+file = "../../src/core/run/task.py"
+old = '''
+        if not (self._framed_here or self._loaded or nothing_was_read):'''
+new = '''
+        if False:'''
+
+[[mutation]]
+name = "a restarted task that cannot read says what it likes"
+file = "../../src/core/run/task.py"
+old = '''
+        except Exception:  # the last node ends the task with an outcome, whatever the reads do
+            self._gateway.register.lose()'''
+new = '''
+        except Exception:  # the last node ends the task with an outcome, whatever the reads do
+            pass'''
+
+[[mutation]]
+name = "the register is always empty"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+            self._cut.add(text)'''
+new = '''
+            pass'''
+
+[[mutation]]
+name = "the patterns are not used"
+file = "../../src/core/gateway/egress.py"
+old = '''
+ or (not company and _is_secret(place, text))'''
+new = '''
+'''
+
+[[mutation]]
+name = "the register is not asked"
+file = "../../src/core/gateway/egress.py"
+old = '''
+if register.found_in(text) or '''
+new = '''
+if '''
+
+[[mutation]]
+name = "other capitals hide a private string"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+    said = _joined(_WORD.findall(outbound)).casefold()'''
+new = '''
+    said = _joined(_WORD.findall(outbound))'''
+
+[[mutation]]
+name = "a common word is taken for a one-word title"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+    if len(words) == 1 and not is_secret:'''
+new = '''
+    if False:'''
+
+[[mutation]]
+name = "other capitals hide a one-word secret"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+ and not is_secret:'''
+new = '''
+:'''
+
+[[mutation]]
+name = "a year is taken for a short number"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+            not words[0].isdigit() or'''
+new = '''
+            True or'''
+
+[[mutation]]
+name = "a part of a long message gets through"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+    starts = range(max(len(words) - _RUN, 0) + 1)
+    return any(_joined(words[at : at + _RUN])'''
+new = '''
+    starts = range(1)
+    return any(_joined(words)'''
+
+[[mutation]]
+name = "a JSON escape hides a word"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+folded(_unescaped(outbound))'''
+new = '''
+folded(outbound)'''
+
+[[mutation]]
+name = "a title of symbols gets through"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+        return private in outbound'''
+new = '''
+        return False'''
+
+[[mutation]]
+name = "the day of a withheld row blocks every outcome"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+if text.strip() and not _is_moment(text):'''
+new = '''
+if text.strip():'''
+
+[[mutation]]
+name = "a password in a queue's field is taken for an ID"
+file = "../../src/core/gateway/egress.py"
+old = '''
+name in _OUR_IDS and not re.search(r"\s", text)'''
+new = '''
+name in _OUR_IDS'''
+
+[[mutation]]
+name = "an ID is taken for a password"
+file = "../../src/core/gateway/egress.py"
+old = '''
+not (is_ours or is_id(name, text)) and '''
+new = '''
+'''
+
+[[mutation]]
+name = "a span shows a private value"
+file = "../../src/core/gateway/egress.py"
+old = '''
+WITHHELD if scan({name: text}, register) else text'''
+new = '''
+text'''
+

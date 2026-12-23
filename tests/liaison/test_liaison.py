@@ -30,7 +30,8 @@ from core.contracts import (
     TimesheetDraft,
     TimesheetExtras,
 )
-from core.guards.preflight import seal
+from core.gateway.airlock import Register
+from core.guards.preflight import Refused, seal
 from core.journal import Journal, JournalRefused
 from core.ports.employee_channel import Confirmed, DeclineReply, EmployeeChannel
 from core.ports.service import ServiceFailure
@@ -521,3 +522,27 @@ def test_confirm_declined_keeps_the_comment_out_of_the_error_when_the_journal_re
         liaison.confirm(sealed(journal))
 
     assert MARKER not in "".join(traceback.format_exception(refused.value)) + repr(refused.value)
+
+
+# ---------- the egress scan ----------
+def _asked_about(project: str, journal: Journal, channel: StandInChannel) -> object:
+    register = Register()
+    register.add("Quillfern Lattice")
+    need = NEED.model_copy(update={"reason": "charge_code", "template_vars": (("projects", project),)})
+    return Liaison(TASK, journal.for_liaison(), channel, DECLINE_MAP, register).ask(need)
+
+
+def test_ask_question_with_a_private_string_never_reaches_the_channel(journal: Journal) -> None:
+    channel = StandInChannel()
+
+    result = _asked_about("Harbour Survey, Quillfern Lattice", journal, channel)
+
+    assert (result, channel.asked) == (Refused(check="scan", field=None), [])
+
+
+def test_ask_question_with_nothing_private_is_asked(journal: Journal) -> None:
+    channel = StandInChannel()
+
+    _asked_about("Harbour Survey, Pier Works", journal, channel)
+
+    assert len(channel.asked) == 1

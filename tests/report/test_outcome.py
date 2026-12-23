@@ -34,6 +34,7 @@ from core.contracts import (
     Workflow,
     WriteResult,
 )
+from core.gateway.airlock import Register
 from core.guards.citations import Dropped
 from core.journal import DraftJournal, Journal, StoredOutcome, open_journal
 from core.ports.graph_store import CitationRow, Node, NodeType, TaskCitations
@@ -896,3 +897,55 @@ def test_report_saves_the_retryable_and_final_flags_with_the_outcome(drafts: Dra
     report = _reporter(drafts).report(ended)
 
     assert drafts.outcome_for(TASK) == StoredOutcome(outcome=report.outcome, final=False, retryable=True)
+
+
+# ---------- the egress scan ----------
+PRIVATE = "Quillfern Lattice"
+
+
+def _scanning(drafts: DraftJournal, service: ScriptedService | None = None) -> Reporter:
+    register = Register()
+    register.add(PRIVATE)
+    return Reporter(_graph(), drafts, service or ScriptedService({}), register)
+
+
+def test_report_message_with_a_private_string_sends_the_last_resort(drafts: DraftJournal) -> None:
+    ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS), message=f"{GOOD_MESSAGE} {PRIVATE}")
+
+    report = _scanning(drafts).report(ended)
+
+    assert (report.outcome.employee_message, report.last_resort_message) == (LAST_RESORT_MESSAGE, True)
+
+
+PRIVATE_FACTS = IT_FACTS.model_copy(update={"queue": PRIVATE})
+
+
+def test_report_facts_with_a_private_string_leave_empty_as_a_clarify(drafts: DraftJournal) -> None:
+    ended = _ended(route=NOTED, proposal=Proposal(facts=PRIVATE_FACTS))
+
+    outcome = _scanning(drafts).report(ended).outcome
+
+    assert (outcome.action, outcome.facts.model_dump()["queue"]) == ("clarify", "")
+
+
+def test_report_landed_write_is_still_reported_when_the_facts_hold_a_private_string(
+    drafts: DraftJournal,
+) -> None:
+    ended = _ended(route=SUBMIT, proposal=Proposal(facts=PRIVATE_FACTS), write=WRITTEN)
+
+    outcome = _scanning(drafts, _ticket("pending_owner_approval")).report(ended).outcome
+
+    assert (outcome.receipt_ref, PRIVATE in outcome.model_dump_json()) == ("IT-X1", False)
+
+
+def test_report_citation_with_a_private_string_is_left_out(drafts: DraftJournal) -> None:
+    register = Register()
+    register.add(POLICY_TEXT)
+    policy = Node(id="POL-A", type="Policy", props={"status": "in_force"}, raw=POLICY_TEXT)
+    graph = _graph(rows=_cites("POL-A"), nodes=(policy,))
+
+    report = Reporter(graph, drafts, ScriptedService({}), register).report(
+        _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS))
+    )
+
+    assert (report.outcome.citations, len(report.dropped)) == ((), 1)

@@ -11,18 +11,21 @@ import re
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any, NoReturn
 
-from core.gateway.secret_scan import Span, secret_spans
+from core.gateway.secret_scan import Span, folded, secret_spans
 from core.ports.service import GetRoute
 
 Row = dict[str, Any]
 WITHHELD = "[withheld]"  # visible, so that a quote across a cut cannot pass for the source's own text
 _DEEPEST = 12  # no record is nested half as deep
+_RUN = 6  # this many words in a row from a longer text are a quote of it
 _LONG_ENOUGH = 6  # a shorter secret is also a year, a time or a word
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _TIME = re.compile(r"[0-9]{2}:[0-9]{2}(:[0-9]{2})?")
 _MOMENT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]{5,15}(Z|[+-][0-9]{2}:[0-9]{2})?")
 _ADDRESS = re.compile(r"[^\s@\"<>(),;:]{1,64}@[^\s@\"<>(),;:]{1,255}")
+_WORD = re.compile(r"[^\W_]+")
+_ESCAPE = re.compile(r"""\\(?:u([0-9a-fA-F]{4})|["\\/bfnrt])""")
 _FLAG = re.compile(r"[a-z][a-z_]{0,19}")
 
 
@@ -32,15 +35,20 @@ class Register:
     It shows a count, never a value, and it cannot be copied or saved.
     """
 
-    __slots__ = ("_cut", "_secrets")
+    __slots__ = ("_cut", "_is_lost", "_secrets")
 
     def __init__(self) -> None:
         self._cut: set[str] = set()
+        self._is_lost = False
         self._secrets: set[str] = set()
 
     def add(self, text: str) -> None:
-        if text.strip():  # a blank is in every output
+        if text.strip() and not _is_moment(text):  # a blank or a day is in every output
             self._cut.add(text)
+
+    def lose(self) -> None:
+        """What was cut cannot be read again, so from now on any text could be private."""
+        self._is_lost = True
 
     def add_secret(self, text: str) -> None:
         self.add(text)
@@ -56,13 +64,47 @@ class Register:
         ]
 
     def found_in(self, outbound: str) -> bool:
-        return any(text in outbound for text in self._cut)
+        """Whether a string that was cut stands in the text, as whole words in any capitals or spacing."""
+        # A single word must keep its capitals: a title such as "Review" is also a common word.
+        plain = folded(_unescaped(outbound))
+        return self._is_lost or any(
+            _stands_in(folded(text), plain, text in self._secrets) for text in self._cut
+        )
 
     def __repr__(self) -> str:
         return f"<Register: {len(self._cut)} withheld>"
 
     def __reduce__(self) -> NoReturn:
         raise TypeError("the restricted register is never saved")
+
+
+def _stands_in(private: str, outbound: str, is_secret: bool) -> bool:
+    """Both texts folded."""
+    words = _WORD.findall(private)
+    if not words:
+        return private in outbound
+    if len(words) == 1 and not is_secret:
+        # A number inside a date, a time or an ID is not the private one.
+        whole = rf"(?<![\w:/-]){words[0]}(?![\w:/-])"
+        return words[0] in _WORD.findall(outbound) and (
+            not words[0].isdigit() or re.search(whole, outbound) is not None
+        )
+    said = _joined(_WORD.findall(outbound)).casefold()
+    starts = range(max(len(words) - _RUN, 0) + 1)
+    return any(_joined(words[at : at + _RUN]).casefold() in said for at in starts)
+
+
+def _unescaped(text: str) -> str:
+    """The text with each JSON escape read, so that `\\nLattice` is not the word `nLattice`."""
+    return _ESCAPE.sub(lambda found: chr(int(found[1], 16)) if found[1] else " ", text)
+
+
+def _is_moment(text: str) -> bool:
+    return any(_fits(shape, text) for shape in (_DAY, _TIME, _MOMENT))
+
+
+def _joined(words: list[str]) -> str:
+    return f" {' '.join(words)} "  # the spaces at the ends keep a match on whole words
 
 
 def admit(route: GetRoute, body: Row, register: Register, own_address: str | None) -> Row:
@@ -97,14 +139,15 @@ def _clean(value: Any, register: Register, depth: int = 0) -> Any:
         return [_clean(item, register, depth + 1) for item in value]
     if isinstance(value, dict):
         return {
-            name: item if name in _NOT_TEXT and _has_no_space(item) else _clean(item, register, depth + 1)
+            name: item if is_id(name, item) else _clean(item, register, depth + 1)
             for name, item in value.items()
         }
     return value
 
 
-def _has_no_space(value: object) -> bool:
-    return isinstance(value, str) and not re.search(r"\s", value)
+def is_id(name: str, value: object) -> bool:
+    """An ID, a date or a state by its field's name, if it looks like one. The secret patterns skip it."""
+    return name in _NOT_TEXT and isinstance(value, str) and not re.search(r"\s", value)
 
 
 def _admit_rows(

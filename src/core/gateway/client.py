@@ -313,7 +313,8 @@ def _answered(route: str, reply: _Reply | _NoReply) -> _Reply:
 def read_queue(service_url: str, *, transport: httpx.BaseTransport | None = None) -> JsonObject:
     """The one read per run that has no task ID to send (S3)."""
     with httpx.Client(base_url=service_url, transport=transport, timeout=TIMEOUT_SECONDS) as http:
-        # Not one task's, so nothing is kept: the task's own read fills its register.
+        # Not one task's, so nothing is kept. A secret cut here is in no task's register: past this line only
+        # the secret patterns could know it, and no agent is given it (D-57).
         return admit(_QUEUE_ROUTE, _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {}), Register(), None)
 
 

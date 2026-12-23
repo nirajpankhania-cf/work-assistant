@@ -73,6 +73,7 @@ Two facts drive most entries:
 | D-54 | 2026-12-22 | `gather` runs each workflow's evidence function, and leaves what it found under a known ID | Chosen by Julian, Niraj to confirm |
 | D-55 | 2026-12-22 | The Travel plug-in looks for its own event, prices inside the specialist, and reads any other no as a refusal | Built for Julian, Niraj to confirm |
 | D-56 | 2026-12-22 | M5 and M14 give flat readings with a quote, and M14 is told which resource the request is about | Built for Julian, Niraj to confirm |
+| D-57 | 2026-12-23 | The egress scan matches whole words, and blocks a word that is both private and honest | Built for Julian, Niraj to confirm |
 
 ---
 
@@ -555,6 +556,24 @@ Two facts drive most entries:
 - **Not measured:** `reader.small`, and repeated runs of the same text.
 - **Revisit if:** rewritten texts from the other person are read wrong, or Niraj disagrees.
 
+## D-57 The egress scan matches whole words, and blocks a word that is both private and honest
+
+- **Chose:** one pure function, `scan`, with the matching rule in the register. A string that the airlock cut is found as whole words, in any capitals, spacing, look-alike letters or JSON escapes. A one-word string must keep its capitals, unless it is a secret. Six words in a row of a longer text count as a quote of it. A number inside a date or an ID does not match, and a day or a time is never registered. The secret patterns are not used on company text or on ID fields. Preflight, the citation check, the Reporter and the Liaison call the scan, each with the task's register. After a restart, `ask`, `preflight` and `report` run `gather` again before they scan. If those reads fail, the outcome leaves with no quotes and no facts.
+- **Replaced:** the substring match in `Register.found_in`, and the two marked seams (D-40).
+- **Why:** measured on 2026-12-23 on the 26 development requests of IT and Travel, and on 894 records that a citation could quote, against everything private that each employee has. All rules found all 37 restricted values.
+  - The substring rule blocked 0 of the 26 requests and 1 of the 894 records. It missed other capitals, line breaks and look-alike letters, and found "HR" inside "CHROME".
+  - Whole words in any capitals blocked 2 requests and 10 records, because a one-word subject is also a common word.
+  - The chosen rule blocked 0 requests and 1 record. Runs of 5, 6 and 8 words gave the same result, so the choice of 6 is a guess.
+  - The patterns, used on every text, took a clause of a policy for a secret in all 12 IT requests.
+- **Proof:** the 26 requests ran again with eight kinds of canary. None was in the service's state file, the journal, the graph, the checkpoint file or the outcome, and the facts, the drafts and the writes were those of the clean run. The Router's reading, M5 and M14 were stand-ins. 28 of 28 mutations are caught.
+- **Cost:**
+  - A word that is private in one record and honest in another is blocked. If a private event has the place or the organizer of the trip's meeting, the trip is still booked, but the meeting cannot be cited and the required evidence is missing. No private title in the development data is also on an open event (0 of 18).
+  - These get through: an added accent, a plural, spaced letters, words in another order, a string split over two fields, five words or fewer of a longer text, and a paraphrase.
+  - A password cut from the request is cut in the queue read, before the task has a register. After that only the patterns know it.
+  - A restart costs one more call to the workflow's reader.
+- **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
+- **Revisit if:** Niraj disagrees, honest citations are lost in a new world, or M9 or the span exporter is built.
+
 ## Open decisions
 
 Defaults we have taken until the team or the assessors say otherwise. The full list with reasons is in ARCHITECTURE.md section 10. Move a row into the log above when it is settled.
@@ -582,6 +601,7 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Two owners of a resource start on the same day (added 2026-12-18) | Q4 returns the one listed first, and the request goes to that queue. It should report the tie, so that the rules end as `clarify` (D-49). | Niraj proposes the change to Q4 |
 | Does the assistant ask for a level the employee did not state? (added 2026-12-18) | No. It ends as `clarify`, because the mock's employee does not give one (D-49). A question needs a new reason in `QuestionNeed`, which is frozen. | after the feature stop, if at all |
 | Travel time when the trip is not approved | Ask the employee | |
+| Is a word blocked when it is private in one record and honest in another? (added 2026-12-23) | Yes. The citation is lost and the write is not (D-57). | Julian |
 | Sequential or parallel requests | Sequential | |
 | Does the client accept a writer other than Neon? (added 2026-12-16, replaces "Which model is Neon?") | Yes, until the client says otherwise (D-24) | Day 3 review |
 | Which models are the writer candidates? (added 2026-12-16) | Not fixed, and tested during development (D-24). Deployed today from other makers than the readers: `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol`, `grok-4.7`. `claude-sonnet-5-5` stays as the comparison. The list is closed before the bake-off. | before the bake-off on Day 8 |
