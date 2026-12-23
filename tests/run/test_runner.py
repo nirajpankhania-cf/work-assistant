@@ -53,3 +53,11 @@ def test_run_queue_gives_one_outcome_for_each_request_in_queue_order(tmp_path: P
     found = _run(Worker(_both()), tmp_path)
 
     assert found == (_done("T-late"), _done("T-early"))
+
+
+def test_run_queue_works_the_oldest_request_first(tmp_path: Path) -> None:
+    worker = Worker(_both())
+
+    _run(worker, tmp_path)
+
+    assert [task_id for task_id, _ in worker.asked] == ["T-early", "T-late"]
