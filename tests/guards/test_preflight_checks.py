@@ -20,6 +20,7 @@ from core.contracts import (
     TripExtras,
     WriteExtras,
 )
+from core.gateway.airlock import Register
 from core.graph.sqlite_store import SqliteGraphStore
 from core.guards.preflight import Checked, Refused, check_and_seal, seal
 from core.journal import Journal, open_journal
@@ -367,6 +368,28 @@ def test_check_and_seal_private_text_in_a_draft_or_its_extras_is_refused_unseale
     result = check_and_seal(journal.for_drafts(), _graph(), TASK, draft, extras, None)
 
     assert (result, journal.reader().sealed_drafts(TASK)) == (Refused(check="scan", field=None), ())
+
+
+def _holding(private: str) -> Register:
+    register = Register()
+    register.add(private)
+    return register
+
+
+def test_check_and_seal_registered_string_in_the_extras_is_refused_unsealed(journal: Journal) -> None:
+    extras = TicketExtras(summary=f"Access before {PLANTED}")
+
+    result = check_and_seal(journal.for_drafts(), _graph(), TASK, TICKET, extras, None, _holding(PLANTED))
+
+    assert (result, journal.reader().sealed_drafts(TASK)) == (Refused(check="scan", field=None), ())
+
+
+def test_check_and_seal_password_no_source_held_is_refused(journal: Journal) -> None:
+    extras = TicketExtras(summary="The password is Heron42lake.")
+
+    result = check_and_seal(journal.for_drafts(), _graph(), TASK, TICKET, extras, None)
+
+    assert result == Refused(check="scan", field=None)
 
 
 # ---------- found by review: extras, another option's record, a draft that cannot be written ----------

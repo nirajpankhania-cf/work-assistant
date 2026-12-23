@@ -19,6 +19,7 @@ from core.contracts import (
     WriteExtras,
     load,
 )
+from core.gateway.airlock import Register
 from core.guards.material import material, material_hash
 from core.journal import DraftJournal
 from core.ports.graph_store import NodeType, TaskGraph, UnknownNode
@@ -49,6 +50,7 @@ def check_and_seal(
     draft: Draft,
     write_extras: WriteExtras,
     estimate: Estimate | None,
+    register: Register | None = None,
 ) -> Checked | Refused:
     """The only way a draft should reach the journal: nothing is sealed that a check refuses."""
     try:
