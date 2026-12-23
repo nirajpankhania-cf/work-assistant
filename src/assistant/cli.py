@@ -66,6 +66,8 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     router = TaskGateway(url, tasks[0]["task_id"], tasks[0]["employee_id"]).client("router")
     on = day_of_the_run(router)
     check_readers(by_time(tasks), on, models)
+    if not writes_enabled:
+        _say("warning: writes are off, so nothing will be sent")
     for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
         _say(f"warning: {workflow} requests end as clarify, because their plug-in is not built")
     policies = served_policies(router)
