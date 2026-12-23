@@ -1,10 +1,12 @@
 """The run over the whole queue, with a stand-in for the process that works one request."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 from core.contracts import Outcome
+from core.journal import Journal, StoredOutcome, open_journal
 from core.report.outcome import nothing_done
 from core.run.queue import Received
 from core.run.runner import Limits, run_queue
@@ -69,3 +71,28 @@ def test_run_queue_request_with_no_outcome_is_a_clarify_of_its_nearest_workflow(
     found = _run(worker, tmp_path)
 
     assert found == (nothing_done("T-late", "travel"), _done("T-early"))
+
+
+def _journal(folder: Path, write: Callable[[Journal], None]) -> None:
+    with closing(open_journal(folder)) as journal:
+        write(journal)
+
+
+def _stored(folder: Path, task_id: str) -> StoredOutcome | None:
+    with closing(open_journal(folder)) as journal:
+        return journal.reader().outcome_for(task_id)
+
+
+def _save(outcome: Outcome) -> Callable[[Journal], None]:
+    row = StoredOutcome(outcome=outcome, final=True, retryable=False)
+    return lambda journal: journal.for_drafts().record_outcome(row)
+
+
+# ---------- what the journal already holds ----------
+def test_run_queue_request_with_a_journaled_outcome_is_not_worked_again(tmp_path: Path) -> None:
+    _journal(tmp_path, _save(_done("T-early")))
+    worker = Worker({"T-late": [_done("T-late")]})
+
+    found = _run(worker, tmp_path)
+
+    assert found == (_done("T-late"), _done("T-early"))
