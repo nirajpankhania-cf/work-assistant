@@ -140,9 +140,14 @@ def _prepared(
     state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
     check_state_folder(state_folder, writes_enabled=writes_enabled)
     models = models_for(url, options.replay, settings)
-    tasks, unusable = usable(_queue(url))
+    queue = _queue(url)
+    if not isinstance(queue.get("tasks"), list):
+        raise RunStopped("the service gives no list of requests")
+    tasks, unusable = usable(queue)
     if unusable:
         _say(f"warning: {unusable} queue rows cannot be used and are not in the file")
+    if unusable and not tasks:
+        raise RunStopped("no row of the queue can be used")
     if not tasks:
         _say("warning: the queue is empty")
         return None
