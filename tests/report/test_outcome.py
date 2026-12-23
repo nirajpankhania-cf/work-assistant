@@ -936,3 +936,16 @@ def test_report_landed_write_is_still_reported_when_the_facts_hold_a_private_str
     outcome = _scanning(drafts, _ticket("pending_owner_approval")).report(ended).outcome
 
     assert (outcome.receipt_ref, PRIVATE in outcome.model_dump_json()) == ("IT-X1", False)
+
+
+def test_report_citation_with_a_private_string_is_left_out(drafts: DraftJournal) -> None:
+    register = Register()
+    register.add(POLICY_TEXT)
+    policy = Node(id="POL-A", type="Policy", props={"status": "in_force"}, raw=POLICY_TEXT)
+    graph = _graph(rows=_cites("POL-A"), nodes=(policy,))
+
+    report = Reporter(graph, drafts, ScriptedService({}), register).report(
+        _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS))
+    )
+
+    assert (report.outcome.citations, len(report.dropped)) == ((), 1)
