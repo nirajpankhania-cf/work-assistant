@@ -62,11 +62,11 @@ _EMPTY: dict[Workflow, Intent] = {
 
 def frame_request(task: Task, as_of: date, models: ModelPort) -> Framed | Unframed:
     if not re.search(r"\w", task.utterance.replace(WITHHELD, "")):
-        return Framed(_frame(task, as_of, _EMPTY[_nearest("")], "unclear"))
+        return Framed(_frame(task, as_of, _EMPTY[nearest_workflow("")], "unclear"))
     try:
         reading = models.ask(_call(task), RequestReading).output
     except ModelFailure as failure:
-        return Unframed(NodeError(node="frame", kind=_ERRORS[failure.kind]), _nearest(task.utterance))
+        return Unframed(NodeError(node="frame", kind=_ERRORS[failure.kind]), nearest_workflow(task.utterance))
     if reading.coverage != "covered":
         return Framed(
             _frame(task, as_of, _EMPTY[reading.workflow], reading.coverage),
@@ -136,7 +136,7 @@ def _call(task: Task) -> ModelCall:
     return ModelCall(call_id="M1", role="reader.small", prompt_version=PROMPT, input=task.utterance)
 
 
-def _nearest(message: str) -> Workflow:
+def nearest_workflow(message: str) -> Workflow:
     """The workflow with the most of its words in the message. The first one when none has any."""
     said = set(re.findall(r"[a-z]+", message.lower()))
     return max(_WORDS, key=lambda workflow: len(_WORDS[workflow] & said))

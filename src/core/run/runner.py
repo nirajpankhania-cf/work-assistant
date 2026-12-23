@@ -8,7 +8,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.agents.router import nearest_workflow
 from core.contracts import Outcome
+from core.report.outcome import nothing_done
 from core.run.queue import Received, by_time
 
 # Works one request for at most so many seconds. None: it raised, it took its process down or it was stopped.
@@ -35,5 +37,8 @@ def run_queue(
 ) -> Sequence[Outcome]:
     """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt."""
     found = {task["task_id"]: work(task, limits.request_seconds) for task in by_time(tasks)}
-    ordered = [found[task["task_id"]] for task in tasks]
-    return tuple(outcome for outcome in ordered if outcome is not None)
+    return tuple(found[task["task_id"]] or _unfinished(task) for task in tasks)
+
+
+def _unfinished(task: Received) -> Outcome:
+    return nothing_done(task["task_id"], nearest_workflow(str(task.get("utterance", ""))))
