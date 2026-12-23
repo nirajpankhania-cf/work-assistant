@@ -45,9 +45,17 @@ def run_queue(
     return tuple(found[task["task_id"]] or _unfinished(task) for task in tasks)
 
 
-def _worked(task: Received, work: Work, state_folder: Path, limits: Limits) -> Outcome:
+def _worked(task: Received, work: Work, state_folder: Path, limits: Limits) -> Outcome | None:
     outcome = work(task, limits.request_seconds) or _held(state_folder, task["task_id"])
+    if outcome is None and _may_have_written(state_folder, task["task_id"]):
+        # Worked again from where it stopped. The write boundary finds the intent and only looks (D-07).
+        outcome = work(task, limits.request_seconds)
     return outcome or _closed(state_folder, task)
+
+
+def _may_have_written(state_folder: Path, task_id: str) -> bool:
+    with closing(open_journal(state_folder)) as journal:
+        return journal.reader().write_intent_for(task_id) is not None
 
 
 def _unfinished(task: Received) -> Outcome:
