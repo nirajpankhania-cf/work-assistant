@@ -14,5 +14,5 @@ def usable(reply: Received) -> tuple[tuple[Received, ...], int]:
     for row in listed:
         task_id = row.get("task_id") if isinstance(row, dict) else None
         if isinstance(task_id, str) and task_id:
-            found[task_id] = row
+            found.setdefault(task_id, row)
     return tuple(found.values()), len(listed) - len(found)
