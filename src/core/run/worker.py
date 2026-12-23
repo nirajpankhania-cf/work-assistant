@@ -29,6 +29,9 @@ class Worker:
         _, pipe = self._running = self._running or self._begin()
         try:
             pipe.send(dict(task))
+            if not pipe.poll(seconds):
+                self.stop()
+                return None
             said: str | None = pipe.recv()
         except (EOFError, OSError):  # the process is gone
             self.stop()
