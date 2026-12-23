@@ -207,6 +207,19 @@ def test_run_whose_queue_cannot_be_understood_stops_and_leaves_the_file(
     assert (exit_code, earlier.read_text(encoding="utf-8")) == (2, "an earlier run")
 
 
+def test_run_with_writes_on_in_a_folder_used_with_writes_off_stops_and_says_why(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # What the first run finished is final in the journal, so the second would send none of it.
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+        monkeypatch.setenv("ASSISTANT_WRITES_ENABLED", "false")
+        off = _run(mock.url, tmp_path / "out", recording)
+        monkeypatch.setenv("ASSISTANT_WRITES_ENABLED", "true")
+        on = _run(mock.url, tmp_path / "out", recording)
+
+    assert (off, on, "used with writes off" in capsys.readouterr().err) == (0, 2, True)
+
+
 # ---------- the output ----------
 def test_run_whose_output_cannot_be_written_exits_with_1(
     tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
