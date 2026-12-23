@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -44,12 +45,18 @@ def _is_it_read(method: str, path: str) -> bool:
     return method == "GET" and path.startswith("/v1/it/tickets")
 
 
+@contextmanager
+def _serving(folder: Path, tasks: list[dict[str, Any]]) -> Iterator[Mock]:
+    (folder / "world").mkdir()
+    world = json.dumps({**WORLD, "tasks": tasks})
+    (folder / "world" / "dataset.json").write_text(world, encoding="utf-8")
+    with serving(folder / "mock.sqlite", folder / "world") as running:
+        yield running
+
+
 @pytest.fixture
 def mock(tmp_path: Path) -> Iterator[Mock]:
-    (tmp_path / "world").mkdir()
-    world = {**WORLD, "tasks": [IT, TRAVEL]}
-    (tmp_path / "world" / "dataset.json").write_text(json.dumps(world), encoding="utf-8")
-    with serving(tmp_path / "mock.sqlite", tmp_path / "world") as running:
+    with _serving(tmp_path, [IT, TRAVEL]) as running:
         yield running
 
 
@@ -143,6 +150,35 @@ def test_run_whose_service_stumbles_at_the_start_works_the_queue(
 
     warned = "no policy in force" in process.stdout
     assert (process.returncode, warned, _written(mock)) == (0, False, sorted(BOTH_WRITTEN))
+
+
+def _is_up_to(checks: int) -> Holds:
+    """The service gives nothing about an employee, and answers so many health reads before it goes down."""
+    asked = list[str]()
+
+    def down(_method: str, path: str) -> bool:
+        asked.append(path)
+        return path.startswith("/v1/employees") or asked.count("/health") > checks
+
+    return down
+
+
+def test_run_in_a_long_outage_stops_and_the_next_one_does_the_rest(tmp_path: Path, replies: Path) -> None:
+    travel = [task for task in WORLD["tasks"] if LABELS[task["task_id"]]["workflow"] == "travel"]
+    with _serving(tmp_path, travel) as mock:
+        with relaying(mock, _is_up_to(1), fails=10_000) as relay:
+            process = finished(relay.url, tmp_path / "out", replies)
+        stopped = (
+            process.returncode,
+            process.stdout.count("travel clarify"),
+            len(_actions(tmp_path / "out")),
+        )
+
+        finished(mock.url, tmp_path / "out", replies)
+
+    expected = {task["task_id"]: LABELS[task["task_id"]]["action"] for task in travel}
+    done = [task_id for task_id, action in _actions(tmp_path / "out").items() if action == expected[task_id]]
+    assert (stopped, len(done)) == ((2, 5, len(travel)), len(travel) - 5)
 
 
 # ---------- a command that is killed ----------
