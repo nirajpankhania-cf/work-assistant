@@ -66,3 +66,8 @@ def test_worker_that_cannot_start_stops_the_run() -> None:
 
     with pytest.raises(RunStopped, match="could not start: ValueError"):
         broken(_task("T-1"), LONG)
+
+
+def test_worker_whose_work_says_the_run_cannot_go_on_stops_the_run(worker: Worker) -> None:
+    with pytest.raises(RunStopped, match="no reply recorded"):
+        worker(_task("cannot go on"), LONG)

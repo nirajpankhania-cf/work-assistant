@@ -8,6 +8,7 @@ from collections.abc import Callable
 from core.contracts import Outcome
 from core.report.outcome import nothing_done
 from core.run.queue import Received
+from core.run.worker import RunStopped
 
 
 def by_task_id() -> Callable[[Received], Outcome]:
@@ -17,6 +18,8 @@ def by_task_id() -> Callable[[Received], Outcome]:
         match task["task_id"]:
             case "raises":
                 raise ValueError("the employee's own words")
+            case "cannot go on":
+                raise RunStopped("no reply recorded")
             case "dies":
                 os.kill(os.getpid(), signal.SIGKILL)
             case "hangs":
