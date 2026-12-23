@@ -1,6 +1,6 @@
 """What the assistant is made of: the composition root."""
 
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 
 import pytest
@@ -26,6 +26,21 @@ def test_agents_for_registers_every_plug_in_with_its_evidence() -> None:
     agents = agents_for(NoModel(), ON, WORLD["policies"], wait=lambda _: None)
 
     assert set(agents.specs) == set(agents.evidence) == {"it", "travel"}
+
+
+# ---------- the policies ----------
+TRAVEL_POLICY = next(i for i, text in WORLD["policies"].items() if "starts before 12:00" in text)
+
+
+def _travel_policy(old: str, new: str) -> dict[str, str]:
+    """The served policies with one change in the travel policy."""
+    return {**WORLD["policies"], TRAVEL_POLICY: WORLD["policies"][TRAVEL_POLICY].replace(old, new)}
+
+
+def test_agents_for_takes_the_policy_numbers_from_the_served_text() -> None:
+    agents = agents_for(NoModel(), ON, _travel_policy("12:00", "11:00"), wait=lambda _: None)
+
+    assert agents.policy.same_day_departure_from == time(11)
 
 
 # ---------- the request ----------
