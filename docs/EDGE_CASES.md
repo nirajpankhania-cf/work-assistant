@@ -75,7 +75,7 @@ Each of these comes from the revised design and will get a test in the `faults`,
 - A record's state changes after the employee message is written. The final pass sees a new fact sheet and the message is written again or replaced by the template (§5.7).
 - The writer model produces a wrong amount, a wrong receipt, or "approved" for a request that is pending. The checks reject the message and the template is used (§5.7).
 - A node fails on text it could not parse. The kernel's wrapper returns a typed error with no text, so neither the framework's checkpoint file nor a span holds the rejected input. Review probes showed that without the wrapper both do (§4.1, §7.2).
-- A run resumes in a new process. The wrapper rebuilds the private-text register before any node runs, because the framework does not rerun the evidence step (§4.1, §5.4).
+- A run resumes in a new process. The private-text register is rebuilt before any text is scanned (D-57), because the framework does not rerun the evidence step (§4.1, §5.4).
 - A ticket comment's acknowledgment is lost. The lookup matches the comment text in the ticket's updates, not the ticket's own fields (§5.5).
 - A plug-in declares a POST route or imports the write client. The kernel refuses to load it, and the build fails (§2.5).
 - Two scheduled runs start together, or a run starts while another is active. The lease lets one work (§8.3).
