@@ -54,9 +54,9 @@ new = '''poll(seconds + 3600)'''
 [[mutation]]
 name = "the queue is read twice"
 file = "../../src/assistant/cli.py"
-old = '''        return read_queue(url)'''
+old = '''        return tried(partial(read_queue, url), time.sleep)'''
 new = '''        read_queue(url)
-        return read_queue(url)'''
+        return tried(partial(read_queue, url), time.sleep)'''
 
 [[mutation]]
 name = "a bug in a request is shown with its text"
