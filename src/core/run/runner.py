@@ -5,11 +5,13 @@ left behind is read from the journal, which says what the outside world was told
 """
 
 from collections.abc import Callable, Sequence
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
 from core.agents.router import nearest_workflow
 from core.contracts import Outcome
+from core.journal import open_journal
 from core.report.outcome import nothing_done
 from core.run.queue import Received, by_time
 
@@ -36,9 +38,19 @@ def run_queue(
     tell: Callable[[str, Outcome | None], None],
 ) -> Sequence[Outcome]:
     """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt."""
-    found = {task["task_id"]: work(task, limits.request_seconds) for task in by_time(tasks)}
+    found: dict[str, Outcome | None] = {}
+    for task in by_time(tasks):
+        held = _held(state_folder, task["task_id"])
+        found[task["task_id"]] = held or work(task, limits.request_seconds)
     return tuple(found[task["task_id"]] or _unfinished(task) for task in tasks)
 
 
 def _unfinished(task: Received) -> Outcome:
     return nothing_done(task["task_id"], nearest_workflow(str(task.get("utterance", ""))))
+
+
+def _held(state_folder: Path, task_id: str) -> Outcome | None:
+    """The outcome in the journal, also one that may be tried again: the table takes one row for each task."""
+    with closing(open_journal(state_folder)) as journal:
+        stored = journal.reader().outcome_for(task_id)
+    return stored.outcome if stored else None
