@@ -191,3 +191,9 @@ def test_run_queue_keeps_a_complete_file_before_and_after_each_request(tmp_path:
     _run(Worker(_both()), tmp_path, keep=kept)
 
     assert kept.versions[:3] == [(late, early), (late, _done("T-early")), (_done("T-late"), _done("T-early"))]
+
+
+def test_run_queue_file_that_cannot_be_kept_in_the_middle_does_not_stop_the_run(tmp_path: Path) -> None:
+    found = _run(Worker(_both()), tmp_path, keep=Kept(2))
+
+    assert found == (_done("T-late"), _done("T-early"))
