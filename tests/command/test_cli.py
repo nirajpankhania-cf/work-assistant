@@ -92,6 +92,18 @@ def test_run_with_an_empty_queue_writes_an_empty_file_with_a_warning(
     assert (exit_code, written, "warning: the queue is empty" in capsys.readouterr().out) == (0, "[]", True)
 
 
+def test_run_whose_only_request_names_no_employee_still_writes_the_file(
+    tmp_path: Path, recording: Path
+) -> None:
+    row = {**WORLD["tasks"][0], "employee_id": None}
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[row])) as mock:
+        _run(mock.url, tmp_path / "out", recording)
+
+    [outcome] = json.loads((tmp_path / "out" / "submissions.json").read_text(encoding="utf-8"))
+    assert (outcome["task_id"], outcome["action"]) == (row["task_id"], "clarify")
+
+
 # ---------- the output ----------
 def test_run_whose_output_cannot_be_written_exits_with_1(
     tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
