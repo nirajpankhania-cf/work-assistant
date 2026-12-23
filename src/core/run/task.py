@@ -149,6 +149,7 @@ class TaskRun:
         self._reporter = Reporter(
             self._graph, journal.for_drafts(), gateway.client("reporter"), register=gateway.register
         )
+        self._framed_here = False  # so whatever was read for the task, this process read it
         self._loaded = False  # the gateway of this process has made the task's reads
         self._stopped: Event = None  # what stopped the task, for `route`
         self._write: WriteResult | None = None
@@ -185,6 +186,7 @@ class TaskRun:
 
     # ---------- the nodes ----------
     def _frame(self, _state: TaskState) -> Update:
+        self._framed_here = True
         frame = self._agents.frame(self._record)
         if (frame.task_id, frame.employee_id) != (self._task_id, self._employee_id):
             raise ContractError("a frame of another task")  # both come from the queue record, never a model
@@ -228,7 +230,16 @@ class TaskRun:
         unasked = tuple(n.about.key for n in proposal.needs if answered(self._task_id, n.about) is None)
         return {"proposal_id": proposal_id, "need_ids": unasked}
 
+    def _read_again(self, state: TaskState) -> None:
+        """What an earlier process read (§4.1 rule 5). The register is never saved, so in a new process it is
+        empty, and the gateway has listed no record. Raises what a failed read raises: nothing may be sent
+        past an empty register."""
+        nothing_was_read = state.frame_id is None or state.reason == "unsupported"
+        if not (self._framed_here or self._loaded or nothing_was_read):
+            self._gather(state)
+
     def _ask(self, state: TaskState) -> Update:
+        self._read_again(state)
         liaison = self._liaison(state)
         for need in (n for n in self._proposal_of(state).needs if n.about.key in state.need_ids):
             reply = liaison.ask(need)
