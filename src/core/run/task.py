@@ -19,6 +19,7 @@ from typing import Any
 from pydantic import JsonValue
 
 from core.agents.liaison import Liaison
+from core.agents.submitter import list_records, still_quoted
 from core.contracts import (
     Agent,
     Confirmation,
@@ -284,7 +285,14 @@ class TaskRun:
         return {"sealed_id": in_state(checked.sealed.sealed_id)}
 
     def _confirm(self, state: TaskState) -> Update:
-        reply = self._liaison(state).confirm(self._sealed(state))
+        sealed = self._sealed(state)
+        if (
+            not self._loaded
+        ):  # a new process: its gateway has listed nothing, so it would refuse the draft (D-46)
+            reader = self._gateway.client("submitter")
+            list_records(reader, sealed.material)
+            still_quoted(reader, sealed)
+        reply = self._liaison(state).confirm(sealed)
         if not isinstance(reply, Confirmation):
             self._stopped = reply
         return {}
