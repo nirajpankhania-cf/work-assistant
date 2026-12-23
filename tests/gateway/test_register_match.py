@@ -28,3 +28,8 @@ def _holding(*private: str) -> Register:
 )
 def test_found_in_same_words_written_another_way_is_found(written: str) -> None:
     assert _holding(PLACE).found_in(f"Please book {written} today.")
+
+
+def test_found_in_one_word_title_in_lower_case_is_not_found() -> None:
+    # Measured on the development data: matched in any capitals, a one-word subject blocked honest quotes.
+    assert not _holding("Review").found_in("Access to review tools")
