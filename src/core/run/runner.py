@@ -24,6 +24,8 @@ Work = Callable[[Received, int, float], Outcome | None]
 
 # Then `still_up` looks at the service and the readers, and raises RunStopped when they are down (X2).
 OUTAGES_IN_A_ROW = 5
+# Starts that ended with no outcome. One request may not end run after run (§8.3).
+CRASHES = 2
 ANOTHER_RUN = "another run is at work on this state folder"
 
 
@@ -119,6 +121,8 @@ def _worked(
     def work_it(seconds: float) -> Outcome | None:
         return work(task, start.attempt, seconds) or _saved(state_folder, task_id, start.attempt)
 
+    if start.crashes >= CRASHES and not _may_have_written(state_folder, task_id):
+        return _closed(state_folder, task)
     outcome = work_it(min(limits.request_seconds, left))
     if outcome is None and _may_have_written(state_folder, task_id):
         # Worked again from where it stopped. The write boundary finds the intent and only looks (D-07).
