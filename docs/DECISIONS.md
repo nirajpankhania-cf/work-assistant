@@ -577,12 +577,13 @@ Two facts drive most entries:
 
 ## D-58 `assistant run` is a package with one worker process that can be killed, and each request is run once
 
-- **Chose:** six things.
+- **Chose:** seven things.
   - The command and the list of plug-ins are in `src/assistant/`, and the loop is in `src/core/run/`. A new workflow is one entry in `PLUG_INS`. `uv` installs the project as a package, which gives the command its name.
   - One second process works the requests one at a time. A request over its limit has the process killed and replaced. The process ends by itself when the run is killed.
   - A request with an outcome in the journal is not run again. One marked retryable waits for a method in `journal.py`.
   - The output file is written under another name and renamed, before the first request and after each one.
   - The day of the run, and the policies that govern each workflow, are read from the service. No policy ID is in `src/`.
+  - After five outages in a row, among the requests this run worked, the run makes its start checks again. If they fail, it stops with exit 2 and the other requests stay open for the same command. If they pass, it goes on, so five bad requests cannot end a healthy run. A request that was stopped counts as an outage. The start reads are tried three times.
   - Exit 0 means that the output file is complete, also when requests ended as `clarify`. 1: the file could not be written, or an error nobody expected. 2: the run did not start or cannot go on. 130: Ctrl-C.
 - **Replaced:** `run/cli.py` in the kernel, a time limit checked between two nodes, and a root folder with a `__main__.py`.
 - **Why:** probed on 2026-12-23 on the real mock.
@@ -593,15 +594,17 @@ Two facts drive most entries:
   - A finished request that was run again turned its `submit` into a `clarify`, with still one write.
   - One request makes about 13 reference reads, and the whole queue takes 13 seconds with recorded readings. A cache is not worth its risk.
 - **Proof:** the installed command worked the 44 development requests, and the assessors' checker scored them. The readings of M1, M5 and M14 were stand-ins, so this says nothing about the models. All 26 IT and Travel requests pass every check. The 18 timesheet requests end as `clarify` with no write, so 6 of the 9 gates fail until that plug-in is in. Harmful writes, privacy leaks, scope violations and forbidden attempts are 0, and one read has no task ID. A second run on the same folder wrote nothing. Kills between two requests, before a write and just after one, each followed by the same command, left one write for each request. On a full disk, and with the service down, the run ended by itself and said why. It also works with `data`, `feedback`, `dev` and `policies` removed.
-- **Changed in code of the other person:** `_confirm` in `run/task.py` makes the draft's reads first in a new process, as D-46 asked. Before this, a new trip killed at its confirmation ended as `clarify`.
+- **Changed in code of the other person:** `_confirm` in `run/task.py` makes the draft's reads first in a new process, as D-46 asked. Before this, a new trip killed at its confirmation ended as `clarify`. `_recall_the_write` reads the receipt of an earlier process. Before this, a request killed between its receipt and its outcome was reported as `clarify` with no receipt, although its record existed. A request that no reader read now ends as the workflow its own words name, not always `it`.
+- **Changed in `core/orchestration/graph.py`, also the other person's:** the framework saves a node's result and the checkpoint after it one after the other. A kill between the two left a task that looked finished, so the next process started it from the request again and it ended as `clarify`. `run_to_end` now goes on from the saved result. A test kills the task at all ten boundaries.
+- **Random kills:** `python -m tests.command.random_kills` kills the command up to 30 ms after a random call and gives it again. Two seeds of 40 kills found the last two faults above, which the four chosen kill points had not. After both changes the same two seeds gave no second write, no red line, no incomplete file and no record left unnamed. One request in the 80 kills was lost, and it is the known case: its write was journaled and never left.
 - **Cost:**
   - A kill between the write intent and the POST loses the request: nobody can tell it from a lost reply, so it ends as `clarify` and nothing is sent (D-07).
   - A kill during a confirmation asks the employee a second time, which counts against first-pass confirmation.
   - A changed trip killed after the specialist still ends as `clarify` (D-55).
   - A run can pass its limit by one request limit, plus one for the start checks and one for the last receipt read.
   - The limits use a Unix signal and do not work on Windows.
-  - X1 and X2 of EDGE_CASES.md are not built: the start reads are tried once, and five failed requests in a row do not stop the run.
-  - When no reader answers for a request, its outcome names the workflow `it`, whatever the request says.
+  - The requests that an outage reached are not tried again until Part D adds a method to `journal.py`. A long outage costs up to five.
+  - Inside a request a read is tried once, not three times (X2). The gateway is guard code, so Niraj decides.
 - **Open:** should a run that finished with failed requests have its own exit code (Julian), and what are the final time limits (Julian, after the first live run)?
 - **Revisit if:** Niraj disagrees, the lease is built, or a live run comes near its limit.
 
