@@ -33,9 +33,11 @@ class Worker:
     def __init__(self, answers: dict[str, list[Outcome | None]], takes: float = 0) -> None:
         self._answers, self._takes, self.now = answers, takes, 0.0
         self.asked: list[tuple[str, float]] = []
+        self.attempts: list[int] = []
 
-    def __call__(self, task: Received, seconds: float) -> Outcome | None:
+    def __call__(self, task: Received, attempt: int, seconds: float) -> Outcome | None:
         self.asked.append((task["task_id"], seconds))
+        self.attempts.append(attempt)
         self.now += self._takes
         return self._answers[task["task_id"]].pop(0)
 
@@ -125,7 +127,7 @@ def test_run_queue_stopped_request_that_wrote_nothing_is_closed_in_the_journal(t
 
 def test_run_queue_request_stopped_after_it_saved_its_outcome_keeps_it(tmp_path: Path) -> None:
     class SavesThenStops(Worker):
-        def __call__(self, task: Received, seconds: float) -> Outcome | None:
+        def __call__(self, task: Received, attempt: int, seconds: float) -> Outcome | None:
             _journal(tmp_path, _save(_done(task["task_id"])))
             return None
 
@@ -243,7 +245,7 @@ def _six(folder: Path) -> tuple[Worker, tuple[Received, ...]]:
     """Six requests, each of which ends as an outage does: a `clarify` that may be tried again."""
 
     class Outage(Worker):
-        def __call__(self, task: Received, seconds: float) -> Outcome | None:
+        def __call__(self, task: Received, attempt: int, seconds: float) -> Outcome | None:
             self.asked.append((task["task_id"], seconds))
             outcome = nothing_done(task["task_id"], "it").model_copy(
                 update={"employee_message": "The service is down. " * 7}
@@ -281,7 +283,7 @@ def test_run_queue_five_timed_out_requests_in_a_row_with_the_service_down_stops_
     class TimesOut(Worker):
         """A read that timed out ends as nothing done and final, in the workflow that the Router read."""
 
-        def __call__(self, task: Received, seconds: float) -> Outcome | None:
+        def __call__(self, task: Received, attempt: int, seconds: float) -> Outcome | None:
             self.asked.append((task["task_id"], seconds))
             outcome = nothing_done(task["task_id"], "travel")  # its words alone say `it`
             _journal(tmp_path, _save(outcome))
@@ -299,7 +301,7 @@ def test_run_queue_five_timed_out_requests_in_a_row_with_the_service_down_stops_
 def test_run_queue_outages_of_an_earlier_run_are_not_counted(tmp_path: Path) -> None:
     worker, queue = _six(tmp_path)
     for task in queue[:5]:
-        worker(task, 60)
+        worker(task, 1, 60)
 
     found = _run(worker, tmp_path, queue=queue, still_up=_down)
 
@@ -317,7 +319,7 @@ def test_run_queue_journal_that_cannot_be_read_leaves_a_complete_file(tmp_path: 
 
 def test_run_queue_run_that_cannot_go_on_stops_there(tmp_path: Path) -> None:
     class Stops(Worker):
-        def __call__(self, task: Received, seconds: float) -> Outcome | None:
+        def __call__(self, task: Received, attempt: int, seconds: float) -> Outcome | None:
             raise RunStopped("no reply recorded")
 
     with pytest.raises(RunStopped):

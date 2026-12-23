@@ -142,4 +142,4 @@ def test_start_with_a_call_that_was_not_recorded_stops_the_run(tmp_path: Path, r
     )
 
     with pytest.raises(RunStopped, match="no reply recorded for M1"):
-        start(setup)(TASK)
+        start(setup)(TASK, 1)
