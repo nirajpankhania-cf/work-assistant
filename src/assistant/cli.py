@@ -33,7 +33,18 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     url = options.service_url or settings.get("ASSISTANT_SERVICE_URL", "")
     if not url:
         raise RunStopped("give --service-url or set ASSISTANT_SERVICE_URL")
+    _writes_enabled(settings)
     return 0
+
+
+def _writes_enabled(settings: Mapping[str, str]) -> bool:
+    """The kill switch (§5.6). A value that is not understood stops the run: a guess could write."""
+    match settings.get("ASSISTANT_WRITES_ENABLED", "").strip().lower():
+        case "" | "true" | "1" | "yes":
+            return True
+        case "false" | "0" | "no":
+            return False
+    raise RunStopped("ASSISTANT_WRITES_ENABLED is neither true nor false")
 
 
 def _failed(code: int, why: str) -> int:
