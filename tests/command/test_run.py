@@ -70,3 +70,19 @@ def test_run_warns_of_the_workflow_that_has_no_plug_in(ran: Ran) -> None:
     assert _warnings(ran.process.stdout) == [
         "warning: timesheet requests end as clarify, because their plug-in is not built"
     ]
+
+
+def _one_request(folder: Path, **changed: object) -> Path:
+    """A world whose queue holds one IT request."""
+    [task] = [task for task in WORLD["tasks"] if task["task_id"] == min(BUILT)]
+    folder.mkdir()
+    world = {**WORLD, "tasks": [task], **changed}
+    (folder / "dataset.json").write_text(json.dumps(world), encoding="utf-8")
+    return folder
+
+
+def test_run_warns_when_no_policy_in_force_governs_a_workflow(tmp_path: Path, replies: Path) -> None:
+    with serving(tmp_path / "mock.sqlite", _one_request(tmp_path / "world", policies={})) as mock:
+        process = finished(mock.url, tmp_path / "out", replies)
+
+    assert "warning: no policy in force was found for travel requests" in _warnings(process.stdout)
