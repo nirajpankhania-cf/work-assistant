@@ -12,7 +12,7 @@ from functools import partial
 from pathlib import Path
 
 from assistant.agents import Setup, models_for, policies_read, start
-from assistant.lease import held
+from assistant.lease import Busy, held
 from core.contracts import Outcome
 from core.gateway.client import ScopeRefused, TaskGateway, read_queue
 from core.journal import RunJournal
@@ -20,7 +20,7 @@ from core.ports.service import ServiceFailure
 from core.run.alarm import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
-from core.run.runner import Limits, held_outcome, run_queue
+from core.run.runner import ANOTHER_RUN, Limits, held_outcome, run_queue
 from core.run.start import (
     WRITES_OFF,
     Patient,
@@ -94,8 +94,13 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
     check_state_folder(state_folder, writes_enabled=writes_enabled)
     # Before the queue is read, so that two runs never work at once. After a kill this waits up to 10 seconds.
-    with held(state_folder, uuid.uuid4().hex) as journal:
-        return _work_the_queue(url, options, settings, state_folder, journal, writes_enabled=writes_enabled)
+    try:
+        with held(state_folder, uuid.uuid4().hex) as journal:
+            return _work_the_queue(
+                url, options, settings, state_folder, journal, writes_enabled=writes_enabled
+            )
+    except Busy:
+        raise RunStopped(ANOTHER_RUN) from None
 
 
 def _work_the_queue(
