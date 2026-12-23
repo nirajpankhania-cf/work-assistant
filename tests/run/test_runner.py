@@ -208,3 +208,13 @@ def test_run_queue_last_file_holds_the_state_read_at_the_end(tmp_path: Path) -> 
     _run(Worker(_both()), tmp_path, keep=kept, fresh=approved)
 
     assert [each.workflow_state for each in kept.versions[-1]] == ["approved", "approved"]
+
+
+# ---------- what is told ----------
+def test_run_queue_tells_each_request_as_it_ends(tmp_path: Path) -> None:
+    told: list[tuple[str, Outcome | None]] = []
+
+    worker = Worker({"T-early": [_done("T-early")]}, takes=70)
+    _run(worker, tmp_path, Limits(80, 70), tell=lambda task_id, outcome: told.append((task_id, outcome)))
+
+    assert told == [("T-early", _done("T-early")), ("T-late", None)]
