@@ -36,10 +36,12 @@ class Worker:
             if not pipe.poll(seconds):
                 self.stop()
                 return None
-            said: str | None = pipe.recv()
+            said: str | RunStopped | None = pipe.recv()
         except (EOFError, OSError):  # the process is gone
             self.stop()
             return None
+        if isinstance(said, RunStopped):
+            raise said
         return OUTCOME.validate_json(said) if said else None
 
     def stop(self) -> None:
@@ -61,7 +63,11 @@ class Worker:
 
 def _serve(start: Start, pipe: Connection) -> None:
     """The life of the new process: one request in, one answer out."""
-    work = start()
+    try:
+        work = start()
+    except Exception as failed:  # its type alone: its text may hold a setting
+        pipe.send(RunStopped(f"the worker could not start: {type(failed).__name__}"))
+        return
     while True:
         task = pipe.recv()
         try:
