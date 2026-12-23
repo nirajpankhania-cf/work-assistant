@@ -5,13 +5,14 @@ import os
 import sys
 import time
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from functools import partial
 from pathlib import Path
 from typing import get_args
 
 from assistant.agents import PLUG_INS, Setup, models_for, start
 from core.contracts import Outcome, Workflow
-from core.gateway.client import TaskGateway, read_queue
+from core.gateway.client import ScopeRefused, TaskGateway, read_queue
 from core.ports.service import ServiceFailure
 from core.router.governing import governing
 from core.run.deadline import TimeUp, no_longer_than
@@ -181,9 +182,13 @@ def _open(tasks: Sequence[Received], state_folder: Path) -> Sequence[Received]:
 
 
 def _router(url: str, tasks: Sequence[Received]) -> Patient:
-    """The run's own reads carry the ID of the first request, so that none is counted as nobody's (§7.2)."""
-    gateway = TaskGateway(url, tasks[0]["task_id"], str(tasks[0].get("employee_id")))
-    return Patient(gateway.client("router"), time.sleep)
+    """The run's own reads carry the ID of a request, so that none is counted as nobody's (§7.2). It is the
+    first one whose IDs the gateway takes. The others end as `clarify` when their turn comes."""
+    for task in tasks:
+        with suppress(ScopeRefused):
+            gateway = TaskGateway(url, task["task_id"], str(task.get("employee_id")))
+            return Patient(gateway.client("router"), time.sleep)
+    raise RunStopped("no request in the queue has IDs that can be used")
 
 
 def _queue(url: str) -> Received:
