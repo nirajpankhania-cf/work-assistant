@@ -152,6 +152,19 @@ def test_run_whose_service_stumbles_at_the_start_works_the_queue(
     assert (process.returncode, warned, _written(mock)) == (0, False, sorted(BOTH_WRITTEN))
 
 
+def test_run_whose_last_receipt_reads_fail_warns_that_states_may_be_old(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    def after_both_writes(method: str, _path: str) -> bool:
+        return method == "GET" and len(mock.writes()) == len(BOTH_WRITTEN)
+
+    with relaying(mock, after_both_writes, fails=10_000) as relay:
+        process = finished(relay.url, tmp_path / "out", replies)
+
+    warned = "warning: some receipts were not read again, so their states may be old" in process.stdout
+    assert (process.returncode, warned, _actions(tmp_path / "out")) == (0, True, BOTH_WRITTEN)
+
+
 def _is_up_to(checks: int) -> Holds:
     """The service gives nothing about an employee, and answers so many health reads before it goes down."""
     asked = list[str]()
