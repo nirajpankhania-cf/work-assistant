@@ -52,3 +52,10 @@ def test_run_of_the_development_queue_passes_every_check_of_both_built_workflows
     failed = {i: [name for name, passed in rows[i].items() if not passed] for i in sorted(BUILT)}
 
     assert {task_id: checks for task_id, checks in failed.items() if checks} == {}, ran.process.stderr
+
+
+def test_run_says_how_each_request_ended_and_what_it_wrote(ran: Ran) -> None:
+    said = ran.process.stdout.splitlines()
+    ended = {f"{each['task_id']} {each['workflow']} {each['action']}" for each in ran.outcomes()}
+
+    assert (ended - set(said), said[-1].partition(" to ")[0]) == (set(), "44 outcomes written")
