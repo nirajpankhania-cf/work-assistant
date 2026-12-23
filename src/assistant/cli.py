@@ -14,6 +14,7 @@ from core.contracts import Outcome, Workflow
 from core.gateway.client import TaskGateway, read_queue
 from core.ports.service import ServiceFailure
 from core.router.governing import governing
+from core.run.deadline import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
 from core.run.runner import Limits, held_outcome, run_queue
@@ -64,6 +65,37 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     url = options.service_url or settings.get("ASSISTANT_SERVICE_URL", "")
     if not url:
         raise RunStopped("give --service-url or set ASSISTANT_SERVICE_URL")
+    try:
+        with no_longer_than(options.request_seconds):
+            prepared = _prepared(url, options, settings)
+    except TimeUp:
+        raise RunStopped("the start checks did not end in time") from None
+    if prepared is None:
+        write_submission(options.out, ())
+        return 0
+    tasks, setup = prepared
+    worker = Worker(partial(start, setup))
+    try:
+        outcomes = run_queue(
+            tasks,
+            worker,
+            setup.state_folder,
+            Limits(options.request_seconds, options.run_seconds),
+            clock=time.monotonic,
+            keep=partial(write_submission, options.out),
+            fresh=lambda outcomes: fresh_states(outcomes, tasks, partial(TaskGateway, url)),
+            tell=_tell,
+        )
+    finally:
+        worker.stop()
+    _say(f"{len(outcomes)} outcomes written to {options.out / SUBMISSION}")
+    return 0
+
+
+def _prepared(
+    url: str, options: argparse.Namespace, settings: Mapping[str, str]
+) -> tuple[Sequence[Received], Setup] | None:
+    """The checks before the first request (§9.1). None: the queue is empty. Raises RunStopped."""
     writes_enabled = _writes_enabled(settings)
     state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
     check_state_folder(state_folder, writes_enabled=writes_enabled)
@@ -73,8 +105,7 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
         _say(f"warning: {unusable} queue rows cannot be used and are not in the file")
     if not tasks:
         _say("warning: the queue is empty")
-        write_submission(options.out, ())
-        return 0
+        return None
     router = TaskGateway(url, tasks[0]["task_id"], tasks[0]["employee_id"]).client("router")
     on = day_of_the_run(router)
     check_readers([t for t in by_time(tasks) if held_outcome(state_folder, t["task_id"]) is None], on, models)
@@ -86,23 +117,7 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     for workflow, governs in governing(policies, on).items():
         if not governs:
             _say(f"warning: no policy in force was found for {workflow} requests")
-    setup = Setup(url, state_folder, on, policies, writes_enabled, options.replay)
-    worker = Worker(partial(start, setup))
-    try:
-        outcomes = run_queue(
-            tasks,
-            worker,
-            state_folder,
-            Limits(options.request_seconds, options.run_seconds),
-            clock=time.monotonic,
-            keep=partial(write_submission, options.out),
-            fresh=lambda outcomes: fresh_states(outcomes, tasks, partial(TaskGateway, url)),
-            tell=_tell,
-        )
-    finally:
-        worker.stop()
-    _say(f"{len(outcomes)} outcomes written to {options.out / SUBMISSION}")
-    return 0
+    return tasks, Setup(url, state_folder, on, policies, writes_enabled, options.replay)
 
 
 def _tell(task_id: str, outcome: Outcome | None) -> None:
