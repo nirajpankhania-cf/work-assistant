@@ -81,11 +81,12 @@ def test_no_way_out_of_src_is_missing_from_the_list() -> None:
     assert {file: found for file, text in _files().items() if (found := _ways_out(text))} == WAYS_OUT
 
 
-def test_nothing_in_src_prints_or_logs_text() -> None:
+def test_only_the_command_prints_and_nothing_logs_text() -> None:
+    # The command prints task IDs, actions, counts and fixed words. tests/command/ holds it to that.
     # http_transport.py only turns two loggers down.
     loggers = {"print", "logging.info", "logging.error", "logging.warning", "logging.exception"}
     named = {
         file: {ast.unparse(call.func) for call in _calls(text)} & loggers for file, text in _files().items()
     }
 
-    assert {file: found for file, found in named.items() if found} == {}
+    assert {file: found for file, found in named.items() if found} == {"assistant/cli.py": {"print"}}

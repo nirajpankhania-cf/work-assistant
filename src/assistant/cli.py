@@ -1,8 +1,12 @@
 """The `assistant` command (ARCHITECTURE.md §8.3, §9.1)."""
 
 import argparse
-from collections.abc import Sequence
+import os
+import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+
+from core.run.worker import RunStopped
 
 
 def parser() -> argparse.ArgumentParser:
@@ -17,5 +21,21 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser().parse_args(argv)
+    """Exit 0: the output file is complete. 2: the run did not start or cannot go on."""
+    options = parser().parse_args(argv)
+    try:
+        return run(options, os.environ)
+    except RunStopped as stopped:
+        return _failed(2, str(stopped))
+
+
+def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    url = options.service_url or settings.get("ASSISTANT_SERVICE_URL", "")
+    if not url:
+        raise RunStopped("give --service-url or set ASSISTANT_SERVICE_URL")
     return 0
+
+
+def _failed(code: int, why: str) -> int:
+    print(f"assistant: {why}", file=sys.stderr, flush=True)
+    return code
