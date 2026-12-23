@@ -8,9 +8,9 @@ import json
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from core.contracts import (
     About,
@@ -68,6 +68,11 @@ _OUTCOME_FOR = """SELECT json_object('outcome', json(outcome_json),
   'retryable', json(CASE retryable WHEN 1 THEN 'true' ELSE 'false' END)) FROM outcomes WHERE task_id = ?"""
 
 
+_RECORD_OUTCOME = """INSERT INTO outcomes VALUES (?, ?, ?, ?)
+ON CONFLICT (task_id) DO UPDATE SET outcome_json = excluded.outcome_json, final = 1, retryable = 0
+WHERE retryable = 1 AND (SELECT max(attempt) FROM task_attempts WHERE task_id = excluded.task_id) > 1"""
+
+
 NoWrites = Literal["journal_created_in_a_used_folder"]
 Unconfirmed = Literal["no_sealed_draft", "hash_mismatch", "not_confirmed"]
 Rule = Literal["unique", "foreign_key", "check", "not_null", "hash_mismatch", "no_writes", "constraint"]
@@ -113,6 +118,15 @@ class StoredOutcome(Shape):
     outcome: Outcome
     final: bool
     retryable: bool
+
+
+class LeaseLost(Exception):
+    """Another run holds the lease, so this one starts no further task (§8.3)."""
+
+
+class Start(NamedTuple):
+    attempt: int  # with the task ID, the thread the graph runs on
+    crashes: int  # earlier starts of the task that ended with no outcome
 
 
 @contextmanager
@@ -220,15 +234,16 @@ class DraftJournal(JournalReader):
         )
 
     def record_outcome(self, stored: StoredOutcome) -> None:
+        """One outcome for each task. Only the outcome of a new attempt takes the place of an outage's, and it
+        is the last one, whatever stopped it: a task is tried again once (§8.3)."""
         outcome = stored.outcome
-        _insert(
-            self._connection,
-            "outcomes",
-            outcome.task_id,
-            outcome.model_dump_json(),
-            int(stored.final),
-            int(stored.retryable),
-        )
+        row = (outcome.task_id, outcome.model_dump_json(), int(stored.final), int(stored.retryable))
+
+        def keep_or_replace() -> None:
+            if self._connection.execute(_RECORD_OUTCOME, row).rowcount != 1:
+                raise JournalRefused("outcomes", "unique")
+
+        _write(self._connection, "outcomes", keep_or_replace)
 
 
 class LiaisonJournal(JournalReader):
@@ -295,6 +310,78 @@ class WriteJournal(JournalReader):
         _insert(self._connection, "receipts", task_id, receipt.record_id, receipt.state, recovered)
 
 
+class RunJournal(JournalReader):
+    """The run's own rows (§8.3): the lease, the starts of each task, and when a run finished.
+
+    The caller gives the time, on a clock that every process on the machine shares.
+    """
+
+    def __init__(self, connection: sqlite3.Connection, run_id: str) -> None:
+        super().__init__(connection)
+        self._run_id = run_id
+
+    def take_lease(self, now: datetime, lasts: timedelta) -> datetime | None:
+        """None when this run now holds the lease. Otherwise the last heartbeat of the run that holds it."""
+
+        def take() -> datetime | None:
+            for (heartbeat,) in self._connection.execute("SELECT heartbeat FROM lease").fetchall():
+                beat = datetime.fromisoformat(heartbeat)
+                # Either way round: a heartbeat far in the future is another machine's clock, not a live run.
+                if abs(now - beat) < lasts:
+                    return beat
+            row = (self._run_id, self._run_id, now.isoformat(), (now + lasts).isoformat())
+            self._connection.execute("INSERT OR REPLACE INTO lease VALUES (1, ?, ?, ?, ?)", row)
+            self._connection.execute("INSERT INTO runs VALUES (?, ?, NULL)", (self._run_id, now.isoformat()))
+            return None
+
+        return _write(self._connection, "lease", take)
+
+    def beat(self, now: datetime, lasts: timedelta) -> bool:
+        """False when another run has taken the lease. One that ran out and was not taken is still ours."""
+        row = (now.isoformat(), (now + lasts).isoformat(), self._run_id)
+        sql = "UPDATE lease SET heartbeat = ?, expires = ? WHERE run_id = ?"
+        return _write(self._connection, "lease", lambda: self._connection.execute(sql, row).rowcount == 1)
+
+    def holds_lease(self) -> bool:
+        return self._connection.execute("SELECT run_id FROM lease").fetchall() == [(self._run_id,)]
+
+    def release(self, now: datetime, *, finished: bool = False) -> None:
+        """The next run can start at once. `finished`: the queue was worked to its end."""
+
+        def let_go() -> None:
+            self._connection.execute("DELETE FROM lease WHERE run_id = ?", (self._run_id,))
+            if finished:
+                sql = "UPDATE runs SET last_finished = ? WHERE run_id = ?"
+                self._connection.execute(sql, (now.isoformat(), self._run_id))
+
+        _write(self._connection, "lease", let_go)
+
+    def start_task(self, task_id: str) -> Start | None:
+        """Counts one start of the task. None when it has its last outcome. Raises LeaseLost.
+
+        The lease is read in the same transaction, so no other run can take it between the two."""
+
+        def start() -> Start | None:
+            if not self.holds_lease():
+                raise LeaseLost
+            [(attempts, starts)] = self._connection.execute(
+                "SELECT count(*), coalesce(sum(starts), 0) FROM task_attempts WHERE task_id = ?", (task_id,)
+            ).fetchall()
+            stored = self.outcome_for(task_id)
+            if stored is not None and not stored.retryable:
+                return None
+            attempt = 2 if stored is not None else max(attempts, 1)
+            self._connection.execute(
+                "INSERT INTO task_attempts VALUES (?, ?, 1, NULL)"
+                " ON CONFLICT (task_id, attempt) DO UPDATE SET starts = starts + 1",
+                (task_id, attempt),
+            )
+            # The first attempt of two ended with an outcome, so one of its starts was no crash.
+            return Start(attempt, crashes=starts - (attempt - 1))
+
+        return _write(self._connection, "task_attempts", start)
+
+
 class Journal:
     def __init__(self, connection: sqlite3.Connection, no_writes: NoWrites | None) -> None:
         self._connection = connection
@@ -311,6 +398,9 @@ class Journal:
 
     def for_submitter(self) -> WriteJournal:
         return WriteJournal(self._connection, self.no_writes)
+
+    def for_run(self, run_id: str) -> RunJournal:
+        return RunJournal(self._connection, run_id)
 
     def close(self) -> None:
         self._connection.close()

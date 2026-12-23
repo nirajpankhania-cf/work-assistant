@@ -76,6 +76,7 @@ Two facts drive most entries:
 | D-57 | 2026-12-23 | The egress scan matches whole words, and blocks a word that is both private and honest | Built for Julian, Niraj to confirm |
 | D-58 | 2026-12-23 | A task has a time limit that is checked between nodes, and the journal says how a restarted task ended | Chosen by Niraj, Julian to review |
 | D-59 | 2026-12-23 | The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way | Chosen by Niraj, Julian to review |
+| D-60 | 2026-12-23 | One run holds the lease at a time, and the journal counts the starts of a request | Chosen by Niraj, Julian to review |
 
 ---
 
@@ -616,6 +617,25 @@ Two facts drive most entries:
   - The list of projects is read twice, once for the graph and once for its IDs.
 - **Not measured yet:** M2, M3, M4 and M6 on a real model. `tests/workflows/timesheet/test_readers_live.py` does it with 118 calls.
 - **Revisit if:** Julian disagrees, the live scores show M6 choosing wrongly, or real notes name projects by the client only.
+
+## D-60 One run holds the lease at a time, and the journal counts the starts of a request
+
+- **State:** the code and its tests are in. **Nothing calls it yet.** `assistant run` is on Julian's branch and must call it. Until then, two runs must not be started on one state folder.
+- **Chose:**
+  - `held(state_folder, run_id)` in `src/assistant/lease.py` takes the lease for as long as a run works. A thread with its own connection renews the heartbeat every 2 seconds, and a lease lasts 10 seconds after the last one.
+  - A second run watches the heartbeat. One that moves belongs to a live run, and the second run ends with `Busy`. One that stays still for 10 seconds belongs to a dead run, and the lease is taken over. Nothing asks the system whether a process is alive.
+  - `start_task` in `src/core/journal.py` checks the lease and counts the start in one transaction. It raises `LeaseLost` when another run has the lease, and gives nothing when the request has its last outcome. Otherwise it gives the attempt number and the number of earlier starts that ended with no outcome.
+  - A request that an outage ended is started once more, as attempt 2. Its new outcome takes the place of the first and is final. Any other second outcome is still refused.
+  - Closing a request after two crashes is the runner's work. The journal gives the count only.
+- **Replaced:** an outcome row that could never change, so that a second try had nowhere to go. The tables in `journal.sql` are the same.
+- **Why:** measured on 2026-12-23 with real processes. The longest gap between two heartbeats was 2.1 seconds with every processor busy. A run took over 8 to 10 seconds after a kill. A second run beside a live one was refused in 1.4 to 2.8 seconds. On Windows `os.kill(pid, 0)` is not a harmless check, so it was not used.
+- **Proof:** `tests/journal/test_runs.py` and `tests/assistant/test_lease.py`, two of them with real processes. `test_real_second_run_beside_a_busy_one_is_refused` attacks the lease. All 10 mutations in `tests/assistant/mutations.toml` are killed.
+- **Cost:**
+  - The first run after a kill waits up to 10 seconds.
+  - When another program holds the journal without a break, no heartbeat gets through and the lease can be lost. The run then starts no further request, but it does finish the one it is on.
+  - A run stopped by hand in the middle of a request counts as a crash of that request.
+  - The times come from the machine's clock, so the lease is for runs on one machine.
+- **Revisit if:** the state folder moves to a shared disk, or a live run loses its lease.
 
 ## Open decisions
 
