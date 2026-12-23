@@ -8,11 +8,17 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, time
 from pathlib import Path
+from time import monotonic, sleep
 from typing import Any, Literal
 
 from core.agents.router import Unframed, frame_request
 from core.contracts import Id, PolicyParams, RequestFrame, Workflow
 from core.guards.preflight import Estimate
+from core.llm.fallback import Ladder
+from core.llm.instructions import instructions
+from core.llm.providers.azure_foundry import AzureFoundry, entra_sign_in
+from core.llm.providers.http_transport import HttpxTransport
+from core.llm.roles import deployments
 from core.orchestration.handover import Evidence
 from core.orchestration.registry import WorkflowSpec, load_specs
 from core.ports.model import ModelPort
@@ -21,6 +27,7 @@ from core.records import Task
 from core.router.governing import governing
 from core.run.queue import Received
 from core.run.task import Agents
+from core.run.worker import RunStopped
 from workflows.it.evidence import evidence as it_evidence
 from workflows.it.history import history_reader
 from workflows.it.spec import it_spec
@@ -29,6 +36,7 @@ from workflows.travel.preferences import preference_reader
 from workflows.travel.rules import estimate
 from workflows.travel.spec import travel_spec
 
+ENDPOINT = "ASSISTANT_FOUNDRY_ENDPOINT"
 Wait = Callable[[int], None]
 # The policy numbers as they were on 2026-12-14 (D-08). A run uses these until M8 reads the served ones.
 BUILT_IN = PolicyParams(
@@ -88,4 +96,8 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
 
 def models_for(service_url: str, replay: Path | None, settings: Mapping[str, str]) -> ModelPort:
     """The readers, or a recording of them. `settings` is the environment. Raises RunStopped."""
-    raise NotImplementedError
+    endpoint = settings.get(ENDPOINT, "").strip()
+    if not endpoint:
+        raise RunStopped(f"{ENDPOINT} is not set")
+    provider = AzureFoundry(endpoint, entra_sign_in(), HttpxTransport(), monotonic)
+    return Ladder(provider, deployments(settings), instructions(), monotonic, sleep)
