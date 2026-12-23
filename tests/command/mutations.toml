@@ -1,0 +1,83 @@
+# One run over the whole queue (§8.3). Each entry breaks one rule on purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/command/mutations.toml
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/run", "../../tests/command/test_cli.py", "../../tests/command/test_agents.py",
+    "../../tests/router/test_governing.py", "../../tests/arch",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "the run stops at the first request that fails"
+file = "../../src/core/run/runner.py"
+old = '''        except Exception:
+            found[task["task_id"]] = None'''
+new = '''        except Exception:
+            raise'''
+
+[[mutation]]
+name = "a request with no outcome is left out of the file"
+file = "../../src/core/run/runner.py"
+old = '''return tuple(found.get(task["task_id"]) or _unfinished(task) for task in tasks)'''
+new = '''return tuple(held for task in tasks if (held := found.get(task["task_id"])))'''
+
+[[mutation]]
+name = "the file is written in place"
+file = "../../src/core/run/submission.py"
+old = '''    new = folder / f"{SUBMISSION}.new"
+    try:
+        with new.open("w", encoding="utf-8") as file:
+            json.dump(rows, file, ensure_ascii=False, indent=1)
+            file.flush()
+            os.fsync(file.fileno())  # on disk before the rename, so a power cut cannot leave an empty file
+        new.replace(folder / SUBMISSION)
+    finally:
+        new.unlink(missing_ok=True)
+'''
+new = '''    with (folder / SUBMISSION).open("w", encoding="utf-8") as file:
+        json.dump(rows, file, ensure_ascii=False, indent=1)
+'''
+
+[[mutation]]
+name = "the run's time limit is ignored"
+file = "../../src/core/run/runner.py"
+old = '''    if left <= 0:
+        return None'''
+new = '''    left = max(left, limits.request_seconds)'''
+
+[[mutation]]
+name = "a request's time limit is ignored"
+file = "../../src/core/run/worker.py"
+old = '''poll(seconds)'''
+new = '''poll(seconds + 3600)'''
+
+[[mutation]]
+name = "the queue is read twice"
+file = "../../src/assistant/cli.py"
+old = '''        return read_queue(url)'''
+new = '''        read_queue(url)
+        return read_queue(url)'''
+
+[[mutation]]
+name = "a bug in a request is shown with its text"
+file = "../../src/assistant/cli.py"
+old = '''f"stopped by an error: {type(failed).__name__}"'''
+new = '''f"stopped by an error: {failed!r}"'''
+
+[[mutation]]
+name = "a call that catches every error outlives the start limit"
+file = "../../src/core/run/deadline.py"
+old = '''class TimeUp(BaseException):'''
+new = '''class TimeUp(Exception):'''
+
+[[mutation]]
+name = "a run with no reader works the queue anyway"
+file = "../../src/core/run/start.py"
+old = '''framed.error.kind == "dependency_down"'''
+new = '''framed.error.kind == "never"'''
+
+[[mutation]]
+name = "a request that wrote is not looked up after a stop"
+file = "../../src/core/run/runner.py"
+old = '''    if outcome is None and _may_have_written(state_folder, task["task_id"]):'''
+new = '''    if False:'''

@@ -104,6 +104,14 @@ def test_run_whose_only_request_names_no_employee_still_writes_the_file(
     assert (outcome["task_id"], outcome["action"]) == (row["task_id"], "clarify")
 
 
+def test_run_reads_the_queue_once_and_nothing_else_without_a_task(tmp_path: Path, recording: Path) -> None:
+    # Fast twin of the audit check in test_run.py: the assessors count these reads.
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[])) as mock:
+        _run(mock.url, tmp_path / "out", recording)
+
+        assert mock.reads_without_a_task() == 1
+
+
 # ---------- the output ----------
 def test_run_whose_output_cannot_be_written_exits_with_1(
     tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
