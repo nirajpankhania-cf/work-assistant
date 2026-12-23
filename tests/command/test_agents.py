@@ -25,10 +25,11 @@ ON = date.fromisoformat(WORLD["as_of"])
 def test_agents_for_registers_every_plug_in_with_its_evidence() -> None:
     agents = agents_for(NoModel(), ON, WORLD["policies"], wait=lambda _: None)
 
-    assert set(agents.specs) == set(agents.evidence) == {"it", "travel"}
+    assert set(agents.specs) == set(agents.evidence) == {"it", "timesheet", "travel"}
 
 
 # ---------- the policies ----------
+OTHERS = {"it", "timesheet"}
 TRAVEL_POLICY = next(i for i, text in WORLD["policies"].items() if "starts before 12:00" in text)
 
 
@@ -48,7 +49,7 @@ def test_agents_for_leaves_out_a_workflow_whose_policy_cannot_be_read() -> None:
 
     agents = agents_for(NoModel(), ON, served, wait=lambda _: None)
 
-    assert (set(agents.specs), set(agents.evidence), agents.estimate) == ({"it"}, {"it"}, None)
+    assert (set(agents.specs), set(agents.evidence), agents.estimate) == (OTHERS, OTHERS, None)
 
 
 # ---------- the request ----------
