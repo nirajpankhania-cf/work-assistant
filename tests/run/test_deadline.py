@@ -1,48 +1,58 @@
-"""A time limit on the work the run does in its own process."""
-
-import importlib.util
-import signal
-import sys
-import time
-from types import ModuleType
+"""The time limit of a task, on a clock the test moves. Nothing here waits."""
 
 import pytest
 
-from core.run import deadline
+from core.contracts import Shape
+from core.ports.model import ModelCall, ModelFailure, ModelReply
+from core.run.deadline import ModelsUntil
+from tests.run.clock import Clock
 
 
-@pytest.fixture(params=["this system", "Windows"])
-def limits(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    """The module as this system loads it, and as Windows does, which has no alarm signal."""
-    if request.param == "this system":
-        return deadline
-    for missing in ("SIGALRM", "setitimer", "ITIMER_REAL"):
-        monkeypatch.delattr(signal, missing, raising=False)
-    spec = importlib.util.spec_from_file_location("deadline_on_windows", deadline.__file__)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    with monkeypatch.context() as loading:
-        loading.setattr(sys, "platform", "win32")
-        spec.loader.exec_module(module)
-    return module
+# ---------- Deadline ----------
+@pytest.mark.parametrize(
+    ("elapsed", "passed"), [(0.0, False), (239.9, False), (240.0, True), (241.0, True)], ids=str
+)
+def test_deadline_is_passed_once_its_seconds_have_gone_by(elapsed: float, passed: bool) -> None:
+    clock = Clock()
+    deadline = clock.deadline()
+
+    clock.now += elapsed
+
+    assert deadline.passed() is passed
 
 
-def _never_answers(until: float) -> None:
-    """A call that catches every error and tries again, as the reader's ladder does. Bounded for the test."""
-    while time.monotonic() < until:
-        try:
-            time.sleep(0.5)
-        except Exception:
-            continue
+# ---------- ModelsUntil ----------
+class Reading(Shape):
+    said: str
 
 
-def test_no_longer_than_ends_a_call_whose_errors_are_caught_inside_it(limits: ModuleType) -> None:
-    with pytest.raises(limits.TimeUp), limits.no_longer_than(0.05):
-        _never_answers(until=time.monotonic() + 2)
+class Models:
+    """Answers every call, and counts them."""
+
+    def __init__(self) -> None:
+        self.asked = 0
+
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        self.asked += 1
+        answer = output.model_validate({"said": "yes"})
+        return ModelReply(output=answer, model="a-model", input_tokens=1, output_tokens=1)
 
 
-def test_no_longer_than_does_not_ring_after_its_call_has_ended(limits: ModuleType) -> None:
-    with limits.no_longer_than(0.05):
-        pass
+CALL = ModelCall(call_id="M5", role="reader.mid", prompt_version="v1", input="No flights before nine.")
 
-    time.sleep(0.1)  # raises here if the limit still rings
+
+def test_models_until_before_the_deadline_gives_the_models_own_reply() -> None:
+    models = ModelsUntil(Models(), Clock().deadline())
+
+    assert models.ask(CALL, Reading).output == Reading(said="yes")
+
+
+def test_models_until_after_the_deadline_fails_as_a_timeout_and_calls_no_model() -> None:
+    clock, behind = Clock(), Models()
+    models = ModelsUntil(behind, clock.deadline())
+    clock.run_out()
+
+    with pytest.raises(ModelFailure) as failed:
+        models.ask(CALL, Reading)
+
+    assert (failed.value.call_id, failed.value.kind, behind.asked) == ("M5", "timeout", 0)

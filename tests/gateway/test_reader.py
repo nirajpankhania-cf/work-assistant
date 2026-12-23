@@ -339,11 +339,12 @@ def test_read_whose_query_is_not_pairs_of_text_is_refused_before_any_network_cal
 def test_listing_nested_deeper_than_the_interpreter_recurses_is_still_searched_for_own_records(
     service: RecordingService, client_for: ClientFor
 ) -> None:
+    depth = 2000  # past the recursion limit of 1000, and short of the 2997 that json parses on Windows
     service.replies["/v1/timesheets"] = httpx.Response(
         200,
-        text='{"inside":' * 5000
+        text='{"inside":' * depth
         + f'{{"timesheet_id": "TS-0058", "employee_id": "{EMPLOYEE_ID}"}}'
-        + "}" * 5000,
+        + "}" * depth,
     )
     client_for("evidence").read(ServiceRead(route="/v1/timesheets"))
 

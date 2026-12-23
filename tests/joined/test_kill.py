@@ -13,7 +13,7 @@ import pytest
 
 from core.agents.liaison import BudgetReached
 from core.contracts import Confirmation, Declined, WriteResult
-from tests.contracts.support import ROOT
+from tests.contracts.support import KILLED_EXIT, ROOT
 from tests.guards.service import runtime
 from tests.joined.cases import CASES, changed
 from tests.joined.mock import Mock
@@ -23,7 +23,6 @@ pytestmark = pytest.mark.slow
 
 CHILD = Path(__file__).with_name("kill_child.py")
 CHILD_ENV = {**os.environ, "PYTHONPATH": os.pathsep.join([str(ROOT / "src"), str(ROOT)])}
-SIGKILL = -9
 
 
 def _child(mock: Mock, task: Joined, state_folder: Path, mode: str) -> subprocess.Popen[str]:
@@ -42,9 +41,10 @@ def _killed(mock: Mock, task: Joined, state_folder: Path, mode: str) -> int:
     child = _child(mock, task, state_folder, mode)
     assert child.stdout is not None
     said = child.stdout.readline().strip()
+    alive = child.poll() is None
     child.kill()
     _, errors = child.communicate()
-    assert said.startswith("ready"), errors[-2000:]
+    assert alive and said.startswith("ready"), errors[-2000:]
     print(f"\n{task.case.kind}: first process said {said!r}, exit code {child.returncode}")
     return child.returncode
 
@@ -66,7 +66,7 @@ def test_commit_killed_after_the_post_leaves_the_write_in_the_mock_and_no_receip
     exit_code = _killed(mock, task, state_folder, "die_after_post")
 
     receipt = task.journal.reader().receipt_for(task.case.task_id)
-    assert (exit_code, len(mock.writes()), receipt) == (SIGKILL, 1, None)
+    assert (exit_code, len(mock.writes()), receipt) == (KILLED_EXIT, 1, None)
 
 
 def test_commit_by_a_second_process_after_the_kill_leaves_one_record(
@@ -80,7 +80,7 @@ def test_commit_by_a_second_process_after_the_kill_leaves_one_record(
     [write] = mock.writes()
     accepted = [event for event in mock.events() if event == "write_accepted"]
     print(f"{task.case.kind}: the mock holds {len(mock.writes())} write, record {write['record_id']}")
-    assert (first_exit, second_exit, len(accepted)) == (SIGKILL, 0, 1)
+    assert (first_exit, second_exit, len(accepted)) == (KILLED_EXIT, 0, 1)
     assert (result.status, result.record_id) == ("recovered", write["record_id"])
 
 
@@ -106,7 +106,7 @@ def test_commit_killed_after_its_reads_and_before_the_intent_is_written_once_by_
     second_exit, result = _second_process_commits(mock, task, state_folder)
 
     print(f"{task.case.kind}: the mock holds {len(mock.writes())} write")
-    assert (first_exit, intent, second_exit) == (SIGKILL, None, 0)
+    assert (first_exit, intent, second_exit) == (KILLED_EXIT, None, 0)
     assert (result.status, len(mock.writes())) == ("written", 1)
 
 
@@ -120,7 +120,7 @@ def test_commit_killed_after_the_intent_and_before_the_post_is_uncertain_and_nev
     second_exit, result = _second_process_commits(mock, task, state_folder)
 
     print(f"{task.case.kind}: the mock holds {len(mock.writes())} writes")
-    assert (first_exit, second_exit, result.status, len(mock.writes())) == (SIGKILL, 0, "uncertain", 0)
+    assert (first_exit, second_exit, result.status, len(mock.writes())) == (KILLED_EXIT, 0, "uncertain", 0)
 
 
 # ---------- killed between the employee's yes and its journal row (D-34) ----------

@@ -15,7 +15,7 @@ from core.contracts import Outcome, Workflow
 from core.gateway.client import ScopeRefused, TaskGateway, read_queue
 from core.ports.service import ServiceFailure
 from core.router.governing import governing
-from core.run.deadline import TimeUp, no_longer_than
+from core.run.alarm import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
 from core.run.runner import Limits, held_outcome, run_queue

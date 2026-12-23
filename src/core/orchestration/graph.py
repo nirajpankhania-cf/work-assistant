@@ -13,6 +13,7 @@ from langgraph.graph import END, START, StateGraph
 
 from core.contracts import ContractError, NodeError
 from core.orchestration.state import TaskState
+from core.ports.model import ModelFailure
 from core.ports.service import ServiceFailure
 
 Update = Mapping[str, object]
@@ -21,6 +22,8 @@ TaskGraphBuilder = StateGraph[TaskState, None, TaskState, TaskState]
 # A clean task takes 11 steps, and each question round three more. No task needs this many.
 STEP_LIMIT = 60
 WRITE_NODE = "submit"  # the only node whose body reaches the write boundary (§5.1)
+# Whatever the time, a task is routed once it has stopped, and it ends with its outcome.
+ALWAYS_RUN = frozenset({"route", "verify", "message", "report"})
 ErrorKind = Literal["timeout", "dependency_down", "bad_shape", "refused", "bug"]
 # What a failed read means for the task. A record that is not there is a mistake of ours, not an outage.
 _SERVICE_KINDS: Mapping[str, ErrorKind] = {
@@ -48,11 +51,20 @@ class Bodies:
     report: Body
 
 
-def task_graph(bodies: Bodies, *, is_confirmed: Callable[[], bool]) -> TaskGraphBuilder:
+def _never() -> bool:
+    return False
+
+
+def task_graph(
+    bodies: Bodies, *, is_confirmed: Callable[[], bool], is_late: Callable[[], bool] = _never
+) -> TaskGraphBuilder:
     """The graph of §4.1, not yet compiled.
 
     `is_confirmed` asks the journal whether the employee's yes to this task's draft is recorded. TaskState
     has no field for it, and the journal is the record of what the employee was told (rule 9).
+
+    `is_late` says whether the task has run out of time (§8.3). It is asked before each node that can still
+    be left out. That node then fails as a timeout, so the task goes to `route` and ends.
     """
 
     def after_confirm(state: TaskState) -> Literal["submit", "route"]:
@@ -65,7 +77,9 @@ def task_graph(bodies: Bodies, *, is_confirmed: Callable[[], bool]) -> TaskGraph
     for field in fields(Bodies):
         graph.add_node(
             field.name,
-            _wrapped(field.name, getattr(bodies, field.name)),
+            _wrapped(
+                field.name, getattr(bodies, field.name), _never if field.name in ALWAYS_RUN else is_late
+            ),
             metadata={"boundary": "write"} if field.name == WRITE_NODE else None,
         )
     graph.add_edge(START, "frame")
@@ -121,9 +135,11 @@ class _Node(Protocol):
     def __call__(self, state: TaskState) -> dict[str, object]: ...
 
 
-def _wrapped(name: str, body: Body) -> _Node:
+def _wrapped(name: str, body: Body, is_late: Callable[[], bool]) -> _Node:
     def node(state: TaskState) -> dict[str, object]:
         try:
+            if is_late():
+                return _failed(NodeError(node=name, kind="timeout"))
             update = dict(body(state))
         # Rule 3: the framework saves the text of an exception it is given, so it is given none.
         except Exception as raised:
@@ -152,6 +168,8 @@ def _kind(raised: Exception) -> ErrorKind:
     """Read from the type alone. The message may hold anything, so it is never read."""
     if isinstance(raised, ServiceFailure):
         return _SERVICE_KINDS.get(raised.kind, "bug")
+    if isinstance(raised, ModelFailure) and raised.kind == "timeout":
+        return "timeout"
     return "bad_shape" if isinstance(raised, ContractError) else "bug"
 
 

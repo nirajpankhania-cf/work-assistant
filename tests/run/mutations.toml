@@ -98,9 +98,9 @@ new = '''        with suppress():
 [[mutation]]
 name = "a graph that ended with no report is given no outcome"
 file = "../../src/core/run/task.py"
-old = '''        ended = Ended(self._task_id, self._employee_id, self._nearest, (), write=self._write, error=failed)
+old = '''        ended = Ended(self._task_id, self._employee_id, workflow, (), write=write, error=failed)
         return self._reporter.report(ended)'''
-new = '''        ended = Ended(self._task_id, self._employee_id, self._nearest, (), write=self._write, error=failed)
+new = '''        ended = Ended(self._task_id, self._employee_id, workflow, (), write=write, error=failed)
         raise RuntimeError(ended)'''
 
 # ---------- the one place a write boundary is built ----------
@@ -115,3 +115,83 @@ new = '''        writes_enabled=True,
         now=now,
         wait=wait,
     )'''
+
+# ---------- the time limit (§8.3) ----------
+[[mutation]]
+name = "the limit is passed a moment late"
+file = "../../src/core/run/deadline.py"
+old = '''self._clock() >= self._ends'''
+new = '''self._clock() > self._ends'''
+
+[[mutation]]
+name = "a model is called after the time ran out"
+file = "../../src/core/run/deadline.py"
+old = '''        if self._deadline.passed():'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "the specialist is given models with no limit"
+file = "../../src/core/run/task.py"
+old = '''            models=self._models,'''
+new = '''            models=self._agents.models,'''
+
+[[mutation]]
+name = "the graph is not told that the task is late"
+file = "../../src/core/run/task.py"
+old = '''is_late=self._is_late)'''
+new = '''is_late=lambda: False)'''
+
+[[mutation]]
+name = "a late task with a write intent is stopped, and a write that landed is not reported"
+file = "../../src/core/run/task.py"
+old = '''        return self._journal.reader().write_intent_for(self._task_id) is None'''
+new = '''        return True'''
+
+[[mutation]]
+name = "a proposal made after the time ran out is routed as if it were whole"
+file = "../../src/core/run/task.py"
+old = '''        if stopped is None and self._is_late():'''
+new = '''        if False:'''
+
+# ---------- a second process (§4.1 rule 4, D-53) ----------
+[[mutation]]
+name = "an answered draft is sealed again, and the task ends as declined"
+file = "../../src/core/run/task.py"
+old = '''        if shown and ('''
+new = '''        if False and ('''
+
+[[mutation]]
+name = "an answered draft stands in for another one"
+file = "../../src/core/run/task.py"
+old = '''        if shown and (shown.material, shown.write_extras) == (proposal.draft, proposal.write_extras):'''
+new = '''        if shown:'''
+
+[[mutation]]
+name = "a request that is not covered is forgotten after a restart"
+file = "../../src/core/run/task.py"
+old = '''        if stopped is None and state.reason == "unsupported":'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "a write that landed in an earlier process is not reported"
+file = "../../src/core/run/task.py"
+old = '''            write=self._receipt() or self._write,'''
+new = '''            write=self._write,'''
+
+[[mutation]]
+name = "a run the framework fails does not name the record that was written"
+file = "../../src/core/run/task.py"
+old = '''            if (receipt := self._receipt()) and (kind := self._sealed_kind()):'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "a draft the employee declined is sealed again after a restart"
+file = "../../src/core/run/task.py"
+old = ''' or reader.decline_for(last.sealed_id):'''
+new = ''':'''
+
+[[mutation]]
+name = "route does not ask the journal whether the write landed"
+file = "../../src/core/run/task.py"
+old = '''        stopped = self._landed() or self._stopped'''
+new = '''        stopped = self._stopped'''

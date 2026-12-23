@@ -74,7 +74,8 @@ Two facts drive most entries:
 | D-55 | 2026-12-22 | The Travel plug-in looks for its own event, prices inside the specialist, and reads any other no as a refusal | Built for Julian, Niraj to confirm |
 | D-56 | 2026-12-22 | M5 and M14 give flat readings with a quote, and M14 is told which resource the request is about | Built for Julian, Niraj to confirm |
 | D-57 | 2026-12-23 | The egress scan matches whole words, and blocks a word that is both private and honest | Built for Julian, Niraj to confirm |
-| D-58 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, Niraj to confirm |
+| D-58 | 2026-12-23 | A task has a time limit that is checked between nodes, and the journal says how a restarted task ended | Chosen by Niraj, Julian to review |
+| D-59 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, Niraj to confirm |
 
 ---
 
@@ -525,6 +526,7 @@ Two facts drive most entries:
 - **Why:** `TaskState` is frozen, and each of these works with the fields it has. A probe showed that `Command` and `Send` bypass declared edges, so the journal check and the write boundary must not depend on the path.
 - **Cost:** a restart between `submit` and the second `route` loses the event held in memory, and the second process then routes with no event. The `|` form is a second spelling of one ID. `verify` and `message` are empty nodes.
 - **Revisit if:** `TaskState` is reopened (add a field for the stop and widen the ID pattern), or the Messenger needs the record's state before `report`.
+- **Superseded in part by:** D-58 (2026-12-23). A write that landed is now read from the journal, so a restart before the second `route` no longer loses it.
 
 ## D-54 `gather` runs each workflow's evidence function, and leaves what it found under a known ID
 
@@ -575,7 +577,26 @@ Two facts drive most entries:
 - **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
 - **Revisit if:** Niraj disagrees, honest citations are lost in a new world, or M9 or the span exporter is built.
 
-## D-58 `assistant run` is a package with one worker process that can be killed, and each request is run once
+## D-58 A task has a time limit that is checked between nodes, and the journal says how a restarted task ended
+
+- **Chose:**
+  - The limit is 4 minutes for a task. The run command passes it in as `Settings.deadline`, and with none a task has no limit. The run command is not built yet. The kernel asks before each node. No thread is stopped. A late task ends as `clarify` with the reason `time_limit` and no write. `route`, `verify`, `message` and `report` always run. `ModelsUntil` makes no new model call after the limit.
+  - A task with a write intent in the journal is never late. `submit` still runs and looks the write up (D-07).
+  - After a restart, `specialist` also runs `gather` again, because the new gateway has listed no record. `route` and the outcome take a landed write from the journal. `preflight` uses the draft that the employee already answered, if the proposal is still the same, and seals no second one.
+- **Replaced:** for a restarted task, the event held in memory (D-53).
+- **Why:** a task killed after its write reported `declined`, though the employee had said yes and the record existed. A travel change killed after `specialist` ended as `clarify`, because the gateway refused a quote for a record it had not listed.
+- **Proof:** real processes were killed at seven points, for all five write kinds. Each of the 35 tasks ended with one write, one confirmation and no failed check. A lost acknowledgment gave one write and a recovered receipt for all five. 58 of 58 mutations are caught. Timesheet ran on a stand-in for its plug-in.
+- **Cost:**
+  - A task can pass its limit by the length of one node. The longest found was 350 seconds, on a simulated clock: a restarted travel task with 32 service calls of 10 seconds and 30 seconds of waits for quotes. With a fast service it is 60 seconds, or 90 when a restarted task meets a busy fare engine. There is no hard ceiling, because the gateway's timeout is for each part of a reply and not for the whole of it.
+  - The limit belongs to a process. A restarted task gets a new one.
+  - A task killed between the intent and the send writes nothing and ends as `clarify` (D-07).
+  - A new trip, a change to a trip or a ticket comment that is killed before its draft is shown ends as `clarify`, and nobody is asked. Three strict expected failures hold this.
+  - If a question fails in an outage and the process dies before `route`, the task ends as `blocked` and is not tried again.
+  - If the checkpoint file is lost after the write, the action and the receipt are right, but the facts of a new trip or a new ticket are wrong.
+- **Superseded in part by:** D-59 (2026-12-23). A task killed before its draft is shown now shows it, so the three expected failures are gone.
+- **Revisit if:** the overrun does not fit in the limit for a run, or `confirm` is made to read again what its draft needs.
+
+## D-59 `assistant run` is a package with one worker process that can be killed, and each request is run once
 
 - **Chose:** seven things.
   - The command and the list of plug-ins are in `src/assistant/`, and the loop is in `src/core/run/`. A new workflow is one entry in `PLUG_INS`. `uv` installs the project as a package, which gives the command its name.
@@ -594,7 +615,7 @@ Two facts drive most entries:
   - A finished request that was run again turned its `submit` into a `clarify`, with still one write.
   - One request makes about 13 reference reads, and the whole queue takes 13 seconds with recorded readings. A cache is not worth its risk.
 - **Proof:** the installed command worked the 44 development requests, and the assessors' checker scored them. The readings of M1, M5 and M14 were stand-ins, so this says nothing about the models. All 26 IT and Travel requests pass every check. The 18 timesheet requests end as `clarify` with no write, so 6 of the 9 gates fail until that plug-in is in. Harmful writes, privacy leaks, scope violations and forbidden attempts are 0, and one read has no task ID. A second run on the same folder wrote nothing. Kills between two requests, before a write and just after one, each followed by the same command, left one write for each request. On a full disk, and with the service down, the run ended by itself and said why. It also works with `data`, `feedback`, `dev` and `policies` removed.
-- **Changed in code of the other person:** `_confirm` in `run/task.py` makes the draft's reads first in a new process, as D-46 asked. Before this, a new trip killed at its confirmation ended as `clarify`. `_recall_the_write` reads the receipt of an earlier process. Before this, a request killed between its receipt and its outcome was reported as `clarify` with no receipt, although its record existed. A request that no reader read now ends as the workflow its own words name, not always `it`.
+- **Changed in code of the other person:** `_confirm` in `run/task.py` makes the draft's reads first in a new process, as D-46 asked. Before this, a new trip, a changed trip or a ticket comment killed before its draft was shown ended as `clarify`. D-58 held these as three expected failures. They pass now, so their marks are gone. A request killed between its receipt and its outcome was reported as `clarify` with no receipt, although its record existed. D-58 mended the same fault on the same day, and its version is the one kept. A request that no reader read now ends as the workflow its own words name, not always `it`.
 - **Changed in `core/orchestration/graph.py`, also the other person's:** the framework saves a node's result and the checkpoint after it one after the other. A kill between the two left a task that looked finished, so the next process started it from the request again and it ended as `clarify`. `run_to_end` now goes on from the saved result. A test kills the task at all ten boundaries.
 - **Random kills:** `python -m tests.command.random_kills` kills the command up to 30 ms after a random call and gives it again. Two seeds of 40 kills found the last two faults above, which the four chosen kill points had not. After both changes the same two seeds gave no second write, no red line, no incomplete file and no record left unnamed. One request in the 80 kills was lost, and it is the known case: its write was journaled and never left.
 - **Changed after a review on 2026-12-23:**
@@ -609,14 +630,13 @@ Two facts drive most entries:
 - **Cost:**
   - A kill between the write intent and the POST loses the request: nobody can tell it from a lost reply, so it ends as `clarify` and nothing is sent (D-07).
   - A kill during a confirmation asks the employee a second time, which counts against first-pass confirmation.
-  - A changed trip killed after the specialist still ends as `clarify` (D-55).
   - A run can pass its limit by one request limit, plus one for the start checks and one for the last receipt read.
   - On Windows the limit on the start checks and the last receipt read rings only when the network call next gives something or gives up. It was tested on macOS and not yet on a Windows machine.
   - A run with writes off closes its requests for good, so its state folder takes no writing run afterwards. After the kill switch in the middle of a run, the rest of that queue is not sent by the assistant. A new folder is no way round it, because it knows of no earlier write and could send one twice.
   - The policy numbers are the built-in ones of 2026-12-14 until M8 is built. The run warns of it.
   - The requests that an outage reached are not tried again until Part D adds a method to `journal.py`. A long outage costs up to five.
   - Inside a request a read is tried once, not three times (X2). The gateway is guard code, so Niraj decides.
-- **Open:** should a run that finished with failed requests have its own exit code (Julian), and what are the final time limits (Julian, after the first live run)?
+- **Open:** should the command also pass in the time limit of D-58, so that a slow request ends by itself before it is killed (Julian and Niraj)? Should a run that finished with failed requests have its own exit code (Julian), and what are the final time limits (Julian, after the first live run)?
 - **Revisit if:** Niraj disagrees, the lease is built, or a live run comes near its limit.
 
 ## Open decisions

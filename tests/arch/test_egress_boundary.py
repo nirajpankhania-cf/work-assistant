@@ -29,7 +29,7 @@ def _without_a_register(source: str) -> list[str]:
 
 
 def _files() -> dict[str, str]:
-    return {str(path.relative_to(SRC)): path.read_text(encoding="utf-8") for path in SRC.rglob("*.py")}
+    return {path.relative_to(SRC).as_posix(): path.read_text(encoding="utf-8") for path in SRC.rglob("*.py")}
 
 
 def test_every_caller_in_src_hands_the_scan_its_register() -> None:
@@ -69,6 +69,8 @@ WAYS_OUT = {
     "core/llm/fallback.py": {"self._provider.send"},
     "core/llm/providers/azure_foundry.py": {"self._post"},
     "core/llm/recording.py": {"self._live.ask"},
+    # Passes on the call of a reader above, or refuses it when the task is out of time.
+    "core/run/deadline.py": {"self._models.ask"},
 }
 
 

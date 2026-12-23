@@ -66,7 +66,7 @@ new = '''f"stopped by an error: {failed!r}"'''
 
 [[mutation]]
 name = "a call that catches every error outlives the start limit"
-file = "../../src/core/run/deadline.py"
+file = "../../src/core/run/alarm.py"
 old = '''class TimeUp(BaseException):'''
 new = '''class TimeUp(Exception):'''
 
@@ -91,8 +91,8 @@ new = '''0'''
 [[mutation]]
 name = "a receipt of an earlier process is not read again"
 file = "../../src/core/run/task.py"
-old = '''        if receipt is not None and (kind := self._sealed_kind()):'''
-new = '''        if False and (kind := self._sealed_kind()):'''
+old = '''            write=self._receipt() or self._write,'''
+new = '''            write=self._write,'''
 
 [[mutation]]
 name = "a rerun begins with an empty file"

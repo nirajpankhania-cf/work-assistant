@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from core.report.outcome import Report
-from tests.contracts.support import ROOT
+from tests.contracts.support import KILLED_EXIT, ROOT
 from tests.joined.mock import Mock
 from tests.run.conftest import outcomes
 from tests.run.standins import DRAFT, TASK
@@ -22,7 +22,6 @@ pytestmark = pytest.mark.slow
 
 CHILD = Path(__file__).with_name("kill_child.py")
 CHILD_ENV = {**os.environ, "PYTHONPATH": os.pathsep.join([str(ROOT / "src"), str(ROOT)])}
-SIGKILL = -9
 
 
 def _child(mock: Mock, state_folder: Path, mode: str) -> subprocess.Popen[str]:
@@ -42,9 +41,10 @@ def killed(mock: Mock, state_folder: Path) -> int:
     child = _child(mock, state_folder, "die_before_the_write")
     assert child.stdout is not None
     said = child.stdout.readline().strip()
+    alive = child.poll() is None
     child.kill()
     _, errors = child.communicate()
-    assert said.startswith("ready"), errors[-2000:]
+    assert alive and said.startswith("ready"), errors[-2000:]
     print(f"\nfirst process said {said!r}, exit code {child.returncode}")
     return child.returncode
 
@@ -58,14 +58,14 @@ def _run_again(mock: Mock, state_folder: Path) -> tuple[int, Report]:
 
 
 def test_task_killed_before_the_write_leaves_a_confirmation_and_no_write(killed: int, mock: Mock) -> None:
-    assert (killed, len(mock.confirmations()), mock.writes()) == (SIGKILL, 1, [])
+    assert (killed, len(mock.confirmations()), mock.writes()) == (KILLED_EXIT, 1, [])
 
 
 def test_task_resumed_after_the_kill_writes_once(killed: int, mock: Mock, state_folder: Path) -> None:
     code, _ = _run_again(mock, state_folder)
 
     assert (killed, code, [w["material"] for w in mock.writes()]) == (
-        SIGKILL,
+        KILLED_EXIT,
         0,
         [DRAFT.model_dump(mode="json")],
     )

@@ -1,51 +1,28 @@
-"""A time limit on what the run does in its own process: the checks at its start and the last receipt read.
+"""The time limit of one task (ARCHITECTURE.md §8.3). It is asked between steps. No thread is stopped."""
 
-Requests are worked in a process that can be killed (worker.py). The run cannot kill itself and go on, so here
-the operating system interrupts the call. It works on the main thread only. Windows has no such interrupt, so
-there a second thread asks for one, which comes when the network call next gives something or gives up.
-"""
+from collections.abc import Callable
 
-import _thread
-import signal
-import sys
-import threading
-from collections.abc import Iterator
-from contextlib import contextmanager
+from core.contracts import Shape
+from core.ports.model import ModelCall, ModelFailure, ModelPort, ModelReply
 
 
-class TimeUp(BaseException):
-    """Not an Exception, so that no `except Exception` inside the call takes it for a failed try."""
+class Deadline:
+    """Starts when it is made."""
+
+    def __init__(self, clock: Callable[[], float], seconds: float) -> None:
+        self._clock, self._ends = clock, clock() + seconds
+
+    def passed(self) -> bool:
+        return self._clock() >= self._ends
 
 
-def _ring(_signal: int, _frame: object) -> None:
-    raise TimeUp
+class ModelsUntil:
+    """A ModelPort that makes no new call once the time is up. A call already made is left to end."""
 
+    def __init__(self, models: ModelPort, deadline: Deadline) -> None:
+        self._models, self._deadline = models, deadline
 
-@contextmanager
-def _by_timer(seconds: float) -> Iterator[None]:
-    """Raises TimeUp in the block once its seconds have run out and Python has the next word."""
-    before = signal.signal(signal.SIGTERM, _ring)
-    timer = threading.Timer(seconds, _thread.interrupt_main, [signal.SIGTERM])
-    timer.daemon = True
-    timer.start()
-    try:
-        yield
-    finally:
-        timer.cancel()
-        signal.signal(signal.SIGTERM, before)
-
-
-if sys.platform == "win32":
-    no_longer_than = _by_timer
-else:
-
-    @contextmanager
-    def no_longer_than(seconds: float) -> Iterator[None]:
-        """Raises TimeUp in the block when its seconds run out, also in the middle of a network call."""
-        before = signal.signal(signal.SIGALRM, _ring)
-        signal.setitimer(signal.ITIMER_REAL, seconds)
-        try:
-            yield
-        finally:
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            signal.signal(signal.SIGALRM, before)
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        if self._deadline.passed():
+            raise ModelFailure(call.call_id, "timeout")
+        return self._models.ask(call, output)

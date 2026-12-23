@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from core.contracts import ContractError
+from core.ports.model import ModelFailure
 from core.ports.service import ServiceFailure
 from tests.orchestration.graphs import Script, every_table, run
 
@@ -38,8 +39,10 @@ def test_node_body_that_raises_leaves_its_message_in_no_table_of_the_checkpoint_
         (ServiceFailure("bad_shape"), "bad_shape"),
         (ServiceFailure("not_found"), "bug"),
         (ContractError(SECRET), "bad_shape"),
+        (ModelFailure("M5", "timeout"), "timeout"),
+        (ModelFailure("M5", "bad_schema"), "bug"),
     ],
-    ids=["unavailable", "timeout", "refused", "bad_shape", "not_found", "contract"],
+    ids=["unavailable", "timeout", "refused", "bad_shape", "not_found", "contract", "model", "model_shape"],
 )
 def test_node_body_that_raises_a_named_failure_gives_its_kind(
     tmp_path: Path, raised: Exception, kind: str

@@ -8,6 +8,7 @@ import pytest
 
 SETTING_PREFIXES = ("ASSISTANT_", "AZURE_", "ANTHROPIC_", "OPENAI_")
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
+AF_UNIX = getattr(socket, "AF_UNIX", None)  # Windows has none, so there every connection is checked
 
 
 def _require_loopback(host: object) -> None:
@@ -27,12 +28,12 @@ def _isolation(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) 
     real_getaddrinfo = socket.getaddrinfo
 
     def connect(sock: socket.socket, address: Any) -> None:
-        if sock.family != socket.AF_UNIX:
+        if sock.family != AF_UNIX:
             _require_loopback(address[0])
         real_connect(sock, address)
 
     def connect_ex(sock: socket.socket, address: Any) -> int:
-        if sock.family != socket.AF_UNIX:
+        if sock.family != AF_UNIX:
             _require_loopback(address[0])
         return real_connect_ex(sock, address)
 
