@@ -1,10 +1,13 @@
 """The command itself, called in this process: its settings, its exit codes and what it says when it stops."""
 
+import json
 from pathlib import Path
 
 import pytest
 
 from assistant.cli import main
+from tests.contracts.support import WORLD
+from tests.joined.mock import serving
 
 NOWHERE = "http://127.0.0.1:9"  # nothing listens there
 
@@ -43,3 +46,24 @@ def test_run_with_the_service_down_stops_and_says_why(
     exit_code = main(["run", "--service-url", NOWHERE, "--out", str(tmp_path), "--replay", str(recording)])
 
     assert (exit_code, "GET /v1/tasks failed" in capsys.readouterr().err) == (2, True)
+
+
+def _world(folder: Path, **changed: object) -> Path:
+    """The development world with some parts changed, as a folder the mock can serve."""
+    folder.mkdir()
+    (folder / "dataset.json").write_text(json.dumps({**WORLD, **changed}), encoding="utf-8")
+    return folder
+
+
+def _run(url: str, out: Path, recording: Path) -> int:
+    return main(["run", "--service-url", url, "--out", str(out), "--replay", str(recording)])
+
+
+def test_run_with_an_empty_queue_writes_an_empty_file_with_a_warning(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[])) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    written = (tmp_path / "out" / "submissions.json").read_text(encoding="utf-8")
+    assert (exit_code, written, "warning: the queue is empty" in capsys.readouterr().out) == (0, "[]", True)
