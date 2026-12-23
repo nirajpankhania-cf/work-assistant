@@ -86,3 +86,11 @@ def test_run_warns_when_no_policy_in_force_governs_a_workflow(tmp_path: Path, re
         process = finished(mock.url, tmp_path / "out", replies)
 
     assert "warning: no policy in force was found for travel requests" in _warnings(process.stdout)
+
+
+def test_run_with_writes_off_says_so_and_writes_nothing(tmp_path: Path, replies: Path) -> None:
+    with serving(tmp_path / "mock.sqlite", _one_request(tmp_path / "world")) as mock:
+        process = finished(mock.url, tmp_path / "out", replies, ASSISTANT_WRITES_ENABLED="false")
+
+    said = "warning: writes are off, so nothing will be sent" in _warnings(process.stdout)
+    assert (process.returncode, said, mock.writes()) == (0, True, [])
