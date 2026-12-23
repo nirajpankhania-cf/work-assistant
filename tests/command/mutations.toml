@@ -3,7 +3,7 @@
 test_command = [
     "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
     "../../tests/run", "../../tests/command/test_cli.py", "../../tests/command/test_agents.py",
-    "../../tests/router/test_governing.py", "../../tests/arch",
+    "../../tests/router/test_policy.py", "../../tests/arch",
 ]
 timeout_seconds = 120
 
@@ -130,3 +130,45 @@ name = "a reply that is no queue is an empty queue"
 file = "../../src/assistant/cli.py"
 old = '''    if not isinstance(queue.get("tasks"), list):'''
 new = '''    if False:'''
+
+[[mutation]]
+name = "a run whose lease was taken goes on"
+file = "../../src/core/run/runner.py"
+old = '''        if not journal.holds_lease():'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "a second try runs on the thread of the first"
+file = "../../src/core/run/runner.py"
+old = '''work(task, start.attempt, seconds)'''
+new = '''work(task, 1, seconds)'''
+
+[[mutation]]
+name = "a second try that is stopped keeps the outcome of the first"
+file = "../../src/core/run/runner.py"
+old = '''(attempt > 1 and stored.retryable)'''
+new = '''False'''
+
+[[mutation]]
+name = "a request that ends every run is worked again"
+file = "../../src/core/run/runner.py"
+old = '''    if start.crashes >= CRASHES and'''
+new = '''    if False and'''
+
+[[mutation]]
+name = "a request that ended two runs is closed though it may have written"
+file = "../../src/core/run/runner.py"
+old = '''    if start.crashes >= CRASHES and not _may_have_written(state_folder, task_id):'''
+new = '''    if start.crashes >= CRASHES:'''
+
+[[mutation]]
+name = "a run cut short is a finished one"
+file = "../../src/core/run/runner.py"
+old = '''    in_time = clock() < end'''
+new = '''    in_time = True'''
+
+[[mutation]]
+name = "a workflow with an unread policy is worked"
+file = "../../src/assistant/agents.py"
+old = ''' if name not in read.unread}'''
+new = ''' if name in read.governing or name == "travel"}'''
