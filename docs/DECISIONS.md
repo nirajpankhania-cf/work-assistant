@@ -597,12 +597,23 @@ Two facts drive most entries:
 - **Changed in code of the other person:** `_confirm` in `run/task.py` makes the draft's reads first in a new process, as D-46 asked. Before this, a new trip killed at its confirmation ended as `clarify`. `_recall_the_write` reads the receipt of an earlier process. Before this, a request killed between its receipt and its outcome was reported as `clarify` with no receipt, although its record existed. A request that no reader read now ends as the workflow its own words name, not always `it`.
 - **Changed in `core/orchestration/graph.py`, also the other person's:** the framework saves a node's result and the checkpoint after it one after the other. A kill between the two left a task that looked finished, so the next process started it from the request again and it ended as `clarify`. `run_to_end` now goes on from the saved result. A test kills the task at all ten boundaries.
 - **Random kills:** `python -m tests.command.random_kills` kills the command up to 30 ms after a random call and gives it again. Two seeds of 40 kills found the last two faults above, which the four chosen kill points had not. After both changes the same two seeds gave no second write, no red line, no incomplete file and no record left unnamed. One request in the 80 kills was lost, and it is the known case: its write was journaled and never left.
+- **Changed after a review on 2026-12-23:**
+  - The first file of a rerun already holds what the journal holds. Before this, a rerun that stopped early left a poorer file than the one it found.
+  - An outcome that cannot be read costs its own request and not the run. The output folder is made when it is not there.
+  - The run's own reads carry the IDs of the first request whose IDs the gateway takes.
+  - A reply that holds no list of requests stops the run. It was taken for an empty queue.
+  - A policy that cannot be read stops the run, which replaces a warning. Going on left every outcome without its policies, and a rerun could not mend that.
+  - A policy's header ends at its first blank line, however the lines end.
+  - A read that timed out counts as an outage. A request with no words does not count as a reader's answer.
+  - Each last receipt read is tried three times, and the run says when a state may be old. A time limit is at most one day.
 - **Cost:**
   - A kill between the write intent and the POST loses the request: nobody can tell it from a lost reply, so it ends as `clarify` and nothing is sent (D-07).
   - A kill during a confirmation asks the employee a second time, which counts against first-pass confirmation.
   - A changed trip killed after the specialist still ends as `clarify` (D-55).
   - A run can pass its limit by one request limit, plus one for the start checks and one for the last receipt read.
-  - The limits use a Unix signal and do not work on Windows.
+  - On Windows the limit on the start checks and the last receipt read rings only when the network call next gives something or gives up. It was tested on macOS and not yet on a Windows machine.
+  - A run with writes off closes its requests for good, so its state folder takes no writing run afterwards. After the kill switch in the middle of a run, the rest of that queue is not sent by the assistant.
+  - The policy numbers are the built-in ones of 2026-12-14 until M8 is built. The run warns of it.
   - The requests that an outage reached are not tried again until Part D adds a method to `journal.py`. A long outage costs up to five.
   - Inside a request a read is tried once, not three times (X2). The gateway is guard code, so Niraj decides.
 - **Open:** should a run that finished with failed requests have its own exit code (Julian), and what are the final time limits (Julian, after the first live run)?

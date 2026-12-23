@@ -1009,7 +1009,7 @@ Two of these have no way forward, and the fallback is to stop safely. If the jou
 
 ### 8.3 Scheduled runs
 
-**Built on 2026-12-23 (D-58):** `assistant run` with its time limits, the start checks, the output file and the continuation of a killed run. **Not built yet:** the lease, a second try of a request marked retryable, the count of crashes, `runs`, the watchdog and the ops report. Until the lease exists, two runs must not be started on one state folder.
+**Built on 2026-12-23 (D-58):** `assistant run` with its time limits, the start checks, the output file and the continuation of a killed run. **Not built yet:** the policy numbers read from the served policies (M8), so a run uses the built-in ones and warns of it, the lease, a second try of a request marked retryable, the count of crashes, `runs`, the watchdog and the ops report. Until the lease exists, two runs must not be started on one state folder.
 
 The holdout is one command launched by hand. A pilot would run on a schedule, and the client named two failures to cover: a run that does not fire and a run that dies midway.
 
@@ -1048,7 +1048,7 @@ This is the team's reading of what the client said. The design depends on it in 
 | Recorded model responses for evals | Repeatable runs and cheap iteration. Off for the holdout: a recording is refused when the service is on another machine, and a call that was not recorded stops the run (D-44). |
 | pytest; the mock and the checker as subprocesses | World runs measure what the assessors measure |
 
-Configuration: `ASSISTANT_SERVICE_URL` and `ASSISTANT_FOUNDRY_ENDPOINT` are the required settings, and a replayed run needs only the first. `ASSISTANT_REQUEST_SECONDS` (300) and `ASSISTANT_RUN_SECONDS` (3600) are placeholders until a run with the live readers is timed. `ASSISTANT_WRITER_MODEL`, `ASSISTANT_OTLP_ENDPOINT` and `ASSISTANT_STATE_DIR` are optional. Launch: `uv run assistant run --service-url http://host:8775 --out runs/holdout`. A rerun with the same output folder resumes. `assistant doctor` checks the health route, the queue, each model role, the writer, the Phoenix endpoint, the state folder and the policy anchors. A run makes the same checks at its start. It reports a missing writer or a missing Phoenix as a warning, because the run has a fallback for each. It fails on the service, the reader models and the state folder.
+Configuration: `ASSISTANT_SERVICE_URL` and `ASSISTANT_FOUNDRY_ENDPOINT` are the required settings, and a replayed run needs only the first. `ASSISTANT_REQUEST_SECONDS` (300) and `ASSISTANT_RUN_SECONDS` (3600) are placeholders until a run with the live readers is timed. `ASSISTANT_WRITER_MODEL`, `ASSISTANT_OTLP_ENDPOINT` and `ASSISTANT_STATE_DIR` are optional. Launch: `uv run assistant run --service-url http://host:8775 --out runs/holdout`. A rerun with the same output folder resumes. `assistant doctor` checks the health route, the queue, each model role, the writer, the Phoenix endpoint, the state folder and the policy anchors. A run makes the same checks at its start. It reports a missing writer or a missing Phoenix as a warning, because the run has a fallback for each. It fails on the service, a policy that cannot be read, the reader models and the state folder. A state folder that a run with writes off has worked in takes no writing run (D-58).
 
 ### 9.2 Module layout
 
