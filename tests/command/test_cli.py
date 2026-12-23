@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from assistant.cli import main
+from assistant.lease import held
 from core.journal import JOURNAL_FILE, open_journal
 from tests.contracts.support import WORLD
 from tests.joined.mock import serving
@@ -239,6 +240,19 @@ def test_run_names_the_workflow_and_the_values_that_no_served_policy_gives(
     assert warned == [
         "warning: it requests end as clarify, because their policy could not be read: service desk queue"
     ]
+
+
+# ---------- the lease ----------
+def test_run_beside_a_live_run_stops_and_says_why(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+
+    with held(out / "state", "the first run"):
+        exit_code = _run(NOWHERE, out, recording)
+
+    said = capsys.readouterr().err
+    assert (exit_code, said) == (2, "assistant: another run is at work on this state folder\n")
 
 
 # ---------- the output ----------
