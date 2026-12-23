@@ -260,6 +260,7 @@ class TaskRun:
         return routed(decide(rows, proposal, stopped), stopped)
 
     def _preflight(self, state: TaskState) -> Update:
+        self._read_again(state)
         proposal = self._proposal_of(state)
         if proposal.draft is None or proposal.write_extras is None:
             raise ContractError("a planned write with no draft")
