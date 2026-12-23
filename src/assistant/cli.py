@@ -6,6 +6,11 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from assistant.agents import models_for
+from core.gateway.client import read_queue
+from core.ports.service import ServiceFailure
+from core.run.queue import Received
+from core.run.start import check_state_folder
 from core.run.worker import RunStopped
 
 
@@ -34,8 +39,20 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     url = options.service_url or settings.get("ASSISTANT_SERVICE_URL", "")
     if not url:
         raise RunStopped("give --service-url or set ASSISTANT_SERVICE_URL")
-    _writes_enabled(settings)
+    writes_enabled = _writes_enabled(settings)
+    state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
+    check_state_folder(state_folder, writes_enabled=writes_enabled)
+    models_for(url, options.replay, settings)
+    _queue(url)
     return 0
+
+
+def _queue(url: str) -> Received:
+    """The one read of the run that has no task ID to send (§7.2)."""
+    try:
+        return read_queue(url)
+    except ServiceFailure as failed:  # its text is a route and a status
+        raise RunStopped(f"the service is not ready: {failed}") from None
 
 
 def _writes_enabled(settings: Mapping[str, str]) -> bool:
