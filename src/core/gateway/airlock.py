@@ -74,6 +74,8 @@ class Register:
 def _stands_in(private: str, outbound: str, is_secret: bool) -> bool:
     """Both texts folded."""
     words = _WORD.findall(private)
+    if not words:
+        return private in outbound
     if len(words) == 1 and not is_secret:
         # A number inside a date, a time or an ID is not the private one.
         whole = rf"(?<![\w:/-]){words[0]}(?![\w:/-])"
