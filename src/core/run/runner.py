@@ -34,4 +34,5 @@ def run_queue(
     tell: Callable[[str, Outcome | None], None],
 ) -> Sequence[Outcome]:
     """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt."""
-    return ()
+    found = {task["task_id"]: work(task, limits.request_seconds) for task in tasks}
+    return tuple(outcome for outcome in found.values() if outcome is not None)
