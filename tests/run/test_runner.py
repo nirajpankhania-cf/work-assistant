@@ -5,11 +5,14 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from core.contracts import Outcome
 from core.journal import Journal, StoredOutcome, open_journal
 from core.report.outcome import nothing_done
 from core.run.queue import Received
 from core.run.runner import Limits, run_queue
+from core.run.worker import RunStopped
 from tests.journal import rows
 
 LATE = {"task_id": "T-late", "received_at": "2031-03-07T10:00:00Z", "utterance": "Book me a flight"}
@@ -227,3 +230,12 @@ def test_run_queue_journal_that_cannot_be_read_leaves_a_complete_file(tmp_path: 
     found = _run(Worker({}), tmp_path)
 
     assert found == (nothing_done("T-late", "travel"), nothing_done("T-early", "it"))
+
+
+def test_run_queue_run_that_cannot_go_on_stops_there(tmp_path: Path) -> None:
+    class Stops(Worker):
+        def __call__(self, task: Received, seconds: float) -> Outcome | None:
+            raise RunStopped("no reply recorded")
+
+    with pytest.raises(RunStopped):
+        _run(Stops({}), tmp_path)
