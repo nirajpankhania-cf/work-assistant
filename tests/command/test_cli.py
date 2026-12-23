@@ -220,6 +220,17 @@ def test_run_with_writes_on_in_a_folder_used_with_writes_off_stops_and_says_why(
     assert (off, on, "used with writes off" in capsys.readouterr().err) == (0, 2, True)
 
 
+def test_run_warns_that_the_policy_numbers_are_built_in(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+        _run(mock.url, tmp_path / "out", recording)
+
+    assert "warning: the policy numbers are the built-in ones and are not read from the served policies" in (
+        capsys.readouterr().out
+    )
+
+
 # ---------- the output ----------
 def test_run_whose_output_cannot_be_written_exits_with_1(
     tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]

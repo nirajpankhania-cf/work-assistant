@@ -66,9 +66,10 @@ def _warnings(said: str) -> list[str]:
     return [line for line in said.splitlines() if line.startswith("warning: ")]
 
 
-def test_run_warns_of_the_workflow_that_has_no_plug_in(ran: Ran) -> None:
+def test_run_warns_of_what_is_not_built_yet_and_of_nothing_else(ran: Ran) -> None:
     assert _warnings(ran.process.stdout) == [
-        "warning: timesheet requests end as clarify, because their plug-in is not built"
+        "warning: timesheet requests end as clarify, because their plug-in is not built",
+        "warning: the policy numbers are the built-in ones and are not read from the served policies",
     ]
 
 
