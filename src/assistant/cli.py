@@ -3,15 +3,23 @@
 import argparse
 import os
 import sys
+import time
 from collections.abc import Mapping, Sequence
+from functools import partial
 from pathlib import Path
 
-from assistant.agents import models_for
-from core.gateway.client import read_queue
+from assistant.agents import Setup, models_for, start
+from core.gateway.client import TaskGateway, read_queue
 from core.ports.service import ServiceFailure
-from core.run.queue import Received
-from core.run.start import check_state_folder
-from core.run.worker import RunStopped
+from core.run.queue import Received, by_time, usable
+from core.run.receipts import fresh_states
+from core.run.runner import Limits, run_queue
+from core.run.start import check_readers, check_state_folder, day_of_the_run, served_policies
+from core.run.submission import write_submission
+from core.run.worker import RunStopped, Worker
+
+# PLACEHOLDERS, until a run with the live readers is timed. The queue has 60 minutes (PLAN.md section 9).
+LIMITS = Limits(request_seconds=300, run_seconds=3600)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -42,8 +50,26 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     writes_enabled = _writes_enabled(settings)
     state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
     check_state_folder(state_folder, writes_enabled=writes_enabled)
-    models_for(url, options.replay, settings)
-    _queue(url)
+    models = models_for(url, options.replay, settings)
+    tasks, _ = usable(_queue(url))
+    router = TaskGateway(url, tasks[0]["task_id"], tasks[0]["employee_id"]).client("router")
+    on = day_of_the_run(router)
+    check_readers(by_time(tasks), on, models)
+    setup = Setup(url, state_folder, on, served_policies(router), writes_enabled, options.replay)
+    worker = Worker(partial(start, setup))
+    try:
+        run_queue(
+            tasks,
+            worker,
+            state_folder,
+            LIMITS,
+            clock=time.monotonic,
+            keep=partial(write_submission, options.out),
+            fresh=lambda outcomes: fresh_states(outcomes, tasks, partial(TaskGateway, url)),
+            tell=lambda _task_id, _outcome: None,
+        )
+    finally:
+        worker.stop()
     return 0
 
 
