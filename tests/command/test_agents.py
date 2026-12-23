@@ -43,6 +43,14 @@ def test_agents_for_takes_the_policy_numbers_from_the_served_text() -> None:
     assert agents.policy.same_day_departure_from == time(11)
 
 
+def test_agents_for_leaves_out_a_workflow_whose_policy_cannot_be_read() -> None:
+    served = _travel_policy("Fly from", "Those are for the fare only. Fly from")
+
+    agents = agents_for(NoModel(), ON, served, wait=lambda _: None)
+
+    assert (set(agents.specs), set(agents.evidence), agents.estimate) == ({"it"}, {"it"}, None)
+
+
 # ---------- the request ----------
 TASK = {
     "task_id": "T-1",
