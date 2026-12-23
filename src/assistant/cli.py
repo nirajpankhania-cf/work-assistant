@@ -164,6 +164,7 @@ def _prepared(
         _say("warning: writes are off, so nothing will be sent")
     for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
         _say(f"warning: {workflow} requests end as clarify, because their plug-in is not built")
+    _say("warning: the policy numbers are the built-in ones and are not read from the served policies")
     policies = served_policies(router)
     for workflow, governs in governing(policies, on).items():
         if not governs:
