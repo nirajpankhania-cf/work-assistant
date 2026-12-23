@@ -64,7 +64,7 @@ def run_queue(
         tell(task["task_id"], found[task["task_id"]])
         with suppress(OSError):  # the journal has the outcome, and the last file of the run is still to come
             keep(every())
-        outages = outages + 1 if _was_an_outage(state_folder, task["task_id"]) else 0
+        outages = outages + 1 if _was_an_outage(state_folder, task) else 0
         if outages == OUTAGES_IN_A_ROW:
             still_up()
             outages = 0
@@ -73,13 +73,15 @@ def run_queue(
     return last
 
 
-def _was_an_outage(state_folder: Path, task_id: str) -> bool:
+def _was_an_outage(state_folder: Path, task: Received) -> bool:
+    """Also a request that was stopped, because a call that hangs reports no failure. A wrong yes costs one
+    check, and the run goes on."""
     try:
         with closing(open_journal(state_folder)) as journal:
-            stored = journal.reader().outcome_for(task_id)
+            stored = journal.reader().outcome_for(task["task_id"])
     except Exception:  # a journal that cannot be read
         return True
-    return stored is not None and stored.retryable
+    return stored is None or stored.retryable or stored.outcome == _unfinished(task)
 
 
 def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
