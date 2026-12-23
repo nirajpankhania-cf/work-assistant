@@ -297,6 +297,8 @@ class TaskRun:
         return {"write_status": result.status, "receipt_ref": result.record_id}
 
     def _report(self, state: TaskState) -> Update:
+        with suppress(Exception):  # the last node ends the task whatever the reads do
+            self._read_again(state)
         self.reported = self._reporter.report(self._ended(state))
         return {}
 
