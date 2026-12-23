@@ -78,3 +78,10 @@ def test_check_state_folder_that_takes_no_file_stops_the_run(tmp_path: Path) -> 
 
     with pytest.raises(RunStopped, match="the state folder cannot be used"):
         start.check_state_folder(tmp_path / "state", writes_enabled=True)
+
+
+def test_check_state_folder_with_its_journal_lost_stops_a_run_that_may_write(tmp_path: Path) -> None:
+    (tmp_path / "graph.sqlite").touch()  # an earlier run was here, and nobody knows what it sent
+
+    with pytest.raises(RunStopped, match="ASSISTANT_WRITES_ENABLED=false"):
+        start.check_state_folder(tmp_path, writes_enabled=True)
