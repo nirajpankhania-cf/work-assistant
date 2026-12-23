@@ -5,6 +5,7 @@ import json
 import pytest
 
 from core.contracts import Citation
+from core.gateway.airlock import Register
 from core.guards.citations import Checked, Dropped, check
 from core.ports.graph_store import CitationRow, Node, NodeType
 
@@ -249,6 +250,31 @@ def test_check_whole_record_quote_with_planted_secret_is_not_returned() -> None:
     checked = _check([_row("NOTE-7", None)], SECRET_NOTE)
 
     assert [c for c in checked.citations if PLANTED_SECRET in c.quote] == []
+
+
+def _checked_with(private: str, *rows: CitationRow) -> Checked:
+    register = Register()
+    register.add(private)
+    sources = {node.id: node for node in (NOTE, PASSWORD_POLICY)}
+    return check(rows, sources, task_id=TASK, employee_id=EMPLOYEE, required=(), register=register)
+
+
+PASSWORD_POLICY = Node(id="POL-3", type="Policy", raw="# POL-3\n1. The password is Heron42lake in examples.")
+
+
+def test_check_quote_with_a_registered_string_is_dropped() -> None:
+    checked = _checked_with("harbour survey", _row("NOTE-1", None), _row("NOTE-1", "two hours of filing"))
+
+    assert ([c.quote for c in checked.citations], [d.reason for d in checked.dropped]) == (
+        ["two hours of filing"],
+        ["never_quoted"],
+    )
+
+
+def test_check_policy_clause_about_passwords_is_still_cited() -> None:
+    checked = _checked_with("Quillfern Lattice", _row("POL-3", None))
+
+    assert [c.source_id for c in checked.citations] == ["POL-3"]
 
 
 # ---------- required evidence ----------

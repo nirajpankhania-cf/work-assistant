@@ -9,6 +9,7 @@ from collections.abc import Iterable, Mapping
 from typing import Literal
 
 from core.contracts import Citation, Id, Shape
+from core.gateway.airlock import Register
 from core.ports.graph_store import CitationRow, Node, NodeType
 
 Reason = Literal["unreachable", "never_quoted", "empty_claim", "short_quote", "not_in_source"]
@@ -56,6 +57,7 @@ def check(
     task_id: str,
     employee_id: str,
     required: tuple[frozenset[NodeType], ...],
+    register: Register | None = None,
 ) -> Checked:
     citations: list[Citation] = []
     dropped: list[Dropped] = []
