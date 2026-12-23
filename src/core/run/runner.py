@@ -51,12 +51,13 @@ def run_queue(
         return tuple(found.get(task["task_id"]) or _unfinished(task) for task in tasks)
 
     keep(every())
-    outages = 0
+    outages = 0  # in a row, among the requests that this run worked
     for task in by_time(tasks):
         # Whatever else is raised, by the journal say, costs this request its outcome and not the run.
+        held, left = None, end - clock()
         try:
             held = held_outcome(state_folder, task["task_id"])
-            found[task["task_id"]] = held or _worked(task, work, state_folder, limits, end - clock())
+            found[task["task_id"]] = held or _worked(task, work, state_folder, limits, left)
         except RunStopped:
             raise
         except Exception:
@@ -64,6 +65,8 @@ def run_queue(
         tell(task["task_id"], found[task["task_id"]])
         with suppress(OSError):  # the journal has the outcome, and the last file of the run is still to come
             keep(every())
+        if held or left <= 0:
+            continue
         outages = outages + 1 if _was_an_outage(state_folder, task) else 0
         if outages == OUTAGES_IN_A_ROW:
             still_up()
