@@ -20,7 +20,7 @@ def by_task_id() -> Callable[[Received], Outcome]:
             case "dies":
                 os.kill(os.getpid(), signal.SIGKILL)
             case "hangs":
-                time.sleep(60)
+                time.sleep(8)  # longer than the test lets it
         return nothing_done(task["task_id"], "it").model_copy(update={"workflow_state": str(os.getpid())})
 
     return work

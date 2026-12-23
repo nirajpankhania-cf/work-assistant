@@ -1,5 +1,7 @@
 """The process that works the requests: a real one, with stand-in work (worker_starts.py)."""
 
+import os
+import time
 from collections.abc import Iterator
 
 import pytest
@@ -26,6 +28,14 @@ def _named(outcome: Outcome | None) -> str | None:
     return outcome.task_id if outcome else None
 
 
+def _is_running(process_id: int) -> bool:
+    try:
+        os.kill(process_id, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
 # ---------- a request that ends ----------
 def test_worker_answers_with_the_outcome_of_the_request(worker: Worker) -> None:
     assert _named(worker(_task("T-1"), LONG)) == "T-1"
@@ -37,3 +47,14 @@ def test_worker_goes_on_after_a_request_with_no_outcome(worker: Worker, trouble:
     ended = [worker(_task(trouble), LONG), worker(_task("T-2"), LONG)]
 
     assert [_named(outcome) for outcome in ended] == [None, "T-2"]
+
+
+def test_worker_request_over_its_seconds_is_stopped(worker: Worker) -> None:
+    warm = worker(_task("T-1"), LONG)
+    assert warm is not None
+    began = time.monotonic()
+
+    ended = worker(_task("hangs"), 0.2)
+
+    # The outcome names the process that worked it, so the test can see that it is no longer there.
+    assert (ended, time.monotonic() - began < 5, _is_running(int(warm.workflow_state))) == (None, True, False)
