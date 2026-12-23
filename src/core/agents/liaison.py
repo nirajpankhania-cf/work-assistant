@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from typing import Literal
 
 from core.contracts import Confirmation, Declined, HashMismatch, Id, QuestionNeed, SealedDraft, Shape
+from core.gateway.airlock import Register
 from core.guards.material import material
 from core.journal import LiaisonJournal
 from core.ports.employee_channel import ChannelClosed, Confirmed, EmployeeChannel
@@ -98,7 +99,9 @@ class Liaison:
         journal: LiaisonJournal,
         channel: EmployeeChannel,
         decline_map: Mapping[str, Callable[[str], Declined]],
+        register: Register | None = None,
     ) -> None:
+        self._register = register or Register()
         self._task_id = task_id
         self._journal = journal
         self._channel = channel
