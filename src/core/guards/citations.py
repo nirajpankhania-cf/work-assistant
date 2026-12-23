@@ -93,7 +93,7 @@ def _verdict(
         return "short_quote"
     if not any(quote in text for text in _texts(node, raw)):
         return "not_in_source"
-    if scan(quote, register, company=node.type in _COMPANY_TYPES):
+    if scan(quote, register, company=node.type in _COMPANY_TYPES) or scan(row.claim, register):
         return "never_quoted"
     return Citation(claim=row.claim, source_id=row.source_id, quote=quote)
 
