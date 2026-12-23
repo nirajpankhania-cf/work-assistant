@@ -92,8 +92,12 @@ def run_queue(
         if outages == OUTAGES_IN_A_ROW:
             still_up()
             outages = 0
+    in_time = clock() < end
     last = fresh(every())
     store(last)
+    if in_time:
+        with suppress(Exception):  # the file is complete, and a lease nobody lets go runs out by itself
+            journal.release(now(), finished=True)
     return last
 
 
