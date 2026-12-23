@@ -32,7 +32,7 @@ def test_worker_answers_with_the_outcome_of_the_request(worker: Worker) -> None:
 
 
 # ---------- a request that does not end ----------
-@pytest.mark.parametrize("trouble", ["raises"])
+@pytest.mark.parametrize("trouble", ["raises", "dies"])
 def test_worker_goes_on_after_a_request_with_no_outcome(worker: Worker, trouble: str) -> None:
     ended = [worker(_task(trouble), LONG), worker(_task("T-2"), LONG)]
 
