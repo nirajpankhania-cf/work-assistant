@@ -8,6 +8,7 @@ import pytest
 from core.ports.service import ServiceFailure, ServiceRead
 from core.run import start
 from core.run.worker import RunStopped
+from tests.workflows.reader_model import Model
 
 HEALTHY = {"status": "ok", "as_of": "2031-03-07"}
 
@@ -54,3 +55,12 @@ def test_served_policies_are_their_texts_by_id() -> None:
 )
 def test_served_policies_that_cannot_all_be_read_are_none(bodies: dict[str, Any]) -> None:
     assert start.served_policies(Router(bodies)) == {}
+
+
+# ---------- the readers ----------
+TASK = {"task_id": "T-1", "employee_id": "E-1", "received_at": "2031-03-07T09:00:00Z", "utterance": "Hello"}
+
+
+def test_check_readers_with_none_answering_stops_the_run() -> None:
+    with pytest.raises(RunStopped, match="no reader model answers"):
+        start.check_readers([TASK], date(2031, 3, 7), Model(None))

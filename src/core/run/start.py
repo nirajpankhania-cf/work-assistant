@@ -4,10 +4,13 @@ A failure of the service, of every reader or of the state folder stops the run h
 asked, confirmed or written. Everything else has a fallback, and is only a warning.
 """
 
+from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
+from core.ports.model import ModelPort
 from core.ports.service import ServiceFailure, ServiceRead, ServiceReader
+from core.run.queue import Received
 from core.run.worker import RunStopped
 
 
@@ -31,3 +34,8 @@ def served_policies(router: ServiceReader) -> dict[str, str]:
         return {i: str(router.read(ServiceRead(route="/v1/policies/{id}", id=i))["text"]) for i in ids}
     except (ServiceFailure, LookupError, TypeError):
         return {}
+
+
+def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> None:
+    """Has the first request read once. The reader tries every model before it gives up (§8.1)."""
+    raise NotImplementedError
