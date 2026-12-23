@@ -10,6 +10,7 @@ from core.journal import Journal, StoredOutcome, open_journal
 from core.report.outcome import nothing_done
 from core.run.queue import Received
 from core.run.runner import Limits, run_queue
+from tests.journal import rows
 
 LATE = {"task_id": "T-late", "received_at": "2031-03-07T10:00:00Z", "utterance": "Book me a flight"}
 EARLY = {"task_id": "T-early", "received_at": "2031-03-07T09:00:00Z", "utterance": "I need access"}
@@ -40,14 +41,16 @@ def _both() -> dict[str, list[Outcome | None]]:
     return {task["task_id"]: [_done(task["task_id"])] for task in QUEUE}
 
 
-def _run(worker: Worker, folder: Path, limits: Limits = LIMITS, **given: Any) -> Sequence[Outcome]:
+def _run(
+    worker: Worker, folder: Path, limits: Limits = LIMITS, queue: Sequence[Received] = QUEUE, **given: Any
+) -> Sequence[Outcome]:
     defaults: dict[str, Any] = {
         "clock": lambda: worker.now,
         "keep": lambda _: None,
         "fresh": lambda outcomes: outcomes,
         "tell": lambda _id, _outcome: None,
     }
-    return run_queue(QUEUE, worker, folder, limits, **{**defaults, **given})
+    return run_queue(queue, worker, folder, limits, **{**defaults, **given})
 
 
 # ---------- one outcome for each request ----------
@@ -113,3 +116,23 @@ def test_run_queue_request_stopped_after_it_saved_its_outcome_keeps_it(tmp_path:
             return None
 
     assert _run(SavesThenStops({}), tmp_path) == (_done("T-late"), _done("T-early"))
+
+
+def _with_an_intent(folder: Path) -> tuple[Received, ...]:
+    """The queue of the one request that the journal rows are about, stopped after its write intent."""
+
+    def write(journal: Journal) -> None:
+        journal.for_drafts().record_sealed_draft(rows.SEALED)
+        journal.for_liaison().record_confirmation(rows.CONFIRMATION)
+        journal.for_submitter().record_write_intent(rows.INTENT)
+
+    _journal(folder, write)
+    return ({**EARLY, "task_id": rows.INTENT.task_id},)
+
+
+def test_run_queue_request_stopped_after_its_write_intent_is_worked_once_more(tmp_path: Path) -> None:
+    # The write may have landed. The second go finds the intent, looks the write up and sends nothing (§5.5).
+    [task] = queue = _with_an_intent(tmp_path)
+    worker = Worker({task["task_id"]: [None, _done(task["task_id"])]})
+
+    assert _run(worker, tmp_path, queue=queue) == (_done(task["task_id"]),)
