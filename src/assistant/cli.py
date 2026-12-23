@@ -20,7 +20,7 @@ from core.ports.service import ServiceFailure
 from core.run.alarm import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
-from core.run.runner import ANOTHER_RUN, Limits, held_outcome, run_queue
+from core.run.runner import ANOTHER_RUN, Limits, is_open, run_queue
 from core.run.start import (
     WRITES_OFF,
     Patient,
@@ -159,6 +159,8 @@ def _work_the_queue(
         )
     finally:
         worker.stop()
+    if left := len(_open(tasks, state_folder)):
+        _say(f"warning: {left} requests are not finished. The same command goes on with them")
     _say(f"{len(outcomes)} outcomes written to {options.out / SUBMISSION}")
     return 0
 
@@ -207,15 +209,15 @@ def _say(line: str) -> None:
 
 
 def _open(tasks: Sequence[Received], state_folder: Path) -> Sequence[Received]:
-    """The requests with no outcome yet, oldest first. One that cannot be read is left to the loop."""
+    """The requests with no last outcome, oldest first. One that cannot be read is left to the loop."""
 
-    def is_open(task: Received) -> bool:
+    def to_do(task: Received) -> bool:
         try:
-            return held_outcome(state_folder, task["task_id"]) is None
+            return is_open(state_folder, task["task_id"])
         except Exception:
             return False
 
-    return [task for task in by_time(tasks) if is_open(task)]
+    return [task for task in by_time(tasks) if to_do(task)]
 
 
 def _router(url: str, tasks: Sequence[Received]) -> Patient:

@@ -152,6 +152,13 @@ def _unfinished(task: Received) -> Outcome:
     return nothing_done(task["task_id"], nearest_workflow(str(task.get("utterance", ""))))
 
 
+def is_open(state_folder: Path, task_id: str) -> bool:
+    """It has no outcome, or one that an outage left and that may be tried again."""
+    with closing(open_journal(state_folder)) as journal:
+        stored = journal.reader().outcome_for(task_id)
+    return stored is None or stored.retryable
+
+
 def held_outcome(state_folder: Path, task_id: str) -> Outcome | None:
     """The outcome in the journal, also one that may be tried again: the table takes one row for each task."""
     with closing(open_journal(state_folder)) as journal:
