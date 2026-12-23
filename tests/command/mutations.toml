@@ -98,9 +98,9 @@ new = '''            write=self._write,'''
 name = "a rerun begins with an empty file"
 file = "../../src/core/run/runner.py"
 old = '''            found[task["task_id"]] = held_outcome(state_folder, task["task_id"])
-    keep'''
+    store'''
 new = '''            pass
-    keep'''
+    store'''
 
 [[mutation]]
 name = "a read that timed out is no outage"

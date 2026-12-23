@@ -4,14 +4,18 @@ import argparse
 import os
 import sys
 import time
+import uuid
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
 from assistant.agents import Setup, models_for, policies_read, start
+from assistant.lease import held
 from core.contracts import Outcome
 from core.gateway.client import ScopeRefused, TaskGateway, read_queue
+from core.journal import RunJournal
 from core.ports.service import ServiceFailure
 from core.run.alarm import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
@@ -86,9 +90,26 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     url = options.service_url or settings.get("ASSISTANT_SERVICE_URL", "")
     if not url:
         raise RunStopped("give --service-url or set ASSISTANT_SERVICE_URL")
+    writes_enabled = _writes_enabled(settings)
+    state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
+    check_state_folder(state_folder, writes_enabled=writes_enabled)
+    # Before the queue is read, so that two runs never work at once. After a kill this waits up to 10 seconds.
+    with held(state_folder, uuid.uuid4().hex) as journal:
+        return _work_the_queue(url, options, settings, state_folder, journal, writes_enabled=writes_enabled)
+
+
+def _work_the_queue(
+    url: str,
+    options: argparse.Namespace,
+    settings: Mapping[str, str],
+    state_folder: Path,
+    journal: RunJournal,
+    *,
+    writes_enabled: bool,
+) -> int:
     try:
         with no_longer_than(options.request_seconds):
-            prepared = _prepared(url, options, settings)
+            prepared = _prepared(url, options, settings, state_folder, writes_enabled=writes_enabled)
     except TimeUp:
         raise RunStopped("the start checks did not end in time") from None
     if prepared is None:
@@ -123,6 +144,8 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
             worker,
             setup.state_folder,
             Limits(options.request_seconds, options.run_seconds),
+            journal=journal,
+            now=lambda: datetime.now(UTC),
             clock=time.monotonic,
             keep=partial(write_submission, options.out),
             fresh=last_read,
@@ -136,12 +159,14 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
 
 
 def _prepared(
-    url: str, options: argparse.Namespace, settings: Mapping[str, str]
+    url: str,
+    options: argparse.Namespace,
+    settings: Mapping[str, str],
+    state_folder: Path,
+    *,
+    writes_enabled: bool,
 ) -> tuple[Sequence[Received], Setup] | None:
     """The checks before the first request (§9.1). None: the queue is empty. Raises RunStopped."""
-    writes_enabled = _writes_enabled(settings)
-    state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
-    check_state_folder(state_folder, writes_enabled=writes_enabled)
     models = models_for(url, options.replay, settings)
     queue = _queue(url)
     if not isinstance(queue.get("tasks"), list):

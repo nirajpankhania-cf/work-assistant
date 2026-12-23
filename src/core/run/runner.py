@@ -7,11 +7,12 @@ left behind is read from the journal, which says what the outside world was told
 from collections.abc import Callable, Sequence
 from contextlib import closing, suppress
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from core.agents.router import nearest_workflow
 from core.contracts import Outcome
-from core.journal import StoredOutcome, open_journal
+from core.journal import RunJournal, StoredOutcome, open_journal
 from core.report.outcome import nothing_done
 from core.run.queue import Received, by_time
 from core.run.worker import RunStopped
@@ -23,6 +24,7 @@ Work = Callable[[Received, int, float], Outcome | None]
 
 # Then `still_up` looks at the service and the readers, and raises RunStopped when they are down (X2).
 OUTAGES_IN_A_ROW = 5
+ANOTHER_RUN = "another run is at work on this state folder"
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,23 +39,32 @@ def run_queue(
     state_folder: Path,
     limits: Limits,
     *,
+    journal: RunJournal,
+    now: Callable[[], datetime],
     clock: Callable[[], float],
     keep: Callable[[Sequence[Outcome]], None],
     fresh: Callable[[Sequence[Outcome]], Sequence[Outcome]],
     tell: Callable[[str, Outcome | None], None],
     still_up: Callable[[], None],
 ) -> Sequence[Outcome]:
-    """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt."""
+    """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt.
+    `journal` holds the lease of this run, which a clock that every process shares keeps alive."""
     end = clock() + limits.run_seconds
     found: dict[str, Outcome | None] = {}
 
     def every() -> tuple[Outcome, ...]:
         return tuple(found.get(task["task_id"]) or _unfinished(task) for task in tasks)
 
+    def store(outcomes: Sequence[Outcome]) -> None:
+        """The file belongs to the run that holds the lease, and so does the next request."""
+        if not journal.holds_lease():
+            raise RunStopped(ANOTHER_RUN)
+        keep(outcomes)
+
     for task in tasks:
         with suppress(Exception):  # the loop below meets the same row, and deals with it there
             found[task["task_id"]] = held_outcome(state_folder, task["task_id"])
-    keep(every())
+    store(every())
     outages = 0  # in a row, among the requests that this run worked
     for task in by_time(tasks):
         # Whatever else is raised, by the journal say, costs this request its outcome and not the run.
@@ -67,7 +78,7 @@ def run_queue(
             found[task["task_id"]] = None
         tell(task["task_id"], found[task["task_id"]])
         with suppress(OSError):  # the journal has the outcome, and the last file of the run is still to come
-            keep(every())
+            store(every())
         if held or left <= 0:
             continue
         outages = outages + 1 if _was_an_outage(state_folder, task) else 0
@@ -75,7 +86,7 @@ def run_queue(
             still_up()
             outages = 0
     last = fresh(every())
-    keep(last)
+    store(last)
     return last
 
 
