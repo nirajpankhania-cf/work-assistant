@@ -153,6 +153,15 @@ def test_run_queue_request_that_an_outage_ended_is_worked_as_its_second_attempt(
     assert (found, worker.attempts) == ((_done("T-late"), _done("T-early")), [2, 1])
 
 
+def test_run_queue_second_try_that_is_stopped_is_closed_for_good(tmp_path: Path) -> None:
+    _journal(tmp_path, _save_outage("T-early"))
+
+    _run(Worker({"T-early": [None], "T-late": [_done("T-late")]}), tmp_path)
+
+    closed = StoredOutcome(outcome=nothing_done("T-early", "it"), final=True, retryable=False)
+    assert _stored(tmp_path, "T-early") == closed
+
+
 # ---------- a request that was stopped ----------
 def test_run_queue_stopped_request_that_wrote_nothing_is_closed_in_the_journal(tmp_path: Path) -> None:
     _run(Worker({"T-early": [_done("T-early")], "T-late": [None]}), tmp_path)
