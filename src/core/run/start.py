@@ -5,6 +5,7 @@ asked, confirmed or written. Everything else has a fallback, and is only a warni
 """
 
 from datetime import date
+from typing import Any
 
 from core.ports.service import ServiceFailure, ServiceRead, ServiceReader
 from core.run.worker import RunStopped
@@ -24,7 +25,9 @@ def day_of_the_run(router: ServiceReader) -> date:
 
 def served_policies(router: ServiceReader) -> dict[str, str]:
     """The text of every served policy, by its ID. Empty when they cannot all be read, which is a warning."""
-    listed = router.read(ServiceRead(route="/v1/policies"))["policies"]
-    assert isinstance(listed, list)
-    ids = [str(row["policy_id"]) for row in listed if isinstance(row, dict)]
-    return {i: str(router.read(ServiceRead(route="/v1/policies/{id}", id=i))["text"]) for i in ids}
+    try:
+        listed: Any = router.read(ServiceRead(route="/v1/policies"))["policies"]
+        ids = [str(row["policy_id"]) for row in listed]
+        return {i: str(router.read(ServiceRead(route="/v1/policies/{id}", id=i))["text"]) for i in ids}
+    except (ServiceFailure, LookupError, TypeError):
+        return {}
