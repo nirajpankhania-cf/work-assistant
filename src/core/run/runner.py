@@ -38,15 +38,16 @@ def run_queue(
     tell: Callable[[str, Outcome | None], None],
 ) -> Sequence[Outcome]:
     """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt."""
+    end = clock() + limits.run_seconds
     found: dict[str, Outcome | None] = {}
     for task in by_time(tasks):
         held = _held(state_folder, task["task_id"])
-        found[task["task_id"]] = held or _worked(task, work, state_folder, limits)
+        found[task["task_id"]] = held or _worked(task, work, state_folder, limits, end - clock())
     return tuple(found[task["task_id"]] or _unfinished(task) for task in tasks)
 
 
-def _worked(task: Received, work: Work, state_folder: Path, limits: Limits) -> Outcome | None:
-    outcome = work(task, limits.request_seconds) or _held(state_folder, task["task_id"])
+def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
+    outcome = work(task, min(limits.request_seconds, left)) or _held(state_folder, task["task_id"])
     if outcome is None and _may_have_written(state_folder, task["task_id"]):
         # Worked again from where it stopped. The write boundary finds the intent and only looks (D-07).
         return work(task, limits.request_seconds) or _held(state_folder, task["task_id"])
