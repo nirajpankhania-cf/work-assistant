@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from core.report.outcome import nothing_done
 from core.run.submission import write_submission
 
@@ -12,3 +14,14 @@ def test_write_submission_keeps_the_order_it_was_given(tmp_path: Path) -> None:
 
     rows = json.loads((tmp_path / "submissions.json").read_text(encoding="utf-8"))
     assert [row["task_id"] for row in rows] == ["T-2", "T-1"]
+
+
+def test_write_submission_that_fails_leaves_the_last_file_whole(tmp_path: Path) -> None:
+    write_submission(tmp_path, OUTCOMES)
+    before = (tmp_path / "submissions.json").read_bytes()
+    unwritable = OUTCOMES[0].model_copy(update={"employee_message": "\ud800"})  # no file can hold it
+
+    with pytest.raises(UnicodeEncodeError):
+        write_submission(tmp_path, [unwritable])
+
+    assert {file.name: file.read_bytes() for file in tmp_path.iterdir()} == {"submissions.json": before}
