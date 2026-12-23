@@ -96,3 +96,11 @@ def test_run_queue_request_with_a_journaled_outcome_is_not_worked_again(tmp_path
     found = _run(worker, tmp_path)
 
     assert found == (_done("T-late"), _done("T-early"))
+
+
+# ---------- a request that was stopped ----------
+def test_run_queue_stopped_request_that_wrote_nothing_is_closed_in_the_journal(tmp_path: Path) -> None:
+    _run(Worker({"T-early": [_done("T-early")], "T-late": [None]}), tmp_path)
+
+    closed = StoredOutcome(outcome=nothing_done("T-late", "travel"), final=True, retryable=False)
+    assert _stored(tmp_path, "T-late") == closed
