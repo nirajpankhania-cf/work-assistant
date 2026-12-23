@@ -915,3 +915,24 @@ def test_report_message_with_a_private_string_sends_the_last_resort(drafts: Draf
     report = _scanning(drafts).report(ended)
 
     assert (report.outcome.employee_message, report.last_resort_message) == (LAST_RESORT_MESSAGE, True)
+
+
+PRIVATE_FACTS = IT_FACTS.model_copy(update={"queue": PRIVATE})
+
+
+def test_report_facts_with_a_private_string_leave_empty_as_a_clarify(drafts: DraftJournal) -> None:
+    ended = _ended(route=NOTED, proposal=Proposal(facts=PRIVATE_FACTS))
+
+    outcome = _scanning(drafts).report(ended).outcome
+
+    assert (outcome.action, outcome.facts.model_dump()["queue"]) == ("clarify", "")
+
+
+def test_report_landed_write_is_still_reported_when_the_facts_hold_a_private_string(
+    drafts: DraftJournal,
+) -> None:
+    ended = _ended(route=SUBMIT, proposal=Proposal(facts=PRIVATE_FACTS), write=WRITTEN)
+
+    outcome = _scanning(drafts, _ticket("pending_owner_approval")).report(ended).outcome
+
+    assert (outcome.receipt_ref, PRIVATE in outcome.model_dump_json()) == ("IT-X1", False)
