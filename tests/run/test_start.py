@@ -64,3 +64,8 @@ TASK = {"task_id": "T-1", "employee_id": "E-1", "received_at": "2031-03-07T09:00
 def test_check_readers_with_none_answering_stops_the_run() -> None:
     with pytest.raises(RunStopped, match="no reader model answers"):
         start.check_readers([TASK], date(2031, 3, 7), Model(None))
+
+
+def test_check_readers_first_request_unreadable_tries_the_next() -> None:
+    with pytest.raises(RunStopped, match="no reader model answers"):
+        start.check_readers([{"task_id": "T-0"}, TASK], date(2031, 3, 7), Model(None))
