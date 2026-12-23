@@ -8,8 +8,22 @@ from collections.abc import Mapping
 from datetime import date
 
 from core.contracts import Id, Workflow
+from core.graph.build import policy_headers
+
+# A policy for every request says so, or is about how the assistant acts for the employee.
+_EVERY = r"\b(?:every request|all requests|delegated|confirmation|consent)\b"
+_GOVERNS: Mapping[Workflow, re.Pattern[str]] = {
+    "timesheet": re.compile(rf"\btimesheets?\b|{_EVERY}"),
+    "travel": re.compile(rf"\b(?:travel|trips?)\b|{_EVERY}"),
+    "it": re.compile(rf"\baccess\b|{_EVERY}"),
+}
 
 
 def governing(served: Mapping[str, str], on: date) -> Mapping[Workflow, tuple[Id, ...]]:
     """The policies in force on that day, for each workflow. `served` holds each policy's text by its ID."""
-    return {"timesheet": (), "travel": (), "it": ()}
+    in_force = [i for i, header in policy_headers(served, on).items() if header.status == "in_force"]
+    headers = {i: served[i].partition("\n\n")[0].lower() for i in in_force}
+    return {
+        workflow: tuple(i for i, header in sorted(headers.items()) if words.search(header))
+        for workflow, words in _GOVERNS.items()
+    }
