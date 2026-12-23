@@ -18,6 +18,7 @@ from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
 from core.llm.providers.azure_foundry import AzureFoundry, entra_sign_in
 from core.llm.providers.http_transport import HttpxTransport
+from core.llm.recording import Replay
 from core.llm.roles import RoleError, deployments
 from core.orchestration.handover import Evidence
 from core.orchestration.registry import WorkflowSpec, load_specs
@@ -96,12 +97,14 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
 
 def models_for(service_url: str, replay: Path | None, settings: Mapping[str, str]) -> ModelPort:
     """The readers, or a recording of them. `settings` is the environment. Raises RunStopped."""
-    endpoint = settings.get(ENDPOINT, "").strip()
-    if not endpoint:
-        raise RunStopped(f"{ENDPOINT} is not set")
     try:
         roles = deployments(settings)
     except RoleError as wrong:  # names the setting, never its value
         raise RunStopped(str(wrong)) from None
+    if replay is not None:
+        return Replay(replay, service_url, roles, instructions())
+    endpoint = settings.get(ENDPOINT, "").strip()
+    if not endpoint:
+        raise RunStopped(f"{ENDPOINT} is not set")
     provider = AzureFoundry(endpoint, entra_sign_in(), HttpxTransport(), monotonic)
     return Ladder(provider, roles, instructions(), monotonic, sleep)
