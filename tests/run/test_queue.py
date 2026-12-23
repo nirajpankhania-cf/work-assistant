@@ -15,3 +15,13 @@ def test_usable_row_without_a_task_id_is_counted_and_left_out() -> None:
 def test_usable_second_row_with_one_task_id_is_left_out() -> None:
     # The assessors' checker refuses a file that names a task twice.
     assert queue.usable({"tasks": [ROW, {**ROW, "utterance": "Again"}]}) == ((ROW,), 1)
+
+
+# ---------- by_time ----------
+def test_by_time_later_request_first_in_the_queue_is_worked_second() -> None:
+    late, early = (
+        {**ROW, "received_at": "2031-03-07T09:30:00Z"},
+        {**ROW, "received_at": "2031-03-07T10:00:00+01:00"},
+    )
+
+    assert queue.by_time([late, early]) == [early, late]

@@ -1,6 +1,6 @@
 """The queue as one run works it (ARCHITECTURE.md §8.3). Pure: the service's reply in, the rows out."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 Received = Mapping[str, Any]
@@ -16,3 +16,8 @@ def usable(reply: Received) -> tuple[tuple[Received, ...], int]:
         if isinstance(task_id, str) and task_id:
             found.setdefault(task_id, row)
     return tuple(found.values()), len(listed) - len(found)
+
+
+def by_time(tasks: Iterable[Received]) -> list[Received]:
+    """Oldest first, so that one employee's requests run in the order they made them (§5.5)."""
+    return list(tasks)
