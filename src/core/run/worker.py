@@ -27,8 +27,12 @@ class Worker:
     def __call__(self, task: Received, seconds: float) -> Outcome | None:
         """None: the request raised, took its process down, or was stopped when its seconds ran out."""
         _, pipe = self._running = self._running or self._begin()
-        pipe.send(dict(task))
-        said: str | None = pipe.recv()
+        try:
+            pipe.send(dict(task))
+            said: str | None = pipe.recv()
+        except (EOFError, OSError):  # the process is gone
+            self.stop()
+            return None
         return OUTCOME.validate_json(said) if said else None
 
     def stop(self) -> None:
