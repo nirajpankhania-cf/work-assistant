@@ -71,7 +71,9 @@ def _serve(start: Start, pipe: Connection) -> None:
     while True:
         task = pipe.recv()
         try:
-            said: str | None = work(task).model_dump_json()
+            said: str | RunStopped | None = work(task).model_dump_json()
+        except RunStopped as stopped:
+            said = stopped
         except Exception:  # its text may hold anything, so it is not passed on
             said = None
         pipe.send(said)
