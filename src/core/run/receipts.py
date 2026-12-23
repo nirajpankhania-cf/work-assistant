@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 
 from core.contracts import Outcome, Workflow
 from core.gateway.client import TaskGateway
-from core.ports.service import GetRoute, ServiceRead
+from core.ports.service import GetRoute, ServiceFailure, ServiceRead
 from core.report.outcome import read_state
 from core.run.queue import Received
 
@@ -27,7 +27,11 @@ def fresh_states(
     last = list(outcomes)
     for place, outcome in enumerate(outcomes):
         if outcome.receipt_ref:
-            last[place] = _fresh(outcome, connect(outcome.task_id, employees[outcome.task_id]))
+            try:
+                last[place] = _fresh(outcome, connect(outcome.task_id, employees[outcome.task_id]))
+            except ServiceFailure as failed:
+                if failed.kind in ("unavailable", "timeout"):
+                    break  # the service has gone. The other states stay as they were read.
     return last
 
 
