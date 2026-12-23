@@ -94,3 +94,11 @@ def test_run_with_writes_off_says_so_and_writes_nothing(tmp_path: Path, replies:
 
     said = "warning: writes are off, so nothing will be sent" in _warnings(process.stdout)
     assert (process.returncode, said, mock.writes()) == (0, True, [])
+
+
+def test_run_warns_of_queue_rows_it_cannot_use(tmp_path: Path, replies: Path) -> None:
+    rows = [*(task for task in WORLD["tasks"] if task["task_id"] == min(BUILT)), {"task_id": ""}]
+    with serving(tmp_path / "mock.sqlite", _one_request(tmp_path / "world", tasks=rows)) as mock:
+        process = finished(mock.url, tmp_path / "out", replies)
+
+    assert "warning: 1 queue rows cannot be used and are not in the file" in _warnings(process.stdout)
