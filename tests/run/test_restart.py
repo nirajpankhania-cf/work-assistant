@@ -144,3 +144,10 @@ def test_ask_in_a_second_process_does_not_send_a_private_title(
     second_process.bodies().ask(_state(proposal_id=ASKING, need_ids=(ASKS.about.key,)))
 
     assert service.posted == []
+
+
+def test_preflight_in_a_second_process_seals_no_draft_with_a_private_title(second_process: TaskRun) -> None:
+    with closing(SqliteGraphStore(second_process._checkpoints.parent / GRAPH_FILE)) as store:
+        store.put_reference(Node(id=PRIVATE, type="Code"))  # so that only the scan can refuse the draft
+
+    assert second_process.bodies().preflight(_state()) == {"sealed_id": None}
