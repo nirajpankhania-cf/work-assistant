@@ -161,6 +161,11 @@ def secret_spans(text: str) -> list[Span]:
     return apart
 
 
+def folded(text: str) -> str:
+    """The text as the patterns read it: plain letters, no invisible characters."""
+    return _fold(text)[0]
+
+
 def _fold(text: str) -> tuple[str, list[int]]:
     """The text in plain letters without invisible characters, and where each character came from."""
     folded, origin = [], []

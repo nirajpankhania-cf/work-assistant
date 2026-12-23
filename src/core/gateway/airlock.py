@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any, NoReturn
 
-from core.gateway.secret_scan import Span, secret_spans
+from core.gateway.secret_scan import Span, folded, secret_spans
 from core.ports.service import GetRoute
 
 Row = dict[str, Any]
@@ -23,6 +23,7 @@ _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _TIME = re.compile(r"[0-9]{2}:[0-9]{2}(:[0-9]{2})?")
 _MOMENT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]{5,15}(Z|[+-][0-9]{2}:[0-9]{2})?")
 _ADDRESS = re.compile(r"[^\s@\"<>(),;:]{1,64}@[^\s@\"<>(),;:]{1,255}")
+_WORD = re.compile(r"[^\W_]+")
 _FLAG = re.compile(r"[a-z][a-z_]{0,19}")
 
 
@@ -56,13 +57,23 @@ class Register:
         ]
 
     def found_in(self, outbound: str) -> bool:
-        return any(text in outbound for text in self._cut)
+        """Whether a string that was cut stands in the text, as whole words in any capitals or spacing."""
+        said = _joined(_words(outbound))
+        return any(_joined(_words(text)) in said for text in self._cut)
 
     def __repr__(self) -> str:
         return f"<Register: {len(self._cut)} withheld>"
 
     def __reduce__(self) -> NoReturn:
         raise TypeError("the restricted register is never saved")
+
+
+def _words(text: str) -> list[str]:
+    return _WORD.findall(folded(text).casefold())
+
+
+def _joined(words: list[str]) -> str:
+    return f" {' '.join(words)} "  # the spaces at the ends keep a match on whole words
 
 
 def admit(route: GetRoute, body: Row, register: Register, own_address: str | None) -> Row:
