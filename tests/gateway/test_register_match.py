@@ -1,0 +1,30 @@
+"""How the register recognises a private string in outgoing text (§5.4). Every string here is invented."""
+
+import pytest
+
+from core.gateway.airlock import Register
+
+PLACE = "Quillfern Lattice"
+
+
+def _holding(*private: str) -> Register:
+    register = Register()
+    for text in private:
+        register.add(text)
+    return register
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "QUILLFERN LATTICE",
+        "Quillfern\nLattice",
+        "Quillfern   Lattice",
+        "Quillfern_Lattice",
+        "Quillf\u0435rn Lattice",
+        "Quill\u200bfern Lattice",
+    ],
+    ids=["capitals", "line_break", "spaces", "underscore", "look_alike_letter", "invisible_character"],
+)
+def test_found_in_same_words_written_another_way_is_found(written: str) -> None:
+    assert _holding(PLACE).found_in(f"Please book {written} today.")
