@@ -45,3 +45,12 @@ def test_served_policies_are_their_texts_by_id() -> None:
     router = Router({**LISTED, "/v1/policies/P-1": {"policy_id": "P-1", "text": "# P-1 One"}})
 
     assert start.served_policies(router) == {"P-1": "# P-1 One"}
+
+
+@pytest.mark.parametrize(
+    "bodies",
+    [{}, LISTED, {"/v1/policies": {}}, {**LISTED, "/v1/policies/P-1": {}}],
+    ids=["no list", "no text", "a list of another shape", "a text of another shape"],
+)
+def test_served_policies_that_cannot_all_be_read_are_none(bodies: dict[str, Any]) -> None:
+    assert start.served_policies(Router(bodies)) == {}
