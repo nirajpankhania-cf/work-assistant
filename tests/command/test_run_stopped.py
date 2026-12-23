@@ -5,7 +5,9 @@ say what was written. The readings are stand-ins (readings.py).
 """
 
 import json
+import signal
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -106,6 +108,29 @@ def test_run_whose_last_receipt_read_never_ends_still_writes_the_file(
         process = finished(relay.url, tmp_path / "out", replies, "--request-seconds", "5", wait=30)
 
     assert (process.returncode, _actions(tmp_path / "out")) == (0, BOTH_WRITTEN)
+
+
+# A test run started in the background ignores Ctrl-C, and so would the command it starts.
+HEARS_CTRL_C = (
+    sys.executable,
+    "-c",
+    "import os, signal, sys; signal.signal(2, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])",
+)
+
+
+def test_run_stopped_by_ctrl_c_says_so_in_one_line(mock: Mock, tmp_path: Path, replies: Path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    with relaying(mock, _is_it_read) as relay:
+        given = command(relay.url, out, replies)
+        with subprocess.Popen(
+            [*HEARS_CTRL_C, *given], cwd=out, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        ) as process:
+            held = relay.held.wait(30)
+            process.send_signal(signal.SIGINT if held else signal.SIGKILL)
+            _, said = process.communicate(timeout=15)
+
+    assert (process.returncode, said) == (130, b"assistant: stopped by hand. The same command goes on\n")
 
 
 # ---------- a command that is killed ----------
