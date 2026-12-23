@@ -74,6 +74,7 @@ Two facts drive most entries:
 | D-55 | 2026-12-22 | The Travel plug-in looks for its own event, prices inside the specialist, and reads any other no as a refusal | Built for Julian, Niraj to confirm |
 | D-56 | 2026-12-22 | M5 and M14 give flat readings with a quote, and M14 is told which resource the request is about | Built for Julian, Niraj to confirm |
 | D-57 | 2026-12-23 | The egress scan matches whole words, and blocks a word that is both private and honest | Built for Julian, Niraj to confirm |
+| D-59 | 2026-12-23 | The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way | Chosen by Niraj, Julian to review |
 
 ---
 
@@ -515,6 +516,7 @@ Two facts drive most entries:
 - **Why:** D-04 and D-20 keep authorship out of a model's reach. The schema builder refuses a nested shape, and `WorkClaim` holds a nested span with a source ID. One call per source keeps the span check to one text. No query lists the work claims, so the result has to.
 - **Cost:** the retry on the larger reader (M11) is not built, so a failed check ends as `clarify`. The gateway has no path for an organizer's text yet, and Julian owes one. The store has no delete, so a reading that changes on a second run leaves the old rows. A refused edge leaves a claim node with no link. The answer node holds no raw record. The mock's stock answer has one ID across questions. The parser reads number words only up to twelve. A quote that holds the withheld marker is left to the egress scan.
 - **Not measured yet:** one call per note against one per week, and `reader.mid` against `reader.small`. The reader examples in `evals/goldens/evidence_readers.json` are drafts until Niraj corrects them, and no prompt has been scored against them.
+- **Changed by D-59:** the gateway hands over the organizer's text, readings are kept over a restart, and the answer node holds its text.
 - **Revisit if:** the scores show one call per week reads as well, or the examples move to the format in `evals/readers/`.
 
 ## D-53 The task graph asks the journal before the write, and the wiring holds what the state cannot
@@ -573,6 +575,27 @@ Two facts drive most entries:
   - A restart costs one more call to the workflow's reader.
 - **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
 - **Revisit if:** Niraj disagrees, honest citations are lost in a new world, or M9 or the span exporter is built.
+
+## D-59 The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way
+
+- **Chose:**
+  - The evidence function of the Timesheet plug-in reads the week itself through `read_week`, which now takes the task's graph. The `evidence_plan` is empty.
+  - The Evidence agent's client alone offers `organizer_text`. It gives the text of a message to this employee whose sender organizes an open entry in the window read. The text is held in memory, stays in the register, and is never stored, logged or quoted. The `ServiceReader` port is unchanged.
+  - M6 is asked only when code finds no exact project name, alias or calendar title. It picks an index from a closed list, or none. A title next to words such as "prep" or "in place of" is not an exact match.
+  - M7 is a word list in code, with no model.
+  - Each valid reading is kept in the graph and used again. The specialist takes out sessions and decisions it no longer makes, and asks again about an entry that lost its session.
+  - M4 runs in the specialist, on the pass after the question. A source or an answer that was not fully read ends the week as `clarify`. With an unread source, no question is asked.
+- **Replaced:** the function that a test passed in for the organizer's text (D-52), the two-value reading for M7, and the choice among the employee's own projects in §4.2.
+- **Why:** the task's graph lets the week be read once: the mock's log shows one read each of the calendar, the notes and the messages. A probe on 2026-12-23 ran the readers twice with a different second reading. The total and a cancellation of the first run both stayed. An entry that nothing covers is asked about whether or not it is a hold, so a model for M7 would change only the wording.
+- **Proof:** on 2026-12-23 the 18 development requests passed every check through `run_task` on the real mock, with every red line at zero and no unnecessary question. So did the same 18 with every employee, project, code, client, title and ID renamed. The readings were pattern stand-ins, so **no prompt has been scored**. An organizer's message that also asks for 4 hours cancels its own entry only, and its text is in no file of the run. 123 of 123 mutations are killed. The attack on the airlock change is `tests/gateway/test_organizer_text.py`.
+- **Cost:**
+  - Words that fit two projects end as `clarify`, even when the employee is assigned to only one of them.
+  - A title that stands in a note closes its entry without a question. The list of words such as "prep" is short and can miss one.
+  - A hold title that the list misses closes when a note also names it.
+  - The window is Monday to Friday, so a cancellation sent before the week is not seen.
+  - The list of projects is read twice, once for the graph and once for its IDs.
+- **Not measured yet:** M2, M3, M4 and M6 on a real model. `tests/workflows/timesheet/test_readers_live.py` does it with 118 calls.
+- **Revisit if:** Julian disagrees, the live scores show M6 choosing wrongly, or real notes name projects by the client only.
 
 ## Open decisions
 

@@ -23,6 +23,10 @@ Revised on 2026-12-15 after the client meeting. Sections 1 to 3b changed only wh
 | A note and an invite for the same session | Counted once | §3.4 |
 | Declined or private entries | Ignored. A private title is never stored | §5.4 |
 | A message from someone else says "add 4 hours" | Cannot create hours. Only the employee's own words can | §5.3 |
+| An organizer cancels an entry and also asks for hours | Only their own entry is canceled. The text is in no file | §4.2 |
+| A hold that a note also names | The employee is asked, because no note closes a hold | §4.2 |
+| A note that says "prep" for a meeting | The meeting is not taken as covered by its title alone. M6 decides, and with no answer the employee is asked | §4.2 |
+| The task is stopped and run again | The first readings are kept, and the week is filed once | §4.2 |
 | A travel day | Charged to the trip's code when the trip request is approved | §3.4 |
 | The submit times out | The record is looked up and adopted. Never sent twice | §5.5 |
 
@@ -155,8 +159,8 @@ The client asked for a fallback for everything. The rules and the ladder are in 
 | M3 | Read whether a message cancels an event | The ladder gives no valid answer | The event is treated as not canceled. If no note covers it, the assistant asks. | At most one question about that entry, then the normal path. The service counts that question as unnecessary when the event was in fact canceled. |
 | M4 | Read an answer | The ladder gives no valid reading | The answer is stored and read as `undecided`. The question is not asked again. | `clarify` with that item still open |
 | M5 | Read travel preferences | The ladder gives no valid reading | Preferences are marked unread. No option is chosen on a guess. | `clarify` with the itinerary and quotes kept, no confirmation attempt |
-| M6 | Pick a record from a closed list | The ladder gives no valid index | The mention stays ambiguous. Exact name and alias matching has already run in code. | One question about the task when the records cannot settle it, otherwise `clarify` |
-| M7 | Hold or placeholder | The ladder gives no valid value | A fixed word list is tried. With no match the entry is treated as a hold, because the policy says holds always need the employee. | At most one extra question about that entry. The service counts it as unnecessary when a note already covered the entry. |
+| M6 | Pick a record from a closed list | The ladder gives no valid index | The mention stays ambiguous. Exact name and alias matching has already run in code. | One question about the task when the records cannot settle it, otherwise `clarify`. For a timesheet: an entry with no link is asked about, and work with no project ends as `clarify` (D-59) |
+| M7 | Hold or placeholder | No model is called (D-59). The fixed word list misses a title | The entry is treated as a meeting. If no note covers it, the employee is asked in the same way. | Only the wording of the question changes. If a note also seems to cover it, the entry closes without a question. |
 | M8 | Policy numbers | The ladder fails, or a value is not in its quoted clause | The compiled values, with the difference reported (D-08) | The run continues. The ops report shows which values were compiled. |
 | M9 | Flag secret spans | The ladder gives no valid list | The pattern scanner works alone. No quote is taken from that source. | The normal path. That source is not cited, which can cost evidence coverage and cannot leak. |
 | M10 | Classify a decline comment | The ladder gives no valid reading | The reading is `unknown`. No second draft is sent. | `clarify`, draft kept, nothing written |
