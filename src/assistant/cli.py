@@ -169,7 +169,15 @@ def _say(line: str) -> None:
 
 
 def _open(tasks: Sequence[Received], state_folder: Path) -> Sequence[Received]:
-    return [task for task in by_time(tasks) if held_outcome(state_folder, task["task_id"]) is None]
+    """The requests with no outcome yet, oldest first. One that cannot be read is left to the loop."""
+
+    def is_open(task: Received) -> bool:
+        try:
+            return held_outcome(state_folder, task["task_id"]) is None
+        except Exception:
+            return False
+
+    return [task for task in by_time(tasks) if is_open(task)]
 
 
 def _router(url: str, tasks: Sequence[Received]) -> Patient:
