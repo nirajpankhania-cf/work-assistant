@@ -20,6 +20,7 @@ from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
 from core.run.runner import Limits, held_outcome, run_queue
 from core.run.start import (
+    WRITES_OFF,
     Patient,
     check_readers,
     check_state_folder,
@@ -159,6 +160,7 @@ def _prepared(
     on = day_of_the_run(router)
     check_readers(_open(tasks, state_folder), on, models)
     if not writes_enabled:
+        (state_folder / WRITES_OFF).touch()
         _say("warning: writes are off, so nothing will be sent")
     for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
         _say(f"warning: {workflow} requests end as clarify, because their plug-in is not built")

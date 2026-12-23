@@ -82,6 +82,9 @@ def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> Non
         return
 
 
+WRITES_OFF = "writes_off"  # a file in a state folder that a run with writes off has worked in
+
+
 def check_state_folder(folder: Path, *, writes_enabled: bool) -> None:
     """Opens the journal and writes one file beside it. The journal comes first: it marks a used folder."""
     try:
@@ -89,6 +92,11 @@ def check_state_folder(folder: Path, *, writes_enabled: bool) -> None:
             lost = journal.no_writes is not None
     except Exception as failed:  # its text may hold a path
         raise RunStopped(f"the state folder cannot be used: {type(failed).__name__}") from None
+    if writes_enabled and (folder / WRITES_OFF).exists():
+        raise RunStopped(
+            "the state folder was used with writes off, so what that run finished would never be sent. "
+            "Use the folder of a run with writes on, or a new one"
+        )
     if lost and writes_enabled:
         raise RunStopped(
             "the state folder is from an earlier run and its journal is lost, so nothing may be written. "
