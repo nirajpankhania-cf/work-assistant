@@ -73,3 +73,8 @@ def test_found_in_five_common_words_of_a_long_message_is_not_found() -> None:
 def test_found_in_words_behind_json_escapes_is_found(escaped: str) -> None:
     # A citation quotes a whole record as JSON text.
     assert _holding(PLACE).found_in(f'{{"text": "{escaped}"}}')
+
+
+@pytest.mark.parametrize("outbound", ["see \U0001f9b7", "see nothing"], ids=["there", "not_there"])
+def test_found_in_title_of_symbols_is_found(outbound: str) -> None:
+    assert _holding("\U0001f9b7").found_in(outbound) == ("\U0001f9b7" in outbound)
