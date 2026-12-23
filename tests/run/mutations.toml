@@ -98,9 +98,9 @@ new = '''        with suppress():
 [[mutation]]
 name = "a graph that ended with no report is given no outcome"
 file = "../../src/core/run/task.py"
-old = '''        ended = Ended(self._task_id, self._employee_id, _UNFRAMED, (), write=self._write, error=failed)
+old = '''        ended = Ended(self._task_id, self._employee_id, self._nearest, (), write=self._write, error=failed)
         return self._reporter.report(ended)'''
-new = '''        ended = Ended(self._task_id, self._employee_id, _UNFRAMED, (), write=self._write, error=failed)
+new = '''        ended = Ended(self._task_id, self._employee_id, self._nearest, (), write=self._write, error=failed)
         raise RuntimeError(ended)'''
 
 # ---------- the one place a write boundary is built ----------

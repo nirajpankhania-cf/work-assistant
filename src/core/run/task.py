@@ -19,6 +19,7 @@ from typing import Any
 from pydantic import JsonValue
 
 from core.agents.liaison import Liaison
+from core.agents.router import nearest_workflow
 from core.agents.submitter import list_records, still_quoted
 from core.contracts import (
     Agent,
@@ -63,8 +64,6 @@ _SOURCES: Mapping[GetRoute, Source] = {
     "/v1/employees/{id}/notes": "notes",
     "/v1/employees/{id}/messages": "messages",
 }
-# The outcome of a task whose request was never framed needs a workflow, and nothing names one.
-_UNFRAMED: Workflow = "it"
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,6 +149,8 @@ class TaskRun:
         self._reporter = Reporter(
             self._graph, journal.for_drafts(), gateway.client("reporter"), register=gateway.register
         )
+        # The outcome of a request that was never framed needs a workflow, and only its words name one.
+        self._nearest = nearest_workflow(str(task.get("utterance", "")))
         self._framed_here = False  # so whatever was read for the task, this process read it
         self._loaded = False  # the gateway of this process has made the task's reads
         self._stopped: Event = None  # what stopped the task, for `route`
@@ -184,7 +185,7 @@ class TaskRun:
         if not self._loaded:
             self._gateway.register.lose()  # an earlier process may have stored what this one never read
         failed = NodeError(node="graph", kind="bug")
-        ended = Ended(self._task_id, self._employee_id, _UNFRAMED, (), write=self._write, error=failed)
+        ended = Ended(self._task_id, self._employee_id, self._nearest, (), write=self._write, error=failed)
         return self._reporter.report(ended)
 
     # ---------- the nodes ----------
@@ -324,7 +325,7 @@ class TaskRun:
         return True
 
     def _ended(self, state: TaskState) -> Ended:
-        workflow = state.workflow or _UNFRAMED
+        workflow = state.workflow or self._nearest
         spec = self._agents.specs.get(workflow)
         return Ended(
             task_id=self._task_id,
