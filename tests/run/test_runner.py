@@ -1,5 +1,6 @@
 """The run over the whole queue, with a stand-in for the process that works one request."""
 
+import sqlite3
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -10,7 +11,7 @@ from uuid import uuid4
 import pytest
 
 from core.contracts import Outcome
-from core.journal import Journal, StoredOutcome, open_journal
+from core.journal import JOURNAL_FILE, Journal, StoredOutcome, open_journal
 from core.report.outcome import nothing_done
 from core.run.queue import Received
 from core.run.runner import Limits, run_queue
@@ -404,6 +405,24 @@ def test_run_queue_journal_that_cannot_be_read_leaves_a_complete_file(tmp_path: 
     found = _run(Worker({}), tmp_path, lease=tmp_path / "lease")
 
     assert found == (nothing_done("T-late", "travel"), nothing_done("T-early", "it"))
+
+
+# ---------- a finished run ----------
+def _finished(folder: Path) -> list[bool]:
+    with closing(sqlite3.connect(folder / JOURNAL_FILE)) as db:
+        return [when is not None for (when,) in db.execute("SELECT last_finished FROM runs")]
+
+
+def test_run_queue_whole_queue_worked_is_a_finished_run(tmp_path: Path) -> None:
+    _run(Worker(_both()), tmp_path)
+
+    assert _finished(tmp_path) == [True]
+
+
+def test_run_queue_run_cut_short_by_its_limit_is_not_a_finished_run(tmp_path: Path) -> None:
+    _run(Worker({"T-early": [_done("T-early")]}, takes=70), tmp_path, Limits(80, 70))
+
+    assert _finished(tmp_path) == [False]
 
 
 # ---------- the lease ----------
