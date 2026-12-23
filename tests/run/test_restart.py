@@ -17,7 +17,7 @@ from core import contracts as c
 from core.gateway.client import TaskGateway
 from core.graph.sqlite_store import SqliteGraphStore
 from core.orchestration.state import TaskState
-from core.ports.graph_store import Node, NodeType
+from core.ports.graph_store import Edge, Node, NodeType
 from core.run.task import GRAPH_FILE, Settings, TaskRun, task_run
 from tests.run.conftest import NOW
 from tests.run.standins import ON, agents
@@ -172,3 +172,17 @@ def test_report_in_a_second_process_with_the_service_down_leaves_no_private_titl
     service.is_down = True
 
     assert PRIVATE not in _reported(second_process)
+
+
+def test_run_the_framework_fails_in_a_second_process_quotes_no_private_title(second_process: TaskRun) -> None:
+    text = f"Ten minutes at {PRIVATE} and two hours on the audit."
+    with closing(SqliteGraphStore(second_process._checkpoints.parent / GRAPH_FILE)) as store:
+        graph = store.task(TASK, EMPLOYEE)
+        graph.put_node(Node(id="NOTE-9", type="Note", props={"text": text}, raw=text))
+        graph.put_node(Node(id="DEC-9", type="Decision", props={"claim": "Two hours went to the audit."}))
+        graph.put_edge(Edge(src="DEC-9", type="SUPPORTED_BY", dst="NOTE-9"))
+    second_process._checkpoints.mkdir()  # no checkpoint file can be opened there
+
+    outcome = second_process.run(second_process.graph()).outcome
+
+    assert PRIVATE not in outcome.model_dump_json()
