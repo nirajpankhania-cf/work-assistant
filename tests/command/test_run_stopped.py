@@ -95,6 +95,19 @@ def test_run_whose_queue_read_never_ends_stops_and_says_why(
     assert (process.returncode, process.stderr) == (2, "assistant: the start checks did not end in time\n")
 
 
+def test_run_whose_last_receipt_read_never_ends_still_writes_the_file(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    def last_read(method: str, path: str) -> bool:  # the Travel request was finished before the IT write
+        is_listing = method == "GET" and path.startswith("/v1/travel/requests")
+        return is_listing and len(mock.writes()) == len(BOTH_WRITTEN)
+
+    with relaying(mock, last_read) as relay:
+        process = finished(relay.url, tmp_path / "out", replies, "--request-seconds", "5", wait=30)
+
+    assert (process.returncode, _actions(tmp_path / "out")) == (0, BOTH_WRITTEN)
+
+
 # ---------- a command that is killed ----------
 def _is_confirmation(method: str, path: str) -> bool:
     return method == "POST" and path == "/v1/confirmations"
