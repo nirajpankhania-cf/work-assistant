@@ -50,7 +50,9 @@ def run_queue(
         found[task["task_id"]] = held or _worked(task, work, state_folder, limits, end - clock())
         with suppress(OSError):  # the journal has the outcome, and the last file of the run is still to come
             keep(every())
-    return every()
+    last = fresh(every())
+    keep(last)
+    return last
 
 
 def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
