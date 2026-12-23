@@ -52,7 +52,10 @@ def _travel(policies: tuple[Id, ...], models: ModelPort, wait: Wait) -> PlugIn:
     return PlugIn(travel_spec(policies, wait), travel_evidence(preference_reader(models)), estimate)
 
 
-PLUG_INS: Mapping[Workflow, Callable[[tuple[Id, ...], ModelPort, Wait], PlugIn]] = {}
+PLUG_INS: Mapping[Workflow, Callable[[tuple[Id, ...], ModelPort, Wait], PlugIn]] = {
+    "it": _it,
+    "travel": _travel,
+}
 
 
 def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: Wait) -> Agents:
