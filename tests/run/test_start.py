@@ -3,8 +3,11 @@
 from datetime import date
 from typing import Any
 
-from core.ports.service import ServiceRead
+import pytest
+
+from core.ports.service import ServiceFailure, ServiceRead
 from core.run import start
+from core.run.worker import RunStopped
 
 HEALTHY = {"status": "ok", "as_of": "2031-03-07"}
 
@@ -16,10 +19,19 @@ class Router:
         self._bodies = bodies
 
     def read(self, call: ServiceRead) -> dict[str, Any]:
-        found: dict[str, Any] = self._bodies[call.route.replace("{id}", call.id or "")]
+        path = call.route.replace("{id}", call.id or "")
+        if path not in self._bodies:
+            raise ServiceFailure("unavailable")
+        found: dict[str, Any] = self._bodies[path]
         return found
 
 
 # ---------- the day ----------
 def test_day_of_the_run_is_the_one_the_service_gives() -> None:
     assert start.day_of_the_run(Router({"/health": HEALTHY})) == date(2031, 3, 7)
+
+
+@pytest.mark.parametrize("bodies", [{"/health": {}}, {}], ids=["no day", "no answer"])
+def test_day_of_the_run_that_the_service_does_not_give_stops_the_run(bodies: dict[str, Any]) -> None:
+    with pytest.raises(RunStopped, match="the service"):
+        start.day_of_the_run(Router(bodies))
