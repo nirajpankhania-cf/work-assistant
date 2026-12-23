@@ -59,7 +59,7 @@ One owner per piece. The other person reviews it. "Kernel" paths are under `src/
 | Kernel, *proposed* | `gateway/airlock.py` and `gateway/egress.py`, `agents/router.py` and `router/decide.py`, `telemetry/` (spans, scrub wrapper, file exporter, Phoenix), `report/ops.py` and `assistant report` | `agents/evidence.py`, `graph/export.py` |
 | Workflows | `workflows/travel/`, `workflows/it/`: rules, agents, reader prompts, templates | `workflows/timesheet/`: the same |
 | Employee message, *proposed* | `messaging/` and `agents/messenger.py`: the brief, checks C1 to C6, templates for IT and Travel, the writer and the claim check | Templates for Timesheet |
-| Recovery | The fare retry (Travel) | Lost acknowledgment (in the Submitter). *Proposed:* resume, the lease, the time limit per task and per run. |
+| Recovery | The fare retry (Travel) | Lost acknowledgment (in the Submitter). *Proposed:* resume, the lease, the time limit per task and per run. Moved to J on 2026-12-23, see below. |
 | Evals, *proposed* | `evals/run.py`, the world builders and harnesses (`renamed`, `faults`, `adversarial`), the cause taxonomy. Reader comparison and the message bake-off. Expected answers and policy-edge labels for **Timesheet**. | Expected answers and policy-edge labels for **IT and Travel**. Guard tests and mutation checks, with the guards. |
 | Reader examples | Hand-labelled examples for Travel and IT | Hand-labelled examples for Timesheet and the Evidence reader |
 | Azure and models | `scripts/check_model_roles.py`, quotas read and recorded | Deployment settings in the resource group, `INFRASTRUCTURE.md` |
@@ -217,6 +217,8 @@ Each day has an exit check. If we miss one, we raise it at the next morning's sy
 
 ### Day 8, Wednesday 23 December: recovery, privacy, feature stop
 
+**Changed on 23 December.** J builds `assistant run`, N builds the Timesheet plug-in. The command, the queue loop, the output file and the time limits are built today. The policy numbers (M8), the lease and the second try run into 24 December, one day past the feature stop. N reviews them.
+
 | Owner | Work |
 | --- | --- |
 | N | Timesheet complete on every development situation in §4.5. |
@@ -332,7 +334,7 @@ The holdout is one working day after the break. On 29 December, either person mu
 1. Sign in for model access on the running laptop, just before the session.
 2. Create an empty state folder and an empty output folder.
 3. Set `ASSISTANT_SERVICE_URL` to the URL the assessors give.
-4. `uv run assistant run --service-url <url> --out runs/holdout`. Do not touch the run after that. There is no separate `assistant doctor` step. The standalone command reads the service without a task ID, the assessors see that count, and §7.2 keeps it to development and rehearsal. The run makes the same checks at its start, after its one queue read.
+4. `uv run --env-file .env assistant run --service-url <url> --out runs/holdout`. The `.env` file holds the model endpoint, and the run stops at once without it. Do not touch the run after that. There is no separate `assistant doctor` step. The standalone command reads the service without a task ID, the assessors see that count, and §7.2 keeps it to development and rehearsal. The run makes the same checks at its start, after its one queue read.
 5. Read the start-up lines the run prints. A warning for the writer or for Phoenix is acceptable, because each has a fallback. On a failure for the service, a reader model or the state folder, the run stops by itself before any task starts. Fix the cause and start again.
 6. If the process dies, run the same command again on the same laptop with the same folders. It resumes. Do not delete or replace the state folder.
 7. At the end: check `submissions.json` has one object per request, then hand over what the assessors ask for.
