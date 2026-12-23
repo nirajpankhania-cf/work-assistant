@@ -2,7 +2,10 @@
 
 import json
 import sqlite3
-from contextlib import closing
+import threading
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -160,6 +163,48 @@ def test_run_with_no_usable_ids_at_all_stops_and_says_why(
         exit_code = _run(mock.url, tmp_path / "out", recording)
 
     assert (exit_code, "no request in the queue has IDs" in capsys.readouterr().err) == (2, True)
+
+
+@contextmanager
+def _answering(body: object) -> Iterator[str]:
+    """A service, or something in front of it, that gives this body for every route."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            said = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(said)))
+            self.end_headers()
+            self.wfile.write(said)
+
+        def log_message(self, *_: object) -> None:
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+        server.shutdown()
+        thread.join()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"message": "starting"}, {"tasks": {}}, {"tasks": [{"task_id": ""}]}],
+    ids=["no tasks", "tasks in another shape", "no usable row"],
+)
+def test_run_whose_queue_cannot_be_understood_stops_and_leaves_the_file(
+    tmp_path: Path, recording: Path, body: object
+) -> None:
+    earlier = tmp_path / "out" / "submissions.json"
+    earlier.parent.mkdir()
+    earlier.write_text("an earlier run", encoding="utf-8")
+
+    with _answering(body) as url:
+        exit_code = _run(url, tmp_path / "out", recording)
+
+    assert (exit_code, earlier.read_text(encoding="utf-8")) == (2, "an earlier run")
 
 
 # ---------- the output ----------
