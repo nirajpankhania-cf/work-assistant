@@ -40,10 +40,16 @@ def run_queue(
     """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt."""
     end = clock() + limits.run_seconds
     found: dict[str, Outcome | None] = {}
+
+    def every() -> tuple[Outcome, ...]:
+        return tuple(found.get(task["task_id"]) or _unfinished(task) for task in tasks)
+
+    keep(every())
     for task in by_time(tasks):
         held = _held(state_folder, task["task_id"])
         found[task["task_id"]] = held or _worked(task, work, state_folder, limits, end - clock())
-    return tuple(found[task["task_id"]] or _unfinished(task) for task in tasks)
+        keep(every())
+    return every()
 
 
 def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
