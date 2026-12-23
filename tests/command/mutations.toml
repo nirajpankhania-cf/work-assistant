@@ -84,7 +84,7 @@ new = '''    if False:'''
 [[mutation]]
 name = "outages in a row are never counted"
 file = "../../src/core/run/runner.py"
-old = '''outages + 1 if _was_an_outage(state_folder, task) else 0'''
+old = '''outages + 1 if _was_an_outage(state_folder, task, start.attempt) else 0'''
 new = '''0'''
 
 [[mutation]]

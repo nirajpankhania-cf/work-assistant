@@ -86,7 +86,7 @@ def run_queue(
             store(every())
         if start is None:
             continue
-        outages = outages + 1 if _was_an_outage(state_folder, task) else 0
+        outages = outages + 1 if _was_an_outage(state_folder, task, start.attempt) else 0
         if outages == OUTAGES_IN_A_ROW:
             still_up()
             outages = 0
@@ -95,7 +95,7 @@ def run_queue(
     return last
 
 
-def _was_an_outage(state_folder: Path, task: Received) -> bool:
+def _was_an_outage(state_folder: Path, task: Received, attempt: int) -> bool:
     """Also a request that was stopped, because a call that hangs reports no failure. A wrong yes costs one
     check, and the run goes on."""
     try:
@@ -104,6 +104,8 @@ def _was_an_outage(state_folder: Path, task: Received) -> bool:
     except Exception:  # a journal that cannot be read
         return True
     if stored is None or stored.retryable:
+        return True
+    if attempt > 1 and stored.outcome.action == "clarify":  # the journal no longer says why it ended
         return True
     # A read that timed out leaves this too, in the workflow that the Router read.
     return stored.outcome == nothing_done(task["task_id"], stored.outcome.workflow)
