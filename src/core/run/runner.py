@@ -115,7 +115,7 @@ def _worked(
     task_id = task["task_id"]
 
     def work_it(seconds: float) -> Outcome | None:
-        return work(task, start.attempt, seconds) or held_outcome(state_folder, task_id)
+        return work(task, start.attempt, seconds) or _saved(state_folder, task_id, start.attempt)
 
     outcome = work_it(min(limits.request_seconds, left))
     if outcome is None and _may_have_written(state_folder, task_id):
@@ -124,6 +124,13 @@ def _worked(
     if outcome is None and left >= limits.request_seconds:
         return _closed(state_folder, task)
     return outcome
+
+
+def _saved(state_folder: Path, task_id: str, attempt: int) -> Outcome | None:
+    """What this attempt left in the journal. In a second one, an outcome to try again is the first one's."""
+    with closing(open_journal(state_folder)) as journal:
+        stored = journal.reader().outcome_for(task_id)
+    return None if stored is None or (attempt > 1 and stored.retryable) else stored.outcome
 
 
 def _may_have_written(state_folder: Path, task_id: str) -> bool:
