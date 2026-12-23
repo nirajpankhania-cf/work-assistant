@@ -7,7 +7,7 @@ never what it is, so its result may be logged.
 import re
 from collections.abc import Iterator, Mapping
 
-from core.gateway.airlock import Register, is_id
+from core.gateway.airlock import WITHHELD, Register, is_id
 from core.gateway.secret_scan import secret_spans
 from core.ports.telemetry import Value
 
@@ -45,5 +45,16 @@ def _texts(value: object, place: str = "") -> Iterator[tuple[str, str]]:
 
 
 def cleaned(attributes: Mapping[str, Value], register: Register) -> dict[str, Value]:
-    """The attributes of a span as they may be exported (§7.2). Nothing calls it until an exporter is built."""
-    return dict(attributes)
+    """The attributes of a span as they may be exported (§7.2). For the exporter, which is not built."""
+
+    def shown(name: str, text: str) -> str:
+        return WITHHELD if scan({name: text}, register) else text
+
+    return {
+        name: shown(name, value)
+        if isinstance(value, str)
+        else tuple(shown(name, item) for item in value)
+        if isinstance(value, tuple)
+        else value
+        for name, value in attributes.items()
+    }

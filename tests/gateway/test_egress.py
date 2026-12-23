@@ -4,6 +4,7 @@ import pytest
 
 from core.gateway.airlock import Register
 from core.gateway.egress import cleaned, scan
+from core.ports.telemetry import Value
 
 PRIVATE = "Quillfern Lattice"
 
@@ -68,7 +69,11 @@ def test_scan_company_text_with_a_private_string_is_a_hit() -> None:
 
 # ---------- what a span may show ----------
 def test_cleaned_span_attributes_show_the_marker_in_place_of_a_private_value() -> None:
-    attributes = {"assistant.rule": "hold", "assistant.output": f"at {PRIVATE}", "assistant.attempts": 2}
+    attributes: dict[str, Value] = {
+        "assistant.rule": "hold",
+        "assistant.output": f"at {PRIVATE}",
+        "assistant.attempts": 2,
+    }
 
     assert cleaned(attributes, _register()) == {**attributes, "assistant.output": "[withheld]"}
 
