@@ -330,3 +330,149 @@ name = "time with no code is not reported while an entry is open"
 file = "../../../src/workflows/timesheet/rules.py"
 old = '''findings = (*uncovered, *week.unallocated)'''
 new = '''findings = tuple(uncovered)'''
+
+# ---------- linking (M6 and M7): what code matches, and what it hands to a model ----------
+[[mutation]]
+name = "words that name two projects are charged to one of them"
+file = "../../../src/workflows/timesheet/link.py"
+old = '''return said_alone.pop() if len(said_alone) == 1 else None'''
+new = '''return said_alone.pop() if said_alone else None'''
+
+[[mutation]]
+name = "a name inside a longer name counts as said"
+file = "../../../src/workflows/timesheet/link.py"
+old = '''if not any(name != longer and _stands_in(name, longer) for longer, _ in held)'''
+new = '''if name'''
+
+[[mutation]]
+name = "part of a word matches a name or a title"
+file = "../../../src/workflows/timesheet/link.py"
+old = '''rf"(?<!\w){re.escape(name.strip())}(?!\w)"'''
+new = '''rf"{re.escape(name.strip())}"'''
+
+[[mutation]]
+name = "preparing for a meeting is taken for the meeting"
+file = "../../../src/workflows/timesheet/link.py"
+old = '''    if _AROUND_IT.search(re.sub(re.escape(title), "", words, flags=re.IGNORECASE)):
+        return False
+'''
+new = ''''''
+
+[[mutation]]
+name = "a common word matches a title of one word"
+file = "../../../src/workflows/timesheet/link.py"
+old = '''if len(title.split()) > 1:'''
+new = '''if title:'''
+
+[[mutation]]
+name = "a title that marks a hold is taken for a meeting"
+file = "../../../src/workflows/timesheet/link.py"
+old = '''return bool(_MARKS_A_HOLD.search(title) or _IS_ONLY_A_HOLD.fullmatch(title.strip()))'''
+new = '''return bool(_IS_ONLY_A_HOLD.fullmatch(title.strip()))'''
+
+[[mutation]]
+name = "a hold is put to a model as an entry that work may cover"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''if self._graph.node(event_id).props.get("is_hold") or self._answer(event_id) is not None:'''
+new = '''if self._answer(event_id) is not None:'''
+
+[[mutation]]
+name = "one piece of work covers two entries"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''                    linked.add(claim_id)
+'''
+new = ''''''
+
+[[mutation]]
+name = "work of another day covers an entry"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''if claim.day == entry.day and claim_id not in linked'''
+new = '''if claim_id not in linked'''
+
+[[mutation]]
+name = "what an earlier run linked is forgotten"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''return is_open or event_id in self._kept.ever_linked'''
+new = '''return is_open'''
+
+[[mutation]]
+name = "an entry whose session is gone stays closed"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''                self._reopen(event_id)'''
+new = '''                pass'''
+
+[[mutation]]
+name = "a mention that is not in the source names the project"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''words = said if is_quoted_from(said, self._kept.text(claim.span.source_id)) else claim.span.quote'''
+new = '''words = said or claim.span.quote'''
+
+# ---------- the specialist and what it leaves in the graph ----------
+[[mutation]]
+name = "time of a claim that is gone stays in the total"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''        self._kept.withdraw_the_rest()  # before Q2b sums
+'''
+new = ''''''
+
+[[mutation]]
+name = "a source nobody could read does not stop the week"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''self._unallocated = [_unread(each) for each in found.unread]'''
+new = '''self._unallocated: list[Finding] = []'''
+
+[[mutation]]
+name = "an answer read in part does not stop the week"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''            if read.unread:  # part of the answer is in no fact, so its time may be missing
+                self._unallocated.append(_unread(answer.answer_id))
+'''
+new = ''''''
+
+[[mutation]]
+name = "time in an answer that says two things is counted"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''if read.disposition == "work":'''
+new = '''if read.claim_ids:'''
+
+[[mutation]]
+name = "a week with a timesheet is worked out again"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''        if sheets:
+            week'''
+new = '''        if False:
+            week'''
+
+[[mutation]]
+name = "a policy that is not in force is cited"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''[each for each in policies if graph.node(each).props.get("status") == IN_FORCE]'''
+new = '''list(policies)'''
+
+[[mutation]]
+name = "words with a cut in them are quoted"
+file = "../../../src/workflows/timesheet/kept.py"
+old = '''            if quote is not None and WITHHELD in quote:
+                continue  # the source holds other words there
+'''
+new = ''''''
+
+[[mutation]]
+name = "a quote too short for the checker is cited as it is"
+file = "../../../src/workflows/timesheet/kept.py"
+old = '''if quote is not None and len(quote.strip()) < MIN_QUOTE:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a note nobody could read is not named"
+file = "../../../src/workflows/timesheet/evidence.py"
+old = '''if each.call_id == "M2")'''
+new = '''if each.call_id == "M3")'''
+
+[[mutation]]
+name = "a week the service does not answer for is read as an empty one"
+file = "../../../src/workflows/timesheet/evidence.py"
+old = '''        if week.failed is not None:
+            raise ServiceFailure(week.failed.kind, week.failed.retry_after)
+'''
+new = ''''''

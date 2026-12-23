@@ -1,10 +1,10 @@
 """The airlock: what of a body may leave the gateway (ARCHITECTURE.md §5.3, §5.4).
 
 Pure functions over one response body. No HTTP, clock, model or file. The only thing they change is the
-register they are given. A row of an unexpected shape is withheld, never passed through.
+register they are given. A row of an unexpected shape is withheld, never passed through. `OrganizerTexts` is
+the one narrow way through for a third party's text (§5.3).
 
-Not built here: the spans that M9 flags would join `secret_spans` in `cut_text`, and the one narrow model call
-on an organizer's message (§5.3) would need that message's text, which today stops in `_message`.
+Not built here: the spans that M9 flags would join `secret_spans` in `cut_text`.
 """
 
 import re
@@ -76,6 +76,46 @@ class Register:
 
     def __reduce__(self) -> NoReturn:
         raise TypeError("the restricted register is never saved")
+
+
+class OrganizerTexts:
+    """The one way past the airlock for a third party's text (§5.3), in memory only. M3 may read a message to
+    this employee whose sender organizes an open entry in the window last read. The register holds it too."""
+
+    __slots__ = ("_employee_id", "_organizers", "_texts")
+
+    def __init__(self, employee_id: str) -> None:
+        self._employee_id = employee_id
+        self._organizers: set[str] = set()
+        self._texts: dict[str, tuple[str, str]] = {}  # each message's sender and text
+
+    def keep(self, route: GetRoute, body: Row, admitted: Row) -> None:
+        """`body` is the reply as received. `admitted` says which entries are open and who wrote what."""
+        if route == "/v1/employees/{id}/calendar":
+            # A private entry has no organizer past the airlock.
+            who = [row.get("organizer") for row in self._own(admitted, "events")]
+            self._organizers = {each for each in who if isinstance(each, str) and each}
+        elif route == "/v1/employees/{id}/messages":
+            rows = admitted.get("messages") or []
+            others = [row["msg_id"] for row in rows if row["author_role"] == "third_party"]
+            self._texts = {
+                row["msg_id"]: (row["from"], row["text"])
+                for row in self._own(body, "messages")
+                if row.get("msg_id") in others and isinstance(row.get("text"), str)
+            }
+
+    def _own(self, body: Row, key: str) -> list[Row]:
+        rows = body.get(key)
+        if not isinstance(rows, list):
+            return []
+        return [row for row in rows if isinstance(row, dict) and row.get("employee_id") == self._employee_id]
+
+    def text(self, msg_id: str) -> str | None:
+        sender, text = self._texts.get(msg_id, (None, None))
+        return text if sender in self._organizers else None
+
+    def __reduce__(self) -> NoReturn:
+        raise TypeError("a third party's text is never saved")
 
 
 def _stands_in(private: str, outbound: str, is_secret: bool) -> bool:
