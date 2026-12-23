@@ -6,8 +6,11 @@ Stopping the process always did. A stopped process sends nothing more, which a s
 """
 
 import multiprocessing
+import os
+import signal
+import threading
 from collections.abc import Callable
-from multiprocessing.connection import Connection
+from multiprocessing.connection import Connection, wait
 from multiprocessing.process import BaseProcess
 
 from core.contracts import OUTCOME, Outcome
@@ -63,6 +66,8 @@ class Worker:
 
 def _serve(start: Start, pipe: Connection) -> None:
     """The life of the new process: one request in, one answer out."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl-C is the run's to handle, and it stops this process
+    threading.Thread(target=_end_with_the_run, daemon=True).start()
     try:
         work = start()
     except Exception as failed:  # its type alone: its text may hold a setting
@@ -77,3 +82,11 @@ def _serve(start: Start, pipe: Connection) -> None:
         except Exception:  # its text may hold anything, so it is not passed on
             said = None
         pipe.send(said)
+
+
+def _end_with_the_run() -> None:
+    """A killed run cannot stop its worker, which would go on with its request beside the next run."""
+    run = multiprocessing.parent_process()
+    if run is not None:
+        wait([run.sentinel])
+        os._exit(1)
