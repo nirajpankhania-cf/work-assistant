@@ -7,6 +7,7 @@ import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, time
+from pathlib import Path
 from typing import Any, Literal
 
 from core.agents.router import Unframed, frame_request
@@ -83,3 +84,8 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
         evidence={name: each.evidence for name, each in made.items()},
         estimate=next((each.estimate for each in made.values() if each.estimate), None),
     )
+
+
+def models_for(service_url: str, replay: Path | None, settings: Mapping[str, str]) -> ModelPort:
+    """The readers, or a recording of them. `settings` is the environment. Raises RunStopped."""
+    raise NotImplementedError

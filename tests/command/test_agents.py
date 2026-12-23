@@ -4,9 +4,10 @@ from datetime import date
 
 import pytest
 
-from assistant.agents import agents_for
+from assistant.agents import agents_for, models_for
 from core.contracts import ITIntent, RequestFrame
 from core.ports.service import ServiceFailure
+from core.run.worker import RunStopped
 from tests.contracts.support import WORLD
 from tests.run.standins import NoModel
 from tests.workflows.reader_model import Model
@@ -59,3 +60,12 @@ def test_frame_with_no_reader_answering_is_a_failed_dependency() -> None:
         _frame(Model(None))
 
     assert failed.value.kind == "unavailable"
+
+
+# ---------- the models ----------
+URL = "http://127.0.0.1:8775"
+
+
+def test_models_for_no_endpoint_names_the_setting() -> None:
+    with pytest.raises(RunStopped, match="ASSISTANT_FOUNDRY_ENDPOINT is not set"):
+        models_for(URL, None, {})
