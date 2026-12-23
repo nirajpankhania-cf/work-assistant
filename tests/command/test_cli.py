@@ -217,7 +217,13 @@ def test_run_with_writes_on_in_a_folder_used_with_writes_off_stops_and_says_why(
         monkeypatch.setenv("ASSISTANT_WRITES_ENABLED", "true")
         on = _run(mock.url, tmp_path / "out", recording)
 
-    assert (off, on, "used with writes off" in capsys.readouterr().err) == (0, 2, True)
+    said = capsys.readouterr().err
+    assert (off, on, "used with writes off" in said, "only if nothing was written" in said) == (
+        0,
+        2,
+        True,
+        True,
+    )
 
 
 def test_run_warns_that_the_policy_numbers_are_built_in(
