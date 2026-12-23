@@ -161,3 +161,11 @@ def test_run_queue_request_after_the_run_limit_is_not_worked(tmp_path: Path) -> 
     found = _run(worker, tmp_path, Limits(request_seconds=80, run_seconds=70))
 
     assert found == (nothing_done("T-late", "travel"), _done("T-early"))
+
+
+def test_run_queue_request_stopped_by_the_run_limit_is_not_closed(tmp_path: Path) -> None:
+    worker = Worker({"T-early": [_done("T-early")], "T-late": [None]}, takes=50)
+
+    _run(worker, tmp_path, Limits(request_seconds=60, run_seconds=70))
+
+    assert _stored(tmp_path, "T-late") is None  # it had less than its own limit, so the next run goes on
