@@ -68,3 +68,18 @@ def test_run_stops_a_write_whose_reply_never_ends_and_finds_what_it_wrote(
         finished(relay.url, tmp_path / "out", replies, "--request-seconds", "5")
 
     assert (_actions(tmp_path / "out"), _written(mock)) == (BOTH_WRITTEN, sorted(BOTH_WRITTEN))
+
+
+def test_run_over_its_limit_writes_a_complete_file_and_the_next_run_goes_on(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    def second_request(method: str, path: str) -> bool:  # the Travel request comes first, and has written
+        return _is_it_read(method, path) and bool(mock.writes())
+
+    with relaying(mock, second_request) as relay:
+        finished(relay.url, tmp_path / "out", replies, "--run-seconds", "5")
+    first = _actions(tmp_path / "out")
+
+    finished(mock.url, tmp_path / "out", replies)
+
+    assert (first, _actions(tmp_path / "out")) == ({**BOTH_WRITTEN, IT["task_id"]: "clarify"}, BOTH_WRITTEN)
