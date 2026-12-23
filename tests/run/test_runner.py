@@ -153,3 +153,11 @@ def test_run_queue_request_gets_no_more_seconds_than_the_run_has_left(tmp_path: 
     _run(worker, tmp_path, Limits(request_seconds=60, run_seconds=70))
 
     assert worker.asked == [("T-early", 60), ("T-late", 20)]
+
+
+def test_run_queue_request_after_the_run_limit_is_not_worked(tmp_path: Path) -> None:
+    worker = Worker({"T-early": [_done("T-early")]}, takes=70)
+
+    found = _run(worker, tmp_path, Limits(request_seconds=80, run_seconds=70))
+
+    assert found == (nothing_done("T-late", "travel"), _done("T-early"))
