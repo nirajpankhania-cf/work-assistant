@@ -25,6 +25,7 @@ _TIME = re.compile(r"[0-9]{2}:[0-9]{2}(:[0-9]{2})?")
 _MOMENT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]{5,15}(Z|[+-][0-9]{2}:[0-9]{2})?")
 _ADDRESS = re.compile(r"[^\s@\"<>(),;:]{1,64}@[^\s@\"<>(),;:]{1,255}")
 _WORD = re.compile(r"[^\W_]+")
+_ESCAPE = re.compile(r"""\\(?:u([0-9a-fA-F]{4})|["\\/bfnrt])""")
 _FLAG = re.compile(r"[a-z][a-z_]{0,19}")
 
 
@@ -60,7 +61,7 @@ class Register:
     def found_in(self, outbound: str) -> bool:
         """Whether a string that was cut stands in the text, as whole words in any capitals or spacing."""
         # A single word must keep its capitals: a title such as "Review" is also a common word.
-        plain = folded(outbound)
+        plain = folded(_unescaped(outbound))
         return any(_stands_in(folded(text), plain, text in self._secrets) for text in self._cut)
 
     def __repr__(self) -> str:
@@ -82,6 +83,11 @@ def _stands_in(private: str, outbound: str, is_secret: bool) -> bool:
     said = _joined(_WORD.findall(outbound)).casefold()
     starts = range(max(len(words) - _RUN, 0) + 1)
     return any(_joined(words[at : at + _RUN]).casefold() in said for at in starts)
+
+
+def _unescaped(text: str) -> str:
+    """The text with each JSON escape read, so that `\\nLattice` is not the word `nLattice`."""
+    return _ESCAPE.sub(lambda found: chr(int(found[1], 16)) if found[1] else " ", text)
 
 
 def _is_moment(text: str) -> bool:
