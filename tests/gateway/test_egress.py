@@ -1,5 +1,7 @@
 """The egress scan on values built by hand. Every name, place and secret here is invented."""
 
+import pytest
+
 from core.gateway.airlock import Register
 from core.gateway.egress import scan
 
@@ -30,3 +32,23 @@ def test_scan_text_on_its_own_with_a_private_string_is_a_hit() -> None:
 # ---------- what looks like a secret ----------
 def test_scan_text_with_an_unregistered_password_is_a_hit() -> None:
     assert scan({"summary": "The password is Heron42lake."}, Register()) == ("summary",)
+
+
+@pytest.mark.parametrize("field", ["option_id", "charge_code", "queue", "existing_ticket", "request_ref"])
+def test_scan_id_that_looks_like_a_password_is_not_a_hit(field: str) -> None:
+    assert scan({field: "Harbour9Desk"}, Register()) == ()
+
+
+def test_scan_id_in_a_list_that_looks_like_a_password_is_not_a_hit() -> None:
+    assert scan({"open_items": ["Harbour9Desk"]}, Register()) == ()
+
+
+def test_scan_id_field_that_holds_a_sentence_is_read_as_text() -> None:
+    assert scan({"queue": "the password is Heron42lake"}, Register()) == ("queue",)
+
+
+def test_scan_id_that_the_register_holds_is_a_hit() -> None:
+    register = Register()
+    register.add("Marrowgate")
+
+    assert scan({"queue": "Marrowgate"}, register) == ("queue",)
