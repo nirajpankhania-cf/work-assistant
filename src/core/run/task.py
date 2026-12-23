@@ -146,7 +146,9 @@ class TaskRun:
         self._boundary: WriteBoundary = boundary_for(
             gateway, journal, writes_enabled=settings.writes_enabled, now=settings.now, wait=settings.wait
         )
-        self._reporter = Reporter(self._graph, journal.for_drafts(), gateway.client("reporter"))
+        self._reporter = Reporter(
+            self._graph, journal.for_drafts(), gateway.client("reporter"), register=gateway.register
+        )
         self._loaded = False  # the gateway of this process has made the task's reads
         self._stopped: Event = None  # what stopped the task, for `route`
         self._write: WriteResult | None = None
@@ -257,6 +259,7 @@ class TaskRun:
             proposal.draft,
             proposal.write_extras,
             self._agents.estimate,
+            register=self._gateway.register,
         )
         if isinstance(checked, Refused):
             self._stopped = checked
@@ -322,7 +325,13 @@ class TaskRun:
 
     def _liaison(self, state: TaskState) -> Liaison:
         decline_map = self._spec(state).decline_map
-        return Liaison(self._task_id, self._journal.for_liaison(), self._gateway.channel(), decline_map)
+        return Liaison(
+            self._task_id,
+            self._journal.for_liaison(),
+            self._gateway.channel(),
+            decline_map,
+            register=self._gateway.register,
+        )
 
     def _sealed(self, state: TaskState) -> SealedDraft:
         drafts = self._journal.reader().sealed_drafts(self._task_id)

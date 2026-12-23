@@ -177,9 +177,19 @@ def test_real_change_killed_after_the_specialist_still_ends_as_a_change(tmp_path
 
 
 # ---------- events that are not the trip ----------
+# With words of its own: the airlock hides them, so the plug-in sees the same event as with the trip's words.
+PRIVATE_COPY = {
+    "private": True,
+    "title": "Quillfern visit",
+    "location": "Ward nine",
+    "organizer": "lee@home.example",
+    "attendees": [],
+}
+
+
 @pytest.mark.parametrize(
     "changed",
-    [{"private": True}, {"response": "declined"}, {"status": "canceled"}],
+    [PRIVATE_COPY, {"response": "declined"}, {"status": "canceled"}],
     ids=["private", "declined", "canceled"],
 )
 def test_real_event_that_will_not_take_place_is_not_mistaken_for_the_trip(
@@ -202,3 +212,19 @@ def test_real_two_events_that_fit_equally_well_are_not_guessed_between(tmp_path:
     ran = Ran(tmp_path, NEW, world=world)
 
     assert (ran.outcome.action, ran.mock.events()) == ("clarify", [])
+
+
+def test_real_trip_whose_place_is_also_a_private_place_is_booked_without_its_citation(tmp_path: Path) -> None:
+    # The egress scan blocks a word that is both open and private (D-57). The write does not hold it.
+    world = changed_world()
+    real = _event_of(world, NEW)
+    world["events"]["EV-DECOY"] = {
+        **real,
+        "event_id": "EV-DECOY",
+        **PRIVATE_COPY,
+        "location": real["location"],
+    }
+
+    ran = Ran(tmp_path, NEW, world=world)
+
+    assert (ran.failed, len(ran.mock.writes())) == (["required_evidence"], 1)
