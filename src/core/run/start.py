@@ -11,4 +11,4 @@ from core.ports.service import ServiceRead, ServiceReader
 
 def day_of_the_run(router: ServiceReader) -> date:
     """The day the service works for, which is not the day on this machine's clock."""
-    return date.min
+    return date.fromisoformat(str(router.read(ServiceRead(route="/health")).get("as_of")))
