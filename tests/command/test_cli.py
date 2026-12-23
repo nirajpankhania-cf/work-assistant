@@ -67,3 +67,15 @@ def test_run_with_an_empty_queue_writes_an_empty_file_with_a_warning(
 
     written = (tmp_path / "out" / "submissions.json").read_text(encoding="utf-8")
     assert (exit_code, written, "warning: the queue is empty" in capsys.readouterr().out) == (0, "[]", True)
+
+
+# ---------- the output ----------
+def test_run_whose_output_cannot_be_written_exits_with_1(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "out" / "submissions.json").mkdir(parents=True)  # no file can take its place
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[])) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    assert (exit_code, "the output file cannot be written" in capsys.readouterr().err) == (1, True)
