@@ -4,7 +4,7 @@ The receipt and the state come from a fresh read of the record, the citations fr
 guard, and the outcome is saved to the journal when the task ends.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, NamedTuple
 
 from core.contracts import (
@@ -118,6 +118,9 @@ class _Receipt(NamedTuple):
     came_from: StateFrom
 
 
+# Of the outcome. The message and the citations are scanned one by one, so that one hit loses only itself. The
+# rest is fixed wording, or the ID and the state the service gave its own record.
+_SCANNED = {"facts", "policy_ids"}
 _NO_RECEIPT = _Receipt("", CLARIFYING, "none")
 _UNCHECKED = Checked(citations=(), dropped=(), gaps=())
 
@@ -163,6 +166,10 @@ class Reporter:
         # a port raises that its contract did not name, the task still ends with one.
         except Exception:
             built = _Built(*_unread(ended, message), unexpected_failure=True)
+        if scan(built.outcome.model_dump(mode="json", include=_SCANNED), self._register):
+            # Nothing of the proposal leaves. A record that was written is still reported.
+            outcome, state_from = _unread(replace(ended, route=None, proposal=None), message)
+            built = _Built(outcome, state_from, built.checked, built.unexpected_failure)
         return self._finish(ended, built, last_resort)
 
     def _build(self, ended: Ended, message: str) -> _Built:

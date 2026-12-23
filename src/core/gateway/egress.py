@@ -12,7 +12,7 @@ from core.gateway.secret_scan import secret_spans
 from core.ports.telemetry import Value
 
 # Fields of our drafts and facts that hold an ID of the company's, beside those the airlock knows.
-_OUR_IDS = frozenset({"queue", "existing_ticket", "request_ref", "open_items"})
+_OUR_IDS = frozenset({"queue", "existing_ticket", "request_ref", "open_items", "policy_ids"})
 
 
 def scan(value: object, register: Register, *, company: bool = False) -> tuple[str, ...]:
