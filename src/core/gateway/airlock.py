@@ -58,8 +58,9 @@ class Register:
 
     def found_in(self, outbound: str) -> bool:
         """Whether a string that was cut stands in the text, as whole words in any capitals or spacing."""
-        said = _joined(_words(outbound))
-        return any(_joined(_words(text)) in said for text in self._cut)
+        # A single word must keep its capitals: a title such as "Review" is also a common word.
+        plain = folded(outbound)
+        return any(_stands_in(folded(text), plain) for text in self._cut)
 
     def __repr__(self) -> str:
         return f"<Register: {len(self._cut)} withheld>"
@@ -68,8 +69,12 @@ class Register:
         raise TypeError("the restricted register is never saved")
 
 
-def _words(text: str) -> list[str]:
-    return _WORD.findall(folded(text).casefold())
+def _stands_in(private: str, outbound: str) -> bool:
+    """Both texts folded."""
+    words = _WORD.findall(private)
+    if len(words) == 1:
+        return words[0] in _WORD.findall(outbound)
+    return _joined(words).casefold() in _joined(_WORD.findall(outbound)).casefold()
 
 
 def _joined(words: list[str]) -> str:
