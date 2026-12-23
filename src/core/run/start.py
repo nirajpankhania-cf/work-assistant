@@ -58,13 +58,13 @@ def day_of_the_run(router: ServiceReader) -> date:
 
 
 def served_policies(router: ServiceReader) -> dict[str, str]:
-    """The text of every served policy, by its ID. Empty when they cannot all be read, which is a warning."""
+    """The text of every served policy, by its ID. Raises RunStopped when they cannot all be read."""
     try:
         listed: Any = router.read(ServiceRead(route="/v1/policies"))["policies"]
         ids = [str(row["policy_id"]) for row in listed]
         return {i: str(router.read(ServiceRead(route="/v1/policies/{id}", id=i))["text"]) for i in ids}
     except (ServiceFailure, LookupError, TypeError):
-        return {}
+        raise RunStopped("the policies cannot be read") from None
 
 
 def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> None:
