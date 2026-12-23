@@ -35,3 +35,10 @@ def test_governing_does_not_depend_on_the_ids(workflow: Workflow) -> None:
     served = {RENAMED[i]: _renamed(text) for i, text in SERVED.items()}
 
     assert set(governing(served, ON)[workflow]) == {RENAMED[i] for i in _labelled(workflow)}
+
+
+@pytest.mark.parametrize("blank_line", ["\r\n\r\n", "\n \n"], ids=["Windows line ends", "a space on it"])
+def test_governing_does_not_depend_on_how_a_blank_line_is_written(blank_line: str) -> None:
+    served = {i: text.replace("\n\n", blank_line) for i, text in SERVED.items()}
+
+    assert governing(served, ON) == governing(SERVED, ON)
