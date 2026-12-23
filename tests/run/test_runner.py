@@ -136,3 +136,11 @@ def test_run_queue_request_stopped_after_its_write_intent_is_worked_once_more(tm
     worker = Worker({task["task_id"]: [None, _done(task["task_id"])]})
 
     assert _run(worker, tmp_path, queue=queue) == (_done(task["task_id"]),)
+
+
+def test_run_queue_request_stopped_twice_after_its_write_intent_is_not_closed(tmp_path: Path) -> None:
+    [task] = queue = _with_an_intent(tmp_path)
+
+    _run(Worker({task["task_id"]: [None, None]}), tmp_path, queue=queue)
+
+    assert _stored(tmp_path, task["task_id"]) is None  # the next run looks the write up again
