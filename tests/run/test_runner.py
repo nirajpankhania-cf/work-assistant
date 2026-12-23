@@ -144,3 +144,12 @@ def test_run_queue_request_stopped_twice_after_its_write_intent_is_not_closed(tm
     _run(Worker({task["task_id"]: [None, None]}), tmp_path, queue=queue)
 
     assert _stored(tmp_path, task["task_id"]) is None  # the next run looks the write up again
+
+
+# ---------- the time limits ----------
+def test_run_queue_request_gets_no_more_seconds_than_the_run_has_left(tmp_path: Path) -> None:
+    worker = Worker(_both(), takes=50)
+
+    _run(worker, tmp_path, Limits(request_seconds=60, run_seconds=70))
+
+    assert worker.asked == [("T-early", 60), ("T-late", 20)]
