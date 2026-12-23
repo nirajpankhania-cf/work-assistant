@@ -9,13 +9,14 @@ from functools import partial
 from pathlib import Path
 
 from assistant.agents import Setup, models_for, start
+from core.contracts import Outcome
 from core.gateway.client import TaskGateway, read_queue
 from core.ports.service import ServiceFailure
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
 from core.run.runner import Limits, run_queue
 from core.run.start import check_readers, check_state_folder, day_of_the_run, served_policies
-from core.run.submission import write_submission
+from core.run.submission import SUBMISSION, write_submission
 from core.run.worker import RunStopped, Worker
 
 # PLACEHOLDERS, until a run with the live readers is timed. The queue has 60 minutes (PLAN.md section 9).
@@ -58,7 +59,7 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     setup = Setup(url, state_folder, on, served_policies(router), writes_enabled, options.replay)
     worker = Worker(partial(start, setup))
     try:
-        run_queue(
+        outcomes = run_queue(
             tasks,
             worker,
             state_folder,
@@ -66,11 +67,21 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
             clock=time.monotonic,
             keep=partial(write_submission, options.out),
             fresh=lambda outcomes: fresh_states(outcomes, tasks, partial(TaskGateway, url)),
-            tell=lambda _task_id, _outcome: None,
+            tell=_tell,
         )
     finally:
         worker.stop()
+    _say(f"{len(outcomes)} outcomes written to {options.out / SUBMISSION}")
     return 0
+
+
+def _tell(task_id: str, outcome: Outcome | None) -> None:
+    _say(f"{task_id} {outcome.workflow} {outcome.action}" if outcome else f"{task_id} not finished")
+
+
+def _say(line: str) -> None:
+    """All that is shown: IDs, actions, counts and fixed text. Never a request's words."""
+    print(line, flush=True)
 
 
 def _queue(url: str) -> Received:
