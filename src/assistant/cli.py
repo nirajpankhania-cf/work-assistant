@@ -127,7 +127,7 @@ def _prepared(
     if not tasks:
         _say("warning: the queue is empty")
         return None
-    router = TaskGateway(url, tasks[0]["task_id"], tasks[0]["employee_id"]).client("router")
+    router = TaskGateway(url, tasks[0]["task_id"], str(tasks[0].get("employee_id"))).client("router")
     on = day_of_the_run(router)
     check_readers([t for t in by_time(tasks) if held_outcome(state_folder, t["task_id"]) is None], on, models)
     if not writes_enabled:
