@@ -8,7 +8,7 @@ from typing import Any
 
 from core import contracts as c
 from core.graph.sqlite_store import SqliteGraphStore
-from core.guards.preflight import Estimate
+from core.guards.preflight import Estimate, seal
 from core.journal import open_journal
 from core.orchestration.state import TaskState
 from core.ports.graph_store import Node
@@ -71,3 +71,30 @@ def test_preflight_body_with_no_estimate_rule_gives_no_sealed_id_for_a_travel_dr
     sealed_id, _ = _sealed_by_preflight(tmp_path / "state", None)
 
     assert sealed_id is None
+
+
+# ---------- a draft that an earlier process sealed and the employee agreed to ----------
+def _agreed(state_folder: Path, draft: c.TravelDraft) -> None:
+    with closing(open_journal(state_folder)) as journal:
+        sealed = seal(journal.for_drafts(), TASK, draft, TRIP_EXTRAS)
+        yes = c.Confirmation(
+            sealed_id=sealed.sealed_id, confirmation_id="CNF-1", service_hash=sealed.material_hash
+        )
+        journal.for_liaison().record_confirmation(yes)
+
+
+def test_preflight_body_with_the_same_draft_confirmed_gives_that_row_and_seals_no_other(
+    tmp_path: Path,
+) -> None:
+    _agreed(tmp_path / "state", TRIP)
+
+    assert _sealed_by_preflight(tmp_path / "state", _fare_and_ground) == (f"{TASK}|draft-1", 1)
+
+
+def test_preflight_body_with_another_draft_confirmed_does_not_take_it_for_this_one(tmp_path: Path) -> None:
+    dearer = TRIP.model_copy(update={"estimate_usd": TRIP.estimate_usd + 1})
+    _agreed(tmp_path / "state", dearer)
+
+    sealed_id, _ = _sealed_by_preflight(tmp_path / "state", _fare_and_ground)
+
+    assert sealed_id == f"{TASK}|draft-2"

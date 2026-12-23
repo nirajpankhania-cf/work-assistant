@@ -127,3 +127,22 @@ name = "a task has no step limit of ours"
 file = "../../src/core/orchestration/graph.py"
 old = '''"recursion_limit": STEP_LIMIT}'''
 new = '''"recursion_limit": 10007}'''
+
+# ---------- the time limit (§8.3) ----------
+[[mutation]]
+name = "a step starts after the time ran out"
+file = "../../src/core/orchestration/graph.py"
+old = '''            if is_late():'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "a task that is late is not routed or reported"
+file = "../../src/core/orchestration/graph.py"
+old = '''_never if field.name in ALWAYS_RUN else is_late'''
+new = '''is_late'''
+
+[[mutation]]
+name = "a model call that ran out of time is reported as a bug of ours"
+file = "../../src/core/orchestration/graph.py"
+old = '''isinstance(raised, ModelFailure) and raised.kind == "timeout"'''
+new = '''False'''

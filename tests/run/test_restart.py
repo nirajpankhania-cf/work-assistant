@@ -153,6 +153,16 @@ def test_preflight_in_a_second_process_seals_no_draft_with_a_private_title(secon
     assert second_process.bodies().preflight(_state()) == {"sealed_id": None}
 
 
+def test_route_in_a_second_process_still_says_that_the_request_is_not_covered(
+    second_process: TaskRun,
+) -> None:
+    framed = _state(proposal_id=None, action="no_action", reason="unsupported")  # as `frame` left it
+
+    update = second_process.bodies().route(framed)
+
+    assert (update["action"], update["reason"]) == ("no_action", "unsupported")
+
+
 # ---------- the outcome ----------
 def _reported(running: TaskRun) -> str:
     running.bodies().report(_state(action="clarify", reason="record_unresolved"))
