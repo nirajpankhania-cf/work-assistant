@@ -53,6 +53,10 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     check_state_folder(state_folder, writes_enabled=writes_enabled)
     models = models_for(url, options.replay, settings)
     tasks, _ = usable(_queue(url))
+    if not tasks:
+        _say("warning: the queue is empty")
+        write_submission(options.out, ())
+        return 0
     router = TaskGateway(url, tasks[0]["task_id"], tasks[0]["employee_id"]).client("router")
     on = day_of_the_run(router)
     check_readers(by_time(tasks), on, models)
