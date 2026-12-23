@@ -44,6 +44,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _failed(2, str(stopped))
     except OSError as failed:  # the outcomes are in the journal, so the same command again writes the file
         return _failed(1, f"the output file cannot be written: {type(failed).__name__}")
+    except Exception as failed:  # its text may hold anything
+        return _failed(1, f"stopped by an error: {type(failed).__name__}")
 
 
 def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
