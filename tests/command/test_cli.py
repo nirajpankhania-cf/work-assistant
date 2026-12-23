@@ -16,3 +16,13 @@ def test_run_with_no_service_url_names_the_setting(
     exit_code = main(["run", "--out", str(tmp_path / "out")])
 
     assert (exit_code, "ASSISTANT_SERVICE_URL" in capsys.readouterr().err) == (2, True)
+
+
+def test_run_with_an_unclear_writes_setting_stops(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ASSISTANT_WRITES_ENABLED", "off?")
+
+    exit_code = main(["run", "--service-url", NOWHERE, "--out", str(tmp_path)])
+
+    assert (exit_code, "ASSISTANT_WRITES_ENABLED" in capsys.readouterr().err) == (2, True)
