@@ -34,6 +34,9 @@ from core.run.worker import RunStopped
 from workflows.it.evidence import evidence as it_evidence
 from workflows.it.history import history_reader
 from workflows.it.spec import it_spec
+from workflows.timesheet.evidence import evidence as timesheet_evidence
+from workflows.timesheet.rules import InternalCodes
+from workflows.timesheet.spec import timesheet_spec
 from workflows.travel.evidence import evidence as travel_evidence
 from workflows.travel.preferences import preference_reader
 from workflows.travel.rules import estimate
@@ -55,6 +58,11 @@ def _it(policies: PolicyReading, models: ModelPort, _wait: Wait) -> PlugIn:
     return PlugIn(it_spec(policies.governing["it"], read), it_evidence(read))
 
 
+def _timesheet(policies: PolicyReading, models: ModelPort, _wait: Wait) -> PlugIn:
+    codes = InternalCodes(admin=policies.internal.admin, training=policies.internal.training)
+    return PlugIn(timesheet_spec(policies.governing["timesheet"], codes), timesheet_evidence(models))
+
+
 def _travel(policies: PolicyReading, models: ModelPort, wait: Wait) -> PlugIn:
     spec = travel_spec(policies.governing["travel"], wait)
     return PlugIn(spec, travel_evidence(preference_reader(models)), estimate)
@@ -64,6 +72,7 @@ def _travel(policies: PolicyReading, models: ModelPort, wait: Wait) -> PlugIn:
 _UNREAD: Mapping[str, Literal["refused", "bad_shape"]] = {"refused": "refused", "bad_shape": "bad_shape"}
 PLUG_INS: Mapping[Workflow, Callable[[PolicyReading, ModelPort, Wait], PlugIn]] = {
     "it": _it,
+    "timesheet": _timesheet,
     "travel": _travel,
 }
 
