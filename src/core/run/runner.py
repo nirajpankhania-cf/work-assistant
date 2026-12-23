@@ -50,6 +50,9 @@ def run_queue(
     def every() -> tuple[Outcome, ...]:
         return tuple(found.get(task["task_id"]) or _unfinished(task) for task in tasks)
 
+    for task in tasks:
+        with suppress(Exception):  # the loop below meets the same row, and deals with it there
+            found[task["task_id"]] = held_outcome(state_folder, task["task_id"])
     keep(every())
     outages = 0  # in a row, among the requests that this run worked
     for task in by_time(tasks):
