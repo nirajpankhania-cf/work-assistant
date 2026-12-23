@@ -24,6 +24,11 @@ from core.run.worker import RunStopped
 
 def tried[AnswerT](read: Callable[[], AnswerT], wait: Callable[[float], None]) -> AnswerT:
     """The answer of a read, tried three times (X1). Only for a read: a write is never sent again (D-07)."""
+    for pause in (0.5, 2):
+        try:
+            return read()
+        except ServiceFailure:
+            wait(pause)
     return read()
 
 
