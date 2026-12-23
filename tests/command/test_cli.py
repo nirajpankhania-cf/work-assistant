@@ -79,3 +79,13 @@ def test_run_whose_output_cannot_be_written_exits_with_1(
         exit_code = _run(mock.url, tmp_path / "out", recording)
 
     assert (exit_code, "the output file cannot be written" in capsys.readouterr().err) == (1, True)
+
+
+def test_run_with_an_unexpected_error_shows_only_its_type(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], recording: Path
+) -> None:
+    # The HTTP library refuses this port, and its message repeats it.
+    exit_code = _run("http://127.0.0.1:planted", tmp_path / "out", recording)
+
+    said = capsys.readouterr().err
+    assert (exit_code, "InvalidURL" in said, "planted" in said) == (1, True, False)
