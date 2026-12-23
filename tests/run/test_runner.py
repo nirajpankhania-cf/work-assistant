@@ -61,3 +61,11 @@ def test_run_queue_works_the_oldest_request_first(tmp_path: Path) -> None:
     _run(worker, tmp_path)
 
     assert [task_id for task_id, _ in worker.asked] == ["T-early", "T-late"]
+
+
+def test_run_queue_request_with_no_outcome_is_a_clarify_of_its_nearest_workflow(tmp_path: Path) -> None:
+    worker = Worker({"T-early": [_done("T-early")], "T-late": [None]})
+
+    found = _run(worker, tmp_path)
+
+    assert found == (nothing_done("T-late", "travel"), _done("T-early"))
