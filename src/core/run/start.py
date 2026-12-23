@@ -1,7 +1,7 @@
 """What a run reads and checks once, before its first request (ARCHITECTURE.md §7.2, §8.3).
 
-A failure of the service, of every reader or of the state folder stops the run here, while nothing has been
-asked, confirmed or written. Everything else has a fallback, and is only a warning.
+A failure of the service, of a policy read, of every reader or of the state folder stops the run here, while
+nothing has been asked, confirmed or written. Everything else has a fallback, and is only a warning.
 """
 
 import json
@@ -95,7 +95,7 @@ def check_state_folder(folder: Path, *, writes_enabled: bool) -> None:
     if writes_enabled and (folder / WRITES_OFF).exists():
         raise RunStopped(
             "the state folder was used with writes off, so what that run finished would never be sent. "
-            "Use the folder of a run with writes on, or a new one"
+            "Use a new folder, but only if nothing was written from this one: a new one would write it again"
         )
     if lost and writes_enabled:
         raise RunStopped(

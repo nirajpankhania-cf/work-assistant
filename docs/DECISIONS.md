@@ -612,7 +612,7 @@ Two facts drive most entries:
   - A changed trip killed after the specialist still ends as `clarify` (D-55).
   - A run can pass its limit by one request limit, plus one for the start checks and one for the last receipt read.
   - On Windows the limit on the start checks and the last receipt read rings only when the network call next gives something or gives up. It was tested on macOS and not yet on a Windows machine.
-  - A run with writes off closes its requests for good, so its state folder takes no writing run afterwards. After the kill switch in the middle of a run, the rest of that queue is not sent by the assistant.
+  - A run with writes off closes its requests for good, so its state folder takes no writing run afterwards. After the kill switch in the middle of a run, the rest of that queue is not sent by the assistant. A new folder is no way round it, because it knows of no earlier write and could send one twice.
   - The policy numbers are the built-in ones of 2026-12-14 until M8 is built. The run warns of it.
   - The requests that an outage reached are not tried again until Part D adds a method to `journal.py`. A long outage costs up to five.
   - Inside a request a read is tried once, not three times (X2). The gateway is guard code, so Niraj decides.
