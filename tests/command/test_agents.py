@@ -98,3 +98,8 @@ def test_models_for_a_recording_plays_it_back(recording: Path) -> None:
     reply = models_for(URL, recording, {}).ask(CALL, RequestReading)
 
     assert reply.output.resource == "Quillon Ledger"
+
+
+def test_models_for_a_recording_and_a_remote_service_stops_the_run(recording: Path) -> None:
+    with pytest.raises(RunStopped, match="only against a service on this machine"):
+        models_for("http://assessors.invalid", recording, {})
