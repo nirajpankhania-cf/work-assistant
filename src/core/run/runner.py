@@ -41,9 +41,13 @@ def run_queue(
     found: dict[str, Outcome | None] = {}
     for task in by_time(tasks):
         held = _held(state_folder, task["task_id"])
-        outcome = held or work(task, limits.request_seconds)
-        found[task["task_id"]] = outcome or _closed(state_folder, task)
+        found[task["task_id"]] = held or _worked(task, work, state_folder, limits)
     return tuple(found[task["task_id"]] or _unfinished(task) for task in tasks)
+
+
+def _worked(task: Received, work: Work, state_folder: Path, limits: Limits) -> Outcome:
+    outcome = work(task, limits.request_seconds) or _held(state_folder, task["task_id"])
+    return outcome or _closed(state_folder, task)
 
 
 def _unfinished(task: Received) -> Outcome:
