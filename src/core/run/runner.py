@@ -47,6 +47,8 @@ def run_queue(
 
 
 def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
+    if left <= 0:
+        return None
     outcome = work(task, min(limits.request_seconds, left)) or _held(state_folder, task["task_id"])
     if outcome is None and _may_have_written(state_folder, task["task_id"]):
         # Worked again from where it stopped. The write boundary finds the intent and only looks (D-07).
