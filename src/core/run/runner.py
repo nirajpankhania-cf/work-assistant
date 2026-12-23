@@ -5,7 +5,7 @@ left behind is read from the journal, which says what the outside world was told
 """
 
 from collections.abc import Callable, Sequence
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,7 +48,8 @@ def run_queue(
     for task in by_time(tasks):
         held = _held(state_folder, task["task_id"])
         found[task["task_id"]] = held or _worked(task, work, state_folder, limits, end - clock())
-        keep(every())
+        with suppress(OSError):  # the journal has the outcome, and the last file of the run is still to come
+            keep(every())
     return every()
 
 
