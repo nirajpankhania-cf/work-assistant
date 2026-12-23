@@ -2,8 +2,11 @@
 
 from datetime import date
 
+import pytest
+
 from assistant.agents import agents_for
 from core.contracts import ITIntent, RequestFrame
+from core.ports.service import ServiceFailure
 from tests.contracts.support import WORLD
 from tests.run.standins import NoModel
 from tests.workflows.reader_model import Model
@@ -48,3 +51,11 @@ def test_frame_of_a_covered_request_is_the_routers_frame() -> None:
         ON,
         ITIntent(resource_mention="Quillon Ledger", level="read", history="unknown"),
     )
+
+
+def test_frame_with_no_reader_answering_is_a_failed_dependency() -> None:
+    # The task graph marks a failed dependency as retryable. Any other error would close the request.
+    with pytest.raises(ServiceFailure) as failed:
+        _frame(Model(None))
+
+    assert failed.value.kind == "unavailable"
