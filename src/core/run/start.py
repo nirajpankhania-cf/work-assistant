@@ -6,12 +6,15 @@ asked, confirmed or written. Everything else has a fallback, and is only a warni
 
 import json
 from collections.abc import Sequence
+from contextlib import closing
 from datetime import date
 from pathlib import Path
+from tempfile import TemporaryFile
 from typing import Any
 
 from core.agents.router import Unframed, frame_request
 from core.contracts import ContractError
+from core.journal import open_journal
 from core.ports.model import ModelPort
 from core.ports.service import ServiceFailure, ServiceRead, ServiceReader
 from core.records import Task
@@ -56,4 +59,8 @@ def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> Non
 
 def check_state_folder(folder: Path, *, writes_enabled: bool) -> None:
     """Opens the journal and writes one file beside it. The journal comes first: it marks a used folder."""
-    raise NotImplementedError
+    try:
+        with closing(open_journal(folder)), TemporaryFile(dir=folder):
+            pass
+    except Exception as failed:  # its text may hold a path
+        raise RunStopped(f"the state folder cannot be used: {type(failed).__name__}") from None
