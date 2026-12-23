@@ -83,8 +83,10 @@ def test_served_policies_are_their_texts_by_id() -> None:
     [{}, LISTED, {"/v1/policies": {}}, {**LISTED, "/v1/policies/P-1": {}}],
     ids=["no list", "no text", "a list of another shape", "a text of another shape"],
 )
-def test_served_policies_that_cannot_all_be_read_are_none(bodies: dict[str, Any]) -> None:
-    assert start.served_policies(Router(bodies)) == {}
+def test_served_policies_that_cannot_all_be_read_stop_the_run(bodies: dict[str, Any]) -> None:
+    # Nothing has been asked yet. Going on would leave every outcome of the run without its policies.
+    with pytest.raises(RunStopped, match="the policies cannot be read"):
+        start.served_policies(Router(bodies))
 
 
 # ---------- the readers ----------
