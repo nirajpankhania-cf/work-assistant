@@ -6,9 +6,17 @@ asked, confirmed or written. Everything else has a fallback, and is only a warni
 
 from datetime import date
 
-from core.ports.service import ServiceRead, ServiceReader
+from core.ports.service import ServiceFailure, ServiceRead, ServiceReader
+from core.run.worker import RunStopped
 
 
 def day_of_the_run(router: ServiceReader) -> date:
     """The day the service works for, which is not the day on this machine's clock."""
-    return date.fromisoformat(str(router.read(ServiceRead(route="/health")).get("as_of")))
+    try:
+        given = router.read(ServiceRead(route="/health")).get("as_of")
+    except ServiceFailure as failed:  # its text is a route and a status
+        raise RunStopped(f"the service is not ready: {failed}") from None
+    try:
+        return date.fromisoformat(str(given))
+    except ValueError:
+        raise RunStopped("the service gives no day to work for") from None
