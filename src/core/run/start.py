@@ -10,6 +10,7 @@ from datetime import date
 from typing import Any
 
 from core.agents.router import Unframed, frame_request
+from core.contracts import ContractError
 from core.ports.model import ModelPort
 from core.ports.service import ServiceFailure, ServiceRead, ServiceReader
 from core.records import Task
@@ -41,6 +42,12 @@ def served_policies(router: ServiceReader) -> dict[str, str]:
 
 def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> None:
     """Has the first request read once. The reader tries every model before it gives up (§8.1)."""
-    framed = frame_request(Task.model_validate_json(json.dumps(tasks[0])), on, models)
-    if isinstance(framed, Unframed) and framed.error.kind == "dependency_down":
-        raise RunStopped("no reader model answers")
+    for task in tasks:
+        try:
+            typed = Task.model_validate_json(json.dumps(task))
+        except ContractError:
+            continue  # it ends as `clarify` when its turn comes
+        framed = frame_request(typed, on, models)
+        if isinstance(framed, Unframed) and framed.error.kind == "dependency_down":
+            raise RunStopped("no reader model answers")
+        return
