@@ -30,14 +30,16 @@ from core.run.start import (
 from core.run.submission import SUBMISSION, write_submission
 from core.run.worker import RunStopped, Worker
 
+A_DAY = 86_400
+
 
 def _seconds(given: str) -> float:
     try:
         seconds = float(given)
     except ValueError:
         seconds = 0
-    if not seconds > 0:  # also true of "nan"
-        raise argparse.ArgumentTypeError("not a number of seconds")
+    if not 0 < seconds <= A_DAY:  # also true of "nan". The system's own timers refuse very long times.
+        raise argparse.ArgumentTypeError("not a number of seconds up to a day")
     return seconds
 
 
