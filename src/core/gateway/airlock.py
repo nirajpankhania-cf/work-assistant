@@ -73,7 +73,11 @@ def _stands_in(private: str, outbound: str, is_secret: bool) -> bool:
     """Both texts folded."""
     words = _WORD.findall(private)
     if len(words) == 1 and not is_secret:
-        return words[0] in _WORD.findall(outbound)
+        # A number inside a date, a time or an ID is not the private one.
+        whole = rf"(?<![\w:/-]){words[0]}(?![\w:/-])"
+        return words[0] in _WORD.findall(outbound) and (
+            not words[0].isdigit() or re.search(whole, outbound) is not None
+        )
     return _joined(words).casefold() in _joined(_WORD.findall(outbound)).casefold()
 
 
