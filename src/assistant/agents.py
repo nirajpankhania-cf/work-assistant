@@ -18,7 +18,7 @@ from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
 from core.llm.providers.azure_foundry import AzureFoundry, entra_sign_in
 from core.llm.providers.http_transport import HttpxTransport
-from core.llm.recording import Replay
+from core.llm.recording import Replay, ReplayError
 from core.llm.roles import RoleError, deployments
 from core.orchestration.handover import Evidence
 from core.orchestration.registry import WorkflowSpec, load_specs
@@ -102,7 +102,10 @@ def models_for(service_url: str, replay: Path | None, settings: Mapping[str, str
     except RoleError as wrong:  # names the setting, never its value
         raise RunStopped(str(wrong)) from None
     if replay is not None:
-        return Replay(replay, service_url, roles, instructions())
+        try:
+            return Replay(replay, service_url, roles, instructions())
+        except ReplayError as refused:
+            raise RunStopped(str(refused)) from None
     endpoint = settings.get(ENDPOINT, "").strip()
     if not endpoint:
         raise RunStopped(f"{ENDPOINT} is not set")
