@@ -28,6 +28,7 @@ from core.contracts import (
     WriteResult,
 )
 from core.gateway.airlock import Register
+from core.gateway.egress import scan
 from core.guards.citations import Checked, Dropped, check
 from core.journal import DraftJournal, StoredOutcome
 from core.ports.graph_store import CitationRow, Node, NodeType, TaskCitations, TaskGraph, UnknownNode
@@ -155,7 +156,7 @@ class Reporter:
 
     def report(self, ended: Ended) -> Report:
         """Total: whatever failed before or inside the Reporter, the task ends with one outcome (§6.1)."""
-        message, last_resort = _message(ended.message)
+        message, last_resort = _message(ended.message, self._register)
         try:
             built = self._build(ended, message)
         # The Reporter is the last node, so nothing after it can turn a failure into an outcome. Whatever
@@ -355,8 +356,10 @@ def _policies_in_force(sources: dict[str, Node]) -> tuple[str, ...]:
     )
 
 
-def _message(given: str | None) -> tuple[str, bool]:
+def _message(given: str | None, register: Register) -> tuple[str, bool]:
     """The Messenger's message, or the last resort and True. The checker strips before it counts."""
+    if given is not None and scan(given, register):
+        return LAST_RESORT_MESSAGE, True
     if given is not None and len(given.strip()) >= MIN_MESSAGE:
         return given, False
     return LAST_RESORT_MESSAGE, True
