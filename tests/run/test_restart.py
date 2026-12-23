@@ -164,3 +164,11 @@ def test_report_in_a_second_process_leaves_a_private_title_out_of_the_outcome(
     second_process: TaskRun,
 ) -> None:
     assert PRIVATE not in _reported(second_process)
+
+
+def test_report_in_a_second_process_with_the_service_down_leaves_no_private_title(
+    second_process: TaskRun, service: Service
+) -> None:
+    service.is_down = True
+
+    assert PRIVATE not in _reported(second_process)

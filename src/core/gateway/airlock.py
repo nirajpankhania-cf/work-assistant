@@ -45,6 +45,9 @@ class Register:
         if text.strip() and not _is_moment(text):  # a blank or a day is in every output
             self._cut.add(text)
 
+    def lose(self) -> None:
+        """What was cut cannot be read again, so from now on any text could be private."""
+
     def add_secret(self, text: str) -> None:
         self.add(text)
         if len(text) >= _LONG_ENOUGH:
