@@ -1,6 +1,8 @@
 """The process that works the requests: a real one, with stand-in work (worker_starts.py)."""
 
 import os
+import subprocess
+import sys
 import time
 from collections.abc import Iterator
 
@@ -8,6 +10,7 @@ import pytest
 
 from core.contracts import Outcome
 from core.run.worker import RunStopped, Worker
+from tests.contracts.support import ROOT
 from tests.run.worker_starts import by_task_id, cannot_start
 
 LONG = 30.0  # seconds. Never waited for: it is only the most a request may take.
@@ -71,3 +74,20 @@ def test_worker_that_cannot_start_stops_the_run() -> None:
 def test_worker_whose_work_says_the_run_cannot_go_on_stops_the_run(worker: Worker) -> None:
     with pytest.raises(RunStopped, match="no reply recorded"):
         worker(_task("cannot go on"), LONG)
+
+
+# ---------- a run that is killed ----------
+def test_worker_ends_when_its_run_is_killed() -> None:
+    # Otherwise it would go on with its request beside the next run.
+    code = "from tests.run.worker_starts import a_run_that_waits as run\nif __name__ == '__main__': run()"
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(ROOT), str(ROOT / "src")])}
+    run = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True, env=env)
+    with run:
+        assert run.stdout is not None
+        process_id = int(run.stdout.readline())
+        run.kill()
+
+    until = time.monotonic() + 3
+    while _is_running(process_id) and time.monotonic() < until:
+        time.sleep(0.01)
+    assert not _is_running(process_id)
