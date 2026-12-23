@@ -5,14 +5,15 @@ say what was written. The readings are stand-ins (readings.py).
 """
 
 import json
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.command.conftest import finished
-from tests.command.relay import relaying
+from tests.command.conftest import command, finished
+from tests.command.relay import Holds, relaying
 from tests.contracts.support import LABELS, WORLD
 from tests.joined.mock import Mock, serving
 
@@ -83,3 +84,29 @@ def test_run_over_its_limit_writes_a_complete_file_and_the_next_run_goes_on(
     finished(mock.url, tmp_path / "out", replies)
 
     assert (first, _actions(tmp_path / "out")) == ({**BOTH_WRITTEN, IT["task_id"]: "clarify"}, BOTH_WRITTEN)
+
+
+# ---------- a command that is killed ----------
+def _is_confirmation(method: str, path: str) -> bool:
+    return method == "POST" and path == "/v1/confirmations"
+
+
+def _kill_when_held(mock: Mock, holds: Holds, out: Path, replies: Path, *, pass_on: bool) -> None:
+    """Gives the command, and kills it with SIGKILL while the chosen call is being held."""
+    out.mkdir()
+    with (
+        relaying(mock, holds, pass_on=pass_on) as relay,
+        subprocess.Popen(command(relay.url, out, replies), cwd=out, stdout=subprocess.PIPE) as process,
+    ):
+        assert relay.held.wait(30)
+        process.kill()
+
+
+def test_run_killed_before_a_write_then_given_again_writes_each_once(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    _kill_when_held(mock, _is_confirmation, tmp_path / "out", replies, pass_on=True)
+
+    finished(mock.url, tmp_path / "out", replies)
+
+    assert (_actions(tmp_path / "out"), _written(mock)) == (BOTH_WRITTEN, sorted(BOTH_WRITTEN))
