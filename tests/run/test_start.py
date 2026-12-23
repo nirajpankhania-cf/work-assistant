@@ -35,3 +35,13 @@ def test_day_of_the_run_is_the_one_the_service_gives() -> None:
 def test_day_of_the_run_that_the_service_does_not_give_stops_the_run(bodies: dict[str, Any]) -> None:
     with pytest.raises(RunStopped, match="the service"):
         start.day_of_the_run(Router(bodies))
+
+
+# ---------- the policies ----------
+LISTED = {"/v1/policies": {"policies": [{"policy_id": "P-1", "title": "One"}]}}
+
+
+def test_served_policies_are_their_texts_by_id() -> None:
+    router = Router({**LISTED, "/v1/policies/P-1": {"policy_id": "P-1", "text": "# P-1 One"}})
+
+    assert start.served_policies(router) == {"P-1": "# P-1 One"}

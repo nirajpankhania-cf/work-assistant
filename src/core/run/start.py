@@ -20,3 +20,8 @@ def day_of_the_run(router: ServiceReader) -> date:
         return date.fromisoformat(str(given))
     except ValueError:
         raise RunStopped("the service gives no day to work for") from None
+
+
+def served_policies(router: ServiceReader) -> dict[str, str]:
+    """The text of every served policy, by its ID. Empty when they cannot all be read, which is a warning."""
+    raise NotImplementedError
