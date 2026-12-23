@@ -6,7 +6,7 @@ The kernel may not import a plug-in, so the parts meet here. A new workflow is o
 import json
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from time import monotonic, sleep
@@ -149,7 +149,7 @@ class Setup:
     replay: Path | None
 
 
-def start(setup: Setup) -> Callable[[Received], Outcome]:
+def start(setup: Setup) -> Callable[[Received, int], Outcome]:
     """Builds the agents once, in the worker's process, and works each request with them."""
     models = Watched(models_for(setup.service_url, setup.replay, os.environ))
     agents = agents_for(models, setup.on, setup.policies, wait=sleep)
@@ -162,8 +162,8 @@ def start(setup: Setup) -> Callable[[Received], Outcome]:
         wait=sleep,
     )
 
-    def work(task: Received) -> Outcome:
-        outcome = run_task(task, agents, settings).outcome
+    def work(task: Received, attempt: int) -> Outcome:
+        outcome = run_task(task, agents, replace(settings, run_attempt=attempt)).outcome
         if models.missed is not None:
             raise RunStopped(models.missed)
         return outcome

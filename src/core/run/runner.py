@@ -16,9 +16,9 @@ from core.report.outcome import nothing_done
 from core.run.queue import Received, by_time
 from core.run.worker import RunStopped
 
-# Works one request for at most so many seconds. None: it raised, it took its process down or it was stopped.
-# Either way nothing of it is still running.
-Work = Callable[[Received, float], Outcome | None]
+# Works one request, as this attempt, for at most so many seconds. None: it raised, it took its process down
+# or it was stopped. Either way nothing of it is still running.
+Work = Callable[[Received, int, float], Outcome | None]
 
 
 # Then `still_up` looks at the service and the readers, and raises RunStopped when they are down (X2).
@@ -96,10 +96,10 @@ def _was_an_outage(state_folder: Path, task: Received) -> bool:
 def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
     if left <= 0:
         return None
-    outcome = work(task, min(limits.request_seconds, left)) or held_outcome(state_folder, task["task_id"])
+    outcome = work(task, 1, min(limits.request_seconds, left)) or held_outcome(state_folder, task["task_id"])
     if outcome is None and _may_have_written(state_folder, task["task_id"]):
         # Worked again from where it stopped. The write boundary finds the intent and only looks (D-07).
-        return work(task, limits.request_seconds) or held_outcome(state_folder, task["task_id"])
+        return work(task, 1, limits.request_seconds) or held_outcome(state_folder, task["task_id"])
     if outcome is None and left >= limits.request_seconds:
         return _closed(state_folder, task)
     return outcome
