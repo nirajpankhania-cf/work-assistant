@@ -353,19 +353,16 @@ def test_refused_field_that_is_not_a_draft_field_name_cannot_be_built() -> None:
         Refused(check="code_exists", field=PLANTED)  # type: ignore[arg-type]
 
 
-# ---------- the scan (the egress scan is not built: gateway/egress.py, Day 7) ----------
+# ---------- the egress scan ----------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="The egress scan is not built. Preflight has a marked seam for it (D-40)."
-)
 @pytest.mark.parametrize(
     ("draft", "extras"), PRIVATE_ONLY_THE_SCAN_SEES.values(), ids=PRIVATE_ONLY_THE_SCAN_SEES.keys()
 )
 def test_check_and_seal_private_text_in_a_draft_or_its_extras_is_refused_unsealed(
     journal: Journal, draft: Draft, extras: WriteExtras
 ) -> None:
-    result = check_and_seal(journal.for_drafts(), _graph(), TASK, draft, extras, None)
+    result = check_and_seal(journal.for_drafts(), _graph(), TASK, draft, extras, None, _holding(PLANTED))
 
     assert (result, journal.reader().sealed_drafts(TASK)) == (Refused(check="scan", field=None), ())
 
