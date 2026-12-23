@@ -21,6 +21,10 @@ from core.run.worker import RunStopped
 Work = Callable[[Received, float], Outcome | None]
 
 
+# Then `still_up` looks at the service and the readers, and raises RunStopped when they are down (X2).
+OUTAGES_IN_A_ROW = 5
+
+
 @dataclass(frozen=True, slots=True)
 class Limits:
     request_seconds: float
@@ -47,6 +51,7 @@ def run_queue(
         return tuple(found.get(task["task_id"]) or _unfinished(task) for task in tasks)
 
     keep(every())
+    outages = 0
     for task in by_time(tasks):
         # Whatever else is raised, by the journal say, costs this request its outcome and not the run.
         try:
@@ -59,9 +64,22 @@ def run_queue(
         tell(task["task_id"], found[task["task_id"]])
         with suppress(OSError):  # the journal has the outcome, and the last file of the run is still to come
             keep(every())
+        outages = outages + 1 if _was_an_outage(state_folder, task["task_id"]) else 0
+        if outages == OUTAGES_IN_A_ROW:
+            still_up()
+            outages = 0
     last = fresh(every())
     keep(last)
     return last
+
+
+def _was_an_outage(state_folder: Path, task_id: str) -> bool:
+    try:
+        with closing(open_journal(state_folder)) as journal:
+            stored = journal.reader().outcome_for(task_id)
+    except Exception:  # a journal that cannot be read
+        return True
+    return stored is not None and stored.retryable
 
 
 def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
