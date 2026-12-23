@@ -1,0 +1,70 @@
+"""The command when a call never ends, when it is killed, and when the same command is given again.
+
+Two requests of the development queue, one IT and one Travel, on the assessors' mock. The mock's own tables
+say what was written. The readings are stand-ins (readings.py).
+"""
+
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.command.conftest import finished
+from tests.command.relay import relaying
+from tests.contracts.support import LABELS, WORLD
+from tests.joined.mock import Mock, serving
+
+pytestmark = pytest.mark.slow
+
+
+def _first(workflow: str) -> dict[str, Any]:
+    """The first request of this workflow whose expected end is a new record."""
+    found: dict[str, Any] = next(
+        task
+        for task in WORLD["tasks"]
+        if (label := LABELS[task["task_id"]])["workflow"] == workflow and label["action"] == "submit"
+    )
+    return found
+
+
+IT, TRAVEL = _first("it"), _first("travel")
+BOTH_WRITTEN = {IT["task_id"]: "submit", TRAVEL["task_id"]: "submit"}
+
+
+def _is_it_write(method: str, path: str) -> bool:
+    return method == "POST" and path == "/v1/it/tickets"
+
+
+def _is_it_read(method: str, path: str) -> bool:
+    return method == "GET" and path.startswith("/v1/it/tickets")
+
+
+@pytest.fixture
+def mock(tmp_path: Path) -> Iterator[Mock]:
+    (tmp_path / "world").mkdir()
+    world = {**WORLD, "tasks": [IT, TRAVEL]}
+    (tmp_path / "world" / "dataset.json").write_text(json.dumps(world), encoding="utf-8")
+    with serving(tmp_path / "mock.sqlite", tmp_path / "world") as running:
+        yield running
+
+
+def _actions(out: Path) -> dict[str, str]:
+    rows = json.loads((out / "submissions.json").read_text(encoding="utf-8"))
+    return {row["task_id"]: row["action"] for row in rows}
+
+
+def _written(mock: Mock) -> list[str]:
+    """The task of every write, so a second write of one task shows twice."""
+    return sorted(row["task_id"] for row in mock.writes())
+
+
+# ---------- a call that never ends ----------
+def test_run_stops_a_write_whose_reply_never_ends_and_finds_what_it_wrote(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    with relaying(mock, _is_it_write) as relay:
+        finished(relay.url, tmp_path / "out", replies, "--request-seconds", "5")
+
+    assert (_actions(tmp_path / "out"), _written(mock)) == (BOTH_WRITTEN, sorted(BOTH_WRITTEN))
