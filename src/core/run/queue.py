@@ -1,7 +1,7 @@
 """The queue as one run works it (ARCHITECTURE.md §8.3). Pure: the service's reply in, the rows out."""
 
 from collections.abc import Iterable, Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 Received = Mapping[str, Any]
@@ -25,4 +25,8 @@ def by_time(tasks: Iterable[Received]) -> list[Received]:
 
 
 def _received(task: Received) -> datetime:
-    return datetime.fromisoformat(task["received_at"])
+    try:
+        received = datetime.fromisoformat(str(task.get("received_at")))
+    except ValueError:
+        return datetime.max.replace(tzinfo=UTC)
+    return received if received.tzinfo else received.replace(tzinfo=UTC)
