@@ -1,0 +1,73 @@
+"""What this assistant is made of: the plug-ins, the readers and the policy numbers (ARCHITECTURE.md §2.5).
+
+The kernel may not import a plug-in, so the parts meet here. A new workflow is one more entry in PLUG_INS.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date, time
+from typing import Any
+
+from core.contracts import Id, PolicyParams, RequestFrame, Workflow
+from core.guards.preflight import Estimate
+from core.orchestration.handover import Evidence
+from core.orchestration.registry import WorkflowSpec, load_specs
+from core.ports.model import ModelPort
+from core.router.governing import governing
+from core.run.queue import Received
+from core.run.task import Agents
+from workflows.it.evidence import evidence as it_evidence
+from workflows.it.history import history_reader
+from workflows.it.spec import it_spec
+from workflows.travel.evidence import evidence as travel_evidence
+from workflows.travel.preferences import preference_reader
+from workflows.travel.rules import estimate
+from workflows.travel.spec import travel_spec
+
+Wait = Callable[[int], None]
+# The policy numbers as they were on 2026-12-14 (D-08). A run uses these until M8 reads the served ones.
+BUILT_IN = PolicyParams(
+    limit_usd_by_tier=((1, 900), (2, 650), (3, 650)),
+    same_day_departure_from=time(12),
+    same_day_return_until=time(16),
+    arrival_buffer_minutes=120,
+    departure_buffer_minutes=90,
+    service_desk_queue="Service Desk - Access Issues",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class PlugIn:
+    spec: WorkflowSpec[Any, Any]
+    evidence: Evidence
+    estimate: Estimate | None = None  # the plug-in's own rule, which preflight runs again (D-40)
+
+
+def _it(policies: tuple[Id, ...], models: ModelPort, _wait: Wait) -> PlugIn:
+    read = history_reader(models)
+    return PlugIn(it_spec(policies, read), it_evidence(read))
+
+
+def _travel(policies: tuple[Id, ...], models: ModelPort, wait: Wait) -> PlugIn:
+    return PlugIn(travel_spec(policies, wait), travel_evidence(preference_reader(models)), estimate)
+
+
+PLUG_INS: Mapping[Workflow, Callable[[tuple[Id, ...], ModelPort, Wait], PlugIn]] = {}
+
+
+def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: Wait) -> Agents:
+    """`policies` are the served texts by ID. The specialists cite the ones that govern their workflow."""
+    governs = governing(policies, on)
+    made = {name: build(governs[name], models, wait) for name, build in PLUG_INS.items()}
+
+    def frame(task: Received) -> RequestFrame:
+        raise NotImplementedError
+
+    return Agents(
+        frame=frame,
+        specs=load_specs(each.spec for each in made.values()),
+        policy=BUILT_IN,
+        models=models,
+        evidence={name: each.evidence for name, each in made.items()},
+        estimate=next((each.estimate for each in made.values() if each.estimate), None),
+    )
