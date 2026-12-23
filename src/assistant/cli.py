@@ -58,7 +58,9 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
     check_state_folder(state_folder, writes_enabled=writes_enabled)
     models = models_for(url, options.replay, settings)
-    tasks, _ = usable(_queue(url))
+    tasks, unusable = usable(_queue(url))
+    if unusable:
+        _say(f"warning: {unusable} queue rows cannot be used and are not in the file")
     if not tasks:
         _say("warning: the queue is empty")
         write_submission(options.out, ())
