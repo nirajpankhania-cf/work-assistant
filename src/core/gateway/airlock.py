@@ -132,14 +132,15 @@ def _clean(value: Any, register: Register, depth: int = 0) -> Any:
         return [_clean(item, register, depth + 1) for item in value]
     if isinstance(value, dict):
         return {
-            name: item if name in _NOT_TEXT and _has_no_space(item) else _clean(item, register, depth + 1)
+            name: item if is_id(name, item) else _clean(item, register, depth + 1)
             for name, item in value.items()
         }
     return value
 
 
-def _has_no_space(value: object) -> bool:
-    return isinstance(value, str) and not re.search(r"\s", value)
+def is_id(name: str, value: object) -> bool:
+    """An ID, a date or a state by its field's name, if it looks like one. The secret patterns skip it."""
+    return name in _NOT_TEXT and isinstance(value, str) and not re.search(r"\s", value)
 
 
 def _admit_rows(

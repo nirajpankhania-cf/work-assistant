@@ -135,8 +135,8 @@ new = "secret_spans(text)"
 [[mutation]]
 name = "text in an ID field is not scanned"
 file = "../../src/core/gateway/airlock.py"
-old = "if name in _NOT_TEXT and _has_no_space(item)"
-new = "if name in _NOT_TEXT"
+old = '    return name in _NOT_TEXT and isinstance(value, str) and not re.search(r"\s", value)'
+new = "    return name in _NOT_TEXT"
 
 [[mutation]]
 name = "text nested too deep to clean is not withheld"

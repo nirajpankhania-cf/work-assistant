@@ -4,17 +4,27 @@ A pure function over a value about to leave and the task's restricted register. 
 never what it is, so its result may be logged.
 """
 
+import re
 from collections.abc import Iterator
 
-from core.gateway.airlock import Register
+from core.gateway.airlock import Register, is_id
 from core.gateway.secret_scan import secret_spans
+
+# Fields of our drafts and facts that hold an ID of the company's, beside those the airlock knows.
+_OUR_IDS = frozenset({"queue", "existing_ticket", "request_ref", "open_items"})
 
 
 def scan(value: object, register: Register) -> tuple[str, ...]:
     """The place of each text that may not leave, such as `entries.0.code`. Empty: the value may leave."""
     return tuple(
-        place or "text" for place, text in _texts(value) if register.found_in(text) or secret_spans(text)
+        place or "text" for place, text in _texts(value) if register.found_in(text) or _is_secret(place, text)
     )
+
+
+def _is_secret(place: str, text: str) -> bool:
+    [*_, name] = [part for part in place.split(".") if not part.isdigit()] or [""]
+    is_ours = name in _OUR_IDS and not re.search(r"\s", text)
+    return not (is_ours or is_id(name, text)) and bool(secret_spans(text))
 
 
 def _texts(value: object, place: str = "") -> Iterator[tuple[str, str]]:
