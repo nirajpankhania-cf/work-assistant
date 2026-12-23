@@ -13,6 +13,7 @@ import pytest
 from core.contracts import Outcome
 from core.journal import JOURNAL_FILE, Journal, StoredOutcome, open_journal
 from core.report.outcome import nothing_done
+from core.run import runner
 from core.run.queue import Received
 from core.run.runner import Limits, run_queue
 from core.run.worker import RunStopped
@@ -161,6 +162,15 @@ def test_run_queue_second_try_that_is_stopped_is_closed_for_good(tmp_path: Path)
 
     closed = StoredOutcome(outcome=nothing_done("T-early", "it"), final=True, retryable=False)
     assert _stored(tmp_path, "T-early") == closed
+
+
+@pytest.mark.parametrize(("save", "still_open"), [(_save_outage("T-1"), True), (_save(_done("T-1")), False)])
+def test_is_open_until_the_last_outcome(
+    tmp_path: Path, save: Callable[[Journal], None], still_open: bool
+) -> None:
+    _journal(tmp_path, save)
+
+    assert runner.is_open(tmp_path, "T-1") is still_open
 
 
 # ---------- a request that was stopped ----------
