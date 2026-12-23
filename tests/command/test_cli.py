@@ -1,11 +1,14 @@
 """The command itself, called in this process: its settings, its exit codes and what it says when it stops."""
 
 import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
 from assistant.cli import main
+from core.journal import JOURNAL_FILE, open_journal
 from tests.contracts.support import WORLD
 from tests.joined.mock import serving
 
@@ -110,6 +113,30 @@ def test_run_reads_the_queue_once_and_nothing_else_without_a_task(tmp_path: Path
         _run(mock.url, tmp_path / "out", recording)
 
         assert mock.reads_without_a_task() == 1
+
+
+def _request(task_id: str, employee_id: str | None = None) -> dict[str, object]:
+    """A request that ends as `clarify` before any model is asked: it names no employee."""
+    return {**WORLD["tasks"][0], "task_id": task_id, "employee_id": employee_id}
+
+
+def _actions(out: Path) -> dict[str, str]:
+    rows = json.loads((out / "submissions.json").read_text(encoding="utf-8"))
+    return {row["task_id"]: row["action"] for row in rows}
+
+
+def test_run_again_with_a_damaged_outcome_in_the_journal_still_works_the_queue(
+    tmp_path: Path, recording: Path
+) -> None:
+    open_journal(tmp_path / "out" / "state").close()
+    with closing(sqlite3.connect(tmp_path / "out" / "state" / JOURNAL_FILE)) as db, db:
+        db.execute("INSERT INTO outcomes VALUES ('T-1', '{}', 1, 0)")
+    tasks = [_request("T-1"), _request("T-2")]
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=tasks)) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    assert (exit_code, _actions(tmp_path / "out")) == (0, {"T-1": "clarify", "T-2": "clarify"})
 
 
 # ---------- the output ----------
