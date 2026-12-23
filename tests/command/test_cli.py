@@ -42,6 +42,18 @@ def test_run_with_a_limit_that_is_no_time_is_refused(
     assert f"argument {limit}: not a number of seconds" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("setting", ["ASSISTANT_REQUEST_SECONDS", "ASSISTANT_RUN_SECONDS"])
+def test_run_takes_its_limits_from_the_environment(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, setting: str
+) -> None:
+    monkeypatch.setenv(setting, "soon")
+
+    with pytest.raises(SystemExit):
+        main(["run", "--service-url", NOWHERE, "--out", str(tmp_path)])
+
+    assert "not a number of seconds" in capsys.readouterr().err
+
+
 # ---------- the service ----------
 @pytest.fixture
 def recording(tmp_path: Path) -> Path:
