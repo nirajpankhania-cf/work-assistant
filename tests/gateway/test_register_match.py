@@ -54,3 +54,14 @@ def test_found_in_number_on_its_own_is_found() -> None:
 def test_found_in_day_of_a_withheld_row_is_not_found(kept: str) -> None:
     # The airlock lets the day and the times of a private event out, so they are not private.
     assert not _holding(kept).found_in(f"Week entry {kept}")
+
+
+MESSAGE = "Bring the blue folder to Marrow Lane before the hearing on Friday"
+
+
+def test_found_in_part_of_a_long_message_is_found() -> None:
+    assert _holding(MESSAGE).found_in("Note: blue folder to Marrow Lane before noon")
+
+
+def test_found_in_five_common_words_of_a_long_message_is_not_found() -> None:
+    assert not _holding("Can you send me the plan for Marrow Lane").found_in("Can you send me the hours")
