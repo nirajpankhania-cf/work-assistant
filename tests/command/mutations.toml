@@ -11,7 +11,7 @@ timeout_seconds = 120
 name = "the run stops at the first request that fails"
 file = "../../src/core/run/runner.py"
 old = '''        except Exception:
-            found[task["task_id"]] = None'''
+            outcome = None'''
 new = '''        except Exception:
             raise'''
 
@@ -41,9 +41,8 @@ new = '''    with (folder / SUBMISSION).open("w", encoding="utf-8") as file:
 [[mutation]]
 name = "the run's time limit is ignored"
 file = "../../src/core/run/runner.py"
-old = '''    if left <= 0:
-        return None'''
-new = '''    left = max(left, limits.request_seconds)'''
+old = '''        task_id, left = task["task_id"], end - clock()'''
+new = '''        task_id, left = task["task_id"], limits.request_seconds'''
 
 [[mutation]]
 name = "a request's time limit is ignored"
@@ -79,7 +78,7 @@ new = '''framed.error.kind == "never"'''
 [[mutation]]
 name = "a request that wrote is not looked up after a stop"
 file = "../../src/core/run/runner.py"
-old = '''    if outcome is None and _may_have_written(state_folder, task["task_id"]):'''
+old = '''    if outcome is None and _may_have_written(state_folder, task_id):'''
 new = '''    if False:'''
 
 [[mutation]]

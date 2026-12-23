@@ -12,7 +12,7 @@ from pathlib import Path
 
 from core.agents.router import nearest_workflow
 from core.contracts import Outcome
-from core.journal import RunJournal, StoredOutcome, open_journal
+from core.journal import RunJournal, Start, StoredOutcome, open_journal
 from core.report.outcome import nothing_done
 from core.run.queue import Received, by_time
 from core.run.worker import RunStopped
@@ -67,19 +67,24 @@ def run_queue(
     store(every())
     outages = 0  # in a row, among the requests that this run worked
     for task in by_time(tasks):
-        # Whatever else is raised, by the journal say, costs this request its outcome and not the run.
-        held, left = None, end - clock()
+        task_id, left = task["task_id"], end - clock()
+        start, outcome = None, None
+        # Whatever is raised, by the journal say, costs this request its outcome and not the run.
         try:
-            held = held_outcome(state_folder, task["task_id"])
-            found[task["task_id"]] = held or _worked(task, work, state_folder, limits, left)
+            start = journal.start_task(task_id) if left > 0 else None
+            if start is None:  # it has its last outcome, or the run has no time left for it
+                outcome = held_outcome(state_folder, task_id)
+            else:
+                outcome = _worked(task, start, work, state_folder, limits, left)
         except RunStopped:
             raise
         except Exception:
-            found[task["task_id"]] = None
-        tell(task["task_id"], found[task["task_id"]])
+            outcome = None
+        found[task_id] = outcome or found.get(task_id)
+        tell(task_id, outcome)
         with suppress(OSError):  # the journal has the outcome, and the last file of the run is still to come
             store(every())
-        if held or left <= 0:
+        if start is None:
             continue
         outages = outages + 1 if _was_an_outage(state_folder, task) else 0
         if outages == OUTAGES_IN_A_ROW:
@@ -104,13 +109,18 @@ def _was_an_outage(state_folder: Path, task: Received) -> bool:
     return stored.outcome == nothing_done(task["task_id"], stored.outcome.workflow)
 
 
-def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
-    if left <= 0:
-        return None
-    outcome = work(task, 1, min(limits.request_seconds, left)) or held_outcome(state_folder, task["task_id"])
-    if outcome is None and _may_have_written(state_folder, task["task_id"]):
+def _worked(
+    task: Received, start: Start, work: Work, state_folder: Path, limits: Limits, left: float
+) -> Outcome | None:
+    task_id = task["task_id"]
+
+    def work_it(seconds: float) -> Outcome | None:
+        return work(task, start.attempt, seconds) or held_outcome(state_folder, task_id)
+
+    outcome = work_it(min(limits.request_seconds, left))
+    if outcome is None and _may_have_written(state_folder, task_id):
         # Worked again from where it stopped. The write boundary finds the intent and only looks (D-07).
-        return work(task, 1, limits.request_seconds) or held_outcome(state_folder, task["task_id"])
+        return work_it(limits.request_seconds)
     if outcome is None and left >= limits.request_seconds:
         return _closed(state_folder, task)
     return outcome
