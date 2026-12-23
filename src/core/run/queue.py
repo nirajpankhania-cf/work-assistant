@@ -8,4 +8,11 @@ Received = Mapping[str, Any]
 
 def usable(reply: Received) -> tuple[tuple[Received, ...], int]:
     """The rows that can be reported on, in queue order, and how many could not be."""
-    return (), 0
+    rows = reply.get("tasks")
+    listed = rows if isinstance(rows, list) else []
+    found: dict[str, Received] = {}
+    for row in listed:
+        task_id = row.get("task_id") if isinstance(row, dict) else None
+        if isinstance(task_id, str) and task_id:
+            found[task_id] = row
+    return tuple(found.values()), len(listed) - len(found)
