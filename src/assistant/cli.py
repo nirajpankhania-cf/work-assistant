@@ -102,6 +102,16 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
             _say("warning: the states of the receipts were not read again in time")
             return outcomes
 
+    def still_there() -> None:
+        """The start checks again. Raises RunStopped when the service or every reader is down."""
+        try:
+            with no_longer_than(options.request_seconds):
+                day_of_the_run(_router(url, tasks))
+                models = models_for(url, options.replay, settings)
+                check_readers(_open(tasks, setup.state_folder), setup.on, models)
+        except TimeUp:
+            raise RunStopped("the service or the readers do not answer in time") from None
+
     worker = Worker(partial(start, setup))
     try:
         outcomes = run_queue(
@@ -113,7 +123,7 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
             keep=partial(write_submission, options.out),
             fresh=last_read,
             tell=_tell,
-            still_up=lambda: None,
+            still_up=still_there,
         )
     finally:
         worker.stop()
@@ -137,7 +147,7 @@ def _prepared(
         return None
     router = _router(url, tasks)
     on = day_of_the_run(router)
-    check_readers([t for t in by_time(tasks) if held_outcome(state_folder, t["task_id"]) is None], on, models)
+    check_readers(_open(tasks, state_folder), on, models)
     if not writes_enabled:
         _say("warning: writes are off, so nothing will be sent")
     for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
@@ -156,6 +166,10 @@ def _tell(task_id: str, outcome: Outcome | None) -> None:
 def _say(line: str) -> None:
     """All that is shown: IDs, actions, counts and fixed text. Never a request's words."""
     print(line, flush=True)
+
+
+def _open(tasks: Sequence[Received], state_folder: Path) -> Sequence[Received]:
+    return [task for task in by_time(tasks) if held_outcome(state_folder, task["task_id"]) is None]
 
 
 def _router(url: str, tasks: Sequence[Received]) -> Patient:
