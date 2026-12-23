@@ -134,6 +134,25 @@ def test_run_queue_first_file_holds_what_an_earlier_run_finished(tmp_path: Path)
     assert kept.versions[0] == (_done("T-late"), nothing_done("T-early", "it"))
 
 
+def _outage(task_id: str) -> Outcome:
+    message = "The service is down. " * 7
+    return nothing_done(task_id, "it").model_copy(update={"employee_message": message})
+
+
+def _save_outage(task_id: str) -> Callable[[Journal], None]:
+    row = StoredOutcome(outcome=_outage(task_id), final=False, retryable=True)
+    return lambda journal: journal.for_drafts().record_outcome(row)
+
+
+def test_run_queue_request_that_an_outage_ended_is_worked_as_its_second_attempt(tmp_path: Path) -> None:
+    _journal(tmp_path, _save_outage("T-early"))
+    worker = Worker(_both())
+
+    found = _run(worker, tmp_path)
+
+    assert (found, worker.attempts) == ((_done("T-late"), _done("T-early")), [2, 1])
+
+
 # ---------- a request that was stopped ----------
 def test_run_queue_stopped_request_that_wrote_nothing_is_closed_in_the_journal(tmp_path: Path) -> None:
     _run(Worker({"T-early": [_done("T-early")], "T-late": [None]}), tmp_path)
@@ -315,10 +334,10 @@ def test_run_queue_five_timed_out_requests_in_a_row_with_the_service_down_stops_
     assert len(worker.asked) == 5
 
 
-def test_run_queue_outages_of_an_earlier_run_are_not_counted(tmp_path: Path) -> None:
+def test_run_queue_failed_requests_of_an_earlier_run_are_not_counted(tmp_path: Path) -> None:
     worker, queue = _six(tmp_path)
     for task in queue[:5]:
-        worker(task, 1, 60)
+        _journal(tmp_path, _save(nothing_done(task["task_id"], "it")))
 
     found = _run(worker, tmp_path, queue=queue, still_up=_down)
 
