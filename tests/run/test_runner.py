@@ -275,6 +275,27 @@ def test_run_queue_five_stopped_requests_in_a_row_with_the_service_down_stops_th
     assert len(worker.asked) == 5
 
 
+def test_run_queue_five_timed_out_requests_in_a_row_with_the_service_down_stops_the_run(
+    tmp_path: Path,
+) -> None:
+    class TimesOut(Worker):
+        """A read that timed out ends as nothing done and final, in the workflow that the Router read."""
+
+        def __call__(self, task: Received, seconds: float) -> Outcome | None:
+            self.asked.append((task["task_id"], seconds))
+            outcome = nothing_done(task["task_id"], "travel")  # its words alone say `it`
+            _journal(tmp_path, _save(outcome))
+            return outcome
+
+    _, queue = _six(tmp_path)
+    worker = TimesOut({})
+
+    with pytest.raises(RunStopped):
+        _run(worker, tmp_path, queue=queue, still_up=_down)
+
+    assert len(worker.asked) == 5
+
+
 def test_run_queue_outages_of_an_earlier_run_are_not_counted(tmp_path: Path) -> None:
     worker, queue = _six(tmp_path)
     for task in queue[:5]:
