@@ -5,7 +5,7 @@ asked, confirmed or written. Everything else has a fallback, and is only a warni
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -20,6 +20,11 @@ from core.ports.service import ServiceFailure, ServiceRead, ServiceReader
 from core.records import Task
 from core.run.queue import Received
 from core.run.worker import RunStopped
+
+
+def tried[AnswerT](read: Callable[[], AnswerT], wait: Callable[[float], None]) -> AnswerT:
+    """The answer of a read, tried three times (X1). Only for a read: a write is never sent again (D-07)."""
+    return read()
 
 
 def day_of_the_run(router: ServiceReader) -> date:

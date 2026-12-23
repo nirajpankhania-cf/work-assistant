@@ -28,6 +28,35 @@ class Router:
         return found
 
 
+# ---------- three tries ----------
+class Shaky:
+    """Fails so many times, and then answers."""
+
+    def __init__(self, failures: int) -> None:
+        self._left, self.waited = failures, list[float]()
+
+    def __call__(self) -> str:
+        self._left -= 1
+        if self._left >= 0:
+            raise ServiceFailure("unavailable")
+        return "answer"
+
+
+def test_tried_read_that_fails_twice_gives_the_third_answer() -> None:
+    read = Shaky(failures=2)
+
+    assert start.tried(read, read.waited.append) == "answer"
+
+
+def test_tried_read_that_fails_three_times_fails() -> None:
+    read = Shaky(failures=3)
+
+    with pytest.raises(ServiceFailure):
+        start.tried(read, read.waited.append)
+
+    assert len(read.waited) == 2
+
+
 # ---------- the day ----------
 def test_day_of_the_run_is_the_one_the_service_gives() -> None:
     assert start.day_of_the_run(Router({"/health": HEALTHY})) == date(2031, 3, 7)
