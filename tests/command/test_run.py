@@ -102,3 +102,16 @@ def test_run_warns_of_queue_rows_it_cannot_use(tmp_path: Path, replies: Path) ->
         process = finished(mock.url, tmp_path / "out", replies)
 
     assert "warning: 1 queue rows cannot be used and are not in the file" in _warnings(process.stdout)
+
+
+# ---------- the same folder again ----------
+def test_run_again_with_every_request_finished_asks_no_model(tmp_path: Path, replies: Path) -> None:
+    silent = tmp_path / "silent.jsonl"
+    silent.touch()
+    with serving(tmp_path / "mock.sqlite", _one_request(tmp_path / "world")) as mock:
+        finished(mock.url, tmp_path / "out", replies)
+        written = tmp_path / "out" / "submissions.json"
+        first = written.read_bytes()
+        again = finished(mock.url, tmp_path / "out", silent)
+
+    assert (again.returncode, written.read_bytes()) == (0, first), again.stderr
