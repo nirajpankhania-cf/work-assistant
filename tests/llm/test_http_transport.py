@@ -16,6 +16,16 @@ Serve = Callable[[socket.socket], None]
 HEAD = b"HTTP/1.1 429 Too Many\r\nRetry-After: 7\r\nContent-Length: 4\r\n\r\n"
 
 
+def _read_request(connection: socket.socket) -> None:
+    """Headers and body arrive apart, and Windows resets a connection closed with bytes unread."""
+    with connection.makefile("rb") as request:
+        length = 0
+        while (line := request.readline().lower()) not in (b"\r\n", b""):
+            if line.startswith(b"content-length:"):
+                length = int(line.split(b":")[1])
+        request.read(length)
+
+
 @contextmanager
 def serving(answer: Serve) -> Iterator[str]:
     """One connection, answered by `answer` once its request has arrived."""
@@ -25,7 +35,7 @@ def serving(answer: Serve) -> Iterator[str]:
             try:
                 connection, _ = server.accept()
                 with connection:
-                    connection.recv(65536)
+                    _read_request(connection)
                     answer(connection)
             except OSError:
                 pass
