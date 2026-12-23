@@ -15,7 +15,7 @@ from typing import Any
 
 from pydantic import JsonValue
 
-from core.agents.router import Unframed, frame_request
+from core.agents.router import Unframed, frame_request, has_no_words
 from core.contracts import ContractError
 from core.journal import open_journal
 from core.ports.model import ModelPort
@@ -68,12 +68,14 @@ def served_policies(router: ServiceReader) -> dict[str, str]:
 
 
 def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> None:
-    """Has the first request read once. The reader tries every model before it gives up (§8.1)."""
+    """Has the first request with words read once. The reader tries every model before it gives up (§8.1)."""
     for task in tasks:
         try:
             typed = Task.model_validate_json(json.dumps(task))
         except ContractError:
             continue  # it ends as `clarify` when its turn comes
+        if has_no_words(typed):
+            continue
         framed = frame_request(typed, on, models)
         if isinstance(framed, Unframed) and framed.error.kind == "dependency_down":
             raise RunStopped("no reader model answers")

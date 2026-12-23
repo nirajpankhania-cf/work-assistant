@@ -100,5 +100,5 @@ new = '''tuple(said.unread))'''
 [[mutation]]
 name = "a message with no words goes to the model"
 file = "../../src/core/agents/router.py"
-old = '''    if not re.search(r"\w", task.utterance.replace(WITHHELD, "")):'''
+old = '''    if has_no_words(task):'''
 new = '''    if not task.utterance:'''

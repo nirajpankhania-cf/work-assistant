@@ -60,8 +60,13 @@ _EMPTY: dict[Workflow, Intent] = {
 }
 
 
+def has_no_words(task: Task) -> bool:
+    """Nothing is left to read, so no model is asked."""
+    return not re.search(r"\w", task.utterance.replace(WITHHELD, ""))
+
+
 def frame_request(task: Task, as_of: date, models: ModelPort) -> Framed | Unframed:
-    if not re.search(r"\w", task.utterance.replace(WITHHELD, "")):
+    if has_no_words(task):
         return Framed(_frame(task, as_of, _EMPTY[nearest_workflow("")], "unclear"))
     try:
         reading = models.ask(_call(task), RequestReading).output
