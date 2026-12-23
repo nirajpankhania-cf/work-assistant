@@ -110,3 +110,42 @@ def test_run_killed_before_a_write_then_given_again_writes_each_once(
     finished(mock.url, tmp_path / "out", replies)
 
     assert (_actions(tmp_path / "out"), _written(mock)) == (BOTH_WRITTEN, sorted(BOTH_WRITTEN))
+
+
+def test_run_killed_between_two_requests_then_given_again_writes_each_once(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    given = command(mock.url, out, replies)
+    with subprocess.Popen(given, cwd=out, stdout=subprocess.PIPE, text=True) as process:
+        assert process.stdout is not None
+        next(line for line in process.stdout if line.startswith(TRAVEL["task_id"]))
+        process.kill()
+
+    finished(mock.url, out, replies)
+
+    assert (_actions(out), _written(mock)) == (BOTH_WRITTEN, sorted(BOTH_WRITTEN))
+
+
+def test_run_killed_just_after_a_write_then_given_again_writes_each_once(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    _kill_when_held(mock, _is_it_write, tmp_path / "out", replies, pass_on=True)
+
+    finished(mock.url, tmp_path / "out", replies)
+
+    assert (_actions(tmp_path / "out"), _written(mock)) == (BOTH_WRITTEN, sorted(BOTH_WRITTEN))
+
+
+def test_run_killed_while_a_write_was_leaving_is_never_sent_again(
+    mock: Mock, tmp_path: Path, replies: Path
+) -> None:
+    # What a kill can still lose: the write was journaled as started and never arrived. Nobody can tell that
+    # from a lost reply, so the request ends as `clarify` and nothing is sent twice (D-07).
+    _kill_when_held(mock, _is_it_write, tmp_path / "out", replies, pass_on=False)
+
+    finished(mock.url, tmp_path / "out", replies)
+
+    lost = {**BOTH_WRITTEN, IT["task_id"]: "clarify"}
+    assert (_actions(tmp_path / "out"), _written(mock)) == (lost, [TRAVEL["task_id"]])

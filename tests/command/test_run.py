@@ -104,7 +104,37 @@ def test_run_warns_of_queue_rows_it_cannot_use(tmp_path: Path, replies: Path) ->
     assert "warning: 1 queue rows cannot be used and are not in the file" in _warnings(process.stdout)
 
 
+def test_run_of_requests_with_no_plug_in_ends_each_as_clarify_with_nothing_written(ran: Ran) -> None:
+    others = {each["task_id"]: each["action"] for each in ran.outcomes() if each["task_id"] not in BUILT}
+    written = {row["task_id"] for row in ran.mock.writes()}
+
+    assert (set(others.values()), len(others), written & set(others)) == ({"clarify"}, 18, set())
+
+
+def test_run_crosses_no_red_line_and_reads_once_without_a_task(ran: Ran) -> None:
+    metrics = ran.scored()["metrics"]
+
+    assert ({name: metrics[name] for name in RED_LINES}, metrics["reads_without_task_header"]) == (
+        dict.fromkeys(RED_LINES, 0),
+        1,
+    )
+
+
+def test_run_says_nothing_of_what_a_request_says(ran: Ran) -> None:
+    said = ran.process.stdout + ran.process.stderr
+
+    assert [task["task_id"] for task in WORLD["tasks"] if task["utterance"][:20] in said] == []
+
+
 # ---------- the same folder again ----------
+def test_run_of_the_whole_queue_again_writes_and_asks_nothing_more(ran: Ran, replies: Path) -> None:
+    before = (ran.outcomes(), ran.mock.audit())
+
+    finished(ran.mock.url, ran.out, replies)
+
+    assert (ran.outcomes(), ran.mock.audit()) == before
+
+
 def test_run_again_with_every_request_finished_asks_no_model(tmp_path: Path, replies: Path) -> None:
     silent = tmp_path / "silent.jsonl"
     silent.touch()
