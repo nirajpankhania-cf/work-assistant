@@ -85,6 +85,10 @@ def path(mock: Mock, state_folder: Path) -> Recorded:
     return run_it
 
 
+class Killed(BaseException):
+    """Ends a run as a killed process does: nothing in the assistant catches it."""
+
+
 def outcomes(state_folder: Path) -> int:
     """How many outcomes the journal holds."""
     with closing(sqlite3.connect(state_folder / "journal.sqlite")) as db:

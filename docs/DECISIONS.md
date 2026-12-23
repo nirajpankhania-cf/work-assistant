@@ -74,6 +74,7 @@ Two facts drive most entries:
 | D-55 | 2026-12-22 | The Travel plug-in looks for its own event, prices inside the specialist, and reads any other no as a refusal | Built for Julian, Niraj to confirm |
 | D-56 | 2026-12-22 | M5 and M14 give flat readings with a quote, and M14 is told which resource the request is about | Built for Julian, Niraj to confirm |
 | D-57 | 2026-12-23 | The egress scan matches whole words, and blocks a word that is both private and honest | Built for Julian, Niraj to confirm |
+| D-58 | 2026-12-23 | A task has a time limit that is checked between nodes, and the journal says how a restarted task ended | Chosen by Niraj, Julian to review |
 | D-59 | 2026-12-23 | The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way | Chosen by Niraj, Julian to review |
 
 ---
@@ -526,6 +527,7 @@ Two facts drive most entries:
 - **Why:** `TaskState` is frozen, and each of these works with the fields it has. A probe showed that `Command` and `Send` bypass declared edges, so the journal check and the write boundary must not depend on the path.
 - **Cost:** a restart between `submit` and the second `route` loses the event held in memory, and the second process then routes with no event. The `|` form is a second spelling of one ID. `verify` and `message` are empty nodes.
 - **Revisit if:** `TaskState` is reopened (add a field for the stop and widen the ID pattern), or the Messenger needs the record's state before `report`.
+- **Superseded in part by:** D-58 (2026-12-23). A write that landed is now read from the journal, so a restart before the second `route` no longer loses it.
 
 ## D-54 `gather` runs each workflow's evidence function, and leaves what it found under a known ID
 
@@ -575,6 +577,24 @@ Two facts drive most entries:
   - A restart costs one more call to the workflow's reader.
 - **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
 - **Revisit if:** Niraj disagrees, honest citations are lost in a new world, or M9 or the span exporter is built.
+
+## D-58 A task has a time limit that is checked between nodes, and the journal says how a restarted task ended
+
+- **Chose:**
+  - The limit is 4 minutes for a task. The run command passes it in as `Settings.deadline`, and with none a task has no limit. The run command is not built yet. The kernel asks before each node. No thread is stopped. A late task ends as `clarify` with the reason `time_limit` and no write. `route`, `verify`, `message` and `report` always run. `ModelsUntil` makes no new model call after the limit.
+  - A task with a write intent in the journal is never late. `submit` still runs and looks the write up (D-07).
+  - After a restart, `specialist` also runs `gather` again, because the new gateway has listed no record. `route` and the outcome take a landed write from the journal. `preflight` uses the draft that the employee already answered, if the proposal is still the same, and seals no second one.
+- **Replaced:** for a restarted task, the event held in memory (D-53).
+- **Why:** a task killed after its write reported `declined`, though the employee had said yes and the record existed. A travel change killed after `specialist` ended as `clarify`, because the gateway refused a quote for a record it had not listed.
+- **Proof:** real processes were killed at seven points, for all five write kinds. Each of the 35 tasks ended with one write, one confirmation and no failed check. A lost acknowledgment gave one write and a recovered receipt for all five. 58 of 58 mutations are caught. Timesheet ran on a stand-in for its plug-in.
+- **Cost:**
+  - A task can pass its limit by the length of one node. The longest found was 350 seconds, on a simulated clock: a restarted travel task with 32 service calls of 10 seconds and 30 seconds of waits for quotes. With a fast service it is 60 seconds, or 90 when a restarted task meets a busy fare engine. There is no hard ceiling, because the gateway's timeout is for each part of a reply and not for the whole of it.
+  - The limit belongs to a process. A restarted task gets a new one.
+  - A task killed between the intent and the send writes nothing and ends as `clarify` (D-07).
+  - A new trip, a change to a trip or a ticket comment that is killed before its draft is shown ends as `clarify`, and nobody is asked. Three strict expected failures hold this.
+  - If a question fails in an outage and the process dies before `route`, the task ends as `blocked` and is not tried again.
+  - If the checkpoint file is lost after the write, the action and the receipt are right, but the facts of a new trip or a new ticket are wrong.
+- **Revisit if:** the overrun does not fit in the limit for a run, or `confirm` is made to read again what its draft needs.
 
 ## D-59 The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way
 
