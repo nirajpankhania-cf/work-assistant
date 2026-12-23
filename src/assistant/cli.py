@@ -98,10 +98,12 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     def last_read(outcomes: Sequence[Outcome]) -> Sequence[Outcome]:
         try:
             with no_longer_than(options.request_seconds):
-                return fresh_states(outcomes, tasks, partial(TaskGateway, url))
+                last, all_read = fresh_states(outcomes, tasks, partial(TaskGateway, url), time.sleep)
         except TimeUp:
-            _say("warning: the states of the receipts were not read again in time")
-            return outcomes
+            last, all_read = outcomes, False
+        if not all_read:
+            _say("warning: some receipts were not read again, so their states may be old")
+        return last
 
     def still_there() -> None:
         """The start checks again. Raises RunStopped when the service or every reader is down."""
