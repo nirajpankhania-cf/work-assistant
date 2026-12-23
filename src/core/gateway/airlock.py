@@ -35,10 +35,11 @@ class Register:
     It shows a count, never a value, and it cannot be copied or saved.
     """
 
-    __slots__ = ("_cut", "_secrets")
+    __slots__ = ("_cut", "_is_lost", "_secrets")
 
     def __init__(self) -> None:
         self._cut: set[str] = set()
+        self._is_lost = False
         self._secrets: set[str] = set()
 
     def add(self, text: str) -> None:
@@ -47,6 +48,7 @@ class Register:
 
     def lose(self) -> None:
         """What was cut cannot be read again, so from now on any text could be private."""
+        self._is_lost = True
 
     def add_secret(self, text: str) -> None:
         self.add(text)
@@ -65,7 +67,9 @@ class Register:
         """Whether a string that was cut stands in the text, as whole words in any capitals or spacing."""
         # A single word must keep its capitals: a title such as "Review" is also a common word.
         plain = folded(_unescaped(outbound))
-        return any(_stands_in(folded(text), plain, text in self._secrets) for text in self._cut)
+        return self._is_lost or any(
+            _stands_in(folded(text), plain, text in self._secrets) for text in self._cut
+        )
 
     def __repr__(self) -> str:
         return f"<Register: {len(self._cut)} withheld>"
