@@ -48,3 +48,9 @@ def test_found_in_number_that_is_part_of_a_date_is_not_found() -> None:
 
 def test_found_in_number_on_its_own_is_found() -> None:
     assert _holding("2031").found_in("The code is 2031.")
+
+
+@pytest.mark.parametrize("kept", ["2031-03-20", "09:30", "2031-03-20T09:30:00Z"], ids=str)
+def test_found_in_day_of_a_withheld_row_is_not_found(kept: str) -> None:
+    # The airlock lets the day and the times of a private event out, so they are not private.
+    assert not _holding(kept).found_in(f"Week entry {kept}")
