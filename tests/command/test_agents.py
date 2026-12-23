@@ -1,11 +1,17 @@
 """What the assistant is made of: the composition root."""
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from assistant.agents import agents_for, models_for
 from core.contracts import ITIntent, RequestFrame
+from core.llm.instructions import instructions
+from core.llm.recording import Recorder
+from core.llm.roles import deployments
+from core.llm.schemas import RequestReading
+from core.ports.model import ModelCall
 from core.ports.service import ServiceFailure
 from core.run.worker import RunStopped
 from tests.contracts.support import WORLD
@@ -76,3 +82,19 @@ def test_models_for_a_blank_deployment_names_the_setting() -> None:
 
     with pytest.raises(RunStopped, match="ASSISTANT_MODEL_READER_MID is blank"):
         models_for(URL, None, settings)
+
+
+CALL = ModelCall(call_id="M1", role="reader.small", prompt_version="v1", input="I need Quillon Ledger.")
+
+
+@pytest.fixture
+def recording(tmp_path: Path) -> Path:
+    path = tmp_path / "replies.jsonl"
+    Recorder(Model(READING), path, deployments({}), instructions()).ask(CALL, RequestReading)
+    return path
+
+
+def test_models_for_a_recording_plays_it_back(recording: Path) -> None:
+    reply = models_for(URL, recording, {}).ask(CALL, RequestReading)
+
+    assert reply.output.resource == "Quillon Ledger"
