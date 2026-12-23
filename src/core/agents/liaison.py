@@ -9,7 +9,9 @@ from typing import Literal
 
 from core.contracts import Confirmation, Declined, HashMismatch, Id, QuestionNeed, SealedDraft, Shape
 from core.gateway.airlock import Register
+from core.gateway.egress import scan
 from core.guards.material import material
+from core.guards.preflight import Refused
 from core.journal import LiaisonJournal
 from core.ports.employee_channel import ChannelClosed, Confirmed, EmployeeChannel
 from core.ports.service import ServiceFailure
@@ -72,7 +74,7 @@ class NotSealed(Exception):
     """The draft is not a row of this task's journal. Names the sealed ID only."""
 
 
-AskResult = Answer | BudgetReached | Closed
+AskResult = Answer | BudgetReached | Closed | Refused
 ConfirmResult = (
     Confirmation | Declined | HashMismatch | BudgetReached | Closed | SecondDraftRefused | NotShown
 )
@@ -112,7 +114,10 @@ class Liaison:
             return found
         if self._journal.answer_count(self._task_id) >= QUESTION_BUDGET:
             return BudgetReached(budget="questions")
-        question = QUESTIONS[need.reason].format(**dict(need.template_vars))
+        told = dict(need.template_vars)
+        if scan(told, self._register):  # the rest of the question is this module's own wording
+            return Refused(check="scan", field=None)
+        question = QUESTIONS[need.reason].format(**told)
         try:
             answer = self._channel.ask(need.about, question)
         except ChannelClosed as closed:
