@@ -32,6 +32,9 @@ def _named(outcome: Outcome | None) -> str | None:
 
 
 def _is_running(process_id: int) -> bool:
+    if sys.platform == "win32":  # there `os.kill` with 0 is a Ctrl-C and not a question
+        asked = ["tasklist", "/FI", f"PID eq {process_id}", "/NH"]
+        return str(process_id) in subprocess.run(asked, capture_output=True, text=True, check=True).stdout
     try:
         os.kill(process_id, 0)
     except ProcessLookupError:

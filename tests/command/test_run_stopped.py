@@ -125,6 +125,7 @@ HEARS_CTRL_C = (
 )
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send Ctrl-C to one process alone")
 def test_run_stopped_by_ctrl_c_says_so_in_one_line(mock: Mock, tmp_path: Path, replies: Path) -> None:
     out = tmp_path / "out"
     out.mkdir()

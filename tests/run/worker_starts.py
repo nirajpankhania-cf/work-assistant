@@ -1,7 +1,6 @@
 """What a worker process is told to do, for test_worker.py. A new process imports this file by its name."""
 
 import os
-import signal
 import time
 from collections.abc import Callable
 
@@ -21,7 +20,7 @@ def by_task_id() -> Callable[[Received], Outcome]:
             case "cannot go on":
                 raise RunStopped("no reply recorded")
             case "dies":
-                os.kill(os.getpid(), signal.SIGKILL)
+                os._exit(9)  # as a crash does: nothing is said and nothing is cleaned up
             case "hangs":
                 time.sleep(8)  # longer than the test lets it
         return nothing_done(task["task_id"], "it").model_copy(update={"workflow_state": str(os.getpid())})
