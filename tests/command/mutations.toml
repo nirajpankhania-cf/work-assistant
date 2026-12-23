@@ -93,3 +93,41 @@ name = "a receipt of an earlier process is not read again"
 file = "../../src/core/run/task.py"
 old = '''        if receipt is not None and (kind := self._sealed_kind()):'''
 new = '''        if False and (kind := self._sealed_kind()):'''
+
+[[mutation]]
+name = "a rerun begins with an empty file"
+file = "../../src/core/run/runner.py"
+old = '''            found[task["task_id"]] = held_outcome(state_folder, task["task_id"])
+    keep'''
+new = '''            pass
+    keep'''
+
+[[mutation]]
+name = "a read that timed out is no outage"
+file = "../../src/core/run/runner.py"
+old = '''    return stored.outcome == nothing_done(task["task_id"], stored.outcome.workflow)'''
+new = '''    return False'''
+
+[[mutation]]
+name = "a run goes on without its policies"
+file = "../../src/core/run/start.py"
+old = '''        raise RunStopped("the policies cannot be read") from None'''
+new = '''        return {}'''
+
+[[mutation]]
+name = "a request with no words proves that a reader answers"
+file = "../../src/core/run/start.py"
+old = '''        if has_no_words(typed):'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "a folder used with writes off takes a writing run"
+file = "../../src/core/run/start.py"
+old = '''    if writes_enabled and (folder / WRITES_OFF).exists():'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "a reply that is no queue is an empty queue"
+file = "../../src/assistant/cli.py"
+old = '''    if not isinstance(queue.get("tasks"), list):'''
+new = '''    if False:'''
