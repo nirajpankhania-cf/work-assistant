@@ -73,9 +73,10 @@ def policies_read(served: Mapping[str, str], on: date) -> PolicyReading:
 
 
 def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: Wait) -> Agents:
-    """`policies` are the served texts by ID."""
+    """`policies` are the served texts by ID. A workflow whose policy cannot be read gets no plug-in, so its
+    requests end as `clarify`: the values in its place stand for nothing (D-62)."""
     read = policies_read(policies, on)
-    made = {name: build(read, models, wait) for name, build in PLUG_INS.items()}
+    made = {name: build(read, models, wait) for name, build in PLUG_INS.items() if name not in read.unread}
 
     def frame(task: Received) -> RequestFrame:
         framed = frame_request(Task.model_validate_json(json.dumps(task)), on, models)
