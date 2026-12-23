@@ -189,6 +189,7 @@ class Reporter:
             task_id=ended.task_id,
             employee_id=ended.employee_id,
             required=ended.required_evidence,
+            register=self._register,
         )
         action = _action(ended)
         missing = _missing(ended, action)
