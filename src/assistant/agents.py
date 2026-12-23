@@ -7,13 +7,14 @@ import json
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Any, Literal
 
+from assistant.reviewed import reviewed_policies
 from core.agents.router import Unframed, frame_request
-from core.contracts import Id, Outcome, PolicyParams, RequestFrame, Shape, Workflow
+from core.contracts import Outcome, RequestFrame, Shape, Workflow
 from core.guards.preflight import Estimate
 from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
@@ -26,7 +27,7 @@ from core.orchestration.registry import WorkflowSpec, load_specs
 from core.ports.model import ModelCall, ModelPort, ModelReply
 from core.ports.service import ServiceFailure
 from core.records import Task
-from core.router.governing import governing
+from core.router.policy import PolicyReading, read_policies
 from core.run.queue import Received
 from core.run.task import Agents, Settings, run_task
 from core.run.worker import RunStopped
@@ -40,15 +41,6 @@ from workflows.travel.spec import travel_spec
 
 ENDPOINT = "ASSISTANT_FOUNDRY_ENDPOINT"
 Wait = Callable[[int], None]
-# The policy numbers as they were on 2026-12-14 (D-08). A run uses these until M8 reads the served ones.
-BUILT_IN = PolicyParams(
-    limit_usd_by_tier=((1, 900), (2, 650), (3, 650)),
-    same_day_departure_from=time(12),
-    same_day_return_until=time(16),
-    arrival_buffer_minutes=120,
-    departure_buffer_minutes=90,
-    service_desk_queue="Service Desk - Access Issues",
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,27 +50,32 @@ class PlugIn:
     estimate: Estimate | None = None  # the plug-in's own rule, which preflight runs again (D-40)
 
 
-def _it(policies: tuple[Id, ...], models: ModelPort, _wait: Wait) -> PlugIn:
+def _it(policies: PolicyReading, models: ModelPort, _wait: Wait) -> PlugIn:
     read = history_reader(models)
-    return PlugIn(it_spec(policies, read), it_evidence(read))
+    return PlugIn(it_spec(policies.governing["it"], read), it_evidence(read))
 
 
-def _travel(policies: tuple[Id, ...], models: ModelPort, wait: Wait) -> PlugIn:
-    return PlugIn(travel_spec(policies, wait), travel_evidence(preference_reader(models)), estimate)
+def _travel(policies: PolicyReading, models: ModelPort, wait: Wait) -> PlugIn:
+    spec = travel_spec(policies.governing["travel"], wait)
+    return PlugIn(spec, travel_evidence(preference_reader(models)), estimate)
 
 
 # A node reports an error by the kind of failure it is given (§4.1 rule 3), so a reading that failed is one.
 _UNREAD: Mapping[str, Literal["refused", "bad_shape"]] = {"refused": "refused", "bad_shape": "bad_shape"}
-PLUG_INS: Mapping[Workflow, Callable[[tuple[Id, ...], ModelPort, Wait], PlugIn]] = {
+PLUG_INS: Mapping[Workflow, Callable[[PolicyReading, ModelPort, Wait], PlugIn]] = {
     "it": _it,
     "travel": _travel,
 }
 
 
+def policies_read(served: Mapping[str, str], on: date) -> PolicyReading:
+    return read_policies(served, on, reviewed_policies())
+
+
 def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: Wait) -> Agents:
-    """`policies` are the served texts by ID. The specialists cite the ones that govern their workflow."""
-    governs = governing(policies, on)
-    made = {name: build(governs[name], models, wait) for name, build in PLUG_INS.items()}
+    """`policies` are the served texts by ID."""
+    read = policies_read(policies, on)
+    made = {name: build(read, models, wait) for name, build in PLUG_INS.items()}
 
     def frame(task: Received) -> RequestFrame:
         framed = frame_request(Task.model_validate_json(json.dumps(task)), on, models)
@@ -89,7 +86,7 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
     return Agents(
         frame=frame,
         specs=load_specs(each.spec for each in made.values()),
-        policy=BUILT_IN,
+        policy=read.params,
         models=models,
         evidence={name: each.evidence for name, each in made.items()},
         estimate=next((each.estimate for each in made.values() if each.estimate), None),
