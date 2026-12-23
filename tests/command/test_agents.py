@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from assistant.agents import agents_for, models_for
+from assistant.agents import Setup, agents_for, models_for, start
 from core.contracts import ITIntent, RequestFrame
 from core.llm.instructions import instructions
 from core.llm.recording import Recorder
@@ -103,3 +103,19 @@ def test_models_for_a_recording_plays_it_back(recording: Path) -> None:
 def test_models_for_a_recording_and_a_remote_service_stops_the_run(recording: Path) -> None:
     with pytest.raises(RunStopped, match="only against a service on this machine"):
         models_for("http://assessors.invalid", recording, {})
+
+
+# ---------- the work of a worker ----------
+def test_start_with_a_call_that_was_not_recorded_stops_the_run(tmp_path: Path, recording: Path) -> None:
+    # The task graph turns every exception into a clarify, which would hide that the score is not a score.
+    setup = Setup(
+        service_url="http://127.0.0.1:9",
+        state_folder=tmp_path / "state",
+        on=ON,
+        policies=WORLD["policies"],
+        writes_enabled=True,
+        replay=recording,
+    )
+
+    with pytest.raises(RunStopped, match="no reply recorded for M1"):
+        start(setup)(TASK)

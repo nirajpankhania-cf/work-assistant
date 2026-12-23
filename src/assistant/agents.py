@@ -4,15 +4,16 @@ The kernel may not import a plug-in, so the parts meet here. A new workflow is o
 """
 
 import json
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Any, Literal
 
 from core.agents.router import Unframed, frame_request
-from core.contracts import Id, PolicyParams, RequestFrame, Workflow
+from core.contracts import Id, Outcome, PolicyParams, RequestFrame, Workflow
 from core.guards.preflight import Estimate
 from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
@@ -27,7 +28,7 @@ from core.ports.service import ServiceFailure
 from core.records import Task
 from core.router.governing import governing
 from core.run.queue import Received
-from core.run.task import Agents
+from core.run.task import Agents, Settings, run_task
 from core.run.worker import RunStopped
 from workflows.it.evidence import evidence as it_evidence
 from workflows.it.history import history_reader
@@ -111,3 +112,34 @@ def models_for(service_url: str, replay: Path | None, settings: Mapping[str, str
         raise RunStopped(f"{ENDPOINT} is not set")
     provider = AzureFoundry(endpoint, entra_sign_in(), HttpxTransport(), monotonic)
     return Ladder(provider, roles, instructions(), monotonic, sleep)
+
+
+@dataclass(frozen=True, slots=True)
+class Setup:
+    """All that a worker needs to build its own agents. It holds no connection, so it can be sent to one."""
+
+    service_url: str
+    state_folder: Path
+    on: date
+    policies: Mapping[str, str]
+    writes_enabled: bool
+    replay: Path | None
+
+
+def start(setup: Setup) -> Callable[[Received], Outcome]:
+    """Builds the agents once, in the worker's process, and works each request with them."""
+    models = models_for(setup.service_url, setup.replay, os.environ)
+    agents = agents_for(models, setup.on, setup.policies, wait=sleep)
+    settings = Settings(
+        service_url=setup.service_url,
+        state_folder=setup.state_folder,
+        on=setup.on,
+        writes_enabled=setup.writes_enabled,
+        now=lambda: datetime.now(UTC),
+        wait=sleep,
+    )
+
+    def work(task: Received) -> Outcome:
+        return run_task(task, agents, settings).outcome
+
+    return work
