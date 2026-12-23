@@ -27,6 +27,7 @@ from core.contracts import (
     Workflow,
     WriteResult,
 )
+from core.gateway.airlock import Register
 from core.guards.citations import Checked, Dropped, check
 from core.journal import DraftJournal, StoredOutcome
 from core.ports.graph_store import CitationRow, Node, NodeType, TaskCitations, TaskGraph, UnknownNode
@@ -140,7 +141,14 @@ class Report(Shape):
 
 
 class Reporter:
-    def __init__(self, graph: TaskGraph, journal: DraftJournal, service: ServiceReader) -> None:
+    def __init__(
+        self,
+        graph: TaskGraph,
+        journal: DraftJournal,
+        service: ServiceReader,
+        register: Register | None = None,
+    ) -> None:
+        self._register = register or Register()
         self._graph = graph
         self._journal = journal
         self._service = service

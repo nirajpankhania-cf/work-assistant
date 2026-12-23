@@ -34,6 +34,7 @@ from core.contracts import (
     Workflow,
     WriteResult,
 )
+from core.gateway.airlock import Register
 from core.guards.citations import Dropped
 from core.journal import DraftJournal, Journal, StoredOutcome, open_journal
 from core.ports.graph_store import CitationRow, Node, NodeType, TaskCitations
@@ -896,3 +897,21 @@ def test_report_saves_the_retryable_and_final_flags_with_the_outcome(drafts: Dra
     report = _reporter(drafts).report(ended)
 
     assert drafts.outcome_for(TASK) == StoredOutcome(outcome=report.outcome, final=False, retryable=True)
+
+
+# ---------- the egress scan ----------
+PRIVATE = "Quillfern Lattice"
+
+
+def _scanning(drafts: DraftJournal, service: ScriptedService | None = None) -> Reporter:
+    register = Register()
+    register.add(PRIVATE)
+    return Reporter(_graph(), drafts, service or ScriptedService({}), register)
+
+
+def test_report_message_with_a_private_string_sends_the_last_resort(drafts: DraftJournal) -> None:
+    ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS), message=f"{GOOD_MESSAGE} {PRIVATE}")
+
+    report = _scanning(drafts).report(ended)
+
+    assert (report.outcome.employee_message, report.last_resort_message) == (LAST_RESORT_MESSAGE, True)
