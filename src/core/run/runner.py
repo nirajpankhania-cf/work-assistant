@@ -87,7 +87,10 @@ def _was_an_outage(state_folder: Path, task: Received) -> bool:
             stored = journal.reader().outcome_for(task["task_id"])
     except Exception:  # a journal that cannot be read
         return True
-    return stored is None or stored.retryable or stored.outcome == _unfinished(task)
+    if stored is None or stored.retryable:
+        return True
+    # A read that timed out leaves this too, in the workflow that the Router read.
+    return stored.outcome == nothing_done(task["task_id"], stored.outcome.workflow)
 
 
 def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
