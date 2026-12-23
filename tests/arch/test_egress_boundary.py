@@ -64,6 +64,8 @@ WAYS_OUT = {
     "core/llm/fallback.py": {"self._provider.send"},
     "core/llm/providers/azure_foundry.py": {"self._post"},
     "core/llm/recording.py": {"self._live.ask"},
+    # Passes on the call of a reader above, or refuses it when the task is out of time.
+    "core/run/deadline.py": {"self._models.ask"},
 }
 
 

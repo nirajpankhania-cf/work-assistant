@@ -5,7 +5,7 @@ replies. So the list of nodes that ran, and how many times each, is the whole ve
 """
 
 import sqlite3
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from pathlib import Path
 
@@ -57,8 +57,15 @@ class Script:
         return Bodies(**{name: self._body(name) for name in self._replies})
 
 
-def run(script: Script, checkpoints: Path, *, confirmed: bool = True) -> TaskState:
-    return run_to_end(task_graph(script.bodies(), is_confirmed=lambda: confirmed), checkpoints, START)
+def run(
+    script: Script,
+    checkpoints: Path,
+    *,
+    confirmed: bool = True,
+    is_late: Callable[[], bool] = lambda: False,
+) -> TaskState:
+    graph = task_graph(script.bodies(), is_confirmed=lambda: confirmed, is_late=is_late)
+    return run_to_end(graph, checkpoints, START)
 
 
 def every_table(checkpoints: Path) -> bytes:

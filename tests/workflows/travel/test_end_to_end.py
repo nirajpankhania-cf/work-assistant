@@ -167,9 +167,6 @@ def test_real_change_killed_and_run_again_still_ends_as_a_change(tmp_path: Path,
     assert (report.outcome.action, mock.write_check(CHANGE)) == ("amend", (True, 0))
 
 
-@pytest.mark.xfail(
-    strict=True, reason="A new process has not listed the request, so the gateway refuses its requote"
-)
 def test_real_change_killed_after_the_specialist_still_ends_as_a_change(tmp_path: Path) -> None:
     report, _ = killed_then_run_again(tmp_path, CHANGE, "specialist")
 

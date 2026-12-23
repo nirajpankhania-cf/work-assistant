@@ -49,6 +49,7 @@ from core.ports.service import GetRoute, ServiceFailure
 from core.records import Answer
 from core.report.outcome import Ended, Report, Reporter
 from core.router.decide import Event, NotCovered, WriteEnded, decide
+from core.run.deadline import Deadline, ModelsUntil
 from core.write_boundary import WriteBoundary, boundary_for
 
 Received = Mapping[str, Any]
@@ -61,6 +62,13 @@ _SOURCES: Mapping[GetRoute, Source] = {
     "/v1/employees/{id}/calendar": "calendar",
     "/v1/employees/{id}/notes": "notes",
     "/v1/employees/{id}/messages": "messages",
+}
+_WORKFLOW_OF: Mapping[WriteKind, Workflow] = {
+    "timesheet_create": "timesheet",
+    "travel_create": "travel",
+    "travel_amend": "travel",
+    "ticket_create": "it",
+    "ticket_comment": "it",
 }
 # The outcome of a task whose request was never framed needs a workflow, and nothing names one.
 _UNFRAMED: Workflow = "it"
@@ -90,6 +98,7 @@ class Settings:
     wait: Callable[[int], None]
     run_attempt: int = 1
     connect: Callable[[str, str, str], TaskGateway] = TaskGateway
+    deadline: Deadline | None = None  # of this task. None: no limit.
 
 
 def run_task(task: Received, agents: Agents, settings: Settings) -> Report:
@@ -134,6 +143,10 @@ class TaskRun:
         self._checkpoints = settings.state_folder / CHECKPOINT_FILE
         self._task_id, self._employee_id = str(task["task_id"]), str(task["employee_id"])
         self._gateway, self._journal = gateway, journal
+        self._deadline = settings.deadline
+        self._models: ModelPort = agents.models
+        if settings.deadline is not None:
+            self._models = ModelsUntil(agents.models, settings.deadline)
         self._graph: TaskGraph = store.task(self._task_id, self._employee_id)
         # The policy routes are the Router's alone (§2.3), so the builder reads them through its handle.
         self._builder = GraphBuilder(
@@ -171,7 +184,7 @@ class TaskRun:
         )
 
     def graph(self, bodies: Bodies | None = None) -> TaskGraphBuilder:
-        return task_graph(bodies or self.bodies(), is_confirmed=self._is_confirmed)
+        return task_graph(bodies or self.bodies(), is_confirmed=self._is_confirmed, is_late=self._is_late)
 
     def run(self, graph: TaskGraphBuilder) -> Report:
         """Runs the graph to the task's one outcome, whatever the graph does."""
@@ -182,8 +195,12 @@ class TaskRun:
             return self.reported
         if not self._loaded:
             self._gateway.register.lose()  # an earlier process may have stored what this one never read
+        workflow, write = _UNFRAMED, self._write
+        with suppress(Exception):  # the outcome does not depend on a journal that cannot be read
+            if (receipt := self._receipt()) and (kind := self._sealed_kind()):
+                workflow, write = _WORKFLOW_OF[kind], receipt
         failed = NodeError(node="graph", kind="bug")
-        ended = Ended(self._task_id, self._employee_id, _UNFRAMED, (), write=self._write, error=failed)
+        ended = Ended(self._task_id, self._employee_id, workflow, (), write=write, error=failed)
         return self._reporter.report(ended)
 
     # ---------- the nodes ----------
@@ -215,13 +232,14 @@ class TaskRun:
         return {}
 
     def _specialist(self, state: TaskState) -> Update:
+        self._read_again(state)
         spec = self._spec(state)
         given = SpecialistInput(
             frame=self._frame_of(state),
             policy=self._agents.policy,
             graph=self._graph,
             service=self._gateway.client(_SPECIALISTS[spec.name]),
-            models=self._agents.models,
+            models=self._models,
         )
         # Read again through the plug-in's own shapes: a proposal built around them stops here.
         proposal = _proposal_shape(spec).model_validate_json(spec.specialist(given).model_dump_json())
@@ -258,12 +276,21 @@ class TaskRun:
         spec = self._agents.specs.get(state.workflow) if state.workflow is not None else None
         rows = spec.action_rows if spec is not None else ()
         proposal = self._proposal_of(state) if state.proposal_id is not None else None
-        stopped = self._stopped or _error_in(state)
+        stopped = self._landed() or self._stopped or _error_in(state)
+        if stopped is None and state.reason == "unsupported":  # said by `frame` in an earlier process
+            stopped = NotCovered()
+        if stopped is None and self._is_late():  # what is proposed may rest on a reading that was cut short
+            stopped = NodeError(node="route", kind="timeout")
         return routed(decide(rows, proposal, stopped), stopped)
 
     def _preflight(self, state: TaskState) -> Update:
-        self._read_again(state)
         proposal = self._proposal_of(state)
+        shown = self._answered_draft()
+        if shown and (shown.material, shown.write_extras) == (proposal.draft, proposal.write_extras):
+            # An earlier process sealed it and the employee answered (§4.1 rule 4). A second copy of it could
+            # not be shown, and the task would end as declined for the wrong reason.
+            return {"sealed_id": in_state(shown.sealed_id)}
+        self._read_again(state)
         if proposal.draft is None or proposal.write_extras is None:
             raise ContractError("a planned write with no draft")
         checked = check_and_seal(
@@ -315,6 +342,29 @@ class TaskRun:
             return False
         return True
 
+    def _answered_draft(self) -> SealedDraft | None:
+        """The last draft sealed, if the employee said yes or no to it."""
+        reader = self._journal.reader()
+        for last in reader.sealed_drafts(self._task_id)[-1:]:
+            if reader.confirmation_for(last.sealed_id) or reader.decline_for(last.sealed_id):
+                return last
+        return None
+
+    def _receipt(self) -> WriteResult | None:
+        """The journal's word that a record was written, whichever process wrote it."""
+        return self._journal.reader().receipt_for(self._task_id)
+
+    def _landed(self) -> WriteEnded | None:
+        receipt, kind = self._receipt(), self._sealed_kind()
+        return WriteEnded(kind=kind, result=receipt) if receipt and kind else None
+
+    def _is_late(self) -> bool:
+        """A task with a write intent is never late: its write may have landed, so it goes on to `submit`,
+        which looks it up (§5.5)."""
+        if self._deadline is None or not self._deadline.passed():
+            return False
+        return self._journal.reader().write_intent_for(self._task_id) is None
+
     def _ended(self, state: TaskState) -> Ended:
         workflow = state.workflow or _UNFRAMED
         spec = self._agents.specs.get(workflow)
@@ -325,7 +375,7 @@ class TaskRun:
             required_evidence=spec.required_evidence if spec is not None else (),
             route=_route_in(state),
             proposal=self._proposal_of(state) if state.proposal_id is not None else None,
-            write=self._write,
+            write=self._receipt() or self._write,
             error=_error_in(state),
         )
 
