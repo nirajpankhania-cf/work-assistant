@@ -7,8 +7,8 @@ from collections.abc import Iterator
 import pytest
 
 from core.contracts import Outcome
-from core.run.worker import Worker
-from tests.run.worker_starts import by_task_id
+from core.run.worker import RunStopped, Worker
+from tests.run.worker_starts import by_task_id, cannot_start
 
 LONG = 30.0  # seconds. Never waited for: it is only the most a request may take.
 
@@ -58,3 +58,11 @@ def test_worker_request_over_its_seconds_is_stopped(worker: Worker) -> None:
 
     # The outcome names the process that worked it, so the test can see that it is no longer there.
     assert (ended, time.monotonic() - began < 5, _is_running(int(warm.workflow_state))) == (None, True, False)
+
+
+# ---------- a run that cannot go on ----------
+def test_worker_that_cannot_start_stops_the_run() -> None:
+    broken = Worker(cannot_start)
+
+    with pytest.raises(RunStopped, match="could not start: ValueError"):
+        broken(_task("T-1"), LONG)

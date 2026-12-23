@@ -24,3 +24,7 @@ def by_task_id() -> Callable[[Received], Outcome]:
         return nothing_done(task["task_id"], "it").model_copy(update={"workflow_state": str(os.getpid())})
 
     return work
+
+
+def cannot_start() -> Callable[[Received], Outcome]:
+    raise ValueError("a setting's value")

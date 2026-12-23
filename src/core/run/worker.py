@@ -17,6 +17,10 @@ _NEW_PROCESS = multiprocessing.get_context("spawn")  # a copy of this process wo
 Start = Callable[[], Callable[[Received], Outcome]]
 
 
+class RunStopped(Exception):
+    """The run cannot go on, whatever the next request is. The message is fixed words, so it may be shown."""
+
+
 class Worker:
     """`start` runs once in the new process, so what it builds, such as a sign-in, serves every request."""
 
