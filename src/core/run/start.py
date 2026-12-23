@@ -24,4 +24,7 @@ def day_of_the_run(router: ServiceReader) -> date:
 
 def served_policies(router: ServiceReader) -> dict[str, str]:
     """The text of every served policy, by its ID. Empty when they cannot all be read, which is a warning."""
-    raise NotImplementedError
+    listed = router.read(ServiceRead(route="/v1/policies"))["policies"]
+    assert isinstance(listed, list)
+    ids = [str(row["policy_id"]) for row in listed if isinstance(row, dict)]
+    return {i: str(router.read(ServiceRead(route="/v1/policies/{id}", id=i))["text"]) for i in ids}
