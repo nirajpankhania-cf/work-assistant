@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from core.contracts import Outcome
-from core.run.queue import Received
+from core.run.queue import Received, by_time
 
 # Works one request for at most so many seconds. None: it raised, it took its process down or it was stopped.
 # Either way nothing of it is still running.
@@ -34,5 +34,6 @@ def run_queue(
     tell: Callable[[str, Outcome | None], None],
 ) -> Sequence[Outcome]:
     """An outcome for every request, in queue order. `keep` stores them. `fresh` rereads each receipt."""
-    found = {task["task_id"]: work(task, limits.request_seconds) for task in tasks}
-    return tuple(outcome for outcome in found.values() if outcome is not None)
+    found = {task["task_id"]: work(task, limits.request_seconds) for task in by_time(tasks)}
+    ordered = [found[task["task_id"]] for task in tasks]
+    return tuple(outcome for outcome in ordered if outcome is not None)
