@@ -169,3 +169,25 @@ def test_run_queue_request_stopped_by_the_run_limit_is_not_closed(tmp_path: Path
     _run(worker, tmp_path, Limits(request_seconds=60, run_seconds=70))
 
     assert _stored(tmp_path, "T-late") is None  # it had less than its own limit, so the next run goes on
+
+
+# ---------- the output file ----------
+class Kept:
+    """The output folder. It keeps every version of the file. `full_at` are the writes that find no space."""
+
+    def __init__(self, *full_at: int) -> None:
+        self.versions, self._full_at, self._writes = list[Sequence[Outcome]](), full_at, 0
+
+    def __call__(self, outcomes: Sequence[Outcome]) -> None:
+        self._writes += 1
+        if self._writes in self._full_at:
+            raise OSError("no space left")
+        self.versions.append(outcomes)
+
+
+def test_run_queue_keeps_a_complete_file_before_and_after_each_request(tmp_path: Path) -> None:
+    late, early, kept = nothing_done("T-late", "travel"), nothing_done("T-early", "it"), Kept()
+
+    _run(Worker(_both()), tmp_path, keep=kept)
+
+    assert kept.versions[:3] == [(late, early), (late, _done("T-early")), (_done("T-late"), _done("T-early"))]
