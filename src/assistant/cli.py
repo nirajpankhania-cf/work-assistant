@@ -36,12 +36,14 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Exit 0: the output file is complete. 2: the run did not start or cannot go on."""
+    """Exit 0: the output file is complete. 1: it is not. 2: the run did not start or cannot go on."""
     options = parser().parse_args(argv)
     try:
         return run(options, os.environ)
     except RunStopped as stopped:
         return _failed(2, str(stopped))
+    except OSError as failed:  # the outcomes are in the journal, so the same command again writes the file
+        return _failed(1, f"the output file cannot be written: {type(failed).__name__}")
 
 
 def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
