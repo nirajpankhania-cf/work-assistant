@@ -197,3 +197,14 @@ def test_run_queue_file_that_cannot_be_kept_in_the_middle_does_not_stop_the_run(
     found = _run(Worker(_both()), tmp_path, keep=Kept(2))
 
     assert found == (_done("T-late"), _done("T-early"))
+
+
+def test_run_queue_last_file_holds_the_state_read_at_the_end(tmp_path: Path) -> None:
+    def approved(outcomes: Sequence[Outcome]) -> Sequence[Outcome]:
+        return [each.model_copy(update={"workflow_state": "approved"}) for each in outcomes]
+
+    kept = Kept()
+
+    _run(Worker(_both()), tmp_path, keep=kept, fresh=approved)
+
+    assert [each.workflow_state for each in kept.versions[-1]] == ["approved", "approved"]
