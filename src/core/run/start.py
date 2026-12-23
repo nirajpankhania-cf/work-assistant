@@ -7,6 +7,7 @@ asked, confirmed or written. Everything else has a fallback, and is only a warni
 import json
 from collections.abc import Sequence
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 from core.agents.router import Unframed, frame_request
@@ -51,3 +52,8 @@ def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> Non
         if isinstance(framed, Unframed) and framed.error.kind == "dependency_down":
             raise RunStopped("no reader model answers")
         return
+
+
+def check_state_folder(folder: Path, *, writes_enabled: bool) -> None:
+    """Opens the journal and writes one file beside it. The journal comes first: it marks a used folder."""
+    raise NotImplementedError

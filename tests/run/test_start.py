@@ -1,6 +1,7 @@
 """What a run reads and checks before its first request."""
 
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -69,3 +70,11 @@ def test_check_readers_with_none_answering_stops_the_run() -> None:
 def test_check_readers_first_request_unreadable_tries_the_next() -> None:
     with pytest.raises(RunStopped, match="no reader model answers"):
         start.check_readers([{"task_id": "T-0"}, TASK], date(2031, 3, 7), Model(None))
+
+
+# ---------- the state folder ----------
+def test_check_state_folder_that_takes_no_file_stops_the_run(tmp_path: Path) -> None:
+    (tmp_path / "state").write_text("a file, not a folder", encoding="utf-8")
+
+    with pytest.raises(RunStopped, match="the state folder cannot be used"):
+        start.check_state_folder(tmp_path / "state", writes_enabled=True)
