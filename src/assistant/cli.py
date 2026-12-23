@@ -22,6 +22,16 @@ from core.run.submission import SUBMISSION, write_submission
 from core.run.worker import RunStopped, Worker
 
 
+def _seconds(given: str) -> float:
+    try:
+        seconds = float(given)
+    except ValueError:
+        seconds = 0
+    if not seconds > 0:  # also true of "nan"
+        raise argparse.ArgumentTypeError("not a number of seconds")
+    return seconds
+
+
 def parser() -> argparse.ArgumentParser:
     commands = argparse.ArgumentParser(prog="assistant")
     named = commands.add_subparsers(dest="command", required=True)
@@ -32,8 +42,8 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--service-url", help="the company service. Default: ASSISTANT_SERVICE_URL")
     run.add_argument("--replay", type=Path, help="play back recorded model replies. Local service only")
     # PLACEHOLDERS, until a run with the live readers is timed (PLAN.md section 9).
-    run.add_argument("--request-seconds", type=float, default=300, help="the most one request may take")
-    run.add_argument("--run-seconds", type=float, default=3600, help="the most the whole queue may take")
+    run.add_argument("--request-seconds", type=_seconds, default=300, help="the most one request may take")
+    run.add_argument("--run-seconds", type=_seconds, default=3600, help="the most the whole queue may take")
     return commands
 
 
