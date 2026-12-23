@@ -13,6 +13,7 @@ SUBMISSION = "submissions.json"
 def write_submission(folder: Path, outcomes: Iterable[Outcome]) -> None:
     """Raises OSError when the folder takes no file."""
     rows = [outcome.model_dump(mode="json") for outcome in outcomes]
+    folder.mkdir(parents=True, exist_ok=True)
     new = folder / f"{SUBMISSION}.new"
     try:
         with new.open("w", encoding="utf-8") as file:
