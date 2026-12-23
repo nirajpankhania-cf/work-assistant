@@ -48,6 +48,12 @@ class AnswerReadings(Shape):
     facts: tuple[AnswerReading, ...]
 
 
+class ChoiceReading(Shape):
+    """M6: which entry of a closed list some words mean. Null for none of them, or for more than one."""
+
+    index: Count | None
+
+
 class LimitReading(Shape):
     """M5: one limit that a flight has to keep. Only a limit of another kind has no clock time."""
 

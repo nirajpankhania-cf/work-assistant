@@ -104,3 +104,32 @@ name = "a claim gets a new ID on every run"
 file = "../../src/core/agents/evidence.py"
 old = '''        claim_id = f"claim:{source_id}:{position}"'''
 new = '''        claim_id = f"claim:{source_id}:{position}:{id(found)}"'''
+
+[[mutation]]
+name = "a source is read again on every run, and the old facts stay"
+file = "../../src/core/agents/evidence.py"
+old = '''    with suppress(UnknownNode, ContractError):  # none is kept, or one of an older shape
+        return output.model_validate_json(json.dumps(graph.node(kept_id).props))
+'''
+new = ''''''
+
+[[mutation]]
+name = "a digest of an organizer's text is stored"
+file = "../../src/core/agents/evidence.py"
+old = '''read = _ask(graph, models, call, CancelReading, found, message.msg_id, kept_as)'''
+new = '''read = _ask(graph, models, call, CancelReading, found, message.msg_id)'''
+
+# ---------- M6: a closed list ----------
+[[mutation]]
+name = "an index outside the list is used"
+file = "../../src/core/agents/evidence.py"
+old = '''if read is None or read.index is None or read.index >= length:'''
+new = '''if read is None or read.index is None:'''
+
+[[mutation]]
+name = "a model is asked to pick from an empty list"
+file = "../../src/core/agents/evidence.py"
+old = '''    if not stated:
+        return None
+'''
+new = ''''''

@@ -4,9 +4,11 @@ Authorship comes from the record, set by code. A reader says what a text states 
 wrote it, which record it is, or what to do.
 """
 
+import hashlib
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import date, time
 from typing import Any, Literal
@@ -19,12 +21,16 @@ from core.llm.prompts.evidence import (
     M2_VERSION,
     M3_VERSION,
     M4_VERSION,
+    M6_PROJECT_VERSION,
+    M6_SESSION_VERSION,
     answer_input,
     cancel_input,
+    project_input,
+    session_input,
     work_input,
 )
-from core.llm.readings import AnswerReading, AnswerReadings, CancelReading, WorkReadings
-from core.ports.graph_store import Edge, GraphStore, Node, TaskGraph
+from core.llm.readings import AnswerReading, AnswerReadings, CancelReading, ChoiceReading, WorkReadings
+from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import CallId, ModelCall, ModelFailure, ModelPort
 from core.ports.service import GetRoute, ServiceRead, ServiceReader
 from core.records import Answer, CalendarEvent, Message, Note, Record
@@ -61,6 +67,7 @@ class WeekEvidence(Shape):
 
     failed: ReadFailed | None = None  # the week could not be loaded, so no source was read
     claim_ids: tuple[Id, ...] = ()
+    event_ids: tuple[Id, ...] = ()  # every calendar entry in the window, private ones too
     canceled_event_ids: tuple[Id, ...] = ()
     unread: tuple[Unread, ...] = ()
 
@@ -89,10 +96,26 @@ class _Kept:
         return [shape.model_validate_json(json.dumps(row)) for row in self.bodies[route][key]]
 
 
+class _OneTask:
+    """One task's graph as the builder's store. A window holds no company record."""
+
+    def __init__(self, graph: TaskGraph) -> None:
+        self._graph = graph
+
+    def task(self, _task_id: str, _employee_id: str) -> TaskGraph:
+        return self._graph
+
+    def put_reference(self, _item: Node | Edge) -> None:
+        raise ContractError("a company record in the window of one employee")
+
+    def export(self, _task_id: str) -> str:
+        raise NotImplementedError
+
+
 def read_week(
     *,
     reader: ServiceReader,
-    store: GraphStore,
+    graph: TaskGraph,
     models: ModelPort,
     task_id: str,
     employee_id: str,
@@ -102,10 +125,9 @@ def read_week(
 ) -> WeekEvidence:
     """Loads the days the caller picked into the task's graph and reads their text into facts."""
     kept = _Kept(reader)
-    loaded = GraphBuilder(kept, store, task_id, employee_id).load_window(first, last)
+    loaded = GraphBuilder(kept, _OneTask(graph), task_id, employee_id).load_window(first, last)
     if isinstance(loaded, ReadFailed):
         return WeekEvidence(failed=loaded)  # nothing was stored and nothing was read (§3.2)
-    graph = store.task(task_id, employee_id)
     found = _Found()
     for note in kept.rows(_NOTES, "notes", Note):
         _read_work(graph, models, found, note.note_id, note.text, note.day)
@@ -123,6 +145,7 @@ def read_week(
             _read_cancellation(graph, models, found, message, own, organizer_text)
     return WeekEvidence(
         claim_ids=tuple(found.claim_ids),
+        event_ids=tuple(each.event_id for each in events),
         canceled_event_ids=tuple(found.canceled),
         unread=tuple(found.unread),
     )
@@ -132,6 +155,7 @@ class AnswerEvidence(Shape):
     """What one answer left in the task's graph."""
 
     disposition: Disposition | None = None  # what the SETTLES edge says. None: no edge was stored.
+    facts: tuple[AnswerFact, ...] = ()  # each one that passed its checks
     claim_ids: tuple[Id, ...] = ()
     unread: tuple[Unread, ...] = ()
 
@@ -140,12 +164,13 @@ def read_answer(*, graph: TaskGraph, models: ModelPort, answer: Answer, about: A
     """M4. The answer is the employee's own, so it may settle the entry it is about and state work."""
     found = _Found()
     props: dict[str, JsonValue] = {**answer.model_dump(mode="json"), "author_role": "employee"}
-    graph.put_node(Node(id=answer.answer_id, type="Answer", props=props))
+    graph.put_node(Node(id=answer.answer_id, type="Answer", props=props, raw=answer.text))
     slot = _slot(graph, about)
     call = ModelCall(
         call_id="M4", role="reader.mid", prompt_version=M4_VERSION, input=answer_input(answer.text, slot)
     )
-    read = _ask(models, call, AnswerReadings, found, answer.answer_id)
+    read = _ask(graph, models, call, AnswerReadings, found, answer.answer_id)
+    facts: list[AnswerFact] = []
     said: list[Disposition] = []
     for position, reading in enumerate(read.facts if read else ()):
         fact = _checked(reading, answer, about)
@@ -163,6 +188,7 @@ def read_answer(*, graph: TaskGraph, models: ModelPort, answer: Answer, about: A
             claim_id = f"claim:{answer.answer_id}:{about.id}:{position}"
             keep_claim(graph, claim_id, claim)
             found.claim_ids.append(claim_id)
+        facts.append(fact)
         said.append(reading.disposition)
     # One thing said settles it that way. Two different things settle nothing, and Q2a keeps the entry open.
     disposition: Disposition | None = said[0] if len(set(said)) == 1 else "undecided" if said else None
@@ -170,8 +196,36 @@ def read_answer(*, graph: TaskGraph, models: ModelPort, answer: Answer, about: A
         settles: dict[str, JsonValue] = {"disposition": disposition}
         graph.put_edge(Edge(src=answer.answer_id, type="SETTLES", dst=about.id, props=settles))
     return AnswerEvidence(
-        disposition=disposition, claim_ids=tuple(found.claim_ids), unread=tuple(found.unread)
+        disposition=disposition,
+        facts=tuple(facts),
+        claim_ids=tuple(found.claim_ids),
+        unread=tuple(found.unread),
     )
+
+
+def pick_project(
+    graph: TaskGraph, models: ModelPort, words: str, projects: Sequence[Sequence[str]]
+) -> int | None:
+    """M6. `projects` holds every name of each project. None: the words name none for certain."""
+    return _pick(graph, models, M6_PROJECT_VERSION, project_input(words, projects), len(projects))
+
+
+def pick_session(
+    graph: TaskGraph, models: ModelPort, entry: tuple[date, time, time, str], stated: Sequence[str]
+) -> int | None:
+    """M6. Which piece of stated work was the time in this calendar entry. None: none for certain."""
+    if not stated:
+        return None
+    return _pick(graph, models, M6_SESSION_VERSION, session_input(entry, stated), len(stated))
+
+
+def _pick(graph: TaskGraph, models: ModelPort, version: str, listed: str, length: int) -> int | None:
+    """The closed-set rule (§2.2). A failed reading and a wrong index are both none: nobody guesses."""
+    call = ModelCall(call_id="M6", role="reader.small", prompt_version=version, input=listed)
+    read = _ask(graph, models, call, ChoiceReading, _Found(), "list")
+    if read is None or read.index is None or read.index >= length:
+        return None
+    return read.index
 
 
 def _checked(reading: AnswerReading, answer: Answer, about: About) -> AnswerFact | Reason:
@@ -213,7 +267,7 @@ def _read_work(
 ) -> None:
     """M2 on one source the employee wrote. A claim's ID comes from its source and its position."""
     call = ModelCall(call_id="M2", role="reader.mid", prompt_version=M2_VERSION, input=work_input(text, day))
-    read = _ask(models, call, WorkReadings, found, source_id)
+    read = _ask(graph, models, call, WorkReadings, found, source_id)
     for position, reading in enumerate(read.claims if read else ()):
         # The day is the source's own, set by code. Work the text puts elsewhere is not guessed a day.
         refused = (
@@ -255,7 +309,9 @@ def _read_cancellation(
         prompt_version=M3_VERSION,
         input=cancel_input(text, message.sent_at, listed),
     )
-    read = _ask(models, call, CancelReading, found, message.msg_id)
+    # Kept by its IDs. A digest of the text would let anyone who can guess the text check the guess.
+    kept_as = "|".join((message.msg_id, *(each.event_id for each in candidates)))
+    read = _ask(graph, models, call, CancelReading, found, message.msg_id, kept_as)
     if read is None:
         return
     index = _canceled_index(message.msg_id, read)
@@ -277,14 +333,33 @@ def _canceled_index(msg_id: str, read: CancelReading) -> int | None:
 
 
 def _ask[OutputT: Shape](
-    models: ModelPort, call: ModelCall, output: type[OutputT], found: _Found, source_id: str
+    graph: TaskGraph,
+    models: ModelPort,
+    call: ModelCall,
+    output: type[OutputT],
+    found: _Found,
+    source_id: str,
+    kept_as: str | None = None,
 ) -> OutputT | None:
-    """One reading, or None with the failure named. A failure is not an empty reading (§8.1 rule 2)."""
+    """One reading, or None with the failure named. A failure is not an empty reading (§8.1 rule 2).
+
+    A reading is kept in the graph and used again when the same is asked. The store has no delete, so after a
+    restart a second reading that differed would leave the first one's facts beside its own.
+    """
+    kept_id = f"reading:{call.call_id}:{kept_as or _digest(call)}"
+    with suppress(UnknownNode, ContractError):  # none is kept, or one of an older shape
+        return output.model_validate_json(json.dumps(graph.node(kept_id).props))
     try:
-        return models.ask(call, output).output
+        read = models.ask(call, output).output
     except ModelFailure:
         found.unread.append(Unread(call_id=call.call_id, source_id=source_id, reason="model_failure"))
         return None
+    graph.put_node(Node(id=kept_id, type="Finding", props=read.model_dump(mode="json")))
+    return read
+
+
+def _digest(call: ModelCall) -> str:
+    return hashlib.sha256(call.model_dump_json().encode()).hexdigest()
 
 
 def _work_refused(quote: str, minutes: int, text: str) -> Reason | None:

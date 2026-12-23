@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -243,6 +244,17 @@ def test_read_week_reader_is_given_only_the_events_that_sender_organizes(world: 
     ]
 
 
+def test_read_week_leaves_nothing_that_depends_on_an_organizers_words(world: World, tmp_path: Path) -> None:
+    # A digest of the text would let anyone who can guess the text check the guess.
+    (tmp_path / "other").mkdir()
+    other = World(tmp_path / "other")
+
+    world.read_week(CANCELING_WEEK, ScriptedModel(CANCELS_FIRST), lambda _: "It is off.")
+    other.read_week(CANCELING_WEEK, ScriptedModel(CANCELS_FIRST), lambda _: "We drop it, sorry.")
+
+    assert world.everything() == other.everything()
+
+
 def test_read_week_cancellation_naming_another_organizers_event_is_refused(world: World) -> None:
     # Index 1 is the other organizer's entry if the list ever holds every event of the week.
     model = ScriptedModel(CancelReading(kind="cancellation", event_index=1))
@@ -315,6 +327,48 @@ def test_read_week_twice_leaves_the_same_graph(world: World) -> None:
     world.read_week(A_FULL_WEEK, _replies(), _organizer_text)
 
     assert world.everything() == once
+
+
+CHANGED = (WorkReadings(claims=(SURVEY,)), CancelReading(kind="none", event_index=None))
+A_NOTE_AND_A_CANCELLATION = Week(
+    notes=[note("N-1", "2031-03-04", NOTE_TEXT)],
+    messages=[their_message("M-2", "2031-03-05T09:05", ORGANIZER)],
+    events=[event("EV-1", "2031-03-05", ORGANIZER)],
+)
+
+
+def test_read_week_again_after_a_restart_keeps_the_first_reading_and_asks_no_reader(world: World) -> None:
+    # The store has no delete: a second reading that differs would leave the first one's facts beside its own.
+    first = ScriptedModel(WorkReadings(claims=(SURVEY, FILING)), CANCELS_FIRST)
+    once = world.read_week(A_NOTE_AND_A_CANCELLATION, first, _organizer_text)
+    again = ScriptedModel(*CHANGED)
+
+    result = world.read_week(A_NOTE_AND_A_CANCELLATION, again, _organizer_text)
+
+    assert (result, again.calls) == (once, [])
+
+
+def test_read_week_note_that_changed_since_the_first_run_is_read_again(world: World) -> None:
+    world.read_week(ONE_NOTE, ScriptedModel(WorkReadings(claims=(SURVEY, FILING))))
+    edited = Week(notes=[note("N-1", "2031-03-04", "Harbour survey fieldwork 3h.")])
+
+    result = world.read_week(edited, ScriptedModel(WorkReadings(claims=(SURVEY,))))
+
+    assert result.claim_ids == ("claim:N-1:0",)
+
+
+def test_read_week_reader_that_failed_is_asked_again_on_the_next_run(world: World) -> None:
+    world.read_week(ONE_NOTE, ScriptedModel(ModelFailure("M2", "timeout")))
+
+    result = world.read_week(ONE_NOTE, ScriptedModel(WorkReadings(claims=(SURVEY,))))
+
+    assert (result.claim_ids, result.unread) == (("claim:N-1:0",), ())
+
+
+def test_read_week_result_names_each_calendar_entry(world: World) -> None:
+    result = world.read_week(CANCELING_WEEK, ScriptedModel(CANCELS_FIRST), _organizer_text)
+
+    assert result.event_ids == ("EV-1", "EV-2")
 
 
 def test_read_week_full_week_leaves_claims_and_a_cancellation(world: World) -> None:

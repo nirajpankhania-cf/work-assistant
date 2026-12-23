@@ -5,7 +5,7 @@ import json
 import pytest
 
 from core.agents.evidence import AnswerEvidence, Unread, read_answer
-from core.contracts import About
+from core.contracts import About, AnswerFact, Span
 from core.llm.readings import AnswerReading, AnswerReadings
 from core.ports.graph_store import OpenEntries, TaskGraph
 from core.ports.model import ModelFailure
@@ -223,6 +223,28 @@ def test_read_answer_stores_the_answer_as_the_employees_own(world: World) -> Non
     assert [json.loads(props) for _, props in world.nodes("Answer")] == [
         {"answer_id": "ANS-1", "text": "Thanks.", "author_role": "employee"}
     ]
+
+
+def test_read_answer_keeps_the_text_that_a_citation_quotes(world: World) -> None:
+    graph, _ = _read(world, "Thanks.")
+
+    assert graph.node("ANS-1").raw == "Thanks."
+
+
+def test_read_answer_result_gives_each_fact_with_its_span(world: World) -> None:
+    _, result = _read(world, "I did not go.", *_says("no_work", "I did not go").facts)
+
+    assert result.facts == (
+        AnswerFact(about=ABOUT, disposition="no_work", span=Span(source_id="ANS-1", quote="I did not go")),
+    )
+
+
+def test_read_answer_again_asks_no_reader_and_gives_the_same(world: World) -> None:
+    graph, once = _read(world, WORK_TEXT, PIER_HOUR)
+
+    again = read_answer(graph=graph, models=ScriptedModel(), answer=_answer(WORK_TEXT), about=ABOUT)
+
+    assert again == once
 
 
 def test_read_answer_twice_leaves_the_same_graph(world: World) -> None:

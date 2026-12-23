@@ -7,12 +7,26 @@ import pytest
 
 from core.contracts import Shape
 from core.llm.prompts.evidence import EVIDENCE_PROMPTS
-from core.llm.readings import AnswerReading, AnswerReadings, CancelReading, WorkReading, WorkReadings
+from core.llm.readings import (
+    AnswerReading,
+    AnswerReadings,
+    CancelReading,
+    ChoiceReading,
+    WorkReading,
+    WorkReadings,
+)
 from core.llm.schemas import output_schema
 from tests.evidence.world import ScriptedModel, Week, World, event, note, own_message, their_message
 
 ROOT = Path(__file__).resolve().parents[2]
-READINGS: list[type[Shape]] = [WorkReading, WorkReadings, CancelReading, AnswerReading, AnswerReadings]
+READINGS: list[type[Shape]] = [
+    WorkReading,
+    WorkReadings,
+    CancelReading,
+    AnswerReading,
+    AnswerReadings,
+    ChoiceReading,
+]
 SET_BY_CODE = {"author", "author_role", "employee_id", "source_id", "msg_id", "event_id", "task_id", "day"}
 CODE_AND_PROMPTS = [
     "src/core/agents/evidence.py",
@@ -32,7 +46,9 @@ def test_cancel_reading_can_say_only_which_entry_is_canceled() -> None:
     assert set(CancelReading.model_fields) == {"kind", "event_index"}
 
 
-@pytest.mark.parametrize("reading", [WorkReadings, CancelReading, AnswerReadings], ids=lambda s: s.__name__)
+@pytest.mark.parametrize(
+    "reading", [WorkReadings, CancelReading, AnswerReadings, ChoiceReading], ids=lambda s: s.__name__
+)
 def test_reading_is_flat_enough_for_the_deployed_readers(reading: type[Shape]) -> None:
     assert output_schema(reading)["type"] == "object"  # raises on a tagged union or a fixed tuple
 
