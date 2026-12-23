@@ -6,6 +6,7 @@ Read from the title and the lines under it, because an ID is the company's and m
 import re
 from collections.abc import Mapping
 from datetime import date
+from itertools import takewhile
 
 from core.contracts import Id, Workflow
 from core.graph.build import policy_headers
@@ -19,10 +20,16 @@ _GOVERNS: Mapping[Workflow, re.Pattern[str]] = {
 }
 
 
+def _top(text: str) -> str:
+    """The title and the lines under it, up to the first blank line, however the lines end."""
+    title, *under = text.splitlines() or [""]
+    return "\n".join([title, *takewhile(str.strip, under)])
+
+
 def governing(served: Mapping[str, str], on: date) -> Mapping[Workflow, tuple[Id, ...]]:
     """The policies in force on that day, for each workflow. `served` holds each policy's text by its ID."""
     in_force = [i for i, header in policy_headers(served, on).items() if header.status == "in_force"]
-    headers = {i: served[i].partition("\n\n")[0].lower() for i in in_force}
+    headers = {i: _top(served[i]).lower() for i in in_force}
     return {
         workflow: tuple(i for i, header in sorted(headers.items()) if words.search(header))
         for workflow, words in _GOVERNS.items()
