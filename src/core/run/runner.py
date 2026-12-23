@@ -14,6 +14,7 @@ from core.contracts import Outcome
 from core.journal import StoredOutcome, open_journal
 from core.report.outcome import nothing_done
 from core.run.queue import Received, by_time
+from core.run.worker import RunStopped
 
 # Works one request for at most so many seconds. None: it raised, it took its process down or it was stopped.
 # Either way nothing of it is still running.
@@ -46,11 +47,14 @@ def run_queue(
 
     keep(every())
     for task in by_time(tasks):
-        found[task["task_id"]] = None
-        # Whatever the journal raises, it costs this request its outcome and not the run.
-        with suppress(Exception):
+        # Whatever else is raised, by the journal say, costs this request its outcome and not the run.
+        try:
             held = _held(state_folder, task["task_id"])
             found[task["task_id"]] = held or _worked(task, work, state_folder, limits, end - clock())
+        except RunStopped:
+            raise
+        except Exception:
+            found[task["task_id"]] = None
         tell(task["task_id"], found[task["task_id"]])
         with suppress(OSError):  # the journal has the outcome, and the last file of the run is still to come
             keep(every())
