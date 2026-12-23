@@ -265,6 +265,16 @@ def test_run_queue_five_stopped_requests_in_a_row_with_the_service_down_stops_th
     assert len(worker.asked) == 5
 
 
+def test_run_queue_outages_of_an_earlier_run_are_not_counted(tmp_path: Path) -> None:
+    worker, queue = _six(tmp_path)
+    for task in queue[:5]:
+        worker(task, 60)
+
+    found = _run(worker, tmp_path, queue=queue, still_up=_down)
+
+    assert len(found) == 6
+
+
 # ---------- a journal that fails ----------
 def test_run_queue_journal_that_cannot_be_read_leaves_a_complete_file(tmp_path: Path) -> None:
     (tmp_path / "journal.sqlite").write_text("not a database", encoding="utf-8")
