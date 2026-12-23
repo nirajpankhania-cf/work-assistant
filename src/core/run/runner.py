@@ -49,7 +49,7 @@ def run_queue(
     for task in by_time(tasks):
         # Whatever else is raised, by the journal say, costs this request its outcome and not the run.
         try:
-            held = _held(state_folder, task["task_id"])
+            held = held_outcome(state_folder, task["task_id"])
             found[task["task_id"]] = held or _worked(task, work, state_folder, limits, end - clock())
         except RunStopped:
             raise
@@ -66,10 +66,10 @@ def run_queue(
 def _worked(task: Received, work: Work, state_folder: Path, limits: Limits, left: float) -> Outcome | None:
     if left <= 0:
         return None
-    outcome = work(task, min(limits.request_seconds, left)) or _held(state_folder, task["task_id"])
+    outcome = work(task, min(limits.request_seconds, left)) or held_outcome(state_folder, task["task_id"])
     if outcome is None and _may_have_written(state_folder, task["task_id"]):
         # Worked again from where it stopped. The write boundary finds the intent and only looks (D-07).
-        return work(task, limits.request_seconds) or _held(state_folder, task["task_id"])
+        return work(task, limits.request_seconds) or held_outcome(state_folder, task["task_id"])
     if outcome is None and left >= limits.request_seconds:
         return _closed(state_folder, task)
     return outcome
@@ -84,7 +84,7 @@ def _unfinished(task: Received) -> Outcome:
     return nothing_done(task["task_id"], nearest_workflow(str(task.get("utterance", ""))))
 
 
-def _held(state_folder: Path, task_id: str) -> Outcome | None:
+def held_outcome(state_folder: Path, task_id: str) -> Outcome | None:
     """The outcome in the journal, also one that may be tried again: the table takes one row for each task."""
     with closing(open_journal(state_folder)) as journal:
         stored = journal.reader().outcome_for(task_id)

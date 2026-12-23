@@ -16,7 +16,7 @@ from core.ports.service import ServiceFailure
 from core.router.governing import governing
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
-from core.run.runner import Limits, run_queue
+from core.run.runner import Limits, held_outcome, run_queue
 from core.run.start import check_readers, check_state_folder, day_of_the_run, served_policies
 from core.run.submission import SUBMISSION, write_submission
 from core.run.worker import RunStopped, Worker
@@ -67,7 +67,7 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
         return 0
     router = TaskGateway(url, tasks[0]["task_id"], tasks[0]["employee_id"]).client("router")
     on = day_of_the_run(router)
-    check_readers(by_time(tasks), on, models)
+    check_readers([t for t in by_time(tasks) if held_outcome(state_folder, t["task_id"]) is None], on, models)
     if not writes_enabled:
         _say("warning: writes are off, so nothing will be sent")
     for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
