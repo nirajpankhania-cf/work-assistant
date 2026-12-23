@@ -104,3 +104,12 @@ def test_run_queue_stopped_request_that_wrote_nothing_is_closed_in_the_journal(t
 
     closed = StoredOutcome(outcome=nothing_done("T-late", "travel"), final=True, retryable=False)
     assert _stored(tmp_path, "T-late") == closed
+
+
+def test_run_queue_request_stopped_after_it_saved_its_outcome_keeps_it(tmp_path: Path) -> None:
+    class SavesThenStops(Worker):
+        def __call__(self, task: Received, seconds: float) -> Outcome | None:
+            _journal(tmp_path, _save(_done(task["task_id"])))
+            return None
+
+    assert _run(SavesThenStops({}), tmp_path) == (_done("T-late"), _done("T-early"))
