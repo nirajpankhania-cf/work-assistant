@@ -103,6 +103,12 @@ def test_check_readers_first_request_unreadable_tries_the_next() -> None:
         start.check_readers([{"task_id": "T-0"}, TASK], date(2031, 3, 7), Model(None))
 
 
+def test_check_readers_first_request_with_no_words_tries_the_next() -> None:
+    # The Router asks no model about a message with no words, so it proves nothing.
+    with pytest.raises(RunStopped, match="no reader model answers"):
+        start.check_readers([{**TASK, "utterance": "..."}, TASK], date(2031, 3, 7), Model(None))
+
+
 # ---------- the state folder ----------
 def test_check_state_folder_that_takes_no_file_stops_the_run(tmp_path: Path) -> None:
     (tmp_path / "state").write_text("a file, not a folder", encoding="utf-8")
