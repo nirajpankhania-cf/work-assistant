@@ -15,9 +15,14 @@ _OUR_IDS = frozenset({"queue", "existing_ticket", "request_ref", "open_items"})
 
 
 def scan(value: object, register: Register, *, company: bool = False) -> tuple[str, ...]:
-    """The place of each text that may not leave, such as `entries.0.code`. Empty: the value may leave."""
+    """The place of each text that may not leave, such as `entries.0.code`. Empty: the value may leave.
+
+    `company`: the value is a record of the company's, which the airlock does not scan for secrets either.
+    """
     return tuple(
-        place or "text" for place, text in _texts(value) if register.found_in(text) or _is_secret(place, text)
+        place or "text"
+        for place, text in _texts(value)
+        if register.found_in(text) or (not company and _is_secret(place, text))
     )
 
 
