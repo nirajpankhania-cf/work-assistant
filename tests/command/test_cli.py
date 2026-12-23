@@ -37,7 +37,7 @@ def test_run_with_an_unclear_writes_setting_stops(
     assert (exit_code, "ASSISTANT_WRITES_ENABLED" in capsys.readouterr().err) == (2, True)
 
 
-@pytest.mark.parametrize("seconds", ["0", "-5", "nan", "soon"])
+@pytest.mark.parametrize("seconds", ["0", "-5", "nan", "soon", "inf", "86401"])
 @pytest.mark.parametrize("limit", ["--request-seconds", "--run-seconds"])
 def test_run_with_a_limit_that_is_no_time_is_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], limit: str, seconds: str
