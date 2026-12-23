@@ -25,3 +25,9 @@ def test_by_time_later_request_first_in_the_queue_is_worked_second() -> None:
     )
 
     assert queue.by_time([late, early]) == [early, late]
+
+
+def test_by_time_request_with_no_readable_time_is_worked_last() -> None:
+    unreadable, no_zone = {**ROW, "received_at": "soon"}, {**ROW, "received_at": "2031-03-07T09:00:00"}
+
+    assert queue.by_time([unreadable, no_zone, ROW]) == [no_zone, ROW, unreadable]
