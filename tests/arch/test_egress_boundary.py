@@ -39,3 +39,48 @@ def test_every_caller_in_src_hands_the_scan_its_register() -> None:
 @pytest.mark.parametrize("call", ["Reporter(a, b, c)", "check_and_seal(a, b, c, d, e, f)", "check(a, b)"])
 def test_a_caller_that_forgets_the_register_is_seen(call: str) -> None:
     assert len(_without_a_register(call)) == 1
+
+
+# ---------- every way out ----------
+SENDS = {"ask", "confirm", "post", "_post", "send", "record_outcome", "record_sealed_draft"}
+# Every call in src/ that sends or keeps text. Before you add one, decide what scans it.
+WAYS_OUT = {
+    # Scanned: the question by the Liaison, the draft and its extras by preflight before the seal.
+    "core/agents/liaison.py": {"self._channel.ask", "self._channel.confirm"},
+    "core/guards/preflight.py": {"journal.record_sealed_draft"},
+    "core/run/task.py": {"liaison.ask", "self._liaison(state).confirm"},
+    # Sends the sealed draft that preflight scanned, rechecked by its hash.
+    "core/write_boundary.py": {"self._writer.post"},
+    # Scanned by the Reporter: the message, each citation and the facts.
+    "core/report/outcome.py": {"self._journal.record_outcome"},
+    # The wire below the Liaison and the write boundary.
+    "core/gateway/client.py": {"_post", "http.send", "self._post"},
+    # The readers. They are sent the employee's own words after the airlock, and no private event or
+    # third-party text. Their replies are checked against the source.
+    "core/agents/evidence.py": {"models.ask"},
+    "core/agents/router.py": {"models.ask"},
+    "workflows/it/history.py": {"models.ask"},
+    "workflows/travel/preferences.py": {"models.ask"},
+    "core/llm/fallback.py": {"self._provider.send"},
+    "core/llm/providers/azure_foundry.py": {"self._post"},
+    "core/llm/recording.py": {"self._live.ask"},
+}
+
+
+def _ways_out(source: str) -> set[str]:
+    names = {ast.unparse(call.func) for call in _calls(source)}
+    return {name for name in names if name.split(".")[-1] in SENDS}
+
+
+def test_no_way_out_of_src_is_missing_from_the_list() -> None:
+    assert {file: found for file, text in _files().items() if (found := _ways_out(text))} == WAYS_OUT
+
+
+def test_nothing_in_src_prints_or_logs_text() -> None:
+    # http_transport.py only turns two loggers down.
+    loggers = {"print", "logging.info", "logging.error", "logging.warning", "logging.exception"}
+    named = {
+        file: {ast.unparse(call.func) for call in _calls(text)} & loggers for file, text in _files().items()
+    }
+
+    assert {file: found for file, found in named.items() if found} == {}
