@@ -1,6 +1,7 @@
 """What the employee's words refer to, as far as code can tell without a model (ARCHITECTURE.md §4.2 step 3).
 
-An exact name or title, and never a guess. What code cannot match goes to M6.
+A whole name or title, or words that only one project's name holds, and never a guess.
+What code cannot match goes to M6.
 """
 
 import re
@@ -22,6 +23,22 @@ def named_project(words: str, projects: Iterable[Project]) -> Id | None:
         if not any(name != longer and _stands_in(name, longer) for longer, _ in held)
     }
     return said_alone.pop() if len(said_alone) == 1 else None
+
+
+def shortened_project(words: str, projects: Iterable[Project], clients: Iterable[str]) -> Id | None:
+    """The one project with a name or alias that holds these words in a row. None: no project, or several.
+
+    One word is too little to go on. A client's name is not a project's, though a project may carry it.
+    """
+    said = " ".join(words.casefold().split())
+    if len(said.split()) < 2 or said in {client.casefold() for client in clients}:
+        return None
+    fits = {
+        each.project_id
+        for each in projects
+        if any(_stands_in(said, name.casefold()) for name in (each.name, *each.aliases))
+    }
+    return fits.pop() if len(fits) == 1 else None
 
 
 # Work before, after or in place of a session names it too. Whether it is the session is then for M6.

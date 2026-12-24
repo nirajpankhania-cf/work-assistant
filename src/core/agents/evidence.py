@@ -380,7 +380,7 @@ def keep_claim(graph: TaskGraph, claim_id: str, claim: WorkClaim) -> None:
 
 
 _NAMED = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
-_WORDS = {"a": 1, "an": 1} | {name: count for count, name in enumerate(_NAMED, start=1)}
+_WORDS = {"a": 1, "an": 1, "another": 1} | {name: count for count, name in enumerate(_NAMED, start=1)}
 _DIGITS, _WORD = r"\d+(?:\.\d+)?", "|".join(_WORDS)
 _HOUR_UNIT, _MINUTE_UNIT = r"(?:hours?|hrs?)", r"(?:minutes?|mins?)"
 _AND_A_HALF = r"\s+and\s+a\s+half"
@@ -392,8 +392,11 @@ _HOURS = (
 )
 _MINUTES = rf"(?:(?P<minutes>{_DIGITS})\s*(?:{_MINUTE_UNIT}|m)|(?P<minutes_word>{_WORD})\s+{_MINUTE_UNIT})"
 # "1h30", "1h 30m" and "an hour and a half" are one length of time, so what follows the hours rides on them.
+# A spaced number with no unit, as in "1 hr 30", may also start a date or a count: "2h 15 Jul".
+# It is read as minutes only when nothing after it says otherwise.
 _AFTER_HOURS = (
     rf"(?:(?P<bare>\d{{1,2}})|\s*(?:and\s+)?(?P<more>\d{{1,2}})\s*(?:{_MINUTE_UNIT}|m)"
+    rf"|\s+(?P<spaced>[0-5][05])(?=\s*(?:$|[,;)]|\.(?!\d))|\s+(?:on|for|-)\s)"
     rf"|(?P<half>{_AND_A_HALF}))?"
 )
 _DURATION = re.compile(
@@ -409,7 +412,9 @@ def minutes_stated(quote: str) -> int | None:
         return None
     part = found[0]
     hours = _count(part["hours"], part["hours_word"]) + (0.5 if any(part[name] for name in _HALVES) else 0)
-    minutes = _count(part["minutes"], part["minutes_word"]) + int(part["bare"] or part["more"] or 0)
+    minutes = _count(part["minutes"], part["minutes_word"]) + int(
+        part["bare"] or part["more"] or part["spaced"] or 0
+    )
     total = round(hours * 60 + minutes, 6)
     return int(total) if total.is_integer() and total > 0 else None  # never rounded into a fact
 

@@ -476,3 +476,21 @@ old = '''        if week.failed is not None:
             raise ServiceFailure(week.failed.kind, week.failed.retry_after)
 '''
 new = ''''''
+
+[[mutation]]
+name = "one word is enough for a project"
+file = "../../../src/workflows/timesheet/link.py"
+old = '''len(said.split()) < 2'''
+new = '''not said'''
+
+[[mutation]]
+name = "a client's name is taken for its project"
+file = "../../../src/workflows/timesheet/link.py"
+old = ''' or said in {client.casefold() for client in clients}'''
+new = ''''''
+
+[[mutation]]
+name = "a short name that fits two projects is charged to one of them"
+file = "../../../src/workflows/timesheet/link.py"
+old = '''return fits.pop() if len(fits) == 1 else None'''
+new = '''return fits.pop() if fits else None'''

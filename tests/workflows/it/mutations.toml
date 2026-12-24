@@ -283,3 +283,21 @@ name = "the claim names the first text"
 file = "../../../src/workflows/it/history.py"
 old = '''texts[reading.text].source_id'''
 new = '''texts[0].source_id'''
+
+[[mutation]]
+name = "the level is taken from the access held though nothing broke"
+file = "../../../src/workflows/it/rules.py"
+old = '''case.needed != "unknown" or case.history != "worked_before"'''
+new = '''case.needed != "unknown"'''
+
+[[mutation]]
+name = "the level is guessed when read and edit are both held"
+file = "../../../src/workflows/it/rules.py"
+old = '''return held.pop() if len(held) == 1 else None'''
+new = '''return held.pop() if held else None'''
+
+[[mutation]]
+name = "the level of access that broke is not filled in"
+file = "../../../src/workflows/it/rules.py"
+old = '''    if broke := _level_that_broke(case):'''
+new = '''    if False:'''

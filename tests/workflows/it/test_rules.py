@@ -180,13 +180,30 @@ def test_several_open_tickets_with_no_single_match_ask_which_one_is_meant(
 
 
 # ---------- a level or an owner that is not known ----------
-@pytest.mark.parametrize("history", get_args(c.History))
-@pytest.mark.parametrize("access", [(), (READ,), (EDIT,)], ids=["nothing held", "read held", "edit held"])
+@pytest.mark.parametrize(
+    ("access", "history"),
+    [
+        *[((), history) for history in get_args(c.History)],
+        *[((held,), history) for held in (READ, EDIT) for history in ("never_had", "never_tried", "unknown")],
+        ((READ, EDIT), "worked_before"),
+    ],
+)
 def test_unknown_level_ends_as_clarify_and_is_never_guessed(
     access: tuple[AccessRow, ...], history: str
 ) -> None:
     assert settle(_case(needed="unknown", access=access, history=history), POLICY) == Ruling(
         "clarify", _facts(None), cites=(RESOURCE,), open_point="level"
+    )
+
+
+# The access that broke is the access held, so its level is on record (D-63).
+@pytest.mark.parametrize("held", [READ, EDIT], ids=["read", "edit"])
+def test_unknown_level_of_access_that_broke_is_the_one_level_held(held: AccessRow) -> None:
+    twice = AccessRow(level=held.level, source_id="GROUP-2")
+    ruling = settle(_case(needed="unknown", access=(held, twice), history="worked_before"), POLICY)
+
+    assert ruling == Ruling(
+        "incident", _facts(held.level, "incident", "Desk"), cites=(RESOURCE, held.source_id, "GROUP-2")
     )
 
 

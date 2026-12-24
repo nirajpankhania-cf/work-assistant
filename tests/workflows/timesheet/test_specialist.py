@@ -171,6 +171,14 @@ def test_specialist_project_named_exactly_is_charged_without_a_model(desk: Desk)
     assert _entries(desk.proposes()) == [("P-1-CODE", 180)]
 
 
+def test_specialist_project_named_in_short_is_charged_without_a_model(desk: Desk) -> None:
+    longer = {**desk.graph.node("P-1").props, "name": "Harbour Survey Phase Two"}
+    desk.graph.put_node(Node(id="P-1", type="Project", props=longer))
+    desk.states("N-1", "3h harbour survey drawings", 180, project_mention="harbour survey")
+
+    assert _entries(desk.proposes()) == [("P-1-CODE", 180)]
+
+
 def test_specialist_project_in_other_words_is_picked_from_the_list(desk: Desk) -> None:
     desk.states("N-1", "3h on the canal job, drawings", 180, project_mention="the canal job")
 

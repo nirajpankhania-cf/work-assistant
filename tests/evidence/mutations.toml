@@ -133,3 +133,15 @@ old = '''    if not stated:
         return None
 '''
 new = ''''''
+
+[[mutation]]
+name = "another hour is not a length of time"
+file = "../../src/core/agents/evidence.py"
+old = ''', "another": 1'''
+new = ''''''
+
+[[mutation]]
+name = "a date after the hours is read as minutes"
+file = "../../src/core/agents/evidence.py"
+old = '''(?=\s*(?:$|[,;)]|\.(?!\d))|\s+(?:on|for|-)\s)'''
+new = ''''''

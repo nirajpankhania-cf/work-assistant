@@ -1,5 +1,7 @@
 """The duration parser that rereads a quote (ARCHITECTURE.md §2.2, the span rule)."""
 
+import pytest
+
 from core.agents.evidence import minutes_stated
 
 # ---------- minutes_stated ----------
@@ -55,3 +57,25 @@ def test_minutes_stated_a_time_of_day_is_not_a_duration() -> None:
 
 def test_minutes_stated_hours_then_minutes_with_units_adds_them() -> None:
     assert minutes_stated("1 hour and 30 minutes on the survey") == 90
+
+
+def test_minutes_stated_another_hour_counts_as_one_hour() -> None:
+    assert minutes_stated("filing took another hour and a half") == 90
+
+
+@pytest.mark.parametrize(
+    "quote",
+    ["harbour survey 1 hr 30", "Harbour survey, 1 hr 30.", "1 hr 30 on the survey", "1h 30 - survey"],
+    ids=["at the end", "before a full stop", "before on", "before a dash"],
+)
+def test_minutes_stated_spaced_minutes_without_a_unit_are_added(quote: str) -> None:
+    assert minutes_stated(quote) == 90
+
+
+@pytest.mark.parametrize(
+    "quote",
+    ["survey 2h 15 Jul", "2 hours 30 drawings", "2h 10:30 survey", "2 hrs 10.30 start", "2h 15/07"],
+    ids=["date", "count", "clock time", "clock time with a dot", "date in digits"],
+)
+def test_minutes_stated_a_number_that_is_not_minutes_is_left_out(quote: str) -> None:
+    assert minutes_stated(quote) == 120
