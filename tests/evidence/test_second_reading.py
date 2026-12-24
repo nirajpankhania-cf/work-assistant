@@ -169,10 +169,15 @@ def test_second_reading_of_an_answer_that_differs_leaves_it_unread(
 
 
 # ---------- the prompts ----------
-def test_second_reader_has_the_same_instructions_as_the_first() -> None:
+def test_second_reader_of_an_answer_has_the_same_instructions_as_the_first() -> None:
     told = instructions()
 
-    assert (told["M11", "m11-work-1"], told["M11", "m11-answer-1"]) == (
-        told["M2", "m2-1"],
-        told["M4", "m4-1"],
-    )
+    assert told["M11", "m11-answer-1"] == told["M4", "m4-1"]
+
+
+def test_second_reader_of_a_note_is_also_told_about_an_amount_without_its_unit() -> None:
+    told = instructions()
+
+    first, second = told["M2", "m2-1"], told["M11", "m11-work-2"]
+
+    assert second.startswith(first) and "leaves out its unit" in second.removeprefix(first)
