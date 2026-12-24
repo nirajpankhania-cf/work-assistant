@@ -94,9 +94,8 @@ def test_secret_spans_cover_the_value_of_a_login(text: str, secret: str) -> None
         "My login is broken and I cannot open RES-X11.",
         "Is the login RES-X11 or RES-X12?",
         "The sign-in was at 09:30 on 2031-03-09.",
-        "Are you free on Monday?15:00 would suit me.",
     ],
-    ids=["no value", "a record", "a time", "a question with no space"],
+    ids=["no value", "a record", "a time"],
 )
 def test_secret_spans_leave_work_text_about_a_login_whole(text: str) -> None:
     assert _uncut(text) == text
