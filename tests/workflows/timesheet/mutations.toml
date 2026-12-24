@@ -484,9 +484,9 @@ old = '''len(said.split()) < 2'''
 new = '''not said'''
 
 [[mutation]]
-name = "a client's name is taken for its project"
+name = "words inside a client's name are taken for its project"
 file = "../../../src/workflows/timesheet/link.py"
-old = ''' or said in {client.casefold() for client in clients}'''
+old = ''' or any(_stands_in(said, client.casefold()) for client in clients)'''
 new = ''''''
 
 [[mutation]]

@@ -67,6 +67,13 @@ def test_shortened_project_words_that_fit_no_single_project_give_none(words: str
     assert shortened_project(words, (*PROJECTS, DREDGING), ("Port Office",)) is None
 
 
+@pytest.mark.parametrize(
+    "words", ["Port Office", "port office", "Office Dredging"], ids=["first", "capitals", "last"]
+)
+def test_shortened_project_words_inside_a_clients_name_give_none(words: str) -> None:
+    assert shortened_project(words, (*PROJECTS, DREDGING), ("Port Office Dredging Company",)) is None
+
+
 # ---------- sessions ----------
 @pytest.mark.parametrize(
     ("words", "title"),

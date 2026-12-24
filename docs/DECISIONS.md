@@ -77,9 +77,9 @@ Two facts drive most entries:
 | D-58 | 2026-12-23 | A task has a time limit that is checked between nodes, and the journal says how a restarted task ended | Chosen by Niraj, Julian to review |
 | D-59 | 2026-12-23 | The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way | Chosen by Niraj, Julian to review |
 | D-60 | 2026-12-23 | One run holds the lease at a time, and the journal counts the starts of a request | Chosen by Niraj, Julian to review |
-| D-61 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, Niraj to confirm |
+| D-61 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, confirmed by Niraj on 2026-12-24 |
 | D-62 | 2026-12-23 | Code reads the policy values, and only from a policy that matches a reviewed copy | Chosen by Niraj, Julian agreed on 2026-12-23 |
-| D-63 | 2026-12-23 | Code reads three more wordings, and the level of access that broke comes from the record | Chosen by Julian, Niraj to confirm |
+| D-63 | 2026-12-23 | Code reads three more wordings, and the level of access that broke comes from the record | Chosen by Julian, confirmed by Niraj on 2026-12-24 |
 
 ---
 
@@ -717,7 +717,7 @@ Two facts drive most entries:
 - **Chose:**
   - The duration check reads "another hour" as one hour.
   - It reads "1 hr 30" as 90 minutes when the number is a multiple of five and ends the phrase, or stands before "on", "for" or a dash. In "2h 15 Jul" the 15 is still left out.
-  - Two or more words in a row that stand in the name or alias of exactly one project mean that project, with no model. A client's name does not count. Words that fit several projects still go to M6.
+  - Two or more words in a row that stand in the name or alias of exactly one project mean that project, with no model. Words that stand inside a client's name do not count, because that client may have several projects (Niraj's review, 2026-12-24). Those words, and words that fit several projects, still go to M6.
   - When a request gives no level, and the access is held at one level and has stopped working, that level goes on the incident. The employee confirms the draft as before.
 - **Replaced:** the fourth default of D-45 for that one case, which ended as `clarify`, and the rule of D-59 that code matches only a whole project name.
 - **Why:** measured on 2026-12-23 with live models. Of 19 development requests in other words, 16 passed and 3 ended as `clarify`. The reader gave the right minutes for both durations and the code refused them. M6 matched a shortened name in one note and not in the next. The Router gave no level for access that the employee "could still edit" the week before, and its prompt is frozen. Clause 4 of the access policy is about access the employee already holds, so the record has the level.
