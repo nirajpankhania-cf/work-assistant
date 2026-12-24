@@ -126,3 +126,11 @@ def test_replay_of_a_reply_that_no_longer_fits_its_shape_is_refused(recorded: Pa
 
     with pytest.raises(ReplayError, match=r"^the reply recorded for M2 does not fit its shape$"):
         _replay(recorded).ask(CALL, Reading)
+
+
+def test_recorder_of_a_call_with_no_prompt_is_refused(tmp_path: Path) -> None:
+    # The live model would fail on it, so a stand-in that answers would hide that.
+    recorder = Recorder(Setup(ok()).model, tmp_path / "replies.jsonl", ROLES, {})
+
+    with pytest.raises(ReplayError, match=f"no prompt for {CALL.call_id}"):
+        recorder.ask(CALL, Reading)
