@@ -21,16 +21,18 @@ from workflows.it.rules import Ruling, draft
 
 ITProposal = Proposal[ITFacts, ITDraft]
 Kind = Literal["open_ticket", "holds_access", "resource_unresolved"]
-COMMENT = "The requester asked about this access again in request {task_id}."
-NEEDS_EDIT = " This ticket asks for read access, and the requester needs edit access."
+# Labels and values, not sentences. The privacy scan takes six words in a row from someone else's message for
+# a quote of it (D-57), and people do write "needs edit access to" about the same resource (D-66).
+COMMENT = "Asked again, in request {task_id}."
+NEEDS_EDIT = " Ticket level: read. Needed now: edit access."
 SUMMARIES = {
     "access_request": (
-        "{employee_id} needs {level} access to {resource_id}. "
-        "Business reason: needed for the work described in request {task_id}."
+        "New access. Requester: {employee_id}. Level: {level}. Resource: {resource_id}. "
+        "Business reason: work described in request {task_id}."
     ),
     "incident": (
-        "{employee_id} holds {level} access to {resource_id}, and it has stopped working. "
-        "Business reason: needed for the work described in request {task_id}."
+        "Access held, not working. Requester: {employee_id}. Level: {level}. Resource: {resource_id}. "
+        "Business reason: work described in request {task_id}."
     ),
 }
 

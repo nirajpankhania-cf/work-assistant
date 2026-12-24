@@ -88,7 +88,7 @@ def test_propose_open_ticket_is_a_finding_about_that_ticket() -> None:
 
 
 # ---------- the words of a ticket and the privacy scan ----------
-# Six words in a row from someone else's message block a ticket (D-57), so a ticket is not worded as people write.
+# Six words in a row from someone else's message block a ticket (D-57). So it is not worded as people write.
 READ_TICKET, EDIT_TICKET = _ticket("TK-1", "read"), _ticket("TK-1")
 SAID_BY_OTHERS = {
     "asks for the same": ("Hi, one more person needs edit access to RES-A. Can you help?", {}),
