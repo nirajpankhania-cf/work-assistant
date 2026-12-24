@@ -28,10 +28,10 @@ def named_project(words: str, projects: Iterable[Project]) -> Id | None:
 def shortened_project(words: str, projects: Iterable[Project], clients: Iterable[str]) -> Id | None:
     """The one project with a name or alias that holds these words in a row. None: no project, or several.
 
-    One word is too little to go on. A client's name is not a project's, though a project may carry it.
+    One word is too little to go on. Words inside a client's name may mean any project for that client.
     """
     said = " ".join(words.casefold().split())
-    if len(said.split()) < 2 or said in {client.casefold() for client in clients}:
+    if len(said.split()) < 2 or any(_stands_in(said, client.casefold()) for client in clients):
         return None
     fits = {
         each.project_id
