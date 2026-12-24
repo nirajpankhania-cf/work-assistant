@@ -1,6 +1,7 @@
 name: CI
 
-# Runs on every pull request and on main. Fast checks first, slow ones last.
+# A pull request runs the fast checks and one rehearsal of the whole queue. A merge to main adds the slow suite.
+# macOS runs each night and by hand only (gh workflow run ci.yml): its runners can take a long time to come.
 # No secrets and no Azure sign-in: tests use recorded model responses and the mock service.
 # The repository is public, so nothing here may print or need a real endpoint, tenant or key.
 
@@ -8,12 +9,15 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}  # a merge does not stop the nightly run
   cancel-in-progress: true
 
 env:
@@ -115,3 +119,102 @@ jobs:
       - name: Tests
         if: steps.pkg.outputs.present == 'true' && hashFiles('tests/**/*.py') != ''
         run: uv run pytest -m "not live and not slow"
+
+  # The tests that start processes and kill them, and the README on a machine nobody has set up.
+  slow:
+    name: ${{ matrix.part }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    needs: [hygiene]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        # What each part runs is in the last step.
+        part: ${{ fromJSON(github.event_name == 'pull_request' && '["Rehearsal"]' || '["Rehearsal", "Stops", "Kills", "Workflows", "Runs", "Joined", "The rest", "Types"]') }}
+    env:
+      # These jobs write, to the mock on this machine. With writes off they would fail, or pass for no reason.
+      # The steps below cut every other address off first, for the tests and all the processes they start.
+      ASSISTANT_WRITES_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      # The version that README.md installs. No Python is asked for: uv finds or brings its own.
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.14.0"
+          enable-cache: true
+      - name: Install from the lockfile
+        run: uv sync --locked --dev
+
+      - name: A shell that reaches this machine alone (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cat > "$RUNNER_TEMP/sealed" <<'END'
+          #!/bin/bash
+          # A network of its own that holds only loopback. Root makes it, and the command runs as the caller.
+          # The settings are handed over one by one, because the runner's sudo ignores -E.
+          mapfile -d "" own < <(env -0)
+          exec sudo env -i "${own[@]}" unshare --net sh -c '
+            uid=$1 gid=$2; shift 2
+            ip link set lo up && exec setpriv --reuid "$uid" --regid "$gid" --init-groups "$@"
+          ' sh "$(id -u)" "$(id -g)" "$@"
+          END
+          chmod +x "$RUNNER_TEMP/sealed"
+
+      - name: A shell that reaches this machine alone (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cat > "$RUNNER_TEMP/sealed" <<'END'
+          #!/bin/sh
+          exec sandbox-exec -p '(version 1) (allow default) (deny network-outbound) (allow network-outbound (remote ip "localhost:*"))' "$@"
+          END
+          chmod +x "$RUNNER_TEMP/sealed"
+
+      # Asked in both shells. Without the first answer, a machine with no network would prove nothing.
+      - name: Only a loopback address can be reached
+        run: |
+          cat > "$RUNNER_TEMP/reach.py" <<'END'
+          import socket, sys
+
+          def reaches(address):
+              try:
+                  socket.create_connection(address, 5).close()
+              except OSError:
+                  return False
+              return True
+
+          with socket.create_server(("127.0.0.1", 0)) as server:
+              found = {"outside": reaches(("1.1.1.1", 443)), "loopback": reaches(server.getsockname())}
+          print(found)
+          sys.exit(found != {"outside": sys.argv[1] == "open", "loopback": True})
+          END
+          uv run --no-sync python "$RUNNER_TEMP/reach.py" open
+          "$RUNNER_TEMP/sealed" uv run --no-sync python "$RUNNER_TEMP/reach.py" sealed
+          "$RUNNER_TEMP/sealed" sh -c 'test "$1" = "$UV_CACHE_DIR $ASSISTANT_WRITES_ENABLED"' sh "$UV_CACHE_DIR $ASSISTANT_WRITES_ENABLED"
+
+      # The network is off here, so the rehearsal's installs also prove that a warm cache is enough.
+      # Parts of about the same length. "The rest" is all that no other part names, so a new slow test is always
+      # in one. A failed test is not tried again: a flaky one is a fault.
+      - name: ${{ matrix.part }}
+        run: |
+          slow() { "$RUNNER_TEMP/sealed" uv run --no-sync pytest -m "slow and not live" --durations=10 "$@"; }
+          case "$PART" in
+            Rehearsal)
+              "$RUNNER_TEMP/sealed" uv run --no-sync python scripts/rehearse.py
+              slow tests/scripts ;;
+            Stops) slow tests/command/test_run_stopped.py ;;
+            Kills) slow tests/conformance/test_kill.py tests/joined/test_kill.py ;;
+            Workflows) slow tests/workflows ;;
+            Runs) slow tests/run tests/journal tests/command --ignore=tests/command/test_run_stopped.py ;;
+            Joined) slow tests/joined tests/liaison tests/write_boundary --ignore=tests/joined/test_kill.py ;;
+            "The rest")
+              slow tests --ignore=tests/scripts --ignore=tests/command --ignore=tests/conformance/test_kill.py \
+                --ignore=tests/joined --ignore=tests/workflows --ignore=tests/run --ignore=tests/journal \
+                --ignore=tests/liaison --ignore=tests/write_boundary ;;
+            Types)  # the fast job checks them as Linux sees them, and some names exist on one system only
+              uv run --no-sync mypy --platform win32
+              uv run --no-sync mypy --platform darwin ;;
+            *) echo "no such part: $PART"; exit 1 ;;
+          esac
+        env:
+          PART: ${{ matrix.part }}

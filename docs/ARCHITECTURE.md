@@ -163,7 +163,7 @@ The shapes are code, frozen by D-29: the kernel shapes in `src/core/contracts.py
 `TaskState` holds plain values only: IDs, literal strings, numbers and tuples. The request frame, the Proposal and each question need are stored in the graph store, and the state holds their IDs. Reader output shapes are separate and flat, because the deployed readers refuse unions and number ranges. `RequestReading`, for M1, is the first, in `src/core/llm/schemas.py` (D-50). The Evidence agent's are in `src/core/llm/readings.py`, and `src/core/llm/schemas.py` builds the JSON schema a reader is held to from each one. A reading becomes a frozen fact only in code, after its checks.
 
 
-Two rules bound every reader output. **Span rule:** an extracted fact carries a quote, and code checks it is a substring of the source. For minutes, a small duration parser rereads the quote ("6.5h", "390 min", "2 hours") and must agree; a mismatch goes once to the larger model, then to a question. The retry on the larger model (M11) is not built yet: today a reading that fails a check gives no fact and is named in the agent's result. A quote with two amounts of time, or with an amount that is not a whole number of minutes, fails the check. **Closed-set rule:** a reference to a record is an index into a candidate list a graph query produced, so a model cannot invent an ID.
+Two rules bound every reader output. **Span rule:** an extracted fact carries a quote, and code checks it is a substring of the source. For minutes, a small duration parser rereads the quote ("6.5h", "390 min", "2 hours") and must agree; a quote with two amounts of time, or with an amount that is not a whole number of minutes, does not. When the parser does not agree on a note, an own message or an answer, the larger model reads the same text separately (M11, D-65). The amount is kept only when both readings state the same work, with the same amounts and kinds, and every quote stands in the text. Otherwise the reading gives no fact and is named in the agent's result. A quote that is not in the source gets no second reading. **Closed-set rule:** a reference to a record is an index into a candidate list a graph query produced, so a model cannot invent an ID.
 
 One rule bounds the writer output. **Fact-sheet rule:** the writer types no ID, number, date, state or name. It places named slots, and code fills each slot with a phrase from the `MessageBrief` (§5.7).
 
@@ -198,7 +198,7 @@ There are 14 model calls. Each has an ID, because each needs a named fallback (�
 | M8 | The policy's numbers: limits by tier, the 12:00 and 16:00 cut-offs, the 120 and 90 minutes, the service desk queue, the two internal charge codes | Router, once per run | Code, and no model call (D-62). A served policy must match a reviewed copy sentence by sentence, apart from its values. `PolicyParams`, with the two codes beside it. | none |
 | M9 | Secret spans in the employee's own text that the patterns miss | Gateway airlock | A list of spans to cut. It can only remove text. | `reader.mid` |
 | M10 | A decline comment the fixed map does not cover | Liaison | `Declined.reading`, a five-value enum | `reader.small` |
-| M11 | Adjudicate a failed span check on M2, M4 or M5 | Evidence | The same schema as the call it retries | `reader.large` |
+| M11 | Read a source of M2 or M4 again, when the duration parser does not agree with an amount (D-65) | Evidence | The same schema and instructions as the call it repeats. Code compares the two readings. | `reader.large` |
 | M12 | Write the employee message | Messenger | Prose with named slots and no typed values, under the fact-sheet rule (§5.7) | `writer` |
 | M13 | List each claim in the message and the fact-sheet field that supports it | Messenger | A list of `{claim, field or none}`. Any `none` fails the message. | `checker` |
 | M14 | Whether the employee's own messages say the access used to work, was never tried or was never held | Evidence | `HistoryClaim`, a four-value enum under the span rule. In development the request itself rarely says it. | `reader.mid` |
@@ -811,6 +811,8 @@ The tables are `src/core/journal.sql`. Triggers refuse a change to a sealed draf
 - **Kill switch.** `ASSISTANT_WRITES_ENABLED=false` makes the write boundary refuse everything, so every task ends as a draft.
 
 ### 5.7 The employee message
+
+**Built on 2026-12-24 (D-64):** the templates, filled by code inside `report`, with fixed kernel texts when the workflow is not the cause. The writer, the claim check and the checks C2 to C6 below are the design and are not built.
 
 The client wants a model to write the message to the employee, for flexibility and for quality. Two things must stay true: the message cannot leak private text, and it cannot misstate what happened. The first is structural. The second is checked.
 

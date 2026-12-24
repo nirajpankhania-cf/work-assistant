@@ -142,7 +142,11 @@ def test_read_answer_whose_quote_is_not_in_the_answer_stores_nothing_and_is_name
 
 
 def test_read_answer_whose_minutes_disagree_with_its_quote_stores_nothing_and_is_named(world: World) -> None:
-    _, result = _read(world, WORK_TEXT, PIER_HOUR.model_copy(update={"minutes": 120}))
+    graph = _graph_with_the_open_entry(world)
+    misread = PIER_HOUR.model_copy(update={"minutes": 120})
+    model = ScriptedModel(AnswerReadings(facts=(misread,)), AnswerReadings(facts=(PIER_HOUR,)))
+
+    result = read_answer(graph=graph, models=model, answer=_answer(WORK_TEXT), about=ABOUT)
 
     assert (world.nodes("WorkClaim"), world.edges("SETTLES"), result.unread) == (
         [],

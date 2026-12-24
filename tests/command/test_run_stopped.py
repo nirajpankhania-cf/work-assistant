@@ -135,7 +135,7 @@ def test_run_stopped_by_ctrl_c_says_so_in_one_line(mock: Mock, tmp_path: Path, r
             [*HEARS_CTRL_C, *given], cwd=out, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         ) as process:
             held = relay.held.wait(30)
-            process.send_signal(signal.SIGINT if held else signal.SIGKILL)
+            process.send_signal(signal.SIGINT) if held else process.kill()
             _, said = process.communicate(timeout=15)
 
     assert (process.returncode, said) == (130, b"assistant: stopped by hand. The same command goes on\n")

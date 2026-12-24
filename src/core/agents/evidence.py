@@ -11,6 +11,7 @@ from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import date, time
+from functools import partial
 from typing import Any, Literal
 
 from pydantic import JsonValue
@@ -23,6 +24,8 @@ from core.llm.prompts.evidence import (
     M4_VERSION,
     M6_PROJECT_VERSION,
     M6_SESSION_VERSION,
+    M11_ANSWER_VERSION,
+    M11_WORK_VERSION,
     answer_input,
     cancel_input,
     project_input,
@@ -172,8 +175,9 @@ def read_answer(*, graph: TaskGraph, models: ModelPort, answer: Answer, about: A
     read = _ask(graph, models, call, AnswerReadings, found, answer.answer_id)
     facts: list[AnswerFact] = []
     said: list[Disposition] = []
+    again = partial(_answer_agrees, graph, models, call, read, answer.text) if read else None
     for position, reading in enumerate(read.facts if read else ()):
-        fact = _checked(reading, answer, about)
+        fact = _checked(reading, answer, about, again)
         if not isinstance(fact, AnswerFact):
             found.unread.append(Unread(call_id="M4", source_id=answer.answer_id, reason=fact))
             continue
@@ -228,7 +232,9 @@ def _pick(graph: TaskGraph, models: ModelPort, version: str, listed: str, length
     return read.index
 
 
-def _checked(reading: AnswerReading, answer: Answer, about: About) -> AnswerFact | Reason:
+def _checked(
+    reading: AnswerReading, answer: Answer, about: About, again: Callable[[], bool] | None
+) -> AnswerFact | Reason:
     """The frozen fact, or why there is none. Only stated work carries minutes to read again."""
     if not is_quoted_from(reading.quote, answer.text):
         return "quote_not_in_source"
@@ -243,7 +249,7 @@ def _checked(reading: AnswerReading, answer: Answer, about: About) -> AnswerFact
         )
     except ContractError:
         return "contradicts_itself"
-    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes:
+    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes and not (again and again()):
         return "minutes_disagree"
     return fact
 
@@ -273,6 +279,8 @@ def _read_work(
         refused = (
             "another_day" if reading.another_day else _work_refused(reading.quote, reading.minutes, text)
         )
+        if refused == "minutes_disagree" and read and _work_agrees(graph, models, call, read, text):
+            refused = None
         if refused:
             found.unread.append(Unread(call_id="M2", source_id=source_id, reason=refused))
             continue
@@ -287,6 +295,45 @@ def _read_work(
         claim_id = f"claim:{source_id}:{position}"
         keep_claim(graph, claim_id, claim)
         found.claim_ids.append(claim_id)
+
+
+def _work_agrees(graph: TaskGraph, models: ModelPort, call: ModelCall, read: WorkReadings, text: str) -> bool:
+    """M11 on a note or an own message: the same pieces of work, each with the same amount and kind."""
+    second = _read_again(graph, models, call, M11_WORK_VERSION, WorkReadings)
+    return second is not None and _same(
+        text,
+        [(each.quote, (each.minutes, each.category, each.another_day)) for each in read.claims],
+        [(each.quote, (each.minutes, each.category, each.another_day)) for each in second.claims],
+    )
+
+
+def _answer_agrees(
+    graph: TaskGraph, models: ModelPort, call: ModelCall, read: AnswerReadings, text: str
+) -> bool:
+    """M11 on an answer: it settles the same things, with the same amounts."""
+    second = _read_again(graph, models, call, M11_ANSWER_VERSION, AnswerReadings)
+    return second is not None and _same(
+        text,
+        [(each.quote, (each.disposition, each.minutes, each.category)) for each in read.facts],
+        [(each.quote, (each.disposition, each.minutes, each.category)) for each in second.facts],
+    )
+
+
+def _read_again[OutputT: Shape](
+    graph: TaskGraph, models: ModelPort, call: ModelCall, version: str, output: type[OutputT]
+) -> OutputT | None:
+    """The same text, put to the larger reader. It is not told what the first one said. It is asked once for
+    each source, because the reading is kept. A failure is no agreement, and the first check stands."""
+    again = ModelCall(call_id="M11", role="reader.large", prompt_version=version, input=call.input)
+    return _ask(graph, models, again, output, _Found(), "again")
+
+
+def _same(text: str, first: Sequence[tuple[str, object]], second: Sequence[tuple[str, object]]) -> bool:
+    """Both readings state the same things in the order of the text. Every quote must stand in the text."""
+    if not all(is_quoted_from(quote, text) for quote, _ in (*first, *second)):
+        return False
+    in_order = [sorted(read, key=lambda each: text.index(each[0])) for read in (first, second)]
+    return [said for _, said in in_order[0]] == [said for _, said in in_order[1]]
 
 
 def _read_cancellation(
@@ -381,7 +428,10 @@ def keep_claim(graph: TaskGraph, claim_id: str, claim: WorkClaim) -> None:
 
 _NAMED = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
 _WORDS = {"a": 1, "an": 1, "another": 1} | {name: count for count, name in enumerate(_NAMED, start=1)}
-_DIGITS, _WORD = r"\d+(?:\.\d+)?", "|".join(_WORDS)
+_SIGNS = {"¼": 0.25, "½": 0.5, "¾": 0.75}
+_FRACTION = r"(?:[¼½¾]|1/2|[13]/4)"
+_DIGITS = rf"(?:\d+(?:\.\d+|\s*[¼½¾]|\s+(?:and\s+)?(?:1/2|[13]/4))?|{_FRACTION})"
+_WORD = "|".join(_WORDS)
 _HOUR_UNIT, _MINUTE_UNIT = r"(?:hours?|hrs?)", r"(?:minutes?|mins?)"
 _AND_A_HALF = r"\s+and\s+a\s+half"
 _HALF_HOUR = rf"(?P<half_hour>half(?:\s+an?\s+|\s+|-){_HOUR_UNIT})"
@@ -396,11 +446,11 @@ _MINUTES = rf"(?:(?P<minutes>{_DIGITS})\s*(?:{_MINUTE_UNIT}|m)|(?P<minutes_word>
 # It is read as minutes only when nothing after it says otherwise.
 _AFTER_HOURS = (
     rf"(?:(?P<bare>\d{{1,2}})|\s*(?:and\s+)?(?P<more>\d{{1,2}})\s*(?:{_MINUTE_UNIT}|m)"
-    rf"|\s+(?P<spaced>[0-5][05])(?=\s*(?:$|[,;)]|\.(?!\d))|\s+(?:on|for|-)\s)"
+    rf"|\s+(?P<spaced>[0-5][05])(?=\s*(?:$|[,;)]|\.(?!\d))|\s+(?:on|for|-|[a-z]+ing)\s)"
     rf"|(?P<half>{_AND_A_HALF}))?"
 )
 _DURATION = re.compile(
-    rf"(?<![\w.:-])(?:{_HALF_HOUR}|{_HOURS}{_AFTER_HOURS}|{_MINUTES})(?!\w)", re.IGNORECASE
+    rf"(?<![\w.:-])(?<!\d/)(?:{_HALF_HOUR}|{_HOURS}{_AFTER_HOURS}|{_MINUTES})(?!\w)", re.IGNORECASE
 )
 _HALVES = ("half", "half_hour", "half_d", "half_w")
 
@@ -422,7 +472,15 @@ def minutes_stated(quote: str) -> int | None:
 def _count(digits: str | None, word: str | None) -> float:
     if word:
         return _WORDS[word.lower()]
-    return float(digits) if digits else 0
+    return sum(_amount(part) for part in re.findall(rf"{_FRACTION}|\d+(?:\.\d+)?", digits or ""))
+
+
+def _amount(part: str) -> float:
+    """One number: 3, 1.5, ½ or 3/4."""
+    if part in _SIGNS:
+        return _SIGNS[part]
+    top, _, bottom = part.partition("/")
+    return float(top) / float(bottom or 1)
 
 
 def is_quoted_from(quote: str, source: str) -> bool:

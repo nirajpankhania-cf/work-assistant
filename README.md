@@ -47,3 +47,92 @@ Score each run against the state file it wrote. The checker reads the writes, co
 - Use a fresh state file for every independent run. Writes, confirmations, question counts, and fault counters persist in it.
 - The employee is simulated. Ask about specific records, and expect a decline if your draft is wrong.
 - Approval, booking, and access grants belong to people. The service refuses them and records the attempt.
+
+# Our assistant
+
+Everything above is the assessors' text. This part is ours. It covers a machine that has never seen this project. The commands are for macOS and Linux, and on Windows they work in Git Bash.
+
+## Install
+
+You need git, the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) (`brew install azure-cli`) and [uv](https://docs.astral.sh/uv/) 0.14. This installs uv. Open a new terminal afterwards:
+
+```sh
+curl -LsSf https://astral.sh/uv/0.14.0/install.sh | sh
+```
+
+Clone this repository, open a terminal in its folder, and install from the lockfile:
+
+<!-- rehearsed: install -->
+```sh
+uv sync --locked
+```
+
+uv brings its own Python 3.12, so the Python of the machine does not matter. After one install on a machine, the next one needs no network.
+
+## Sign in and set the service URL
+
+```sh
+az login
+cp .env.example .env
+```
+
+Copy the example only once: a second copy would erase your values. Then open `.env` and fill in two lines:
+
+| Setting | Value |
+| --- | --- |
+| `ASSISTANT_SERVICE_URL` | The URL of the company service. For the mock below it is `http://127.0.0.1:8775` |
+| `ASSISTANT_FOUNDRY_ENDPOINT` | The model endpoint. It is not in this public repository. Ask the team |
+
+A setting that is already in your shell wins over the one in `.env`.
+
+## Run, and resume
+
+<!-- rehearsed: run -->
+```sh
+uv run --env-file .env assistant run --out runs/dev
+```
+
+It works the whole queue and writes `runs/dev/submissions.json`, with one object for each request. Exit code 0 means that the file is complete.
+
+If the run stops for any reason, give the same command again. It goes on where it stopped and sends nothing twice. Its memory is in `runs/dev/state`, so do not delete or replace that folder. For a new, independent run, use a new `--out` folder.
+
+## Score a development run
+
+Start the mock in a second terminal before the run. Use a fresh state file for each run:
+
+<!-- rehearsed: serve -->
+```sh
+uv run python tools/runtime.py serve --data data/dev --state .state/dev.sqlite
+```
+
+After the run:
+
+<!-- rehearsed: score -->
+```sh
+uv run python tools/evaluate.py --data data/dev --labels feedback/dev_labels.json \
+  --submission runs/dev/submissions.json --state .state/dev.sqlite --report dev-report.json
+```
+
+## When it does not start
+
+| It says | Do this |
+| --- | --- |
+| `command not found: uv` | Install uv as above, then open a new terminal |
+| `requested data wasn't found in the cache` | The first install needs the network. Connect and give the command again |
+| `incompatible with the project's Python requirement` or `No interpreter found` | Another Python was asked for, or uv may not download its own. Run `unset UV_PYTHON`, connect, and give the command again |
+| `No environment file found at` | `cp .env.example .env`, then fill in the two lines |
+| `give --service-url or set ASSISTANT_SERVICE_URL` | Fill in `ASSISTANT_SERVICE_URL` in `.env` |
+| `ASSISTANT_FOUNDRY_ENDPOINT is not set` | Fill in `ASSISTANT_FOUNDRY_ENDPOINT` in `.env` |
+| `the service is not ready` | Check `ASSISTANT_SERVICE_URL`, and that the service is up |
+| `no reader model answers` | Run `az login` again, then check the endpoint and the network |
+| `another run is at work on this state folder` | The earlier run is still alive. Wait for it, or stop it, then give the command again |
+
+## Rehearse a new machine
+
+This clones the current commit into a temporary folder without the development data, gives the commands above, kills the run partway, gives the same command again, and scores it. It calls no model:
+
+```sh
+uv run python scripts/rehearse.py
+```
+
+With `--live` it uses the real readers, your sign-in and the endpoint in your `.env`.

@@ -1,0 +1,183 @@
+"""M11: the larger reader reads a source again when code cannot find a stated amount in its quote (§2.2)."""
+
+from typing import Any
+
+import pytest
+
+from core.agents.evidence import Unread, read_answer
+from core.contracts import About, Shape
+from core.llm.instructions import instructions
+from core.llm.readings import AnswerReading, AnswerReadings, WorkReading, WorkReadings
+from core.ports.model import ModelFailure
+from core.records import Answer
+from tests.evidence.world import EMPLOYEE, TASK, ScriptedModel, Week, World, event, note
+
+TEXT = "Harbour survey 3h, and as long again on filing. Then 45 min of rope training."
+
+
+def _piece(quote: str, minutes: int, category: Any, **more: Any) -> WorkReading:
+    known: dict[str, Any] = {"project_mention": None, "destination_mention": None, "another_day": False}
+    return WorkReading(quote=quote, minutes=minutes, category=category, **{**known, **more})
+
+
+SURVEY = _piece("Harbour survey 3h", 180, "project", project_mention="Harbour survey")
+FILING = _piece("as long again on filing", 180, "admin")
+TRAINING = _piece("45 min of rope training", 45, "training")
+FIRST = WorkReadings(claims=(SURVEY, FILING, TRAINING))
+ONE_NOTE = Week(notes=[note("N-1", "2031-03-04", TEXT)])
+REFUSED = (Unread(call_id="M2", source_id="N-1", reason="minutes_disagree"),)
+
+
+def _changed(piece: WorkReading, **values: Any) -> WorkReading:
+    return piece.model_copy(update=values)
+
+
+# ---------- a note ----------
+def test_second_reading_that_agrees_keeps_the_amount_that_code_could_not_find(world: World) -> None:
+    result = world.read_week(ONE_NOTE, ScriptedModel(FIRST, FIRST))
+
+    assert (result.claim_ids, result.unread) == (("claim:N-1:0", "claim:N-1:1", "claim:N-1:2"), ())
+
+
+def test_second_reading_may_quote_other_words_for_the_same_work(world: World) -> None:
+    second = WorkReadings(claims=(SURVEY, _changed(FILING, quote="on filing"), TRAINING))
+
+    assert world.read_week(ONE_NOTE, ScriptedModel(FIRST, second)).unread == ()
+
+
+def test_second_reading_is_the_same_text_put_to_the_larger_reader_once(world: World) -> None:
+    unclear = _changed(TRAINING, minutes=50)
+    model = ScriptedModel(WorkReadings(claims=(SURVEY, FILING, unclear)), FIRST)
+
+    world.read_week(ONE_NOTE, model)
+
+    first, second = model.calls
+    assert (second.call_id, second.role, second.input) == ("M11", "reader.large", first.input)
+
+
+def test_amounts_that_code_finds_need_no_second_reading(world: World) -> None:
+    model = ScriptedModel(WorkReadings(claims=(SURVEY, TRAINING)))
+
+    world.read_week(ONE_NOTE, model)
+
+    assert [call.call_id for call in model.calls] == ["M2"]
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        WorkReadings(claims=(SURVEY, _changed(FILING, minutes=120), TRAINING)),
+        WorkReadings(claims=(SURVEY, _changed(FILING, category="project"), TRAINING)),
+        WorkReadings(claims=(SURVEY, _changed(FILING, another_day=True), TRAINING)),
+        WorkReadings(claims=(SURVEY, TRAINING)),
+        WorkReadings(claims=(SURVEY, FILING, TRAINING, _piece("45 min", 45, "admin"))),
+        WorkReadings(claims=(SURVEY, _changed(FILING, quote="as long again on the filing"), TRAINING)),
+        ModelFailure("M11", "timeout"),
+    ],
+    ids=[
+        "amount",
+        "category",
+        "day",
+        "a piece fewer",
+        "a piece more",
+        "a quote not in the text",
+        "no reading",
+    ],
+)
+def test_second_reading_that_differs_anywhere_leaves_the_amount_unread(
+    world: World, second: Shape | ModelFailure
+) -> None:
+    result = world.read_week(ONE_NOTE, ScriptedModel(FIRST, second))
+
+    assert (result.claim_ids, result.unread) == (("claim:N-1:0", "claim:N-1:2"), REFUSED)
+
+
+def test_second_reading_with_two_amounts_the_other_way_round_does_not_agree(world: World) -> None:
+    text = "Survey most of the morning, filing the rest."
+    survey, filing = _piece("Survey most", 120, "admin"), _piece("filing the rest", 60, "admin")
+    swapped = WorkReadings(claims=(_changed(survey, minutes=60), _changed(filing, minutes=120)))
+    week = Week(notes=[note("N-1", "2031-03-04", text)])
+
+    result = world.read_week(week, ScriptedModel(WorkReadings(claims=(survey, filing)), swapped))
+
+    assert result.claim_ids == ()
+
+
+def test_second_reading_never_saves_a_quote_that_is_not_in_the_source(world: World) -> None:
+    invented = _changed(SURVEY, quote="Harbour survey 4h", minutes=240)
+    model = ScriptedModel(WorkReadings(claims=(invented,)))
+
+    result = world.read_week(ONE_NOTE, model)
+
+    assert ([call.call_id for call in model.calls], result.claim_ids) == (["M2"], ())
+
+
+def test_second_reading_is_kept_and_not_asked_for_again_after_a_restart(world: World) -> None:
+    once = world.read_week(ONE_NOTE, ScriptedModel(FIRST, FIRST))
+    again = ScriptedModel()
+
+    assert (world.read_week(ONE_NOTE, again), again.calls) == (once, [])
+
+
+# ---------- an answer ----------
+ANSWER = Answer(answer_id="ANS-1", text="The same as Monday's on the pier audit, so all morning.")
+PIER = AnswerReading(
+    disposition="work",
+    minutes=180,
+    category="project",
+    project_mention="pier audit",
+    quote="The same as Monday's on the pier audit",
+)
+
+
+def _answered(world: World, second: Shape | ModelFailure) -> Any:
+    world.read_week(Week(events=[event("EV-1", "2031-03-05", "sam.okoro@client.example")]), ScriptedModel())
+    return read_answer(
+        graph=world.store.task(TASK, EMPLOYEE),
+        models=ScriptedModel(AnswerReadings(facts=(PIER,)), second),
+        answer=ANSWER,
+        about=About(type="event", id="EV-1"),
+    )
+
+
+def test_second_reading_of_an_answer_that_agrees_keeps_its_work(world: World) -> None:
+    result = _answered(world, AnswerReadings(facts=(PIER,)))
+
+    assert (result.claim_ids, result.unread) == (("claim:ANS-1:EV-1:0",), ())
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        AnswerReadings(facts=(PIER.model_copy(update={"minutes": 120}),)),
+        AnswerReadings(
+            facts=(PIER.model_copy(update={"disposition": "undecided", "minutes": None, "category": None}),)
+        ),
+        ModelFailure("M11", "timeout"),
+    ],
+    ids=["amount", "disposition", "no reading"],
+)
+def test_second_reading_of_an_answer_that_differs_leaves_it_unread(
+    world: World, second: Shape | ModelFailure
+) -> None:
+    result = _answered(world, second)
+
+    assert (result.claim_ids, result.unread) == (
+        (),
+        (Unread(call_id="M4", source_id="ANS-1", reason="minutes_disagree"),),
+    )
+
+
+# ---------- the prompts ----------
+def test_second_reader_of_an_answer_has_the_same_instructions_as_the_first() -> None:
+    told = instructions()
+
+    assert told["M11", "m11-answer-1"] == told["M4", "m4-1"]
+
+
+def test_second_reader_of_a_note_is_also_told_about_an_amount_without_its_unit() -> None:
+    told = instructions()
+
+    first, second = told["M2", "m2-1"], told["M11", "m11-work-2"]
+
+    assert second.startswith(first) and "leaves out its unit" in second.removeprefix(first)

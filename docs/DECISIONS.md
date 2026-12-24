@@ -77,9 +77,11 @@ Two facts drive most entries:
 | D-58 | 2026-12-23 | A task has a time limit that is checked between nodes, and the journal says how a restarted task ended | Chosen by Niraj, Julian to review |
 | D-59 | 2026-12-23 | The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way | Chosen by Niraj, Julian to review |
 | D-60 | 2026-12-23 | One run holds the lease at a time, and the journal counts the starts of a request | Chosen by Niraj, Julian to review |
-| D-61 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, Niraj to confirm |
+| D-61 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, confirmed by Niraj on 2026-12-24 |
 | D-62 | 2026-12-23 | Code reads the policy values, and only from a policy that matches a reviewed copy | Chosen by Niraj, Julian agreed on 2026-12-23 |
-| D-63 | 2026-12-23 | Code reads three more wordings, and the level of access that broke comes from the record | Chosen by Julian, Niraj to confirm |
+| D-63 | 2026-12-23 | Code reads three more wordings, and the level of access that broke comes from the record | Chosen by Julian, confirmed by Niraj on 2026-12-24 |
+| D-64 | 2026-12-24 | The employee message is a template that the Reporter fills last, and the kernel speaks when the workflow is not the cause | Built for Julian, Niraj to confirm |
+| D-65 | 2026-12-24 | A larger reader gives a second opinion on an amount that code cannot find | Proposed by Julian, Niraj agreed on 2026-12-24 |
 
 ---
 
@@ -522,6 +524,7 @@ Two facts drive most entries:
 - **Why:** D-04 and D-20 keep authorship out of a model's reach. The schema builder refuses a nested shape, and `WorkClaim` holds a nested span with a source ID. One call per source keeps the span check to one text. No query lists the work claims, so the result has to.
 - **Cost:** the retry on the larger reader (M11) is not built, so a failed check ends as `clarify`. The gateway has no path for an organizer's text yet, and Julian owes one. The store has no delete, so a reading that changes on a second run leaves the old rows. A refused edge leaves a claim node with no link. The answer node holds no raw record. The mock's stock answer has one ID across questions. The parser reads number words only up to twelve. A quote that holds the withheld marker is left to the egress scan.
 - **Not measured yet:** one call per note against one per week, and `reader.mid` against `reader.small`. The reader examples in `evals/goldens/evidence_readers.json` are drafts until Niraj corrects them, and no prompt has been scored against them.
+- **Changed by D-65:** a larger reader reads again when the duration check fails (M11).
 - **Changed by D-59:** the gateway hands over the organizer's text, readings are kept over a restart, and the answer node holds its text.
 - **Revisit if:** the scores show one call per week reads as well, or the examples move to the format in `evals/readers/`.
 
@@ -717,7 +720,7 @@ Two facts drive most entries:
 - **Chose:**
   - The duration check reads "another hour" as one hour.
   - It reads "1 hr 30" as 90 minutes when the number is a multiple of five and ends the phrase, or stands before "on", "for" or a dash. In "2h 15 Jul" the 15 is still left out.
-  - Two or more words in a row that stand in the name or alias of exactly one project mean that project, with no model. A client's name does not count. Words that fit several projects still go to M6.
+  - Two or more words in a row that stand in the name or alias of exactly one project mean that project, with no model. Words that stand inside a client's name do not count, because that client may have several projects (Niraj's review, 2026-12-24). Those words, and words that fit several projects, still go to M6.
   - When a request gives no level, and the access is held at one level and has stopped working, that level goes on the incident. The employee confirms the draft as before.
 - **Replaced:** the fourth default of D-45 for that one case, which ended as `clarify`, and the rule of D-59 that code matches only a whole project name.
 - **Why:** measured on 2026-12-23 with live models. Of 19 development requests in other words, 16 passed and 3 ended as `clarify`. The reader gave the right minutes for both durations and the code refused them. M6 matched a shortened name in one note and not in the next. The Router gave no level for access that the employee "could still edit" the week before, and its prompt is frozen. Clause 4 of the access policy is about access the employee already holds, so the record has the level.
@@ -727,6 +730,32 @@ Two facts drive most entries:
   - An employee who holds read access and says that their edit access broke, without a clear level, is shown an incident for read access. They can decline it.
 - **Not decided:** access held at both levels still ends as `clarify`.
 - **Revisit if:** Niraj's expected answers differ, or real project names share pairs of common words.
+
+## D-64 The employee message is a template that the Reporter fills last, and the kernel speaks when the workflow is not the cause
+
+- **Chose:**
+  - No model writes the message in the holdout. The writer (M12) and the claim check (M13) were not built by the feature stop, so PLAN.md section 5, order 7 applies.
+  - `told` in `src/core/report/message.py` fills the plug-in's template for the action and the state of the outcome. The Reporter asks for it after it has read the record's state, so the message and the outcome say the same. The reference of the record is added at the end.
+  - Ten reasons have a fixed text in the kernel, because the plug-in's `clarify` template would name the wrong cause. Examples are a decline, a system that did not answer, the time limit and a request the pilot does not cover.
+  - After a lost reply that no lookup settled, the message says that the request was sent and may exist. It never says that nothing was sent.
+  - The last resort stays for what nobody can say for certain: an internal failure, a failure while sending, and a state or a value that no template fits.
+  - When the last read before the file finds that a record moved, a short text with the new state replaces the message.
+- **Replaced:** the last resort text on every outcome. The `message` node stays empty.
+- **Why:** every outcome so far carried the last resort text. The checker asks only for 120 characters, so all gates passed and nothing showed it. Two faults were found when the templates were first filled. The IT templates used a slot that the brief does not have. The Travel `clarify` text would have said "nothing was sent" after an uncertain write.
+- **Proof:** on 2026-12-24 the 44 development requests ran on the real mock with stand-in readings. All 44 have a message of their own, none has the last resort, and all nine gates pass.
+- **Cost:**
+  - The texts name records and resources by ID. A timesheet's total is in minutes.
+  - The checks C1 to C6 are not built. The scan runs on every message, and tests check the length.
+- **Revisit if:** the writer is built after the holdout, or a reviewer finds a text that is not true of its outcome.
+
+## D-65 A larger reader gives a second opinion on an amount that code cannot find
+
+- **Chose:** the duration parser also reads fractions of an hour ("2 1/2 hrs", "3½ hours") and spaced minutes before a verb ("2h 30 drawing up"). When it still does not agree with an amount from M2 or M4, `reader.large` reads the same text once more (M11). It gets the same instructions, and for a note one more: a number that leaves out its unit is an amount when the text makes the unit clear. It is not told what the first reader said. The amount is kept only when both readings state the same pieces of work in the order of the text, each with the same amount and kind, and every quote of both stands in the text. M11 is not used for a quote that is not in the source, for work on another day, or for M5.
+- **Replaced:** the note in D-52 that M11 is not built, and the rule that an amount the parser cannot find always ends the week as `clarify`.
+- **Why:** on 15 development requests in new words, run on real models on 2026-12-24, four of the five timesheets ended as `clarify`. The first reader had every amount in the refused notes right, and the parser did not know the words. People state time by pointing at other time, as in "the same again", and no list of patterns covers that.
+- **Cost:** one more call on the largest reader for each source with such an amount, and its seconds count toward the time limit of the task. Two models can make the same mistake, and then a wrong amount reaches the draft. The employee still confirms the draft before anything is sent. A second reading that names another project for the same work is not noticed.
+- **Measured on 2026-12-24:** the five timesheets above, on real models, went from one pass to five. M11 was asked about four notes and agreed each time. They were read while this was built, so it is a development score.
+- **Revisit if:** an agreed amount turns out wrong.
 
 ## Open decisions
 

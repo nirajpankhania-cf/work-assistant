@@ -1,4 +1,4 @@
-"""The Evidence agent's reader prompts: M2, M3, M4 and M6 (ARCHITECTURE.md §2.4). Text and builders only.
+"""The Evidence agent's reader prompts: M2, M3, M4, M6 and M11 (ARCHITECTURE.md §2.4). Text and builders only.
 
 A wording change gets a new version, so a recording made with the old wording is not found (D-44).
 No name, project or wording from the development data belongs here: the holdout words things differently.
@@ -14,6 +14,10 @@ M3_VERSION = "m3-1"
 M4_VERSION = "m4-1"
 M6_PROJECT_VERSION = "m6-project-1"
 M6_SESSION_VERSION = "m6-session-1"
+# M11 is a second, separate reading: the instructions of the first, put to the larger reader. For a note it
+# is also told about a missing unit, because it was seen to skip such an amount (D-65).
+M11_WORK_VERSION = "m11-work-2"
+M11_ANSWER_VERSION = "m11-answer-1"
 
 _M2 = """\
 You read one work note or message that an employee wrote, and list each piece of work it states \
@@ -37,6 +41,13 @@ A meeting that the work replaced is not its project.
 Give no entry for work with no stated amount, with a range such as "2 to 3 hours", or with an \
 amount you would have to estimate. An empty list is the right answer when the text states no timed \
 work. "[withheld]" marks words that were removed before you saw the text. Never put it in a quote."""
+
+_M11_WORK = f"""\
+{_M2}
+
+A number that leaves out its unit is a stated amount when the rest of the text makes the unit clear. In \
+"3 hours of drawing, then 2 on invoices" the second amount is 120 minutes. A number that counts \
+something else is not an amount of time."""
 
 _M3 = """\
 You decide one thing: does a message from the organizer of some calendar entries say that one of \
@@ -110,6 +121,8 @@ EVIDENCE_PROMPTS: dict[tuple[CallId, str], str] = {
     ("M4", M4_VERSION): _M4,
     ("M6", M6_PROJECT_VERSION): _M6_PROJECT,
     ("M6", M6_SESSION_VERSION): _M6_SESSION,
+    ("M11", M11_WORK_VERSION): _M11_WORK,
+    ("M11", M11_ANSWER_VERSION): _M4,
 }
 
 

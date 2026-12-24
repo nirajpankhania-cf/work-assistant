@@ -4,6 +4,7 @@ The receipt and the state come from a fresh read of the record, the citations fr
 guard, and the outcome is saved to the journal when the task ends.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any, Literal, NamedTuple
 
@@ -105,7 +106,8 @@ class Ended:
     route: RouteDecision | None = None
     proposal: Proposal[Any, Any] | None = None
     write: WriteResult | None = None
-    message: str | None = None  # the finished employee message. The Messenger writes it.
+    message: str | None = None  # a finished employee message. A writer model would give it (§5.7).
+    tell: Callable[[Outcome], str | None] | None = None  # the message of an outcome, when none is finished
     error: NodeError | None = None
 
 
@@ -159,17 +161,20 @@ class Reporter:
 
     def report(self, ended: Ended) -> Report:
         """Total: whatever failed before or inside the Reporter, the task ends with one outcome (§6.1)."""
-        message, last_resort = _message(ended.message, self._register)
         try:
-            built = self._build(ended, message)
+            built = self._build(ended, LAST_RESORT_MESSAGE)
         # The Reporter is the last node, so nothing after it can turn a failure into an outcome. Whatever
         # a port raises that its contract did not name, the task still ends with one.
         except Exception:
-            built = _Built(*_unread(ended, message), unexpected_failure=True)
+            built = _Built(*_unread(ended, LAST_RESORT_MESSAGE), unexpected_failure=True)
         if scan(built.outcome.model_dump(mode="json", include=_SCANNED), self._register):
             # Nothing of the proposal leaves. A record that was written is still reported.
-            outcome, state_from = _unread(replace(ended, route=None, proposal=None), message)
+            ended = replace(ended, route=None, proposal=None, tell=None)
+            outcome, state_from = _unread(ended, LAST_RESORT_MESSAGE)
             built = _Built(outcome, state_from, built.checked, built.unexpected_failure)
+        # Last, because it says what the outcome says: the action taken and the state of the record.
+        message, last_resort = _message(_words_for(ended, built.outcome), self._register)
+        built = built._replace(outcome=built.outcome.model_copy(update={"employee_message": message}))
         return self._finish(ended, built, last_resort)
 
     def _build(self, ended: Ended, message: str) -> _Built:
@@ -367,6 +372,15 @@ def _policies_in_force(sources: dict[str, Node]) -> tuple[str, ...]:
     return tuple(
         sorted(i for i, n in sources.items() if n.type == "Policy" and n.props.get("status") == IN_FORCE)
     )
+
+
+def _words_for(ended: Ended, outcome: Outcome) -> str | None:
+    if ended.message is not None or ended.tell is None:
+        return ended.message
+    try:
+        return ended.tell(outcome)
+    except Exception:  # a plug-in's brief or template broke. The outcome is right all the same.
+        return None
 
 
 def _message(given: str | None, register: Register) -> tuple[str, bool]:
