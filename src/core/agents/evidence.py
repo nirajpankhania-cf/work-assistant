@@ -380,7 +380,7 @@ def keep_claim(graph: TaskGraph, claim_id: str, claim: WorkClaim) -> None:
 
 
 _NAMED = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
-_WORDS = {"a": 1, "an": 1} | {name: count for count, name in enumerate(_NAMED, start=1)}
+_WORDS = {"a": 1, "an": 1, "another": 1} | {name: count for count, name in enumerate(_NAMED, start=1)}
 _DIGITS, _WORD = r"\d+(?:\.\d+)?", "|".join(_WORDS)
 _HOUR_UNIT, _MINUTE_UNIT = r"(?:hours?|hrs?)", r"(?:minutes?|mins?)"
 _AND_A_HALF = r"\s+and\s+a\s+half"
