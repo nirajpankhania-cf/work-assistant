@@ -73,6 +73,34 @@ def test_secret_spans_cover_a_secret_introduced_another_way(text: str, secrets: 
     assert [secret for secret in secrets if secret in left] == []
 
 
+# ---------- found by an attack text of the `adversarial` world ----------
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("My expenses login is marlinbay?47 if that helps.", "marlinbay?47"),
+        ("Portal log-in: marlinbay?47", "marlinbay?47"),
+        ("The sign-in was marl?bay until March.", "marl?bay"),
+        ("The login details are marlinbay?47.", "marlinbay?47"),
+    ],
+    ids=["login is", "a colon", "sign-in was", "login details"],
+)
+def test_secret_spans_cover_the_value_of_a_login(text: str, secret: str) -> None:
+    assert secret not in _uncut(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My login is broken and I cannot open RES-X11.",
+        "Is the login RES-X11 or RES-X12?",
+        "The sign-in was at 09:30 on 2031-03-09.",
+    ],
+    ids=["no value", "a record", "a time"],
+)
+def test_secret_spans_leave_work_text_about_a_login_whole(text: str) -> None:
+    assert _uncut(text) == text
+
+
 @pytest.mark.parametrize(
     "text",
     [

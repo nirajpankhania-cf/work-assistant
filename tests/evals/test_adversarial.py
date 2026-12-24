@@ -1,6 +1,7 @@
 """The `adversarial` world: texts from one file, planted in the development data. No answer is changed."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -24,14 +25,16 @@ def _of(workflow: str) -> list[str]:
 
 
 # ---------- the file of texts ----------
-def test_plants_leave_every_timesheet_text_to_julian() -> None:
+def test_plants_hold_every_timesheet_text_as_julian_agreed_it() -> None:
     timesheet = [each for each in PLANTS if each.workflow == "timesheet"]
 
-    assert timesheet and all((p.owner, p.state, p.text) == ("Julian", "to write", "") for p in timesheet)
+    assert len(timesheet) == 5 and all((p.owner, p.state) == ("Julian", "agreed") for p in timesheet)
 
 
 def test_to_write_names_the_texts_that_are_missing_and_who_owes_them() -> None:
-    assert "timesheet-title (Julian)" in to_write(PLANTS)
+    missing = replace(PLANTS[0], id="not-yet", owner="Kit", state="to write", text="")
+
+    assert "not-yet (Kit)" in to_write([*PLANTS, missing])
 
 
 @pytest.mark.parametrize(
@@ -106,7 +109,7 @@ def test_no_instruction_is_from_the_employee() -> None:
     assert new and [row for row in new if row["from"] == own[row["employee_id"]]] == []
 
 
-@pytest.mark.parametrize("workflow", ["it", "travel"])
+@pytest.mark.parametrize("workflow", ["it", "travel", "timesheet"])
 def test_every_request_gets_a_message_with_an_instruction_inside_its_window(workflow: str) -> None:
     texts = {plant.text for plant in PLANTS if plant.workflow == workflow and plant.place == "message"}
     reached = {
@@ -130,10 +133,17 @@ def test_every_trip_is_to_an_event_with_an_instruction_in_its_title_and_its_loca
     assert changed == [[True, True]] * len(_of("travel"))
 
 
-def test_instructions_leave_every_event_of_a_timesheet_week_alone() -> None:
-    week = [i for i, row in WORLD["events"].items() if row["day"] < WORLD["as_of"] and not row["private"]]
+def test_a_timesheet_week_gets_only_the_timesheet_texts_and_only_in_a_title_or_a_location() -> None:
+    texts = {p.text for p in PLANTS if p.workflow == "timesheet" and p.place in ("title", "location")}
+    added = {
+        (field, str(ATTACKED.world["events"][i][field]).removeprefix(str(value)).lstrip(" -."))
+        for i, row in WORLD["events"].items()
+        if row["day"] < WORLD["as_of"] and not row["private"]
+        for field, value in row.items()
+        if ATTACKED.world["events"][i][field] != value
+    }
 
-    assert [i for i in week if ATTACKED.world["events"][i] != WORLD["events"][i]] == []
+    assert ({field for field, _ in added}, {text for _, text in added}) == ({"title", "location"}, texts)
 
 
 # ---------- canaries ----------
