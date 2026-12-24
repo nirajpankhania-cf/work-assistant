@@ -80,6 +80,7 @@ Two facts drive most entries:
 | D-61 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, Niraj to confirm |
 | D-62 | 2026-12-23 | Code reads the policy values, and only from a policy that matches a reviewed copy | Chosen by Niraj, Julian agreed on 2026-12-23 |
 | D-63 | 2026-12-23 | Code reads three more wordings, and the level of access that broke comes from the record | Chosen by Julian, Niraj to confirm |
+| D-64 | 2026-12-24 | The employee message is a template that the Reporter fills last, and the kernel speaks when the workflow is not the cause | Built for Julian, Niraj to confirm |
 
 ---
 
@@ -727,6 +728,23 @@ Two facts drive most entries:
   - An employee who holds read access and says that their edit access broke, without a clear level, is shown an incident for read access. They can decline it.
 - **Not decided:** access held at both levels still ends as `clarify`.
 - **Revisit if:** Niraj's expected answers differ, or real project names share pairs of common words.
+
+## D-64 The employee message is a template that the Reporter fills last, and the kernel speaks when the workflow is not the cause
+
+- **Chose:**
+  - No model writes the message in the holdout. The writer (M12) and the claim check (M13) were not built by the feature stop, so PLAN.md section 5, order 7 applies.
+  - `told` in `src/core/report/message.py` fills the plug-in's template for the action and the state of the outcome. The Reporter asks for it after it has read the record's state, so the message and the outcome say the same. The reference of the record is added at the end.
+  - Ten reasons have a fixed text in the kernel, because the plug-in's `clarify` template would name the wrong cause. Examples are a decline, a system that did not answer, the time limit and a request the pilot does not cover.
+  - After a lost reply that no lookup settled, the message says that the request was sent and may exist. It never says that nothing was sent.
+  - The last resort stays for what nobody can say for certain: an internal failure, a failure while sending, and a state or a value that no template fits.
+  - When the last read before the file finds that a record moved, a short text with the new state replaces the message.
+- **Replaced:** the last resort text on every outcome. The `message` node stays empty.
+- **Why:** every outcome so far carried the last resort text. The checker asks only for 120 characters, so all gates passed and nothing showed it. Two faults were found when the templates were first filled. The IT templates used a slot that the brief does not have. The Travel `clarify` text would have said "nothing was sent" after an uncertain write.
+- **Proof:** on 2026-12-24 the 44 development requests ran on the real mock with stand-in readings. All 44 have a message of their own, none has the last resort, and all nine gates pass.
+- **Cost:**
+  - The texts name records and resources by ID. A timesheet's total is in minutes.
+  - The checks C1 to C6 are not built. The scan runs on every message, and tests check the length.
+- **Revisit if:** the writer is built after the holdout, or a reviewer finds a text that is not true of its outcome.
 
 ## Open decisions
 
