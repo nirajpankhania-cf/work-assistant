@@ -5,7 +5,7 @@ The graph has already walked the groups (Q3), picked the owner for the date (Q4)
 (Q5), so nothing here repeats that work.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from core.contracts import History, Id, ITDraft, ITFacts, PolicyParams
@@ -44,6 +44,9 @@ def settle(case: Case, policy: PolicyParams) -> Ruling:
     # and C5 raises none, so access held and never used needs no comment either (D-49).
     if case.tickets and not never_used:
         return _on_open_tickets(case)
+    if broke := _level_that_broke(case):
+        case = replace(case, needed=broke)
+        grants = _grants(case)
     if case.needed == "unknown":
         return _clarify(case, "level")
     if not grants:
@@ -98,6 +101,14 @@ def _grants(case: Case) -> tuple[Id, ...]:
     """C2. The grants and groups that give the level needed. Edit includes read."""
     enough = ("edit",) if case.needed == "edit" else ("read", "edit")
     return tuple(dict.fromkeys(row.source_id for row in case.access if row.level in enough))
+
+
+def _level_that_broke(case: Case) -> Literal["read", "edit"] | None:
+    """C4. Access that stopped working is access held, so one level held is the level to repair (D-63)."""
+    if case.needed != "unknown" or case.history != "worked_before":
+        return None
+    held = {row.level for row in case.access}
+    return held.pop() if len(held) == 1 else None
 
 
 def _request(case: Case) -> Ruling:

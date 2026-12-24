@@ -167,7 +167,7 @@ class _Work:
         )
 
     def _project_meant(self, claim: WorkClaim) -> Id | None:
-        """A name or alias by code, whole or in short, or else M6 over every project. None is never a guess."""
+        """A name or alias by code, whole or in short, or else M6. None is never a guess."""
         # A mention the source does not hold is a reader's own word for it.
         said = claim.project_mention or ""
         words = said if is_quoted_from(said, self._kept.text(claim.span.source_id)) else claim.span.quote

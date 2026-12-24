@@ -53,7 +53,8 @@ Revised on 2026-12-15 after the client meeting. Sections 1 to 3b changed only wh
 | An open ticket exists, and the employee holds the access and has never used it | Nothing to do. They are told they have access, and the ticket is left alone (D-49). | §4.4 |
 | The open ticket is at another level or of the other type | Still a comment, and the ticket keeps its own fields. Confirmed by Julian (D-45). | §4.4 |
 | Several open tickets for the resource | The only one at the level needed, or one question. Confirmed by Julian (D-45). | §4.4 |
-| The level is not stated, or the resource has no owner on the date | `clarify`, with no ticket. Neither is guessed. Confirmed by Julian (D-45). | §4.4 |
+| The level is not stated, and access held at one level has stopped working | An incident at the level held. The employee confirms it (D-63). | §4.4 |
+| The level is not stated in any other case, or the resource has no owner on the date | `clarify`, with no ticket. Neither is guessed. Confirmed by Julian (D-45). | §4.4 |
 | The employee pastes a password or one-time code | Cut on the way in. The ticket text is a template, and the writer of the employee message never sees the request | §5.4, §5.7 |
 
 ## 2. Covered by design, not seen in development

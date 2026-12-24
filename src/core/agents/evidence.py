@@ -392,7 +392,7 @@ _HOURS = (
 )
 _MINUTES = rf"(?:(?P<minutes>{_DIGITS})\s*(?:{_MINUTE_UNIT}|m)|(?P<minutes_word>{_WORD})\s+{_MINUTE_UNIT})"
 # "1h30", "1h 30m" and "an hour and a half" are one length of time, so what follows the hours rides on them.
-# A spaced number with no unit, as in "1 hr 30", may also start a date or a count: "2h 15 Jul", "1h 30 slides".
+# A spaced number with no unit, as in "1 hr 30", may also start a date or a count: "2h 15 Jul".
 # It is read as minutes only when nothing after it says otherwise.
 _AFTER_HOURS = (
     rf"(?:(?P<bare>\d{{1,2}})|\s*(?:and\s+)?(?P<more>\d{{1,2}})\s*(?:{_MINUTE_UNIT}|m)"

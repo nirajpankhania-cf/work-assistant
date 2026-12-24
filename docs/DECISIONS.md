@@ -79,6 +79,7 @@ Two facts drive most entries:
 | D-60 | 2026-12-23 | One run holds the lease at a time, and the journal counts the starts of a request | Chosen by Niraj, Julian to review |
 | D-61 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, Niraj to confirm |
 | D-62 | 2026-12-23 | Code reads the policy values, and only from a policy that matches a reviewed copy | Chosen by Niraj, Julian agreed on 2026-12-23 |
+| D-63 | 2026-12-23 | Code reads three more wordings, and the level of access that broke comes from the record | Chosen by Julian, Niraj to confirm |
 
 ---
 
@@ -460,7 +461,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18. On the real store, filled from the mock with built records, Q3 finds a grant three groups deep and ends on a cycle. Q4 changes owner on the effective date and not a day before. Q5 leaves out closed tickets. The two dates are the same on all 12 development requests. For a request received at 00:02, on the day an owner changes, `as_of` gives the old owner and `received_at` the new one. All 12 labels match, and the mock's employee accepts all 11 drafts and declines each one when any field is changed.
 - **Cost:** development cannot test the five defaults. It has one owner for each resource, no nested group and one ticket. A comment on a read ticket does not raise it to edit, so the comment's text has to say that edit is needed. Policy clauses 5 and 6 both cover an employee who has an open ticket and already holds the access, and the ticket wins here. When two owners start on the same day, Q4 returns the one listed first and the rules cannot see that there were two.
 - **Revisit if:** Niraj's expected answers for the policy-edge cases differ, `QuestionNeed` gets a reason for an unknown level, or Q4 reports a tie.
-- **Superseded in part by:** D-49, for an open ticket when the access is held and was never used.
+- **Superseded in part by:** D-49, for an open ticket when the access is held and was never used. D-63, for an unknown level when the access held has stopped working.
 
 ## D-46 The write boundary makes the gateway's reads itself, and a refusal is not a lost reply
 
@@ -710,6 +711,22 @@ Two facts drive most entries:
   - A person must read a changed policy and update the copy.
 - **Open:** ask the assessors whether the holdout serves the same policy text (Julian).
 - **Revisit if:** the holdout service serves a policy with other words.
+
+## D-63 Code reads three more wordings, and the level of access that broke comes from the record
+
+- **Chose:**
+  - The duration check reads "another hour" as one hour.
+  - It reads "1 hr 30" as 90 minutes when the number is a multiple of five and ends the phrase, or stands before "on", "for" or a dash. In "2h 15 Jul" the 15 is still left out.
+  - Two or more words in a row that stand in the name or alias of exactly one project mean that project, with no model. A client's name does not count. Words that fit several projects still go to M6.
+  - When a request gives no level, and the access is held at one level and has stopped working, that level goes on the incident. The employee confirms the draft as before.
+- **Replaced:** the fourth default of D-45 for that one case, which ended as `clarify`, and the rule of D-59 that code matches only a whole project name.
+- **Why:** measured on 2026-12-23 with live models. Of 19 development requests in other words, 16 passed and 3 ended as `clarify`. The reader gave the right minutes for both durations and the code refused them. M6 matched a shortened name in one note and not in the next. The Router gave no level for access that the employee "could still edit" the week before, and its prompt is frozen. Clause 4 of the access policy is about access the employee already holds, so the record has the level.
+- **Cost:**
+  - These wordings come from the reworded set, so a new run of that set shows only that the fixes work. A fair score needs new wording.
+  - A project that is the only one to hold a pair of common words is charged without a model.
+  - An employee who holds read access and says that their edit access broke, without a clear level, is shown an incident for read access. They can decline it.
+- **Not decided:** access held at both levels still ends as `clarify`.
+- **Revisit if:** Niraj's expected answers differ, or real project names share pairs of common words.
 
 ## Open decisions
 
