@@ -26,10 +26,13 @@ def _key(
     prompts: Mapping[tuple[CallId, str], str],
 ) -> str:
     """Everything that decides the reply. A hash, so the file does not hold what the employee wrote."""
+    prompt = prompts.get((call.call_id, call.prompt_version))
+    if prompt is None:  # a live model would fail here, and a stand-in would hide it
+        raise ReplayError(f"no prompt for {call.call_id} {call.prompt_version}")
     parts = [
         call.model_dump(mode="json"),
         chain(call.role, roles),
-        prompts.get((call.call_id, call.prompt_version)),
+        prompt,
         output_schema(output),
     ]
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
