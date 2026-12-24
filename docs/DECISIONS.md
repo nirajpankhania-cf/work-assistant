@@ -82,6 +82,7 @@ Two facts drive most entries:
 | D-63 | 2026-12-23 | Code reads three more wordings, and the level of access that broke comes from the record | Chosen by Julian, confirmed by Niraj on 2026-12-24 |
 | D-64 | 2026-12-24 | The employee message is a template that the Reporter fills last, and the kernel speaks when the workflow is not the cause | Built for Julian, Niraj to confirm |
 | D-65 | 2026-12-24 | A larger reader gives a second opinion on an amount that code cannot find | Proposed by Julian, Niraj agreed on 2026-12-24 |
+| D-66 | 2026-12-24 | A ticket is written as labels and values, so that a colleague's message does not block it | Chosen by Julian, Niraj to confirm |
 
 ---
 
@@ -756,6 +757,14 @@ Two facts drive most entries:
 - **Cost:** one more call on the largest reader for each source with such an amount, and its seconds count toward the time limit of the task. Two models can make the same mistake, and then a wrong amount reaches the draft. The employee still confirms the draft before anything is sent. A second reading that names another project for the same work is not noticed.
 - **Measured on 2026-12-24:** the five timesheets above, on real models, went from one pass to five. M11 was asked about four notes and agreed each time. They were read while this was built, so it is a development score.
 - **Revisit if:** an agreed amount turns out wrong.
+
+## D-66 A ticket is written as labels and values, so that a colleague's message does not block it
+
+- **Chose:** the ticket summaries and the ticket comments of the IT plug-in are labels and values, such as "Level: edit. Resource: ...". The egress scan does not change.
+- **Replaced:** whole sentences, such as "... needs edit access to ...".
+- **Why:** the scan takes six words in a row from a withheld text for a quote of it (D-57). A colleague who asked for the same level on the same resource wrote the same six words, so the draft was never shown and the request ended as `clarify`. In the case `repeated` of the `adversarial` world, with stand-in readings, 0 of 8 requests passed. Letting the scan skip our own templates would open a way past it.
+- **Cost:** the ticket reads less like a sentence. Someone who copies our labels in order still blocks a ticket. That costs a request and leaks nothing. The words of a trip's justification are still sentences.
+- **Revisit if:** another template is blocked by an honest message.
 
 ## Open decisions
 

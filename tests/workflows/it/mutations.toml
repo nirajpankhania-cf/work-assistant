@@ -145,8 +145,8 @@ new = '''        more = NEEDS_EDIT'''
 [[mutation]]
 name = "a comment does not name the request"
 file = "../../../src/workflows/it/proposal.py"
-old = '''again in request {task_id}."'''
-new = '''again."'''
+old = '''Asked again, in request {task_id}."'''
+new = '''Asked again."'''
 
 [[mutation]]
 name = "an unknown level or owner is not reported"

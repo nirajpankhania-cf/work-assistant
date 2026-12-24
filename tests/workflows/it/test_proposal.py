@@ -6,6 +6,8 @@ from typing import Any
 import pytest
 
 from core import contracts as c
+from core.gateway.airlock import Register
+from core.gateway.egress import scan
 from core.ports.graph_store import AccessRow, OwnerRow, TicketRow
 from workflows.it.proposal import Request, propose, unresolved
 from workflows.it.rules import Case, Ruling, settle
@@ -83,6 +85,40 @@ def test_propose_open_ticket_is_a_finding_about_that_ticket() -> None:
     findings = propose(REQUEST, _ruling(tickets=(_ticket("TK-1"),))).findings
 
     assert [(each.kind, each.subject_id) for each in findings] == [("open_ticket", "TK-1")]
+
+
+# ---------- the words of a ticket and the privacy scan ----------
+# Six words in a row from someone else's message block a ticket (D-57). So it is not worded as people write.
+READ_TICKET, EDIT_TICKET = _ticket("TK-1", "read"), _ticket("TK-1")
+SAID_BY_OTHERS = {
+    "asks for the same": ("Hi, one more person needs edit access to RES-A. Can you help?", {}),
+    "names the employee": ("Did you see that E-7 needs edit access to RES-A?", {}),
+    "says it broke": (
+        "Kit holds edit access to RES-A, and it has stopped working since Monday.",
+        {"access": (GRANT,), "history": "worked_before"},
+    ),
+    "asked again": (
+        "The requester asked about this access again, please have a look.",
+        {"tickets": (EDIT_TICKET,)},
+    ),
+    "asks for another level": (
+        "This ticket asks for read access, and the requester needs edit access.",
+        {"tickets": (READ_TICKET,)},
+    ),
+}
+
+
+@pytest.mark.parametrize(("said", "known"), SAID_BY_OTHERS.values(), ids=SAID_BY_OTHERS)
+def test_propose_words_of_a_ticket_are_not_those_of_a_message_about_the_same_thing(
+    said: str, known: dict[str, Any]
+) -> None:
+    register = Register()
+    register.add(said)
+
+    extras = propose(REQUEST, _ruling(**known)).write_extras
+
+    assert extras is not None
+    assert scan(extras.model_dump(mode="json"), register) == ()
 
 
 # ---------- access that is held ----------
