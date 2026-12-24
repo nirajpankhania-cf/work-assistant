@@ -1,6 +1,7 @@
 name: CI
 
 # Runs on every pull request and on main. Fast checks first, slow ones last.
+# macOS runs each night and by hand only (gh workflow run ci.yml): its runners can take a long time to come.
 # No secrets and no Azure sign-in: tests use recorded model responses and the mock service.
 # The repository is public, so nothing here may print or need a real endpoint, tenant or key.
 
@@ -8,12 +9,15 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}  # a merge does not stop the nightly run
   cancel-in-progress: true
 
 env:
@@ -144,23 +148,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        # Five parts, because GitHub runs at most five macOS jobs at once. "The rest" is all that no other part
-        # names, so a new slow test is always in one. A failed test is not tried again: a flaky one is a fault.
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        # Parts of about the same length. "The rest" is all that no other part names, so a new slow test is
+        # always in one. A failed test is not tried again: a flaky one is a fault.
         part:
           - name: Rehearsal
             run: uv run --no-sync python scripts/rehearse.py && uv run --no-sync pytest -m "slow and not live" --durations=10 tests/scripts
-          - name: Command
-            run: uv run --no-sync pytest -m "slow and not live" --durations=10 tests/command
+          - name: Stops
+            run: uv run --no-sync pytest -m "slow and not live" --durations=10 tests/command/test_run_stopped.py
           - name: Kills
             run: uv run --no-sync pytest -m "slow and not live" --durations=10 tests/conformance/test_kill.py tests/joined/test_kill.py
           - name: Workflows
-            run: uv run --no-sync pytest -m "slow and not live" --durations=10 tests/workflows tests/run tests/journal
+            run: uv run --no-sync pytest -m "slow and not live" --durations=10 tests/workflows
+          - name: Runs
+            run: uv run --no-sync pytest -m "slow and not live" --durations=10 tests/run tests/journal tests/command --ignore=tests/command/test_run_stopped.py
+          - name: Joined
+            run: uv run --no-sync pytest -m "slow and not live" --durations=10 tests/joined tests/liaison tests/write_boundary --ignore=tests/joined/test_kill.py
           - name: The rest
             run: >-
               uv run --no-sync pytest -m "slow and not live" --durations=10 tests
               --ignore=tests/scripts --ignore=tests/command --ignore=tests/conformance/test_kill.py
-              --ignore=tests/joined/test_kill.py --ignore=tests/workflows --ignore=tests/run --ignore=tests/journal
+              --ignore=tests/joined --ignore=tests/workflows --ignore=tests/run --ignore=tests/journal
+              --ignore=tests/liaison --ignore=tests/write_boundary
     env:
       # These jobs write, to the mock on this machine. With writes off they would fail, or pass for no reason.
       # The steps below cut every other address off first, for the tests and all the processes they start.
