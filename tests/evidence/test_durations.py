@@ -79,3 +79,29 @@ def test_minutes_stated_spaced_minutes_without_a_unit_are_added(quote: str) -> N
 )
 def test_minutes_stated_a_number_that_is_not_minutes_is_left_out(quote: str) -> None:
     assert minutes_stated(quote) == 120
+
+
+@pytest.mark.parametrize(
+    ("quote", "minutes"),
+    [
+        ("2 1/2 hrs on the survey", 150),
+        ("3½ hours of filing", 210),
+        ("1 and 1/4 hours of filing", 75),
+        ("3/4 hour of filing", 45),
+        ("½h of filing", 30),
+    ],
+    ids=["whole and a fraction", "one sign", "with and", "fraction alone", "sign alone"],
+)
+def test_minutes_stated_fractions_of_an_hour_are_added(quote: str, minutes: int) -> None:
+    assert minutes_stated(quote) == minutes
+
+
+@pytest.mark.parametrize(
+    "quote", ["3/8 hours of filing", "2 2/3 hours of filing"], ids=["alone", "after a whole"]
+)
+def test_minutes_stated_a_fraction_it_does_not_know_gives_none(quote: str) -> None:
+    assert minutes_stated(quote) is None
+
+
+def test_minutes_stated_spaced_minutes_before_a_verb_are_added() -> None:
+    assert minutes_stated("2h 30 drawing up the survey") == 150
