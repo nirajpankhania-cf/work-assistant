@@ -3,7 +3,7 @@
 import pytest
 
 from core.records import Project
-from workflows.timesheet.link import is_hold, named_project, names_entry
+from workflows.timesheet.link import is_hold, named_project, names_entry, shortened_project
 
 HARBOUR = Project(project_id="P-H", name="Harbour Survey", aliases=("Pier audit",), client_id="C-1")
 CANAL = Project(project_id="P-C", name="Canal Works", aliases=(), client_id="C-1")
@@ -42,6 +42,29 @@ def test_named_project_alias_shared_by_two_projects_gives_none() -> None:
     twin = CANAL.model_copy(update={"aliases": ("Pier audit",)})
 
     assert named_project("Pier audit", (HARBOUR, twin)) is None
+
+
+DREDGING = Project(
+    project_id="P-D", name="Port Office Dredging Study", aliases=("Silt plan two",), client_id="C-1"
+)
+
+
+@pytest.mark.parametrize(
+    "words",
+    ["Dredging Study", "dredging study", "Office Dredging", " Silt plan "],
+    ids=["last words", "capitals", "middle words", "part of an alias"],
+)
+def test_shortened_project_words_inside_one_projects_name_give_that_project(words: str) -> None:
+    assert shortened_project(words, (*PROJECTS, DREDGING), ()) == "P-D"
+
+
+@pytest.mark.parametrize(
+    "words",
+    ["Canal Works", "Dredging", "Dredging Stud", "Study Dredging", "Port Office", ""],
+    ids=["two projects", "one word", "part of a word", "other order", "the client", "no words"],
+)
+def test_shortened_project_words_that_fit_no_single_project_give_none(words: str) -> None:
+    assert shortened_project(words, (*PROJECTS, DREDGING), ("Port Office",)) is None
 
 
 # ---------- sessions ----------

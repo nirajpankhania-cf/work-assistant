@@ -24,6 +24,10 @@ def named_project(words: str, projects: Iterable[Project]) -> Id | None:
     return said_alone.pop() if len(said_alone) == 1 else None
 
 
+def shortened_project(words: str, projects: Iterable[Project], clients: Iterable[str]) -> Id | None:
+    raise NotImplementedError
+
+
 # Work before, after or in place of a session names it too. Whether it is the session is then for M6.
 _AROUND_IT = re.compile(
     r"\b(?:prep\w*|follow(?:ing|ed)?[- ]?up|in place of|instead of|replac\w*|before|after|ahead of)\b",
