@@ -159,7 +159,7 @@ new = ''''''
 [[mutation]]
 name = "a recording outlives a change of instructions"
 file = "../../src/core/llm/recording.py"
-old = '''        prompts.get((call.call_id, call.prompt_version)),
+old = '''        prompt,
 '''
 new = ''''''
 
