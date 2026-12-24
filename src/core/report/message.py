@@ -87,4 +87,8 @@ def _may_have_been_sent(route: RouteDecision, error: NodeError | None) -> bool:
 
 def moved_on(record_id: str, state: str) -> str:
     """The message of a record whose state changed after the message was written, before the file was."""
-    raise NotImplementedError
+    shown = state.replace("_", " ")
+    return (
+        f"I worked on your request, and its record is {record_id}. The state of the record has changed since "
+        f"then, and it is now: {shown}. Please open the record to see what happens next."
+    )

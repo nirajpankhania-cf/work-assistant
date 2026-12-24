@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from core.contracts import Outcome, Workflow
 from core.gateway.client import TaskGateway
 from core.ports.service import GetRoute, ServiceFailure, ServiceRead
+from core.report.message import moved_on
 from core.report.outcome import read_state
 from core.run.queue import Received
 from core.run.start import Patient
@@ -36,8 +37,11 @@ def fresh_states(
                 state = _state_now(outcome, connect(outcome.task_id, employees[outcome.task_id]), wait)
                 if state is None:
                     all_read = False
-                else:
-                    last[place] = outcome.model_copy(update={"workflow_state": state})
+                elif state != outcome.workflow_state:  # the message told the old state
+                    told = moved_on(outcome.receipt_ref, state)
+                    last[place] = outcome.model_copy(
+                        update={"workflow_state": state, "employee_message": told}
+                    )
             except ServiceFailure as failed:
                 all_read = False
                 if failed.kind in ("unavailable", "timeout"):
