@@ -8,13 +8,19 @@ Stopping the process always did. A stopped process sends nothing more, which a s
 import multiprocessing
 import os
 import signal
+import sys
 import threading
 from collections.abc import Callable
-from multiprocessing.connection import Connection, wait
+from multiprocessing.connection import wait
 from multiprocessing.process import BaseProcess
 
 from core.contracts import OUTCOME, Outcome
 from core.run.queue import Received
+
+if sys.platform == "win32":  # Pipe() gives another class there
+    from multiprocessing.connection import PipeConnection as Connection
+else:
+    from multiprocessing.connection import Connection
 
 _NEW_PROCESS = multiprocessing.get_context("spawn")  # a copy of this process would copy its open files
 Start = Callable[[], Callable[[Received, int], Outcome]]
