@@ -55,3 +55,7 @@ def test_minutes_stated_a_time_of_day_is_not_a_duration() -> None:
 
 def test_minutes_stated_hours_then_minutes_with_units_adds_them() -> None:
     assert minutes_stated("1 hour and 30 minutes on the survey") == 90
+
+
+def test_minutes_stated_another_hour_counts_as_one_hour() -> None:
+    assert minutes_stated("filing took another hour and a half") == 90
