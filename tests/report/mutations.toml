@@ -46,7 +46,7 @@ new = '''    if route is None:
 [[mutation]]
 name = "a failure no port names leaves the task with no outcome"
 file = "../../src/core/report/outcome.py"
-old = '''            built = _Built(*_unread(ended, message), unexpected_failure=True)'''
+old = '''            built = _Built(*_unread(ended, LAST_RESORT_MESSAGE), unexpected_failure=True)'''
 new = '''            raise'''
 
 [[mutation]]
@@ -140,3 +140,28 @@ name = "a clarify for a cause other than an outage is tried again"
 file = "../../src/core/report/outcome.py"
 old = ''' and _dependency_down(ended)'''
 new = ''''''
+
+# ---------- the employee message (D-64) ----------
+[[mutation]]
+name = "a failure while sending says that nothing was sent"
+file = "../../src/core/report/message.py"
+old = ''' or _may_have_been_sent(route, error)'''
+new = ''''''
+
+[[mutation]]
+name = "a message is given for another action than the outcome's"
+file = "../../src/core/report/message.py"
+old = ''' or outcome.action != route.action'''
+new = ''''''
+
+[[mutation]]
+name = "the message does not name the record"
+file = "../../src/core/report/message.py"
+old = ''' if outcome.receipt_ref else text'''
+new = ''' if False else text'''
+
+[[mutation]]
+name = "a message that broke ends the task without an outcome"
+file = "../../src/core/report/outcome.py"
+old = '''    except Exception:  # a plug-in's brief or template broke. The outcome is right all the same.'''
+new = '''    except KeyError:'''
