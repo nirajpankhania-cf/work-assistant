@@ -927,6 +927,8 @@ The release bar for Day 10 is the `reworded` and `policy-edges` worlds, not `dev
 
 ### 7.2 Tracing
 
+**Built (D-67):** `src/core/telemetry/tracing.py` writes one JSON-lines file per task, with spans for the task, each node, each HTTP call and each model call, and the `route_changed` and `withheld` events. Each line has the span's ID, its parent, when it started, how long it took and whether it failed. **Not built:** the OpenTelemetry format, Phoenix and its exporter, `assistant trace replay`, `assistant audit-join`, `ASSISTANT_TRACE_PROMPTS`, the run ID on a span, and the spans for guards, fallbacks, decisions and messages. A model span has no cost and no parsed output. The rest of this section is the full design.
+
 Traces are OpenTelemetry spans. They go to two places: a JSON-lines file per task, and a self-hosted Phoenix over OTLP.
 
 - **One trace per task.** The root span is the task. Under it: one span per graph node, named for its agent; one per HTTP call; one per model call; one per guard decision; one per fallback used; and a `route_changed` event when a finding overturns a route. An `unknown_field` warning names a field the service sent that `src/core/records.py` does not know (D-32), and a `hash_mismatch` event marks a confirmation of another hash (D-33). HTTP spans carry method, route and status. Model spans carry the call ID (M1 to M14), the model role, the model, the prompt version, tokens, cost and the parsed output. Decision spans carry the rule and its source IDs.

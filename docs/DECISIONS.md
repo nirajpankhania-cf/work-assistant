@@ -83,6 +83,7 @@ Two facts drive most entries:
 | D-64 | 2026-12-24 | The employee message is a template that the Reporter fills last, and the kernel speaks when the workflow is not the cause | Built for Julian, Niraj to confirm |
 | D-65 | 2026-12-24 | A larger reader gives a second opinion on an amount that code cannot find | Proposed by Julian, Niraj agreed on 2026-12-24 |
 | D-66 | 2026-12-24 | A ticket is written as labels and values, so that a colleague's message does not block it | Chosen by Julian, Niraj to confirm |
+| D-67 | 2026-12-24 | One trace file for each request, and no Phoenix | Chosen by Julian, Niraj to confirm |
 
 ---
 
@@ -765,6 +766,18 @@ Two facts drive most entries:
 - **Why:** the scan takes six words in a row from a withheld text for a quote of it (D-57). A colleague who asked for the same level on the same resource wrote the same six words, so the draft was never shown and the request ended as `clarify`. In the case `repeated` of the `adversarial` world, with stand-in readings, 0 of 8 requests passed. Letting the scan skip our own templates would open a way past it.
 - **Cost:** the ticket reads less like a sentence. Someone who copies our labels in order still blocks a ticket. That costs a request and leaks nothing. The words of a trip's justification are still sentences.
 - **Revisit if:** another template is blocked by an honest message.
+
+## D-67 One trace file for each request, and no Phoenix
+
+- **Chose:** the run writes `traces/<task_id>.jsonl` in the state folder, with our own small recorder behind the `Telemetry` port. There is one line for each step of the graph, each call to the service and each model call, written when it ends. The request itself has a line when it starts and one with its outcome when it ends, so a killed request can be seen. Every attribute passes the allowlist of its kind and the egress scan before it is written. A line that cannot be written is counted, and the request goes on. At the end the command warns when a request has no trace file.
+- **Replaced:** OpenTelemetry with two exporters, and Phoenix as the viewer (part of D-18). They were cut from Tier 2.
+- **Why:** the brief asks for traces, and until now the only record was the journal and the outcome. A file for each request answers "what did it do, how long did it take, what did it cost in tokens" without another dependency or a server four days before the freeze.
+- **Cost:**
+  - There are no spans yet for guard decisions, rule decisions, fallbacks or messages. The allowlist has their names.
+  - A model span has the tokens of the reply that was used. The tokens of a failed try before it are not counted. It has no cost in dollars, and not the parsed answer.
+  - The reads of the run itself, before the first request, are in no trace.
+  - A model span names the deployment. The files stay out of the repository until someone has looked at that.
+- **Revisit if:** the assessors want OpenTelemetry format.
 
 ## Open decisions
 
