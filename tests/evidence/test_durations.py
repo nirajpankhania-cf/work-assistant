@@ -70,3 +70,12 @@ def test_minutes_stated_another_hour_counts_as_one_hour() -> None:
 )
 def test_minutes_stated_spaced_minutes_without_a_unit_are_added(quote: str) -> None:
     assert minutes_stated(quote) == 90
+
+
+@pytest.mark.parametrize(
+    "quote",
+    ["survey 2h 15 Jul", "2 hours 30 drawings", "2h 10:30 survey", "2 hrs 10.30 start", "2h 15/07"],
+    ids=["date", "count", "clock time", "clock time with a dot", "date in digits"],
+)
+def test_minutes_stated_a_number_that_is_not_minutes_is_left_out(quote: str) -> None:
+    assert minutes_stated(quote) == 120
