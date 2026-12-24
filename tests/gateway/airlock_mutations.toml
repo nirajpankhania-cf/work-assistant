@@ -208,3 +208,9 @@ name = "an organizer's text keeps the secret in it"
 file = "../../src/core/gateway/client.py"
 old = '''        return cut_text(text, self.register) if text is not None else None'''
 new = '''        return text'''
+
+[[mutation]]
+name = "the value of a login is not a secret"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''    for found in _LOGIN.finditer(text):'''
+new = '''    for found in ():'''
