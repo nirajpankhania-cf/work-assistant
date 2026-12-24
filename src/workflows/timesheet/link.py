@@ -1,6 +1,7 @@
 """What the employee's words refer to, as far as code can tell without a model (ARCHITECTURE.md §4.2 step 3).
 
-A whole name or title, or words that only one project's name holds, and never a guess. What code cannot match goes to M6.
+A whole name or title, or words that only one project's name holds, and never a guess.
+What code cannot match goes to M6.
 """
 
 import re
