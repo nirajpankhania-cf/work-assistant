@@ -17,7 +17,7 @@ from core.contracts import OUTCOME, Outcome
 from core.run.queue import Received
 
 _NEW_PROCESS = multiprocessing.get_context("spawn")  # a copy of this process would copy its open files
-Start = Callable[[], Callable[[Received], Outcome]]
+Start = Callable[[], Callable[[Received, int], Outcome]]
 
 
 class RunStopped(Exception):
@@ -31,11 +31,11 @@ class Worker:
         self._start = start
         self._running: tuple[BaseProcess, Connection] | None = None
 
-    def __call__(self, task: Received, seconds: float) -> Outcome | None:
+    def __call__(self, task: Received, attempt: int, seconds: float) -> Outcome | None:
         """None: the request raised, took its process down, or was stopped when its seconds ran out."""
         _, pipe = self._running = self._running or self._begin()
         try:
-            pipe.send(dict(task))
+            pipe.send((dict(task), attempt))
             if not pipe.poll(seconds):
                 self.stop()
                 return None
@@ -74,9 +74,9 @@ def _serve(start: Start, pipe: Connection) -> None:
         pipe.send(RunStopped(f"the worker could not start: {type(failed).__name__}"))
         return
     while True:
-        task = pipe.recv()
+        task, attempt = pipe.recv()
         try:
-            said: str | RunStopped | None = work(task).model_dump_json()
+            said: str | RunStopped | None = work(task, attempt).model_dump_json()
         except RunStopped as stopped:
             said = stopped
         except Exception:  # its text may hold anything, so it is not passed on

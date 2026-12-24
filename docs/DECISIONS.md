@@ -24,7 +24,7 @@ Two facts drive most entries:
 | D-05 | 2026-12-14 | One Employee Liaison owns questions and confirmations | Accepted |
 | D-06 | 2026-12-14 | Templates for every outbound string, including the employee message | Superseded in part by D-16 |
 | D-07 | 2026-12-14 | After a lost acknowledgment: look up, never resend | Accepted |
-| D-08 | 2026-12-14 | Policy numbers read from the served policy, compiled values as fallback | Superseded in part by D-60 |
+| D-08 | 2026-12-14 | Policy numbers read from the served policy, compiled values as fallback | Superseded in part by D-62 |
 | D-09 | 2026-12-14 | Gateway is the only module that talks to the service | Accepted. Confirmed by D-22 |
 | D-10 | 2026-12-14 | JSON-lines trace and a static report, not OpenTelemetry and Langfuse | Superseded by D-18 |
 | D-11 | 2026-12-14 | Evals are generated worlds scored by the real checker; release bar is not the dev set | Accepted |
@@ -78,6 +78,7 @@ Two facts drive most entries:
 | D-59 | 2026-12-23 | The Timesheet plug-in links by code first, keeps each reading, and gives M3 the organizer's text through one narrow way | Chosen by Niraj, Julian to review |
 | D-60 | 2026-12-23 | One run holds the lease at a time, and the journal counts the starts of a request | Chosen by Niraj, Julian to review |
 | D-61 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, Niraj to confirm |
+| D-62 | 2026-12-23 | Code reads the policy values, and only from a policy that matches a reviewed copy | Chosen by Niraj, Julian agreed on 2026-12-23 |
 
 ---
 
@@ -152,7 +153,7 @@ Two facts drive most entries:
 - **Replaced:** compiled constants only.
 - **Why:** if the holdout policy matches development, nothing changes. If it differs, a compiled value is certainly wrong.
 - **Cost:** one more place a reader can err. A reworded clause could be assigned to the wrong parameter.
-- **Superseded in part by:** D-60 (2026-12-23). Code reads the values and there is no compiled fallback.
+- **Superseded in part by:** D-62 (2026-12-23). Code reads the values and there is no compiled fallback.
 
 ## D-09 Gateway is the only module that talks to the service
 
@@ -623,13 +624,13 @@ Two facts drive most entries:
 
 ## D-60 One run holds the lease at a time, and the journal counts the starts of a request
 
-- **State:** the code and its tests are in. **Nothing calls it yet.** `assistant run` is on Julian's branch and must call it. Until then, two runs must not be started on one state folder.
+- **State:** the code and its tests are in. `assistant run` calls it (D-61).
 - **Chose:**
   - `held(state_folder, run_id)` in `src/assistant/lease.py` takes the lease for as long as a run works. A thread with its own connection renews the heartbeat every 2 seconds, and a lease lasts 10 seconds after the last one.
   - A second run watches the heartbeat. One that moves belongs to a live run, and the second run ends with `Busy`. One that stays still for 10 seconds belongs to a dead run, and the lease is taken over. Nothing asks the system whether a process is alive.
   - `start_task` in `src/core/journal.py` checks the lease and counts the start in one transaction. It raises `LeaseLost` when another run has the lease, and gives nothing when the request has its last outcome. Otherwise it gives the attempt number and the number of earlier starts that ended with no outcome.
   - A request that an outage ended is started once more, as attempt 2. Its new outcome takes the place of the first and is final. Any other second outcome is still refused.
-  - Closing a request after two crashes is the runner's work. The journal gives the count only.
+  - Closing a request after two crashes is the runner's work (D-61). The journal gives the count only.
 - **Replaced:** an outcome row that could never change, so that a second try had nowhere to go. The tables in `journal.sql` are the same.
 - **Why:** measured on 2026-12-23 with real processes. The longest gap between two heartbeats was 2.1 seconds with every processor busy. A run took over 8 to 10 seconds after a kill. A second run beside a live one was refused in 1.4 to 2.8 seconds. On Windows `os.kill(pid, 0)` is not a harmless check, so it was not used.
 - **Proof:** `tests/journal/test_runs.py` and `tests/assistant/test_lease.py`, two of them with real processes. `test_real_second_run_beside_a_busy_one_is_refused` attacks the lease. All 10 mutations in `tests/assistant/mutations.toml` are killed.
@@ -645,7 +646,7 @@ Two facts drive most entries:
 - **Chose:** seven things.
   - The command and the list of plug-ins are in `src/assistant/`, and the loop is in `src/core/run/`. A new workflow is one entry in `PLUG_INS`. `uv` installs the project as a package, which gives the command its name.
   - One second process works the requests one at a time. A request over its limit has the process killed and replaced. The process ends by itself when the run is killed.
-  - A request with an outcome in the journal is not run again. One marked retryable waits until the command calls `start_task` (D-60).
+  - A request with its last outcome in the journal is not run again. `start_task` decides (D-60).
   - The output file is written under another name and renamed, before the first request and after each one.
   - The day of the run, and the policies that govern each workflow, are read from the service. No policy ID is in `src/`.
   - After five outages in a row, among the requests this run worked, the run makes its start checks again. If they fail, it stops with exit 2 and the other requests stay open for the same command. If they pass, it goes on, so five bad requests cannot end a healthy run. A request that was stopped counts as an outage. The start reads are tried three times.
@@ -658,10 +659,17 @@ Two facts drive most entries:
   - A file written in place was damaged in 23 of 40 kills. A renamed one in 0 of 40.
   - A finished request that was run again turned its `submit` into a `clarify`, with still one write.
   - One request makes about 13 reference reads, and the whole queue takes 13 seconds with recorded readings. A cache is not worth its risk.
-- **Proof:** the installed command worked the 44 development requests, and the assessors' checker scored them. The readings of M1, M5 and M14 were stand-ins, so this says nothing about the models. All 26 IT and Travel requests pass every check. The 18 timesheet requests end as `clarify` with no write, so 6 of the 9 gates fail until that plug-in is in. Harmful writes, privacy leaks, scope violations and forbidden attempts are 0, and one read has no task ID. A second run on the same folder wrote nothing. Kills between two requests, before a write and just after one, each followed by the same command, left one write for each request. On a full disk, and with the service down, the run ended by itself and said why. It also works with `data`, `feedback`, `dev` and `policies` removed.
+- **Proof:** the installed command worked the 44 development requests, and the assessors' checker scored them. The readings of M1, M5 and M14 were stand-ins, so this says nothing about the models. All 26 IT and Travel requests pass every check. At that time the 18 timesheet requests ended as `clarify` with no write, so 6 of the 9 gates failed. The next point gives the result with that plug-in. Harmful writes, privacy leaks, scope violations and forbidden attempts are 0, and one read has no task ID. A second run on the same folder wrote nothing. Kills between two requests, before a write and just after one, each followed by the same command, left one write for each request. On a full disk, and with the service down, the run ended by itself and said why. It also works with `data`, `feedback`, `dev` and `policies` removed.
 - **Changed in code of the other person:** `_confirm` in `run/task.py` makes the draft's reads first in a new process, as D-46 asked. Before this, a new trip, a changed trip or a ticket comment killed before its draft was shown ended as `clarify`. D-58 held these as three expected failures. They pass now, so their marks are gone. A request killed between its receipt and its outcome was reported as `clarify` with no receipt, although its record existed. D-58 mended the same fault on the same day, and its version is the one kept. A request that no reader read now ends as the workflow its own words name, not always `it`.
 - **Changed in `core/orchestration/graph.py`, also the other person's:** the framework saves a node's result and the checkpoint after it one after the other. A kill between the two left a task that looked finished, so the next process started it from the request again and it ended as `clarify`. `run_to_end` now goes on from the saved result. A test kills the task at all ten boundaries.
 - **Random kills:** `python -m tests.command.random_kills` kills the command up to 30 ms after a random call and gives it again. Two seeds of 40 kills found the last two faults above, which the four chosen kill points had not. After both changes the same two seeds gave no second write, no red line, no incomplete file and no record left unnamed. One request in the 80 kills was lost, and it is the known case: its write was journaled and never left.
+- **Connected on 2026-12-23, after D-59, D-60 and D-62 were merged:**
+  - Timesheet is an entry in `PLUG_INS`. The built-in policy numbers and `core/router/governing.py` are gone. `read_policies` gives the values and the policies that govern each workflow. A workflow whose policy cannot be read gets no plug-in, and the run names it at the start.
+  - The run takes the lease before it reads the queue. Before each write of the output file it checks that it still holds it.
+  - A request that an outage ended is worked once more by the next run, as attempt 2. When a second try is stopped, the outcome of the first is not taken for its own.
+  - A second try that ends as `clarify` counts as an outage. Its outcome is final, so without this a rerun in the same outage would use up the second try of every request.
+  - A request that ended two runs is closed on its third start. If it has a write intent it is looked up instead, and never closed unread.
+  - With stand-in readings, all 44 development requests pass every check and all nine gates pass. The readings of M1 and M14 come from the labels, and those of M2 to M6 are patterns written against the development texts. So this shows that the parts fit together, and says nothing about the models.
 - **Changed after a review on 2026-12-23:**
   - The first file of a rerun already holds what the journal holds. Before this, a rerun that stopped early left a poorer file than the one it found.
   - An outcome that cannot be read costs its own request and not the run. The output folder is made when it is not there.
@@ -677,11 +685,31 @@ Two facts drive most entries:
   - A run can pass its limit by one request limit, plus one for the start checks and one for the last receipt read.
   - On Windows the limit on the start checks and the last receipt read rings only when the network call next gives something or gives up. It was tested on macOS and not yet on a Windows machine.
   - A run with writes off closes its requests for good, so its state folder takes no writing run afterwards. After the kill switch in the middle of a run, the rest of that queue is not sent by the assistant. A new folder is no way round it, because it knows of no earlier write and could send one twice.
-  - The policy numbers are the built-in ones of 2026-12-14 until the command uses the policy reader that `main` now has. The run warns of it.
-  - The requests that an outage reached are not tried again until the command calls `start_task` (D-60). A long outage costs up to five.
+  - The requests that an outage ended are tried again only when the same command is given again. The run says so at its end.
+  - A run given again after a kill waits up to 10 seconds for the lease of the killed one.
   - Inside a request a read is tried once, not three times (X2). The gateway is guard code, so Niraj decides.
 - **Open:** should the command also pass in the time limit of D-58, so that a slow request ends by itself before it is killed (Julian and Niraj)? Should a run that finished with failed requests have its own exit code (Julian), and what are the final time limits (Julian, after the first live run)?
-- **Revisit if:** Niraj disagrees, the lease is built, or a live run comes near its limit.
+- **Revisit if:** Niraj disagrees, or a live run comes near its limit.
+
+## D-62 Code reads the policy values, and only from a policy that matches a reviewed copy
+
+- **State:** the reader and its tests are in. `assistant run` calls it at the start of each run (D-61). This entry was written as D-60 and was lost when two branches with that number were merged. It is restored here as D-62.
+- **Chose:**
+  - `read_policies` in `src/core/router/policy.py` reads M8 with no model: the limits by tier, both cut-off times, both buffers, the service desk queue and the two internal charge codes. It also gives the policies that govern each workflow.
+  - `src/assistant/reviewed_policies/` holds a copy of the served policies as a person last read them, with the values left blank. A served policy is compared with that copy sentence by sentence. Only a sentence that states a value may differ, and it must fit a known form from its first word to its last.
+  - A policy is known by its text, not by its ID or its date.
+  - There is no compiled value. When a value cannot be read, the reading names the workflow and the value, and no rule of that workflow may run. The other workflows go on.
+  - `PolicyParams` is frozen and has no field for the two internal codes, so they travel beside it.
+- **Replaced:** the reading by a model under the span rule, and the compiled values as the fallback (D-08).
+- **Why:** a compiled value is certainly wrong when the policy has changed, and it would be wrong in every request of the run. Two earlier designs looked for known words around a number. A tester who had read the code got 54 of 75 wrong values through the first and 70 of 103 through the second. "Those are for the fare only" changes every limit and holds no number.
+- **Proof:** no wrong value in 86 rewordings and in the 178 edits of those two attacks. All 3 mutations in `tests/router/policy_mutations.toml` are killed.
+- **Cost:**
+  - **One reworded sentence in a workflow's policy ends every request of that workflow as `clarify`.** 61 of the 86 rewordings leave their workflow unread. BRIEF.md lists what the holdout words differently, and policies are not on that list.
+  - **This third design was not attacked with new cases.** It was tested only with the edits made against the first two.
+  - Policy text from development is kept in `src/`, without its values. It is there to notice a change and not to supply an answer, but it is close to the rule against development wording. Julian agreed to it on 2026-12-23.
+  - A person must read a changed policy and update the copy.
+- **Open:** ask the assessors whether the holdout serves the same policy text (Julian).
+- **Revisit if:** the holdout service serves a policy with other words.
 
 ## Open decisions
 

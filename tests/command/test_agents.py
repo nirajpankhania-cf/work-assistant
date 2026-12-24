@@ -1,6 +1,6 @@
 """What the assistant is made of: the composition root."""
 
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 
 import pytest
@@ -25,7 +25,31 @@ ON = date.fromisoformat(WORLD["as_of"])
 def test_agents_for_registers_every_plug_in_with_its_evidence() -> None:
     agents = agents_for(NoModel(), ON, WORLD["policies"], wait=lambda _: None)
 
-    assert set(agents.specs) == set(agents.evidence) == {"it", "travel"}
+    assert set(agents.specs) == set(agents.evidence) == {"it", "timesheet", "travel"}
+
+
+# ---------- the policies ----------
+OTHERS = {"it", "timesheet"}
+TRAVEL_POLICY = next(i for i, text in WORLD["policies"].items() if "starts before 12:00" in text)
+
+
+def _travel_policy(old: str, new: str) -> dict[str, str]:
+    """The served policies with one change in the travel policy."""
+    return {**WORLD["policies"], TRAVEL_POLICY: WORLD["policies"][TRAVEL_POLICY].replace(old, new)}
+
+
+def test_agents_for_takes_the_policy_numbers_from_the_served_text() -> None:
+    agents = agents_for(NoModel(), ON, _travel_policy("12:00", "11:00"), wait=lambda _: None)
+
+    assert agents.policy.same_day_departure_from == time(11)
+
+
+def test_agents_for_leaves_out_a_workflow_whose_policy_cannot_be_read() -> None:
+    served = _travel_policy("Fly from", "Those are for the fare only. Fly from")
+
+    agents = agents_for(NoModel(), ON, served, wait=lambda _: None)
+
+    assert (set(agents.specs), set(agents.evidence), agents.estimate) == (OTHERS, OTHERS, None)
 
 
 # ---------- the request ----------
@@ -118,4 +142,4 @@ def test_start_with_a_call_that_was_not_recorded_stops_the_run(tmp_path: Path, r
     )
 
     with pytest.raises(RunStopped, match="no reply recorded for M1"):
-        start(setup)(TASK)
+        start(setup)(TASK, 1)

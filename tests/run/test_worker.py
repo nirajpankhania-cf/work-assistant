@@ -43,24 +43,30 @@ def _is_running(process_id: int) -> bool:
 
 
 # ---------- a request that ends ----------
+def test_worker_passes_the_attempt_on(worker: Worker) -> None:
+    outcome = worker(_task("which attempt"), 2, LONG)
+
+    assert outcome is not None and outcome.workflow_state == "attempt 2"
+
+
 def test_worker_answers_with_the_outcome_of_the_request(worker: Worker) -> None:
-    assert _named(worker(_task("T-1"), LONG)) == "T-1"
+    assert _named(worker(_task("T-1"), 1, LONG)) == "T-1"
 
 
 # ---------- a request that does not end ----------
 @pytest.mark.parametrize("trouble", ["raises", "dies"])
 def test_worker_goes_on_after_a_request_with_no_outcome(worker: Worker, trouble: str) -> None:
-    ended = [worker(_task(trouble), LONG), worker(_task("T-2"), LONG)]
+    ended = [worker(_task(trouble), 1, LONG), worker(_task("T-2"), 1, LONG)]
 
     assert [_named(outcome) for outcome in ended] == [None, "T-2"]
 
 
 def test_worker_request_over_its_seconds_is_stopped(worker: Worker) -> None:
-    warm = worker(_task("T-1"), LONG)
+    warm = worker(_task("T-1"), 1, LONG)
     assert warm is not None
     began = time.monotonic()
 
-    ended = worker(_task("hangs"), 0.2)
+    ended = worker(_task("hangs"), 1, 0.2)
 
     # The outcome names the process that worked it, so the test can see that it is no longer there.
     assert (ended, time.monotonic() - began < 5, _is_running(int(warm.workflow_state))) == (None, True, False)
@@ -71,12 +77,12 @@ def test_worker_that_cannot_start_stops_the_run() -> None:
     broken = Worker(cannot_start)
 
     with pytest.raises(RunStopped, match="could not start: ValueError"):
-        broken(_task("T-1"), LONG)
+        broken(_task("T-1"), 1, LONG)
 
 
 def test_worker_whose_work_says_the_run_cannot_go_on_stops_the_run(worker: Worker) -> None:
     with pytest.raises(RunStopped, match="no reply recorded"):
-        worker(_task("cannot go on"), LONG)
+        worker(_task("cannot go on"), 1, LONG)
 
 
 # ---------- a run that is killed ----------

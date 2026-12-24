@@ -4,21 +4,23 @@ import argparse
 import os
 import sys
 import time
+import uuid
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
-from typing import get_args
 
-from assistant.agents import PLUG_INS, Setup, models_for, start
-from core.contracts import Outcome, Workflow
+from assistant.agents import Setup, models_for, policies_read, start
+from assistant.lease import Busy, held
+from core.contracts import Outcome
 from core.gateway.client import ScopeRefused, TaskGateway, read_queue
+from core.journal import RunJournal
 from core.ports.service import ServiceFailure
-from core.router.governing import governing
 from core.run.alarm import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
 from core.run.receipts import fresh_states
-from core.run.runner import Limits, held_outcome, run_queue
+from core.run.runner import ANOTHER_RUN, Limits, is_open, run_queue
 from core.run.start import (
     WRITES_OFF,
     Patient,
@@ -88,9 +90,31 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     url = options.service_url or settings.get("ASSISTANT_SERVICE_URL", "")
     if not url:
         raise RunStopped("give --service-url or set ASSISTANT_SERVICE_URL")
+    writes_enabled = _writes_enabled(settings)
+    state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
+    check_state_folder(state_folder, writes_enabled=writes_enabled)
+    # Before the queue is read, so that two runs never work at once. After a kill this waits up to 10 seconds.
+    try:
+        with held(state_folder, uuid.uuid4().hex) as journal:
+            return _work_the_queue(
+                url, options, settings, state_folder, journal, writes_enabled=writes_enabled
+            )
+    except Busy:
+        raise RunStopped(ANOTHER_RUN) from None
+
+
+def _work_the_queue(
+    url: str,
+    options: argparse.Namespace,
+    settings: Mapping[str, str],
+    state_folder: Path,
+    journal: RunJournal,
+    *,
+    writes_enabled: bool,
+) -> int:
     try:
         with no_longer_than(options.request_seconds):
-            prepared = _prepared(url, options, settings)
+            prepared = _prepared(url, options, settings, state_folder, writes_enabled=writes_enabled)
     except TimeUp:
         raise RunStopped("the start checks did not end in time") from None
     if prepared is None:
@@ -125,6 +149,8 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
             worker,
             setup.state_folder,
             Limits(options.request_seconds, options.run_seconds),
+            journal=journal,
+            now=lambda: datetime.now(UTC),
             clock=time.monotonic,
             keep=partial(write_submission, options.out),
             fresh=last_read,
@@ -133,17 +159,21 @@ def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
         )
     finally:
         worker.stop()
+    if left := len(_open(tasks, state_folder)):
+        _say(f"warning: {left} requests are not finished. The same command goes on with them")
     _say(f"{len(outcomes)} outcomes written to {options.out / SUBMISSION}")
     return 0
 
 
 def _prepared(
-    url: str, options: argparse.Namespace, settings: Mapping[str, str]
+    url: str,
+    options: argparse.Namespace,
+    settings: Mapping[str, str],
+    state_folder: Path,
+    *,
+    writes_enabled: bool,
 ) -> tuple[Sequence[Received], Setup] | None:
     """The checks before the first request (§9.1). None: the queue is empty. Raises RunStopped."""
-    writes_enabled = _writes_enabled(settings)
-    state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
-    check_state_folder(state_folder, writes_enabled=writes_enabled)
     models = models_for(url, options.replay, settings)
     queue = _queue(url)
     if not isinstance(queue.get("tasks"), list):
@@ -162,13 +192,10 @@ def _prepared(
     if not writes_enabled:
         (state_folder / WRITES_OFF).touch()
         _say("warning: writes are off, so nothing will be sent")
-    for workflow in sorted(set(get_args(Workflow)) - set(PLUG_INS)):
-        _say(f"warning: {workflow} requests end as clarify, because their plug-in is not built")
-    _say("warning: the policy numbers are the built-in ones and are not read from the served policies")
     policies = served_policies(router)
-    for workflow, governs in governing(policies, on).items():
-        if not governs:
-            _say(f"warning: no policy in force was found for {workflow} requests")
+    for workflow, values in policies_read(policies, on).unread.items():
+        why = f"their policy could not be read: {', '.join(values)}"
+        _say(f"warning: {workflow} requests end as clarify, because {why}")
     return tasks, Setup(url, state_folder, on, policies, writes_enabled, options.replay)
 
 
@@ -182,15 +209,15 @@ def _say(line: str) -> None:
 
 
 def _open(tasks: Sequence[Received], state_folder: Path) -> Sequence[Received]:
-    """The requests with no outcome yet, oldest first. One that cannot be read is left to the loop."""
+    """The requests with no last outcome, oldest first. One that cannot be read is left to the loop."""
 
-    def is_open(task: Received) -> bool:
+    def to_do(task: Received) -> bool:
         try:
-            return held_outcome(state_folder, task["task_id"]) is None
+            return is_open(state_folder, task["task_id"])
         except Exception:
             return False
 
-    return [task for task in by_time(tasks) if is_open(task)]
+    return [task for task in by_time(tasks) if to_do(task)]
 
 
 def _router(url: str, tasks: Sequence[Received]) -> Patient:

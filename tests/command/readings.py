@@ -1,8 +1,8 @@
 """What the readers say about each development request, for a run that calls no model.
 
 STAND-INS. The Router's reading (M1) and the access history (M14) are taken from the labels, and the travel
-preferences (M5) are found by a pattern. A score made with them says nothing about the models. It shows that
-everything between the readings and the output file works.
+preferences (M5) and the timesheet sources (M2, M3, M4 and M6) are found by patterns. A score made with them
+says nothing about the models. It shows that everything between the readings and the output file works.
 """
 
 import json
@@ -22,6 +22,7 @@ from core.run.task import run_task
 from tests.contracts.support import LABELS, WORLD
 from tests.joined.mock import serving
 from tests.workflows.it.test_end_to_end import HISTORY
+from tests.workflows.timesheet.real import READINGS, week_of
 from tests.workflows.travel.real import intent_of, settings
 
 CUT = "[withheld]"
@@ -29,14 +30,18 @@ Json = dict[str, Any]
 
 
 class Readings:
-    """The three readers. A run works one request at a time, so M14 is about the request M1 read last."""
+    """The readers. A run works one request at a time, so M14 is about the request M1 read last."""
 
     def __init__(self) -> None:
         self._now: Json = {}
 
     def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
-        said = {"M1": self._request, "M5": self._preferences, "M14": self._history}[call.call_id](call.input)
-        read = output.model_validate_json(json.dumps(said))
+        if call.call_id in READINGS:
+            read = READINGS[call.call_id](call.input)
+            assert isinstance(read, output)
+        else:
+            by_call = {"M1": self._request, "M5": self._preferences, "M14": self._history}
+            read = output.model_validate_json(json.dumps(by_call[call.call_id](call.input)))
         return ModelReply[OutputT](output=read, model="stand-in", input_tokens=1, output_tokens=1)
 
     def _request(self, asked: str) -> Json:
@@ -60,6 +65,8 @@ def request_reading(task: Json) -> Json:
     empty = ("week_words", "week_is", "travel_kind", "client", "city", "request_ref", "resource", "level")
     reading: Json = {**dict.fromkeys([*empty, "history"]), "workflow": label["workflow"]}
     reading |= {"coverage": "covered", "more_than_one": False}
+    if label["workflow"] == "timesheet" and (monday := week_of(task)):
+        reading |= {"week_words": monday.isoformat(), "week_is": "dated"}
     if label["workflow"] == "travel":
         said = intent_of(task, WORLD, LABELS)
         reading |= {"travel_kind": said.kind, "client": said.client_mention, "city": said.city_mention}

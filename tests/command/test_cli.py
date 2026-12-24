@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from assistant.cli import main
+from assistant.lease import held
 from core.journal import JOURNAL_FILE, open_journal
 from tests.contracts.support import WORLD
 from tests.joined.mock import serving
@@ -226,15 +227,32 @@ def test_run_with_writes_on_in_a_folder_used_with_writes_off_stops_and_says_why(
     )
 
 
-def test_run_warns_that_the_policy_numbers_are_built_in(
+def test_run_names_the_workflow_and_the_values_that_no_served_policy_gives(
     tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+    others = {i: text for i, text in WORLD["policies"].items() if "Access Issues queue" not in text}
+    world = _world(tmp_path / "world", tasks=[_request("T-1")], policies=others)
+
+    with serving(tmp_path / "mock.sqlite", world) as mock:
         _run(mock.url, tmp_path / "out", recording)
 
-    assert "warning: the policy numbers are the built-in ones and are not read from the served policies" in (
-        capsys.readouterr().out
-    )
+    warned = [line for line in capsys.readouterr().out.splitlines() if line.startswith("warning")]
+    assert warned == [
+        "warning: it requests end as clarify, because their policy could not be read: service desk queue"
+    ]
+
+
+# ---------- the lease ----------
+def test_run_beside_a_live_run_stops_and_says_why(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+
+    with held(out / "state", "the first run"):
+        exit_code = _run(NOWHERE, out, recording)
+
+    said = capsys.readouterr().err
+    assert (exit_code, said) == (2, "assistant: another run is at work on this state folder\n")
 
 
 # ---------- the output ----------
