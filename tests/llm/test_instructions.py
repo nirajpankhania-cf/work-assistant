@@ -8,6 +8,7 @@ import pytest
 
 from core.agents.router import PROMPT
 from core.llm.instructions import instructions
+from core.llm.prompts.evidence import EVIDENCE_PROMPTS
 from tests.contracts.support import WORLD
 
 
@@ -26,6 +27,11 @@ def test_instructions_for_a_call_that_does_not_exist_are_refused(tmp_path: Path)
 
 def test_instructions_hold_the_version_the_router_asks_for() -> None:
     assert ("M1", PROMPT) in instructions()
+
+
+def test_instructions_hold_every_prompt_of_the_evidence_agent() -> None:
+    # The first live timesheet request ended as `clarify` because its readers had no prompt.
+    assert set(EVIDENCE_PROMPTS) - set(instructions()) == set()
 
 
 def test_instructions_hold_no_name_or_id_from_the_development_data() -> None:
