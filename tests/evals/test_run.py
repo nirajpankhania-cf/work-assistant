@@ -22,8 +22,8 @@ def test_world_dev_is_the_development_data_and_labels() -> None:
 
 
 def test_world_with_no_data_yet_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(run.RunError, match="renamed"):
-        run.world("renamed", tmp_path)
+    with pytest.raises(run.RunError, match="reworded"):
+        run.world("reworded", tmp_path)
 
 
 # ---------- run folder ----------
