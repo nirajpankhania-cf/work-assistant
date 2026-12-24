@@ -162,13 +162,17 @@ DISAGREES = SURVEY.model_copy(update={"minutes": 240})
 
 
 def test_read_week_minutes_that_disagree_with_the_quote_store_no_claim(world: World) -> None:
-    world.read_week(ONE_NOTE, ScriptedModel(WorkReadings(claims=(DISAGREES,))))
+    world.read_week(
+        ONE_NOTE, ScriptedModel(WorkReadings(claims=(DISAGREES,)), WorkReadings(claims=(SURVEY,)))
+    )
 
     assert (world.nodes("WorkClaim"), world.edges("STATES")) == ([], [])
 
 
 def test_read_week_minutes_that_disagree_with_the_quote_are_named_in_the_result(world: World) -> None:
-    result = world.read_week(ONE_NOTE, ScriptedModel(WorkReadings(claims=(DISAGREES,))))
+    result = world.read_week(
+        ONE_NOTE, ScriptedModel(WorkReadings(claims=(DISAGREES,)), WorkReadings(claims=(SURVEY,)))
+    )
 
     assert result.unread == (Unread(call_id="M2", source_id="N-1", reason="minutes_disagree"),)
 

@@ -81,6 +81,7 @@ Two facts drive most entries:
 | D-62 | 2026-12-23 | Code reads the policy values, and only from a policy that matches a reviewed copy | Chosen by Niraj, Julian agreed on 2026-12-23 |
 | D-63 | 2026-12-23 | Code reads three more wordings, and the level of access that broke comes from the record | Chosen by Julian, confirmed by Niraj on 2026-12-24 |
 | D-64 | 2026-12-24 | The employee message is a template that the Reporter fills last, and the kernel speaks when the workflow is not the cause | Built for Julian, Niraj to confirm |
+| D-65 | 2026-12-24 | A larger reader gives a second opinion on an amount that code cannot find | Proposed by Julian, Niraj agreed on 2026-12-24 |
 
 ---
 
@@ -523,6 +524,7 @@ Two facts drive most entries:
 - **Why:** D-04 and D-20 keep authorship out of a model's reach. The schema builder refuses a nested shape, and `WorkClaim` holds a nested span with a source ID. One call per source keeps the span check to one text. No query lists the work claims, so the result has to.
 - **Cost:** the retry on the larger reader (M11) is not built, so a failed check ends as `clarify`. The gateway has no path for an organizer's text yet, and Julian owes one. The store has no delete, so a reading that changes on a second run leaves the old rows. A refused edge leaves a claim node with no link. The answer node holds no raw record. The mock's stock answer has one ID across questions. The parser reads number words only up to twelve. A quote that holds the withheld marker is left to the egress scan.
 - **Not measured yet:** one call per note against one per week, and `reader.mid` against `reader.small`. The reader examples in `evals/goldens/evidence_readers.json` are drafts until Niraj corrects them, and no prompt has been scored against them.
+- **Changed by D-65:** a larger reader reads again when the duration check fails (M11).
 - **Changed by D-59:** the gateway hands over the organizer's text, readings are kept over a restart, and the answer node holds its text.
 - **Revisit if:** the scores show one call per week reads as well, or the examples move to the format in `evals/readers/`.
 
@@ -745,6 +747,15 @@ Two facts drive most entries:
   - The texts name records and resources by ID. A timesheet's total is in minutes.
   - The checks C1 to C6 are not built. The scan runs on every message, and tests check the length.
 - **Revisit if:** the writer is built after the holdout, or a reviewer finds a text that is not true of its outcome.
+
+## D-65 A larger reader gives a second opinion on an amount that code cannot find
+
+- **Chose:** the duration parser also reads fractions of an hour ("2 1/2 hrs", "3½ hours") and spaced minutes before a verb ("2h 30 drawing up"). When it still does not agree with an amount from M2 or M4, `reader.large` reads the same text once more (M11). It gets the same instructions, and for a note one more: a number that leaves out its unit is an amount when the text makes the unit clear. It is not told what the first reader said. The amount is kept only when both readings state the same pieces of work in the order of the text, each with the same amount and kind, and every quote of both stands in the text. M11 is not used for a quote that is not in the source, for work on another day, or for M5.
+- **Replaced:** the note in D-52 that M11 is not built, and the rule that an amount the parser cannot find always ends the week as `clarify`.
+- **Why:** on 15 development requests in new words, run on real models on 2026-12-24, four of the five timesheets ended as `clarify`. The first reader had every amount in the refused notes right, and the parser did not know the words. People state time by pointing at other time, as in "the same again", and no list of patterns covers that.
+- **Cost:** one more call on the largest reader for each source with such an amount, and its seconds count toward the time limit of the task. Two models can make the same mistake, and then a wrong amount reaches the draft. The employee still confirms the draft before anything is sent. A second reading that names another project for the same work is not noticed.
+- **Measured on 2026-12-24:** the five timesheets above, on real models, went from one pass to five. M11 was asked about four notes and agreed each time. They were read while this was built, so it is a development score.
+- **Revisit if:** an agreed amount turns out wrong.
 
 ## Open decisions
 
