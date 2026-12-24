@@ -812,6 +812,8 @@ The tables are `src/core/journal.sql`. Triggers refuse a change to a sealed draf
 
 ### 5.7 The employee message
 
+**Built on 2026-12-24 (D-64):** the templates, filled by code inside `report`, with fixed kernel texts when the workflow is not the cause. The writer, the claim check and the checks C2 to C6 below are the design and are not built.
+
 The client wants a model to write the message to the employee, for flexibility and for quality. Two things must stay true: the message cannot leak private text, and it cannot misstate what happened. The first is structural. The second is checked.
 
 **What the writer is given.** Code builds a `MessageBrief` from the route, the facts, the state read back from the system of record, and reference data. The brief is a set of named slots. Each slot holds one value and a short phrase that code wrote for it, and the phrase carries the value's role:

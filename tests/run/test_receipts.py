@@ -6,7 +6,8 @@ from contextlib import closing
 from typing import Any
 
 from core.gateway.client import TaskGateway
-from core.report.outcome import nothing_done
+from core.report.message import moved_on
+from core.report.outcome import MIN_MESSAGE, nothing_done
 from core.run.receipts import fresh_states
 from tests.command.relay import relaying
 from tests.joined.mock import Mock
@@ -43,7 +44,32 @@ def test_fresh_states_record_moved_since_its_receipt_shows_its_state_now(run: Ru
 
     [last], _ = fresh_states([written], [TASK], Connected(mock.url), _no_wait)
 
-    assert last == written.model_copy(update={"workflow_state": "approved"})
+    moved = written.model_copy(update={"workflow_state": "approved"})
+    assert last.model_dump(exclude={"employee_message"}) == moved.model_dump(exclude={"employee_message"})
+
+
+def test_fresh_states_record_that_moved_no_longer_tells_the_old_state(run: Run, mock: Mock) -> None:
+    written: Any = run().outcome
+    _approve(mock, written.receipt_ref)
+
+    [last], _ = fresh_states([written], [TASK], Connected(mock.url), _no_wait)
+
+    assert last.employee_message == moved_on(written.receipt_ref, "approved")
+
+
+def test_fresh_states_record_that_did_not_move_keeps_its_message(run: Run, mock: Mock) -> None:
+    words = "The words the employee was going to get. " * 4
+    written: Any = run().outcome.model_copy(update={"employee_message": words})
+
+    [last], _ = fresh_states([written], [TASK], Connected(mock.url), _no_wait)
+
+    assert last == written
+
+
+def test_moved_on_names_the_record_and_its_state_in_words() -> None:
+    text = moved_on("TR-9", "pending_owner")
+
+    assert ("TR-9" in text, "pending owner" in text, len(text) >= MIN_MESSAGE) == (True, True, True)
 
 
 def test_fresh_states_read_that_fails_once_is_tried_again(run: Run, mock: Mock) -> None:
