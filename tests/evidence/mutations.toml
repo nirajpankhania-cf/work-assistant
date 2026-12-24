@@ -143,5 +143,5 @@ new = ''''''
 [[mutation]]
 name = "a date after the hours is read as minutes"
 file = "../../src/core/agents/evidence.py"
-old = '''(?=\s*(?:$|[,;)]|\.(?!\d))|\s+(?:on|for|-)\s)'''
+old = '''(?=\s*(?:$|[,;)]|\.(?!\d))|\s+(?:on|for|-|[a-z]+ing)\s)'''
 new = ''''''

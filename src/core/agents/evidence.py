@@ -381,7 +381,10 @@ def keep_claim(graph: TaskGraph, claim_id: str, claim: WorkClaim) -> None:
 
 _NAMED = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
 _WORDS = {"a": 1, "an": 1, "another": 1} | {name: count for count, name in enumerate(_NAMED, start=1)}
-_DIGITS, _WORD = r"\d+(?:\.\d+)?", "|".join(_WORDS)
+_SIGNS = {"¼": 0.25, "½": 0.5, "¾": 0.75}
+_FRACTION = r"(?:[¼½¾]|1/2|[13]/4)"
+_DIGITS = rf"(?:\d+(?:\.\d+|\s*[¼½¾]|\s+(?:and\s+)?(?:1/2|[13]/4))?|{_FRACTION})"
+_WORD = "|".join(_WORDS)
 _HOUR_UNIT, _MINUTE_UNIT = r"(?:hours?|hrs?)", r"(?:minutes?|mins?)"
 _AND_A_HALF = r"\s+and\s+a\s+half"
 _HALF_HOUR = rf"(?P<half_hour>half(?:\s+an?\s+|\s+|-){_HOUR_UNIT})"
@@ -396,11 +399,11 @@ _MINUTES = rf"(?:(?P<minutes>{_DIGITS})\s*(?:{_MINUTE_UNIT}|m)|(?P<minutes_word>
 # It is read as minutes only when nothing after it says otherwise.
 _AFTER_HOURS = (
     rf"(?:(?P<bare>\d{{1,2}})|\s*(?:and\s+)?(?P<more>\d{{1,2}})\s*(?:{_MINUTE_UNIT}|m)"
-    rf"|\s+(?P<spaced>[0-5][05])(?=\s*(?:$|[,;)]|\.(?!\d))|\s+(?:on|for|-)\s)"
+    rf"|\s+(?P<spaced>[0-5][05])(?=\s*(?:$|[,;)]|\.(?!\d))|\s+(?:on|for|-|[a-z]+ing)\s)"
     rf"|(?P<half>{_AND_A_HALF}))?"
 )
 _DURATION = re.compile(
-    rf"(?<![\w.:-])(?:{_HALF_HOUR}|{_HOURS}{_AFTER_HOURS}|{_MINUTES})(?!\w)", re.IGNORECASE
+    rf"(?<![\w.:-])(?<!\d/)(?:{_HALF_HOUR}|{_HOURS}{_AFTER_HOURS}|{_MINUTES})(?!\w)", re.IGNORECASE
 )
 _HALVES = ("half", "half_hour", "half_d", "half_w")
 
@@ -422,7 +425,15 @@ def minutes_stated(quote: str) -> int | None:
 def _count(digits: str | None, word: str | None) -> float:
     if word:
         return _WORDS[word.lower()]
-    return float(digits) if digits else 0
+    return sum(_amount(part) for part in re.findall(rf"{_FRACTION}|\d+(?:\.\d+)?", digits or ""))
+
+
+def _amount(part: str) -> float:
+    """One number: 3, 1.5, ½ or 3/4."""
+    if part in _SIGNS:
+        return _SIGNS[part]
+    top, _, bottom = part.partition("/")
+    return float(top) / float(bottom or 1)
 
 
 def is_quoted_from(quote: str, source: str) -> bool:
