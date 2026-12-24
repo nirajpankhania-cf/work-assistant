@@ -4,6 +4,7 @@ write boundary and Reporter, with the stand-ins of tests/run/standins.py for wha
 The verdict is the assessors' checker, read from the mock's own state file.
 """
 
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -13,7 +14,8 @@ from core.report.outcome import Report
 from tests.contracts.support import CHECKER, LABELS, WORLD
 from tests.joined.mock import Mock
 from tests.run.conftest import Run
-from tests.run.standins import DRAFT, TASK
+from tests.run.standins import DRAFT, TASK, agents
+from workflows.timesheet import spec as timesheet
 
 pytestmark = pytest.mark.slow
 TASK_ID = TASK["task_id"]
@@ -59,3 +61,19 @@ def test_worked_task_run_for_a_day_before_its_policies_took_effect_names_no_poli
     early = run(on=date(2000, 1, 1))
 
     assert early.outcome.policy_ids == ()
+
+
+def test_worked_task_tells_the_employee_with_the_workflows_own_template(run: Run) -> None:
+    given = agents()
+    filed = replace(
+        given.specs["timesheet"],
+        brief_builder=timesheet._brief,
+        message_templates=timesheet.TEMPLATES,
+    )
+
+    report = run(replace(given, specs={"timesheet": filed}))
+
+    assert (report.last_resort_message, report.outcome.receipt_ref in report.outcome.employee_message) == (
+        False,
+        True,
+    )
