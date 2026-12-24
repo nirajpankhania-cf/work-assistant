@@ -18,7 +18,7 @@ def test_it_spec_is_accepted_by_the_kernel() -> None:
 
 @pytest.mark.parametrize("template", TEMPLATES.values(), ids=["/".join(key) for key in TEMPLATES])
 def test_every_template_is_long_enough_for_the_output_contract(template: str) -> None:
-    assert len(template.format(resource_id="R")) >= 120
+    assert len(template.format(resource="R")) >= 120
 
 
 def test_brief_names_the_resource_it_is_about() -> None:
