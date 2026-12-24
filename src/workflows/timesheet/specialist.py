@@ -40,7 +40,7 @@ from core.records import Answer, CalendarEvent, Project, Timesheet
 from core.report.outcome import IN_FORCE
 from workflows.timesheet.evidence import Found, found_for
 from workflows.timesheet.kept import Kept
-from workflows.timesheet.link import named_project, names_entry
+from workflows.timesheet.link import named_project, names_entry, shortened_project
 from workflows.timesheet.rules import (
     InternalCodes,
     OpenEvent,
@@ -167,11 +167,13 @@ class _Work:
         )
 
     def _project_meant(self, claim: WorkClaim) -> Id | None:
-        """An exact name or alias by code, or else M6 over every project. None is never a guess."""
+        """A name or alias by code, whole or in short, or else M6 over every project. None is never a guess."""
         # A mention the source does not hold is a reader's own word for it.
         said = claim.project_mention or ""
         words = said if is_quoted_from(said, self._kept.text(claim.span.source_id)) else claim.span.quote
-        if named := named_project(words, self._projects):
+        clients = [self._client_name(each) for each in self._projects]
+        named = named_project(words, self._projects) or shortened_project(words, self._projects, clients)
+        if named:
             return named
         names = [(each.name, *each.aliases, self._client_name(each)) for each in self._projects]
         index = pick_project(self._graph, self._models, words, names)
