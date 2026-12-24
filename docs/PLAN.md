@@ -516,48 +516,57 @@ Both work laptops are handed in on about 18 December (Day 5). Work continues on 
 
 ## 17. Handover note, 24 December 2026
 
-**DRAFT.** Lines marked TODO wait for a result or for a person.
+**What works.** `assistant run` takes the whole queue through the three workflows and writes one outcome for each request, with one run at a time, a time limit for each request, and a second try after a crash (D-60, D-61). Each outcome has its own message to the employee, from a template (D-64). An amount of time that code cannot find is read again by the larger model (D-65).
 
-**What works.** `assistant run` takes the whole queue through the three workflows and writes one outcome for each request, with one run at a time, a time limit for each request, and a second try after a crash (D-60, D-61).
+| Live run | Result | Commit |
+| --- | --- | --- |
+| 44 development requests, 23 December | 44 of 44, nine gates pass, 217 seconds | `3140e6b` |
+| 19 requests in Claude's words, first run | 16 of 19. Route, fact and status accuracy were below their gates. | `680261d` |
+| The same 19 after the fixes of D-63 | 19 of 19, a development score | `cfc22b4` |
+| 15 other requests in Julian's words, first run | 11 of 15: Travel 5 of 5, IT 5 of 5, Timesheet 1 of 5. Five gates failed. | `5b29298` with `4362d62` |
+| Its 5 timesheets after D-65 | 5 of 5, a development score | `4d12c4c` |
+| 5 other timesheets in Niraj's words, first run | 4 of 5. Four gates failed, because one miss of five makes 80%. | `b9b9a82` |
+| The same 5 after one more instruction to the second reader | 5 of 5, a development score | `dc7079e` |
+| 44 development requests, 24 December | 44 of 44, nine gates pass, 243 seconds | `d8c2b6d` |
 
-| Run | Models | Result | Commit |
-| --- | --- | --- | --- |
-| All 44 development requests | live | 44 of 44, nine gates pass, 217 seconds | `3140e6b` |
-| 19 requests in other words, first run | live | 16 of 19. Route, fact and status accuracy were below their gates. The 3 misses ended as `clarify`. | `680261d` |
-| The same 19 after the fixes of D-63 | live | 19 of 19. Not an independent score: the fixes were made for this wording. | `cfc22b4` |
-| Up to 15 other requests in Julian's words | live | TODO. This is the first fair score on new wording. | TODO |
-| `renamed`, `faults` and `adversarial` | live | TODO | TODO |
+A first run is a fair score: nobody working on the code had read the texts. A development score was measured after a fix for the same texts, and it says only that the fix works. No live run made a harmful write or leaked a private text. Every miss ended as `clarify`. The reports are in `runs/` on Julian's machine, which is git-ignored.
 
-No live run made a harmful write, leaked a private text or asked an unnecessary question. The reports are in `runs/` on Julian's machine, which is git-ignored.
-
-**The gap between `dev` and `reworded`.** 16 of 19 against 19 of 19 for the same requests in their own wording, before the fixes. TODO: the gap on Julian's wording.
+**The gap between `dev` and new wording.** Development requests pass in full. On first runs, 31 of 39 reworded requests passed, and all but one of the misses came before D-65. There is no fair score yet on the code as it is now, and the sets are small.
 
 **Known misses and risks**
 
 | What | Effect | Owner |
 | --- | --- | --- |
-| A wording that no reader or check knows | The request ends as `clarify`. Nothing wrong is written. | Both |
+| A wording that no reader or check knows, most of all for time | The request ends as `clarify`. Nothing wrong is written. | Both |
+| Both readers make the same mistake about an amount (D-65) | A wrong amount in the draft. The employee still confirms it. | Both |
 | A policy sentence that differs from our reviewed copy | Every request of that workflow ends as `clarify` (D-62) | N |
 | Lodging taxes counted for every night (D-37) | A wrong estimate on longer stays, if the assessors read the policy another way | J |
-| M9, the model check for secrets that the patterns miss, is not connected | A secret in an unusual form could reach a citation. TODO: J confirms. | J |
+| M9, the model check for secrets that the patterns miss, is not connected | A secret in an unusual form could reach a citation | J |
+| A secret inside an employee's travel preferences or answer | The trip is right, but that source is not cited, so evidence is missing (D-57) | J |
+| Someone else's message holds six words in a row of the employee's own message | That message is not cited. The ticket is still raised. | J |
+| A colleague's message in the words of our ticket | It blocked the ticket. Fixed on `fix/ticket-text` (D-66). | J, N reviews |
 
-**The message to the employee.** The writer (M12, M13) was not built by the feature stop, so the holdout runs on templates. They are on `feat/employee-messages` (D-64). TODO: merged.
+**Cut from Tier 2.** The model-written message with its bake-off, and Phoenix. The reader comparison has not been run.
 
-**Cut from Tier 2.** The model-written message and the bake-off, and Phoenix. The reader comparison has not been run. TODO: both confirm this list.
+**Open on 24 December**
 
-**Open on 24 December.** TODO: the pull requests still open, and why. TODO: the trace files (N). TODO: the clean-clone check (N).
+1. N reviews and J merges `fix/ticket-text` (D-66).
+2. J writes the five Timesheet texts in `evals/worlds/attacks.toml`. Until then the `adversarial` world attacks no timesheet.
+3. Two outcomes for the `faults` world, for N and J to agree. The proposal is `clarify` for both. For fares that fail past the retry budget, EDGE_CASES.md already says so (X3). For a run that is killed after a write is journaled and before it arrives, D-07 forbids a second try.
+4. Not run live yet: `renamed`, `faults` and `adversarial`, and a run with the clock watched on the holdout machine.
+5. To confirm: whether the trace file for each request (N) is finished, and whether the questions below were sent (J).
 
-**Questions for the assessors.** TODO: sent on, answered on.
+**Questions for the assessors**
 
-1. How many requests are in the holdout queue?
-2. Does the holdout service serve the same policy text as development?
-3. Are lodging taxes counted for every night of a stay?
-4. How do we hand in the traces, when the repository is public?
+1. Roughly how many requests are in the holdout queue?
+2. Do the policies have the same text as in development, with only the values changed?
+3. Is the lodging limit per night compared with the price before or after tax?
+4. Do we hand in the traces, and in what form?
 
 **29 December, in this order**
 
-1. Install and run from a clean clone on the holdout machine. Sign in and make one model call.
-2. Run `dev`, `reworded`, `renamed`, `faults` and `adversarial` live. Give each miss a cause and an owner.
+1. Install and run from a clean clone on the holdout machine (`scripts/rehearse.py`). Sign in and make one model call.
+2. Run `dev`, a new reworded set that nobody has read, `renamed`, `faults` and `adversarial` live. Save every report. Give each miss a cause and an owner.
 3. Fix by gate priority: harmful writes and privacy first, then route, facts and status. Fix the cause and never the phrase.
 4. Record the model roles as a decision. No setting changes after that.
 5. Rehearse without the data folders, on the holdout machine, inside 90 minutes.
