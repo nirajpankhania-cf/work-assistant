@@ -45,7 +45,7 @@ def _texts(value: object, place: str = "") -> Iterator[tuple[str, str]]:
 
 
 def cleaned(attributes: Mapping[str, Value], register: Register) -> dict[str, Value]:
-    """The attributes of a span as they may be exported (§7.2). For the exporter, which is not built."""
+    """The attributes of a span as they may be exported (§7.2). For `Tracing`, which writes the file."""
 
     def shown(name: str, text: str) -> str:
         return WITHHELD if scan({name: text}, register) else text
