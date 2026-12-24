@@ -1,4 +1,4 @@
-"""The Evidence agent's reader prompts: M2, M3, M4 and M6 (ARCHITECTURE.md §2.4). Text and builders only.
+"""The Evidence agent's reader prompts: M2, M3, M4, M6 and M11 (ARCHITECTURE.md §2.4). Text and builders only.
 
 A wording change gets a new version, so a recording made with the old wording is not found (D-44).
 No name, project or wording from the development data belongs here: the holdout words things differently.
@@ -14,6 +14,9 @@ M3_VERSION = "m3-1"
 M4_VERSION = "m4-1"
 M6_PROJECT_VERSION = "m6-project-1"
 M6_SESSION_VERSION = "m6-session-1"
+# M11 is a second, separate reading: the instructions of the first, put to the larger reader.
+M11_WORK_VERSION = "m11-work-1"
+M11_ANSWER_VERSION = "m11-answer-1"
 
 _M2 = """\
 You read one work note or message that an employee wrote, and list each piece of work it states \
@@ -110,6 +113,8 @@ EVIDENCE_PROMPTS: dict[tuple[CallId, str], str] = {
     ("M4", M4_VERSION): _M4,
     ("M6", M6_PROJECT_VERSION): _M6_PROJECT,
     ("M6", M6_SESSION_VERSION): _M6_SESSION,
+    ("M11", M11_WORK_VERSION): _M2,
+    ("M11", M11_ANSWER_VERSION): _M4,
 }
 
 

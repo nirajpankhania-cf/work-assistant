@@ -11,6 +11,7 @@ from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import date, time
+from functools import partial
 from typing import Any, Literal
 
 from pydantic import JsonValue
@@ -23,6 +24,8 @@ from core.llm.prompts.evidence import (
     M4_VERSION,
     M6_PROJECT_VERSION,
     M6_SESSION_VERSION,
+    M11_ANSWER_VERSION,
+    M11_WORK_VERSION,
     answer_input,
     cancel_input,
     project_input,
@@ -172,8 +175,9 @@ def read_answer(*, graph: TaskGraph, models: ModelPort, answer: Answer, about: A
     read = _ask(graph, models, call, AnswerReadings, found, answer.answer_id)
     facts: list[AnswerFact] = []
     said: list[Disposition] = []
+    again = partial(_answer_agrees, graph, models, call, read, answer.text) if read else None
     for position, reading in enumerate(read.facts if read else ()):
-        fact = _checked(reading, answer, about)
+        fact = _checked(reading, answer, about, again)
         if not isinstance(fact, AnswerFact):
             found.unread.append(Unread(call_id="M4", source_id=answer.answer_id, reason=fact))
             continue
@@ -228,7 +232,9 @@ def _pick(graph: TaskGraph, models: ModelPort, version: str, listed: str, length
     return read.index
 
 
-def _checked(reading: AnswerReading, answer: Answer, about: About) -> AnswerFact | Reason:
+def _checked(
+    reading: AnswerReading, answer: Answer, about: About, again: Callable[[], bool] | None
+) -> AnswerFact | Reason:
     """The frozen fact, or why there is none. Only stated work carries minutes to read again."""
     if not is_quoted_from(reading.quote, answer.text):
         return "quote_not_in_source"
@@ -243,7 +249,7 @@ def _checked(reading: AnswerReading, answer: Answer, about: About) -> AnswerFact
         )
     except ContractError:
         return "contradicts_itself"
-    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes:
+    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes and not (again and again()):
         return "minutes_disagree"
     return fact
 
@@ -273,6 +279,8 @@ def _read_work(
         refused = (
             "another_day" if reading.another_day else _work_refused(reading.quote, reading.minutes, text)
         )
+        if refused == "minutes_disagree" and read and _work_agrees(graph, models, call, read, text):
+            refused = None
         if refused:
             found.unread.append(Unread(call_id="M2", source_id=source_id, reason=refused))
             continue
@@ -287,6 +295,45 @@ def _read_work(
         claim_id = f"claim:{source_id}:{position}"
         keep_claim(graph, claim_id, claim)
         found.claim_ids.append(claim_id)
+
+
+def _work_agrees(graph: TaskGraph, models: ModelPort, call: ModelCall, read: WorkReadings, text: str) -> bool:
+    """M11 on a note or an own message: the same pieces of work, each with the same amount and kind."""
+    second = _read_again(graph, models, call, M11_WORK_VERSION, WorkReadings)
+    return second is not None and _same(
+        text,
+        [(each.quote, (each.minutes, each.category, each.another_day)) for each in read.claims],
+        [(each.quote, (each.minutes, each.category, each.another_day)) for each in second.claims],
+    )
+
+
+def _answer_agrees(
+    graph: TaskGraph, models: ModelPort, call: ModelCall, read: AnswerReadings, text: str
+) -> bool:
+    """M11 on an answer: it settles the same things, with the same amounts."""
+    second = _read_again(graph, models, call, M11_ANSWER_VERSION, AnswerReadings)
+    return second is not None and _same(
+        text,
+        [(each.quote, (each.disposition, each.minutes, each.category)) for each in read.facts],
+        [(each.quote, (each.disposition, each.minutes, each.category)) for each in second.facts],
+    )
+
+
+def _read_again[OutputT: Shape](
+    graph: TaskGraph, models: ModelPort, call: ModelCall, version: str, output: type[OutputT]
+) -> OutputT | None:
+    """The same text, put to the larger reader. It is not told what the first one said. It is asked once for
+    each source, because the reading is kept. A failure is no agreement, and the first check stands."""
+    again = ModelCall(call_id="M11", role="reader.large", prompt_version=version, input=call.input)
+    return _ask(graph, models, again, output, _Found(), "again")
+
+
+def _same(text: str, first: Sequence[tuple[str, object]], second: Sequence[tuple[str, object]]) -> bool:
+    """Both readings state the same things in the order of the text. Every quote must stand in the text."""
+    if not all(is_quoted_from(quote, text) for quote, _ in (*first, *second)):
+        return False
+    in_order = [sorted(read, key=lambda each: text.index(each[0])) for read in (first, second)]
+    return [said for _, said in in_order[0]] == [said for _, said in in_order[1]]
 
 
 def _read_cancellation(

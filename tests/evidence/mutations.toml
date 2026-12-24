@@ -43,7 +43,7 @@ new = '''    if False:'''
 [[mutation]]
 name = "an answer's work is kept though its minutes disagree with its quote"
 file = "../../src/core/agents/evidence.py"
-old = '''    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes:'''
+old = '''    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes and not (again and again()):'''
 new = '''    if False:'''
 
 [[mutation]]
@@ -145,3 +145,24 @@ name = "a date after the hours is read as minutes"
 file = "../../src/core/agents/evidence.py"
 old = '''(?=\s*(?:$|[,;)]|\.(?!\d))|\s+(?:on|for|-|[a-z]+ing)\s)'''
 new = ''''''
+
+# ---------- the second reading (M11) ----------
+[[mutation]]
+name = "a second reading that failed counts as agreement on a note"
+file = "../../src/core/agents/evidence.py"
+old = '''    second = _read_again(graph, models, call, M11_WORK_VERSION, WorkReadings)
+    return second is not None and _same('''
+new = '''    second = _read_again(graph, models, call, M11_WORK_VERSION, WorkReadings)
+    return second is None or _same('''
+
+[[mutation]]
+name = "a second reading is not held to the span rule"
+file = "../../src/core/agents/evidence.py"
+old = '''    if not all(is_quoted_from(quote, text) for quote, _ in (*first, *second)):'''
+new = '''    if not all(is_quoted_from(quote, text) for quote, _ in first):'''
+
+[[mutation]]
+name = "a second reading may state another amount for a note"
+file = "../../src/core/agents/evidence.py"
+old = '''        [(each.quote, (each.minutes, each.category, each.another_day)) for each in second.claims],'''
+new = '''        [(each.quote, (each.minutes, each.category, each.another_day)) for each in read.claims],'''
