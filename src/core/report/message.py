@@ -14,8 +14,8 @@ from core.orchestration.registry import WorkflowSpec
 _NOTHING_SENT = "Nothing was sent, changed or approved."
 BY_REASON: Mapping[RouteReason, str] = {
     "unsupported": (
-        "I cannot help with this request, so I did nothing with it. I can fill in your own timesheet, send or "
-        "update your own travel request, and ask for access to a company resource for you."
+        "I cannot help with this request, so I did nothing with it. I can fill in your own timesheet, send "
+        "or update your own travel request, and ask for access to a company resource for you."
     ),
     "history_unsettled": (
         "You already have this access, and I could not tell if it has ever worked for you, so I raised no "
@@ -26,8 +26,8 @@ BY_REASON: Mapping[RouteReason, str] = {
         "request again when you have settled what is still open."
     ),
     "declined": (
-        f"You did not confirm what I prepared, so I stopped. {_NOTHING_SENT} Please send me the request again "
-        "and tell me what should be different."
+        f"You did not confirm what I prepared, so I stopped. {_NOTHING_SENT} Please send me the request "
+        "again and tell me what should be different."
     ),
     "hash_mismatch": (
         "What was recorded for your confirmation did not match what I prepared, so I stopped to be safe. "
@@ -47,8 +47,8 @@ BY_REASON: Mapping[RouteReason, str] = {
     ),
     "write_uncertain": (
         "I sent the request you confirmed, but no answer came back, and I could not find it in the system. I "
-        "will not send it again, because that could make a second one. Please check the system before you ask "
-        "me again."
+        "will not send it again, because that could make a second one. Please check the system before you "
+        "ask me again."
     ),
     "writes_disabled": (
         f"I prepared your request, but I am not allowed to send anything in this run. {_NOTHING_SENT} "
@@ -83,3 +83,8 @@ def told(
 def _may_have_been_sent(route: RouteDecision, error: NodeError | None) -> bool:
     """A failure in `submit` can come after the request went out, so nobody may say that nothing did."""
     return error is not None and error.node == "submit" and route.reason != "confirmed"
+
+
+def moved_on(record_id: str, state: str) -> str:
+    """The message of a record whose state changed after the message was written, before the file was."""
+    raise NotImplementedError
