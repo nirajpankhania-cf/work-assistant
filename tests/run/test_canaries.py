@@ -103,7 +103,8 @@ def _run(folder: Path, task_id: str, world: Json) -> Any:
 
 def _found(folder: Path, ran: Any) -> dict[str, list[str]]:
     """Each canary, and the files it is in. The world the mock serves is not the assistant's."""
-    files = [folder / "mock.sqlite", *(folder / "state").iterdir()]
+    files = [folder / "mock.sqlite", *(each for each in (folder / "state").rglob("*") if each.is_file())]
+    assert any(file.suffix == ".jsonl" for file in files)  # the trace is one of them
     held = {file.name: file.read_bytes() for file in files}
     held["outcome"] = ran.report.outcome.model_dump_json().encode()
     return {

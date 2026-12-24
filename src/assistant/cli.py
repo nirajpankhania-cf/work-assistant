@@ -32,6 +32,7 @@ from core.run.start import (
 )
 from core.run.submission import SUBMISSION, write_submission
 from core.run.worker import RunStopped, Worker
+from core.telemetry.tracing import trace_file
 
 A_DAY = 86_400
 
@@ -161,6 +162,8 @@ def _work_the_queue(
         worker.stop()
     if left := len(_open(tasks, state_folder)):
         _say(f"warning: {left} requests are not finished. The same command goes on with them")
+    if untraced := sum(not trace_file(state_folder, task["task_id"]).is_file() for task in tasks):
+        _say(f"warning: {untraced} requests have no trace file")
     _say(f"{len(outcomes)} outcomes written to {options.out / SUBMISSION}")
     return 0
 

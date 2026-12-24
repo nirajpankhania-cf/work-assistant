@@ -15,6 +15,8 @@ from core.contracts import ContractError, NodeError
 from core.orchestration.state import TaskState
 from core.ports.model import ModelFailure
 from core.ports.service import ServiceFailure
+from core.ports.telemetry import Telemetry, Value
+from core.telemetry.tracing import Tracing
 
 Update = Mapping[str, object]
 Body = Callable[[TaskState], Update]
@@ -56,7 +58,11 @@ def _never() -> bool:
 
 
 def task_graph(
-    bodies: Bodies, *, is_confirmed: Callable[[], bool], is_late: Callable[[], bool] = _never
+    bodies: Bodies,
+    *,
+    is_confirmed: Callable[[], bool],
+    is_late: Callable[[], bool] = _never,
+    telemetry: Telemetry | None = None,
 ) -> TaskGraphBuilder:
     """The graph of §4.1, not yet compiled.
 
@@ -75,11 +81,12 @@ def task_graph(
 
     graph: TaskGraphBuilder = StateGraph(TaskState)
     for field in fields(Bodies):
+        node = _wrapped(
+            field.name, getattr(bodies, field.name), _never if field.name in ALWAYS_RUN else is_late
+        )
         graph.add_node(
             field.name,
-            _wrapped(
-                field.name, getattr(bodies, field.name), _never if field.name in ALWAYS_RUN else is_late
-            ),
+            _traced(field.name, node, telemetry or Tracing()),
             metadata={"boundary": "write"} if field.name == WRITE_NODE else None,
         )
     graph.add_edge(START, "frame")
@@ -150,6 +157,26 @@ def _wrapped(name: str, body: Body, is_late: Callable[[], bool]) -> _Node:
         except ContractError:
             return _failed(NodeError(node=name, kind="bad_shape", field=_unfit_field(state, update)))
         return update
+
+    return node
+
+
+def _traced(name: str, inner: _Node, telemetry: Telemetry) -> _Node:
+    """The node with its span (§7.2). It stands outside `_wrapped`, so a step that failed has its kind."""
+
+    def node(state: TaskState) -> dict[str, object]:
+        with telemetry.span("node", name) as span:
+            update = inner(state)
+            seen: dict[str, Value] = {"assistant.node": name}
+            if update.get("error_kind"):
+                seen["assistant.error_kind"] = str(update["error_kind"])
+            if update.get("changed_from"):
+                seen["assistant.route_before"] = str(update["changed_from"])
+                seen["assistant.route_after"] = str(update["action"])
+                seen["assistant.finding_id"] = str(update["changed_by_finding"])
+                span.event("route_changed", {})
+            span.set(seen)
+            return update
 
     return node
 

@@ -29,8 +29,8 @@ new = "if kind not in WRITE_ROUTES:"
 [[mutation]]
 name = "a write is sent under the Liaison's name"
 file = "../../src/core/gateway/client.py"
-old = '''reply = _post(self._http, "submitter", path, body)'''
-new = '''reply = _post(self._http, "liaison", path, body)'''
+old = '''reply = self._post("submitter", route, path, body)'''
+new = '''reply = self._post("liaison", route, path, body)'''
 
 # ---------- sent once, never again (D-07) ----------
 [[mutation]]
