@@ -179,10 +179,14 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           cat > "$RUNNER_TEMP/sealed" <<'END'
-          #!/bin/sh
+          #!/bin/bash
           # A network of its own that holds only loopback. Root makes it, and the command runs as the caller.
-          exec sudo -E env "PATH=$PATH" "HOME=$HOME" unshare --net sh -c '
-            ip link set lo up && exec setpriv --reuid "$SUDO_UID" --regid "$SUDO_GID" --init-groups "$@"' sh "$@"
+          # The settings are handed over one by one, because the runner's sudo ignores -E.
+          mapfile -d "" own < <(env -0)
+          exec sudo env -i "${own[@]}" unshare --net sh -c '
+            uid=$1 gid=$2; shift 2
+            ip link set lo up && exec setpriv --reuid "$uid" --regid "$gid" --init-groups "$@"
+          ' sh "$(id -u)" "$(id -g)" "$@"
           END
           chmod +x "$RUNNER_TEMP/sealed"
 
@@ -215,6 +219,7 @@ jobs:
           END
           uv run --no-sync python "$RUNNER_TEMP/reach.py" open
           "$RUNNER_TEMP/sealed" uv run --no-sync python "$RUNNER_TEMP/reach.py" sealed
+          "$RUNNER_TEMP/sealed" sh -c 'test "$1" = "$UV_CACHE_DIR $ASSISTANT_WRITES_ENABLED"' sh "$UV_CACHE_DIR $ASSISTANT_WRITES_ENABLED"
 
       # The network is off here, so the rehearsal's installs also prove that a warm cache is enough.
       - name: ${{ matrix.part.name }}
