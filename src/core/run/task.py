@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,7 @@ from core.ports.graph_store import Node, TaskGraph
 from core.ports.model import ModelPort
 from core.ports.service import GetRoute, ServiceFailure
 from core.records import Answer
+from core.report.message import told
 from core.report.outcome import Ended, Report, Reporter
 from core.router.decide import Event, NotCovered, WriteEnded, decide
 from core.run.deadline import Deadline, ModelsUntil
@@ -375,15 +377,18 @@ class TaskRun:
     def _ended(self, state: TaskState) -> Ended:
         workflow = state.workflow or self._nearest
         spec = self._agents.specs.get(workflow)
+        route, error = _route_in(state), _error_in(state)
+        proposal = self._proposal_of(state) if state.proposal_id is not None else None
         return Ended(
             task_id=self._task_id,
             employee_id=self._employee_id,
             workflow=workflow,
             required_evidence=spec.required_evidence if spec is not None else (),
-            route=_route_in(state),
-            proposal=self._proposal_of(state) if state.proposal_id is not None else None,
+            route=route,
+            proposal=proposal,
             write=self._receipt() or self._write,
-            error=_error_in(state),
+            error=error,
+            tell=partial(told, spec, route, proposal, error) if spec is not None else None,
         )
 
     def _spec(self, state: TaskState) -> WorkflowSpec[Any, Any]:
@@ -424,8 +429,8 @@ class TaskRun:
 
 
 def _nothing_yet(_state: TaskState) -> Update:
-    """`verify` and `message`. The Reporter reads the record's state inside `report` (D-41), and the
-    Messenger is not built, so the Reporter uses its last resort."""
+    """`verify` and `message`. The Reporter reads the record's state inside `report` (D-41), and the message
+    says that state, so it is filled there too (D-64)."""
     return {}
 
 
