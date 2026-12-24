@@ -23,6 +23,7 @@ from core.contracts import (
     ITFacts,
     MissingItem,
     NodeError,
+    Outcome,
     Proposal,
     RouteDecision,
     SealedDraft,
@@ -558,6 +559,43 @@ def test_report_message_of_120_characters_after_strip_is_sent_unchanged(drafts: 
     report = _reporter(drafts).report(ended)
 
     assert (report.outcome.employee_message, report.last_resort_message) == (exact, False)
+
+
+def test_report_asks_for_the_message_of_the_outcome_as_it_was_built(drafts: DraftJournal) -> None:
+    seen: list[tuple[str, str, str]] = []
+
+    def tell(outcome: Outcome) -> str:
+        seen.append((outcome.action, outcome.workflow_state, outcome.receipt_ref))
+        return GOOD_MESSAGE
+
+    landed = WriteResult(status="written", record_id="IT-9", state="old")
+    service = ScriptedService({("/v1/it/tickets/{id}", "IT-9"): {"state": "read_again"}})
+    ended = _ended(route=SUBMIT, proposal=Proposal(facts=IT_FACTS), write=landed, message=None, tell=tell)
+
+    report = _reporter(drafts, service=service).report(ended)
+
+    assert (report.outcome.employee_message, report.last_resort_message) == (GOOD_MESSAGE, False)
+    assert seen == [("submit", "read_again", "IT-9")]
+
+
+def test_report_message_that_cannot_be_made_sends_the_last_resort(drafts: DraftJournal) -> None:
+    def fails(_outcome: Outcome) -> str:
+        raise RuntimeError("a plug-in broke")
+
+    ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS), message=None, tell=fails)
+
+    report = _reporter(drafts).report(ended)
+
+    assert (report.outcome.employee_message, report.last_resort_message) == (LAST_RESORT_MESSAGE, True)
+
+
+def test_report_told_message_with_a_private_string_sends_the_last_resort(drafts: DraftJournal) -> None:
+    told = f"{GOOD_MESSAGE} {PRIVATE}"
+    ended = _ended(route=NOTED, proposal=Proposal(facts=IT_FACTS), message=None, tell=lambda _: told)
+
+    report = _scanning(drafts).report(ended)
+
+    assert (report.outcome.employee_message, report.last_resort_message) == (LAST_RESORT_MESSAGE, True)
 
 
 def test_last_resort_message_is_120_characters_after_strip_and_holds_no_digit() -> None:
