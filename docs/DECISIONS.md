@@ -87,6 +87,7 @@ Two facts drive most entries:
 | D-68 | 2026-12-26 | The `policy-edges` answers come from two sheets, and an unanswered situation is not run | Proposed, for Julian and Niraj to confirm |
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
+| D-71 | 2026-12-26 | `assistant view` shows each request of a finished run on one screen. Not merged before the holdout | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -811,6 +812,18 @@ Two facts drive most entries:
   - The third column is what was proposed, not what was written. The receipt is in the journal and the outcome.
   - The files hold the employee's own notes. They stay in the run's folder, and git ignores their names.
 - **Revisit if:** the graph gets edges from a claim to its session and from a session to its line.
+
+## D-71 `assistant view` shows each request of a finished run on one screen
+
+- **Chose:** `assistant view --out <folder>` reads the journal, the traces and the graph of a run and writes `viewer.html`, one page that needs no server and loads nothing. A list of the requests is on the left. For the chosen one the page shows the request, the outcome with the message to the employee, the receipt, the questions with their answers, each draft with the employee's reply, the evidence picture of D-70, and the audit trail from the trace. All files are opened read-only.
+- **Replaced:** nothing. The brief does not ask for a front end. This is a new feature after the feature stop of 23 December, so it needs both people's agreement, and it is merged after the holdout of 30 December.
+- **Why:** the demo must show a question, the confirmed draft, the receipt, the audit trail and the evidence graph. They were in three files, and two of those files could not be read without a tool.
+- **Not chosen:** a page in which an employee asks and confirms. The mock service plays the employee, so that page would need changes to the question and confirmation code, which is guard code. It belongs to the list of what we would change before a pilot.
+- **Cost:**
+  - The page holds the employee's own words, the answers and the drafts, which the report never does. It stays in the run's folder, and git ignores its name.
+  - The run does not save the wording of a question. The page shows what the question was about, and says that the wording is missing.
+  - The audit trail is our own trace. The service's audit is not in it.
+- **Revisit if:** `assistant run --task` is built. The page could then show a request that has just been run.
 
 ## Open decisions
 

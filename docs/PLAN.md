@@ -559,6 +559,7 @@ A first run is a fair score: nobody working on the code had read the texts. A de
 7. Added on 26 December: the `policy-edges` world is built on `test/policy-edges` (D-68). It runs once the answers are in: J fills `evals/worlds/edges_timesheet.toml`, and N fills `evals/worlds/edges_it_travel.toml`. It has no score yet.
 8. Added on 26 December: `assistant report` is built on `feat/assistant-report` (D-69). Give it `--prices evals/model_prices.json` to see the cost. N reviews the read-only opening in `journal.py`.
 9. Added on 26 December: `assistant graph` is built on `feat/graph-picture`, on top of `feat/assistant-report` (D-70). It is N's file in section 3, built by J. N reviews it. For the demo, choose a timesheet in which the employee was asked a question.
+10. Added on 26 December: `assistant view`, one page with every request of a finished run, is built on `feat/run-viewer` (D-71). It is not in the plan. It is merged after the holdout, and only if both agree.
 
 **Questions for the assessors**
 

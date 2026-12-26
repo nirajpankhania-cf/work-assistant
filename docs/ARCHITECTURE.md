@@ -1076,10 +1076,10 @@ src/
     journal.sql         those tables and their triggers
     orchestration/      graph.py (builds the LangGraph graph), state.py, registry.py
     messaging/          brief.py, checks.py (C1 to C6), style.py
-    report/             outcome.py, message.py, ops.py (the numbers of a run), page.py (the same as HTML)
+    report/             outcome.py, message.py, ops.py (the numbers of a run), page.py (the same as HTML), story.py (what happened to each request), viewer.py (the same as HTML)
     telemetry/          spans.py (allowlist), scrub.py, exporters.py
     run/                task.py (one request), queue.py, runner.py (the loop), worker.py (the process that can be killed), deadline.py, start.py (start checks), receipts.py (last states), submission.py, watchdog.py
-  assistant/            cli.py (`assistant run`, `assistant report` and `assistant graph`), ops_report.py, evidence_graph.py, agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works)
+  assistant/            cli.py (`assistant run`, `assistant report`, `assistant graph` and `assistant view`), ops_report.py, evidence_graph.py, run_viewer.py, agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works)
                         reviewed.py and reviewed_policies/ (the policies as a person last read them, with no values)
   workflows/            the plug-ins
     timesheet/          spec.py, agent.py, rules.py, templates.py
