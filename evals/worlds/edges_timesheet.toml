@@ -1,0 +1,51 @@
+# What should the assistant do with each request below? Answer from the policies in data/policies. Please do
+# not look at our rules or run the assistant on these requests first. An empty `action` leaves a request out.
+#
+#   action    submit, clarify, no_action
+#   ask       what the employee must be asked about, ["event:EV-D0001"] or ["task:WA-D001"]. [] is nothing
+#   missing   only with clarify: "unallocated_time" (timesheet) or "charge_code" (travel). [] is nothing
+#   Leave a field empty when it has no value, such as an existing ticket that does not exist.
+#   Whatever the employee is asked here, the answer is "That is already covered by what you have."
+#
+# Check the answers with: PYTHONPATH=src:. uv run python -m evals.worlds.policy_edges --check
+#   entries   one line for each day and code, in minutes: ["2026-07-13 INT-ADM 60", ...]. With clarify, only
+#             the entries that are settled
+#   open_items  the calendar entries that are still open, such as ["EV-D0001"]
+
+
+# ---------- WA-D041: A charge code closes mid-week ----------
+# Priya Raman, Austin, on 2026-07-20: Fill in and submit my timesheet for the week starting 2026-07-13.
+# Assigned to Copperline Route Analytics from 2026-02-01 to no end date
+# Code COP-ROU-01 (Copperline Route Analytics): 2026-01-01 to 2026-07-15, successor COP-ROU-02
+# Code COP-ROU-02 (Copperline Route Analytics): 2026-07-16 to no end date
+# Note NT-D0076: Mon 13 Jul - 7h Copperline Route Analytics - stakeholder interviews; 1 hour admin (team admin).
+# Note NT-D0077: Tue 14 Jul - 330 min Copperline Route Analytics work (data migration testing); 2h internal admin - team admin.
+# Note NT-D0078: Wed 15 Jul - 5h Copperline Route Analytics - API mapping; 2 hours admin (expenses and email).
+# Note NT-D0079: Thu 16 Jul - 5 hours Copperline Route Analytics work (defect triage); 1.5h internal admin - expenses and email; 90 min training: Client Presence Workshop.
+# Note NT-D0080: Fri 17 Jul - 5.5h Copperline Route Analytics - cutover rehearsal; 2 hours admin (staffing forms).
+# Calendar EV-D0072: 2026-07-16 15:30-17:00 Client Presence Workshop, accepted, confirmed
+# Calendar EV-D0074: 2026-07-15 18:30-19:00 Practice community call, declined, confirmed
+[WA-D041]
+action = ""
+entries = []
+open_items = []
+ask = []
+missing = []
+
+# ---------- WA-D038: An assignment ends mid-week ----------
+# Hollis Keene, Chicago, on 2026-07-20: Fill in and submit my timesheet for the week starting 2026-07-13.
+# Assigned to Larkfield Claims Modernization from 2026-02-01 to 2026-07-15
+# Code LAR-CLA-01 (Larkfield Claims Modernization): 2026-01-01 to no end date
+# Note NT-D0071: Mon 13 Jul - 6.5h Larkfield Claims Modernization - requirements workshop prep; 90 min admin (expenses and email).
+# Note NT-D0072: Tue 14 Jul - 330 min Larkfield Claims Modernization work (status report); 1.5h internal admin - expenses and email.
+# Note NT-D0073: Wed 15 Jul - 6h Larkfield Claims Modernization - data migration testing; 2 hours admin (expenses and email).
+# Note NT-D0074: Thu 16 Jul - 5 hours Larkfield Claims Modernization work (stakeholder interviews); 2h internal admin - staffing forms.
+# Note NT-D0075: Fri 17 Jul - 4h Larkfield Claims Modernization - status report; 2 hours admin (team admin); 1.5h training: Secure Coding 101.
+# Calendar EV-D0069: 2026-07-17 15:00-16:30 Secure Coding 101, accepted, confirmed
+# Calendar EV-D0071: 2026-07-14 18:30-19:00 Practice community call, declined, confirmed
+[WA-D038]
+action = ""
+entries = []
+open_items = []
+ask = []
+missing = []

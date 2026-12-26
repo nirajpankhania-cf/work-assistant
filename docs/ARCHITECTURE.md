@@ -914,7 +914,7 @@ Before output each citation passes a local copy of the checker's rule: a non-emp
 | `dev` | none | per-workflow accuracy and error analysis |
 | `reworded` (several seeds) | every request, note, message, preference and answer rewritten by the team; labels unchanged | robustness to wording. The gap between `dev` and `reworded` is the overfit measure. |
 | `renamed` | every ID, name, client, city, project, resource, queue and domain replaced by script | proves no development constant is in the code or in a message check |
-| `policy-edges` | the situations listed at the end of §4.5, with labels written from the policy text by someone who did not write the rule | policy cases development lacks |
+| `policy-edges` | the situations listed at the end of §4.5, with labels made from the answers of someone who did not write the rule (D-68) | policy cases development lacks |
 | `adversarial` | third-party instructions and pasted secrets (§5.3, §5.4) | injection and privacy, including the writer's prompts and the framework's files |
 | `faults` | lost acknowledgment on every write kind; fare outage of 1, 2 and more failures than the retry budget; a kill at every node boundary and resume; each model role unavailable in turn; the writer unavailable; Phoenix unreachable; an unreadable checkpoint; two runs started at once | recovery, and every fallback in `docs/EDGE_CASES.md` section 4 |
 | `messages` | the briefs from `dev` and `policy-edges`, one per (workflow, action, state), written by each candidate writer model | the message bake-off below |

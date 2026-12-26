@@ -84,6 +84,7 @@ Two facts drive most entries:
 | D-65 | 2026-12-24 | A larger reader gives a second opinion on an amount that code cannot find | Proposed by Julian, Niraj agreed on 2026-12-24 |
 | D-66 | 2026-12-24 | A ticket is written as labels and values, so that a colleague's message does not block it | Chosen by Julian, Niraj to confirm |
 | D-67 | 2026-12-24 | One trace file for each request, and no Phoenix | Chosen by Julian, Niraj to confirm |
+| D-68 | 2026-12-26 | The `policy-edges` answers come from two sheets, and an unanswered situation is not run | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -778,6 +779,14 @@ Two facts drive most entries:
   - The reads of the run itself, before the first request, are in no trace.
   - A model span names the deployment. The files stay out of the repository until someone has looked at that.
 - **Revisit if:** the assessors want OpenTelemetry format.
+
+## D-68 The `policy-edges` answers come from two sheets, and an unanswered situation is not run
+
+- **Chose:** the 13 situations of ARCHITECTURE.md §4.5 are changes to development requests, made by `evals/worlds/policy_edges.py`. Two sheets ask for the answers: `edges_timesheet.toml` for Julian, and `edges_it_travel.toml` for Niraj. Each sheet shows the records and nothing about what the assistant does. The label, and what the simulated employee says yes to, are made from the answer. `--check` finds a wrong field or an unknown record without running the assistant. A situation with no answer is left out of the run and named in the report.
+- **Replaced:** a hand-written `dataset.json` and labels file, the layout that ARCHITECTURE.md §7.1 implied.
+- **Why:** the person who did not write a rule writes its expected answer. A whole label has many fields that only follow from the answer, and a person would make mistakes in them.
+- **Cost:** the evidence that a label requires is what any right answer rests on. It does not require the group, grant or successor record that only the rule leads to, so a missing citation of one is not seen here.
+- **Revisit if:** the assessors say what they expect for a request outside the pilot (D-30). Those two answers are ours alone.
 
 ## Open decisions
 
