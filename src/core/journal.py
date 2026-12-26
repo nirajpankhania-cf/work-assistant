@@ -120,6 +120,10 @@ class StoredOutcome(Shape):
     retryable: bool
 
 
+class JournalUnread(Exception):
+    """There is no journal in the folder, or it cannot be read."""
+
+
 class LeaseLost(Exception):
     """Another run holds the lease, so this one starts no further task (§8.3)."""
 
@@ -218,6 +222,19 @@ class JournalReader:
 
     def outcome_for(self, task_id: str) -> StoredOutcome | None:
         return self._first(StoredOutcome, _OUTCOME_FOR, task_id)
+
+    def started_tasks(self) -> dict[str, int]:
+        """Each task that was ever started, with how many times."""
+        sql = "SELECT task_id, sum(starts) FROM task_attempts GROUP BY task_id ORDER BY task_id"
+        return dict(self._connection.execute(sql).fetchall())
+
+    def runs(self) -> tuple[tuple[datetime, datetime | None], ...]:
+        """When each run on this folder started, and when it worked the queue to its end. Oldest first."""
+        rows = self._connection.execute("SELECT started, last_finished FROM runs ORDER BY started").fetchall()
+        return tuple(
+            (datetime.fromisoformat(started), datetime.fromisoformat(finished) if finished else None)
+            for started, finished in rows
+        )
 
 
 class DraftJournal(JournalReader):
@@ -437,3 +454,17 @@ def open_journal(state_folder: Path) -> Journal:
         "journal_created_in_a_used_folder" if version == _CREATED_IN_A_USED_FOLDER else None
     )
     return Journal(connection, no_writes)
+
+
+@contextmanager
+def only_reading(state_folder: Path) -> Iterator[JournalReader]:
+    """The journal for a report. It creates no file and can change none. Raises JournalUnread."""
+    try:
+        path = (state_folder / JOURNAL_FILE).resolve()
+        connection = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=BUSY_TIMEOUT_SECONDS)
+        try:
+            yield JournalReader(connection)
+        finally:
+            connection.close()
+    except sqlite3.DatabaseError:  # its message can quote a path or a row
+        raise JournalUnread from None
