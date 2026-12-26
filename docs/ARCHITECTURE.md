@@ -370,7 +370,7 @@ CREATE VIEW v_supported_by AS SELECT scope, src AS decision, dst AS source_id,
 ```text
 GraphStore      put_reference(node or edge)        # the shared scope, 'ref'
                 task(task_id, employee_id) -> TaskGraph
-                export(task_id) -> Mermaid for the demo's evidence graph
+                export(task_id) -> Mermaid of the request's evidence, for the demo (D-70)
 TaskGraph       node(node_id) -> the task's own record, or else the shared one
                 query(question) -> typed rows       # a typed question that names its statement, Q1 to Q7. No ad hoc SQL.
                 put_node(node), put_edge(edge)      # the task's own scope only
@@ -1066,7 +1066,7 @@ src/
     records.py          the service's records, after the airlock
     ports/              graph_store.py, model.py, employee_channel.py, service.py, telemetry.py
     gateway/            client.py (HTTP, allowlists, scope lock), airlock.py, secret_scan.py, egress.py
-    graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py
+    graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py (the evidence behind a request, and its Mermaid), drawing.py (the same as HTML)
     llm/                roles.py, roles.toml, schemas.py, readings.py, instructions.py (reads prompts/), fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
     agents/             router.py, evidence.py, liaison.py, submitter.py, messenger.py
     router/             decide.py (the action table), week.py (the Monday an employee means), policy.py (the policy values)
@@ -1079,7 +1079,7 @@ src/
     report/             outcome.py, message.py, ops.py (the numbers of a run), page.py (the same as HTML)
     telemetry/          spans.py (allowlist), scrub.py, exporters.py
     run/                task.py (one request), queue.py, runner.py (the loop), worker.py (the process that can be killed), deadline.py, start.py (start checks), receipts.py (last states), submission.py, watchdog.py
-  assistant/            cli.py (`assistant run` and `assistant report`), ops_report.py, agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works)
+  assistant/            cli.py (`assistant run`, `assistant report` and `assistant graph`), ops_report.py, evidence_graph.py, agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works)
                         reviewed.py and reviewed_policies/ (the policies as a person last read them, with no values)
   workflows/            the plug-ins
     timesheet/          spec.py, agent.py, rules.py, templates.py

@@ -86,6 +86,7 @@ Two facts drive most entries:
 | D-67 | 2026-12-24 | One trace file for each request, and no Phoenix | Chosen by Julian, Niraj to confirm |
 | D-68 | 2026-12-26 | The `policy-edges` answers come from two sheets, and an unanswered situation is not run | Proposed, for Julian and Niraj to confirm |
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
+| D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -799,6 +800,17 @@ Two facts drive most entries:
   - A reply that arrived just as the run was killed is not in the journal, so a question or a confirmation can be missing. In the saved `killed-after` run, one of each was.
   - The first-draft rate is a share of the requests with a draft. The checker's first-pass rate counts only the requests that should write, so the two can differ.
 - **Revisit if:** the run starts to record guards and fallbacks.
+
+## D-70 `assistant graph` draws the evidence behind one request from the saved graph
+
+- **Chose:** `assistant graph --out <folder> --task <request>` reads the `graph.sqlite` of a run. It writes `graph-<request>.html`, one page that loads nothing, and `graph-<request>.mmd`, the same picture as Mermaid text. The page has three columns: the records, what was read or decided, and what was proposed. Pointing at a box marks everything that led to it and everything it led to. The file is opened read-only, and the picture shows that request and the shared records only. A record that led to nothing is left out. A claim, its session and the decision that counted it are one box. A private entry is drawn as "a private entry". The text of someone else's message is not in the graph, so it cannot be drawn.
+- **Replaced:** the name `assistant graph draw` in PLAN.md. In ARCHITECTURE.md §4 that name is for another drawing, of the steps every request goes through, which is still not built.
+- **Why:** the brief asks for the evidence graph of a timesheet in the demo, and the graph already holds it. The port promises Mermaid, which needs a script to be drawn. Our own page works with no network.
+- **Cost:**
+  - Two links have no edge in the graph, so they are read from names and values. A session or a decision named `<kind>:<id>` belongs to the claim with that ID, and a session belongs to the line with its day and its code. If a workflow changes those names, the links are lost from the picture.
+  - The third column is what was proposed, not what was written. The receipt is in the journal and the outcome.
+  - The files hold the employee's own notes. They stay in the run's folder, and git ignores their names.
+- **Revisit if:** the graph gets edges from a claim to its session and from a session to its line.
 
 ## Open decisions
 
