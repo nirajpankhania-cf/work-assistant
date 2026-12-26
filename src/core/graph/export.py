@@ -87,7 +87,7 @@ def _results(nodes: Sequence[Node]) -> tuple[list[Box], list[tuple[str, str]]]:
     for proposal in (node for node in nodes if node.type == "Proposal"):
         facts: Mapping[str, Any] = _mapping(proposal.props.get("facts"))
         for line in facts.get("entries") or ():
-            boxes.append(Box(_line(line), _PROPOSED, _line(line), _long(line["minutes"])))
+            boxes.append(Box(_line(line), _PROPOSED, _line(line), hours(line["minutes"])))
         for entry in facts.get("open_items") or ():
             boxes.append(Box(f"open {entry}", _PROPOSED, str(entry), "not settled"))
             links.append((entry, f"open {entry}"))
@@ -112,7 +112,7 @@ def _line(of: Mapping[str, Any]) -> str:
     return f"{of.get('day')} {of.get('code')}"
 
 
-def _long(minutes: Any) -> str:
+def hours(minutes: Any) -> str:
     hours, rest = divmod(int(minutes), 60)
     return (
         " ".join(part for part in (f"{hours} h" if hours else "", f"{rest} min" if rest else "") if part)
@@ -129,7 +129,7 @@ def _box(node: Node, code: object = None) -> Box:
     day = f" {props['day']}" if props.get("day") else ""
     match node.type:
         case "WorkClaim":
-            head = f"Work{day}, {_long(props.get('minutes') or 0)}{f' on {code}' if code else ''}"
+            head = f"Work{day}, {hours(props.get('minutes') or 0)}{f' on {code}' if code else ''}"
             return Box(node.id, _READ, head, str(_mapping(props.get("span")).get("quote", "")))
         case "Decision":
             return Box(node.id, _READ, "Decision", str(props.get("claim", "")))

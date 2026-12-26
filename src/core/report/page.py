@@ -13,7 +13,7 @@ NOT_MEASURED = (
     "The time of a start that was killed: its trace has no end.",
     "An answer or a confirmation that arrived just as the run was killed: the journal does not know it.",
 )
-_STYLE = """
+STYLE = """
 :root {
   color-scheme: light dark;
   --page: light-dark(#f5f6f8, #101010); --card: light-dark(#ffffff, #191919);
@@ -58,7 +58,7 @@ a { color: light-dark(#1b64be, #6aabf1); }
 """
 
 
-class _Markup(str):
+class Markup(str):
     """A cell that is HTML already. Every other cell is escaped."""
 
     __slots__ = ()
@@ -70,18 +70,18 @@ def page(found: Metrics, traces: str) -> str:
         "<!doctype html>",
         '<html lang="en"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width"><title>Run report</title>',
-        f"<style>{_STYLE}</style></head><body><main>",
+        f"<style>{STYLE}</style></head><body><main>",
         *_top(found),
         *_tiles(found),
         *(_alerts(found.alerts) if found.alerts else ()),
         "<section><h2>By workflow</h2>",
-        _table(
+        table(
             ("Workflow", "#Requests", "Outcomes", "Median time", "#95% within", "Median cost", "#95% within"),
             _workflows(found),
         ),
         "</section>",
         '<div class="pair"><section><h2>Models</h2>',
-        _table(
+        table(
             ("Model", "Role", "#Calls", "#Failed", "#Tokens in", "#Tokens out", "#Cost"),
             [
                 (
@@ -93,10 +93,10 @@ def page(found: Metrics, traces: str) -> str:
         ),
         *([f"<p>No price was given for {escape(', '.join(found.no_price))}.</p>"] if found.no_price else []),
         "</section><section><h2>Calls to the service that failed</h2>",
-        _table(("Call", "#Times"), found.failed_calls.items()),
+        table(("Call", "#Times"), found.failed_calls.items()),
         "</section></div>",
         "<section><h2>Requests</h2>",
-        _table(
+        table(
             (
                 "Request", "Workflow", "Action", "Why", "State", "Receipt", "Write",
                 "#Questions", "#Drafts", "#Starts", "#Time", "#Cost", "Alerts",
@@ -126,7 +126,7 @@ def _top(found: Metrics) -> Iterable[str]:
 
 def _tiles(found: Metrics) -> Iterable[str]:
     first = "none" if found.first_draft_confirmed is None else f"{found.first_draft_confirmed:.0%}"
-    declines = ", ".join(f"{number} {_words(reading)}" for reading, number in found.declines.items())
+    declines = ", ".join(f"{number} {words(reading)}" for reading, number in found.declines.items())
     time, cost = found.seconds.get("all"), found.cost_per_request.get("all")
     landed = sum(number for kind, number in found.writes.items() if kind != "no receipt")
     tiles = (
@@ -134,7 +134,7 @@ def _tiles(found: Metrics) -> Iterable[str]:
         ("Writes", landed, ", ".join(f"{n} {kind}" for kind, n in found.writes.items())),
         ("Questions to employees", found.questions, ""),
         ("First draft confirmed", first, f"declined: {declines}" if declines else "of requests with a draft"),
-        ("Median time", _time(time.median) if time else "unknown", "for one request"),
+        ("Median time", took(time.median) if time else "unknown", "for one request"),
         (
             "Model cost",
             "unknown" if found.cost_usd is None else f"${found.cost_usd:.2f}",
@@ -162,19 +162,19 @@ def _workflows(found: Metrics) -> Iterable[Sequence[object]]:
     for workflow, actions in found.outcomes.items():
         time, cost = found.seconds.get(workflow), found.cost_per_request.get(workflow)
         yield (
-            _Markup(f'<td class="name">{escape(_words(workflow))}</td>'),
+            Markup(f'<td class="name">{escape(words(workflow))}</td>'),
             sum(actions.values()),
-            ", ".join(f"{number} {_words(action)}" for action, number in actions.items()),
-            _bar(time.median, slowest, _time(time.median)) if time else "unknown",
-            _time(time.p95) if time else "unknown",
+            ", ".join(f"{number} {words(action)}" for action, number in actions.items()),
+            _bar(time.median, slowest, took(time.median)) if time else "unknown",
+            took(time.p95) if time else "unknown",
             _bar(cost.median, dearest, _usd(cost.median)) if cost else "unknown",
             _usd(cost.p95 if cost else None),
         )
 
 
-def _bar(value: float, most: float, text: str) -> _Markup:
+def _bar(value: float, most: float, text: str) -> Markup:
     wide = 100 * value / most if most else 0
-    return _Markup(
+    return Markup(
         f'<td class="measure">{escape(text)}<span class="bar" style="width:{wide:.0f}%"></span></td>'
     )
 
@@ -182,21 +182,21 @@ def _bar(value: float, most: float, text: str) -> _Markup:
 def _row(request: Request, traces: str) -> Sequence[object]:
     link = escape(f"{traces}/{request.task_id}.jsonl")
     return (
-        _Markup(f'<td class="name"><a href="{link}">{escape(request.task_id)}</a></td>'),
-        _words(request.workflow), _words(request.action), _words(request.reason), _words(request.state),
+        Markup(f'<td class="name"><a href="{link}">{escape(request.task_id)}</a></td>'),
+        words(request.workflow), words(request.action), words(request.reason), words(request.state),
         request.receipt, request.write, request.questions, request.drafts, request.starts,
-        "" if request.seconds is None else _time(request.seconds), _usd(request.cost_usd),
-        _Markup(f'<td class="alert">{escape("; ".join(request.alerts))}</td>'),
+        "" if request.seconds is None else took(request.seconds), _usd(request.cost_usd),
+        Markup(f'<td class="alert">{escape("; ".join(request.alerts))}</td>'),
     )  # fmt: skip
 
 
-def _words(code: str) -> str:
+def words(code: str) -> str:
     """A code of the contracts as a person writes it."""
     named = {"it": "IT", "timesheet": "Timesheet", "travel": "Travel"}
     return named.get(code, code.replace("_", " "))
 
 
-def _time(seconds: float) -> str:
+def took(seconds: float) -> str:
     return f"{seconds:.1f} s"
 
 
@@ -204,12 +204,12 @@ def _usd(cost: float | None) -> str:
     return "unknown" if cost is None else f"${cost:.4f}"
 
 
-def _table(heads: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
+def table(heads: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
     """A head that starts with # is a column of numbers."""
     kinds = [' class="n"' if head.startswith("#") else "" for head in heads]
     lines = [
         "".join(
-            cell if isinstance(cell, _Markup) else f"<td{kind}>{escape(str(cell))}</td>"
+            cell if isinstance(cell, Markup) else f"<td{kind}>{escape(str(cell))}</td>"
             for kind, cell in zip(kinds, row, strict=True)
         )
         for row in rows

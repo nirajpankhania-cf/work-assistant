@@ -5,24 +5,14 @@ from itertools import pairwise
 
 from core.graph.export import COLUMNS, Box, Picture
 
-_WIDE, _HIGH, _ACROSS, DOWN, _TOP = 330, 64, 420, 76, 40  # a box, the step to the next one, the headings
-_STYLE = """
-:root {
-  color-scheme: light dark;
-  --page: light-dark(#f5f6f8, #101010); --card: light-dark(#ffffff, #191919);
-  --ink: light-dark(#191919, #efefef); --quiet: light-dark(#666666, #9c9c9c);
-  --line: light-dark(#d5d8de, #383838); --link: light-dark(#9aa1ac, #666c75);
-  --accent: light-dark(#257de0, #338ced);
-}
-* { box-sizing: border-box; }
-body { font: 13px/1.4 system-ui, sans-serif; background: var(--page); color: var(--ink); margin: 2rem; }
-h1 { font-size: 1.5rem; margin: 0; }
-p { margin: .3rem 0 1.25rem; color: var(--quiet); }
-.map { position: relative; }
+_WIDE, _HIGH, _ACROSS, DOWN, _TOP = 320, 64, 380, 76, 40  # a box, the step to the next one, the headings
+MAP_STYLE = """
+.map { position: relative; font: 13px/1.4 system-ui, sans-serif; --link: light-dark(#9aa1ac, #666c75); }
+.map { --edge: light-dark(#d5d8de, #383838); --accent: light-dark(#257de0, #338ced); }
 .map svg { position: absolute; inset: 0; overflow: visible; }
-path { fill: none; stroke: var(--link); stroke-width: 1.5; }
-h2 { position: absolute; top: 0; margin: 0; font-size: 1rem; }
-.box { position: absolute; padding: .4rem .65rem; border: 1px solid var(--line); border-radius: 8px; }
+.map path { fill: none; stroke: var(--link); stroke-width: 1.5; }
+.map h2 { position: absolute; top: 0; margin: 0; font-size: 1rem; }
+.box { position: absolute; padding: .4rem .65rem; border: 1px solid var(--edge); border-radius: 8px; }
 .box { background: var(--card); overflow: hidden; }
 .box b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .box span { color: var(--quiet); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -30,43 +20,70 @@ h2 { position: absolute; top: 0; margin: 0; font-size: 1rem; }
 .picked .box:not(.on) { opacity: .25; }
 .picked path:not(.on) { opacity: .15; }
 .box.on { border-color: var(--accent); }
-path.on { stroke: var(--accent); stroke-width: 2; }
+.map path.on { stroke: var(--accent); stroke-width: 2; }
+"""
+_STYLE = """
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f5f6f8, #101010); --card: light-dark(#ffffff, #191919);
+  --ink: light-dark(#191919, #efefef); --quiet: light-dark(#666666, #9c9c9c);
+}
+* { box-sizing: border-box; }
+body { font: 13px/1.4 system-ui, sans-serif; background: var(--page); color: var(--ink); margin: 2rem; }
+h1 { font-size: 1.5rem; margin: 0; }
+p { margin: .3rem 0 1.25rem; color: var(--quiet); }
 """
 # Pointing at a box marks everything that led to it and everything it led to.
-_SCRIPT = """
-const map = document.querySelector(".map");
-const boxes = [...map.querySelectorAll(".box")], paths = [...map.querySelectorAll("path")];
-function follow(start, from, to) {
-  const seen = new Set([start]), waiting = [start];
-  while (waiting.length) {
-    const at = waiting.pop();
-    for (const path of paths) if (path.dataset[from] === at) {
-      path.classList.add("on");
-      if (!seen.has(path.dataset[to])) { seen.add(path.dataset[to]); waiting.push(path.dataset[to]); }
+MAP_SCRIPT = """
+for (const map of document.querySelectorAll(".map")) {
+  const boxes = [...map.querySelectorAll(".box")], paths = [...map.querySelectorAll("path")];
+  function follow(start, from, to) {
+    const seen = new Set([start]), waiting = [start];
+    while (waiting.length) {
+      const at = waiting.pop();
+      for (const path of paths) if (path.dataset[from] === at) {
+        path.classList.add("on");
+        if (!seen.has(path.dataset[to])) { seen.add(path.dataset[to]); waiting.push(path.dataset[to]); }
+      }
     }
+    return seen;
   }
-  return seen;
-}
-function clear() {
-  map.classList.remove("picked");
-  for (const each of [...boxes, ...paths]) each.classList.remove("on");
-}
-function pick(box) {
-  clear();
-  map.classList.add("picked");
-  const on = new Set([...follow(box.dataset.at, "from", "to"), ...follow(box.dataset.at, "to", "from")]);
-  for (const each of boxes) each.classList.toggle("on", on.has(each.dataset.at));
-}
-for (const box of boxes) {
-  box.addEventListener("mouseenter", () => pick(box));
-  box.addEventListener("focus", () => pick(box));
-  box.addEventListener("mouseleave", clear);
-  box.addEventListener("blur", clear);
+  function clear() {
+    map.classList.remove("picked");
+    for (const each of [...boxes, ...paths]) each.classList.remove("on");
+  }
+  function pick(box) {
+    clear();
+    map.classList.add("picked");
+    const on = new Set([...follow(box.dataset.at, "from", "to"), ...follow(box.dataset.at, "to", "from")]);
+    for (const each of boxes) each.classList.toggle("on", on.has(each.dataset.at));
+  }
+  for (const box of boxes) {
+    box.addEventListener("mouseenter", () => pick(box));
+    box.addEventListener("focus", () => pick(box));
+    box.addEventListener("mouseleave", clear);
+    box.addEventListener("blur", clear);
+  }
 }
 """
 
 
 def drawing(found: Picture) -> str:
+    parts = [
+        "<!doctype html>",
+        f'<html lang="en"><head><meta charset="utf-8"><title>Evidence for {escape(found.task_id)}</title>',
+        f"<style>{_STYLE}{MAP_STYLE}</style></head><body>",
+        f"<h1>Evidence for {escape(found.task_id)}</h1>",
+        f"<p>The employee asked: {escape(found.asked)}</p>",
+        figure(found),
+        f"<script>{MAP_SCRIPT}</script>",
+        "</body></html>",
+    ]
+    return "\n".join(parts) + "\n"
+
+
+def figure(found: Picture) -> str:
+    """The boxes and the lines, for a page that has MAP_STYLE, MAP_SCRIPT and the four colours of `_STYLE`."""
     places = _places(found)
     at = {box.id: number for number, box in enumerate(found.boxes)}
     columns = [column for column in range(len(COLUMNS)) if any(box.column == column for box in found.boxes)]
@@ -74,11 +91,6 @@ def drawing(found: Picture) -> str:
     wide = max(len(columns) - 1, 0) * _ACROSS + _WIDE
     high = max(places.values(), default=0) + _HIGH
     parts = [
-        "<!doctype html>",
-        f'<html lang="en"><head><meta charset="utf-8"><title>Evidence for {escape(found.task_id)}</title>',
-        f"<style>{_STYLE}</style></head><body>",
-        f"<h1>Evidence for {escape(found.task_id)}</h1>",
-        f"<p>The employee asked: {escape(found.asked)}</p>",
         f'<div class="map" style="width:{wide}px;height:{high:.0f}px">',
         f'<svg width="{wide}" height="{high:.0f}" aria-hidden="true">',
     ]
@@ -96,8 +108,8 @@ def drawing(found: Picture) -> str:
     parts.append("</svg>")
     parts += [f'<h2 style="left:{left[column]}px">{COLUMNS[column]}</h2>' for column in columns]
     parts += [_card(box, at[box.id], left[box.column], places[box.id]) for box in found.boxes]
-    parts += ["</div>", f"<script>{_SCRIPT}</script>", "</body></html>"]
-    return "\n".join(parts) + "\n"
+    parts.append("</div>")
+    return "\n".join(parts)
 
 
 def _card(box: Box, at: int, left: int, top: float) -> str:
