@@ -55,3 +55,29 @@ def test_page_of_a_run_with_no_request_can_be_made(tmp_path: Path) -> None:
     empty = _found(tmp_path, "ended").model_copy(update={"requests": (), "seconds": {}, "outcomes": {}})
 
     assert "0 of 0" in page(empty.model_copy(update={"started": 0, "finished": 0}), "traces")
+
+
+def test_page_gives_a_workflow_one_row_with_its_actions_time_and_cost(tmp_path: Path) -> None:
+    shown = page(_found(tmp_path, *WRITTEN), "traces")
+
+    [row] = [line for line in shown.splitlines() if line.startswith('<tr><td class="name">Timesheet')]
+    assert [text in row for text in ("1 submit", "5.0 s", "$0.0020")] == [True, True, True]
+
+
+def test_page_writes_codes_as_words(tmp_path: Path) -> None:
+    found = _found(tmp_path, *WRITTEN)
+    one = found.requests[0].model_copy(update={"workflow": "it", "state": "pending_owner_approval"})
+
+    shown = page(found.model_copy(update={"requests": (one,)}), "traces")
+
+    assert ("<td>IT</td>" in shown, "pending owner approval" in shown) == (True, True)
+
+
+def test_page_with_an_alert_shows_how_many_requests_need_a_look(tmp_path: Path) -> None:
+    assert "1 request needs a look" in page(_found(tmp_path, "sealed", "ended"), "traces")
+
+
+def test_page_does_not_count_a_write_with_no_receipt_as_written(tmp_path: Path) -> None:
+    shown = page(_found(tmp_path, "sealed", "confirmed", "sent", "ended"), "traces")
+
+    assert '<span class="quiet">Writes</span><b>0</b><span class="quiet">1 no receipt</span>' in shown
