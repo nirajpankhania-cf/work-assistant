@@ -16,14 +16,14 @@ from tests.journal.rows import ABOUT, ANSWER, MONDAY, TASK
 from tests.report.test_ops import WRITTEN, _journal, _post, _reader, _trace
 
 
-def _graph(folder: Path) -> None:
+def _graph(folder: Path, *, private: bool = False) -> None:
     store = SqliteGraphStore(folder / "graph.sqlite")
     graph = store.task(TASK, "E-1042")
     event: dict[str, Any] = {
         "day": "2026-07-14",
         "start": "15:15:00",
         "title": "Hold for <Alpha>",
-        "private": False,
+        "private": private,
     }
     graph.put_node(Node(id=TASK, type="Task", props={"utterance": "Fill in <my> week"}))
     graph.put_node(Node(id=ABOUT.id, type="CalendarEvent", props=event))
@@ -101,6 +101,15 @@ def test_run_with_no_graph_still_tells_the_rest(tmp_path: Path) -> None:
 
     assert (story.picture, story.asked, len(story.drafts)) == (None, "", 1)
     assert not (tmp_path / "graph.sqlite").exists()
+
+
+def test_question_about_a_private_entry_never_has_its_title(tmp_path: Path) -> None:
+    _journal(tmp_path, "asked")
+    _graph(tmp_path, private=True)
+
+    [story] = stories_of(tmp_path)
+
+    assert story.questions[0].about == "Calendar EV-1 2026-07-14: a private entry"
 
 
 def test_question_whose_record_is_not_known_is_counted_as_untold(tmp_path: Path) -> None:
