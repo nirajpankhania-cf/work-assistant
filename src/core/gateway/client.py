@@ -35,7 +35,9 @@ from core.ports.service import (
     ServiceRead,
     WriteReceipt,
 )
+from core.ports.telemetry import Telemetry
 from core.records import Answer
+from core.telemetry.tracing import Tracing
 
 JsonObject = dict[str, Any]
 _Kind = Literal["not_found", "unavailable", "timeout", "refused", "bad_shape"]
@@ -231,7 +233,7 @@ class ServiceError(GatewayError):
 
 def _read(
     http: httpx.Client, agent: Agent, route: GetRoute, path: str, params: Mapping[str, str]
-) -> JsonObject:
+) -> tuple[int, JsonObject]:
     try:
         response = http.get(path, params=params, headers={"X-Client": agent})
     except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as lost:  # the last two: text no URL can carry
@@ -250,7 +252,7 @@ def _read(
         # A whole number of seconds is the one thing an error takes from a response. Never text.
         whole = type(pause) is int and pause >= 0
         raise ServiceError(route, response.status_code, retry_after=pause if whole else None)
-    return body
+    return response.status_code, body
 
 
 def _has_only_keys(body: object, takes: frozenset[str]) -> bool:
@@ -315,7 +317,8 @@ def read_queue(service_url: str, *, transport: httpx.BaseTransport | None = None
     with httpx.Client(base_url=service_url, transport=transport, timeout=TIMEOUT_SECONDS) as http:
         # Not one task's, so nothing is kept. A secret cut here is in no task's register: past this line only
         # the secret patterns could know it, and no agent is given it (D-57).
-        return admit(_QUEUE_ROUTE, _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {}), Register(), None)
+        _, body = _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {})
+        return admit(_QUEUE_ROUTE, body, Register(), None)
 
 
 class TaskGateway:
@@ -337,6 +340,7 @@ class TaskGateway:
         self._own_address: str | None = None
         self._organizers = OrganizerTexts(employee_id)
         self.register = Register()  # what the airlock cut for this task, for the outbound scan
+        self.telemetry: Telemetry = Tracing()  # keeps nothing, until the task puts its own here
         self._http = httpx.Client(
             base_url=service_url, transport=transport, timeout=TIMEOUT_SECONDS, headers={"X-Task-Id": task_id}
         )
@@ -365,7 +369,7 @@ class TaskGateway:
             raise ScopeRefused(_QUESTIONS_ROUTE)
         path = _QUESTIONS_ROUTE.replace("{id}", self._employee_id)
         body = {"task_id": self._task_id, "about": {"type": about.type, "id": about.id}, "question": question}
-        reply = _answered(_QUESTIONS_ROUTE, _post(self._http, "liaison", path, body))
+        reply = _answered(_QUESTIONS_ROUTE, self._post("liaison", _QUESTIONS_ROUTE, path, body))
         answer = _valid(Answer, reply.body) if reply.status == 200 else None
         if answer is not None:
             return answer.model_copy(update={"text": cut_text(answer.text, self.register)})
@@ -375,7 +379,8 @@ class TaskGateway:
         if not self._is_own_draft(draft):
             raise ScopeRefused(_CONFIRMATIONS_ROUTE)
         body = {"task_id": self._task_id, "draft": draft.model_dump(mode="json")}
-        reply = _answered(_CONFIRMATIONS_ROUTE, _post(self._http, "liaison", _CONFIRMATIONS_ROUTE, body))
+        sent = self._post("liaison", _CONFIRMATIONS_ROUTE, _CONFIRMATIONS_ROUTE, body)
+        reply = _answered(_CONFIRMATIONS_ROUTE, sent)
         if reply.status == 409 and reply.body is not None:
             # The employee's own words: into this reply once, and into no error, log or trace.
             comment = reply.body.get("comment")
@@ -398,7 +403,7 @@ class TaskGateway:
         if not self._is_own_write(kind, record_id, body):
             raise ScopeRefused(route)
         path = route.replace("{id}", record_id) if record_id is not None else route
-        reply = _post(self._http, "submitter", path, body)
+        reply = self._post("submitter", route, path, body)
         if reply == "unsendable":
             raise ScopeRefused(route)
         if reply in ("timeout", "unavailable"):
@@ -465,7 +470,7 @@ class TaskGateway:
         segment = self._segment(route, given_id)
         params = self._params(route, query)
         path = _PLACEHOLDER.sub(segment, route) if segment else route
-        body = _read(self._http, agent, route, path, params)
+        body = self._read(agent, route, path, params)
         if route in _LISTS_OWN_RECORDS:
             self._listed.update(_own_record_ids(body, self._employee_id))
         if route == _EMPLOYEE_ROUTE:
@@ -479,6 +484,31 @@ class TaskGateway:
         if agent == "evidence":
             self._organizers.keep(route, body, admitted)
         return admitted
+
+    def _read(self, agent: Agent, route: GetRoute, path: str, params: Mapping[str, str]) -> JsonObject:
+        """The read, with its span. The path and the query hold IDs, so the span names the route."""
+        with self.telemetry.span("http", route) as span:
+            span.set({"http.request.method": "GET", "http.route": route, "assistant.x_client": agent})
+            try:
+                status, body = _read(self._http, agent, route, path, params)
+            except ServiceError as failed:
+                span.set({"assistant.error_kind": failed.kind})
+                if failed.status is not None:
+                    span.set({"http.response.status_code": failed.status})
+                raise
+            span.set({"http.response.status_code": status})
+            return body
+
+    def _post(self, agent: Agent, route: str, path: str, body: JsonObject) -> _Reply | _NoReply:
+        """The one send, with its span. The span holds nothing of the body or of the reply."""
+        with self.telemetry.span("http", route) as span:
+            span.set({"http.request.method": "POST", "http.route": route, "assistant.x_client": agent})
+            reply = _post(self._http, agent, path, body)
+            if isinstance(reply, str):
+                span.set({"assistant.error_kind": reply})
+            else:
+                span.set({"http.response.status_code": reply.status})
+            return reply
 
     def _params(self, route: GetRoute, query: Iterable[tuple[str, str]]) -> dict[str, str]:
         """Only keys the route takes, each once. The employee in a query comes from the binding."""

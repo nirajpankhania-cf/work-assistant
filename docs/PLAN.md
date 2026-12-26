@@ -554,7 +554,8 @@ A first run is a fair score: nobody working on the code had read the texts. A de
 2. The five Timesheet texts in `evals/worlds/attacks.toml` are written. They have run with stand-in readings only.
 3. Two outcomes for the `faults` world, for N and J to agree. The proposal is `clarify` for both. For fares that fail past the retry budget, EDGE_CASES.md already says so (X3). For a run that is killed after a write is journaled and before it arrives, D-07 forbids a second try.
 4. Not run live yet: `renamed`, `faults` and `adversarial`, and a run with the clock watched on the holdout machine.
-5. To confirm: whether the trace file for each request (N) is finished, and whether the questions below were sent (J).
+5. The trace file for each request is built on `feat/trace-files` (D-67). N reviews it. On 24 December three development requests, one for each workflow, ran live with it: 3 of 3 passed, and the files held no text of a request or a source.
+6. To confirm: whether the questions below were sent (J).
 
 **Questions for the assessors**
 

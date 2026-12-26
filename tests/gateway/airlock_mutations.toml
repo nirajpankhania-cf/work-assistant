@@ -71,8 +71,8 @@ new = "        return body"
 [[mutation]]
 name = "the queue skips the airlock"
 file = "../../src/core/gateway/client.py"
-old = 'return admit(_QUEUE_ROUTE, _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {}), Register(), None)'
-new = 'return _read(http, "router", _QUEUE_ROUTE, _QUEUE_ROUTE, {})'
+old = 'return admit(_QUEUE_ROUTE, body, Register(), None)'
+new = 'return body'
 
 [[mutation]]
 name = "the cut on answer text is removed"

@@ -1,0 +1,31 @@
+# The trace file (§7.2, D-67). Each entry breaks one guard on purpose, and a trace test must fail for every one.
+# Run: PYTHONDONTWRITEBYTECODE=1 uv run python scripts/mutation_check.py tests/telemetry/mutations.toml
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider", ".",
+    "--deselect", "tests/telemetry/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "a trace is written without the scan"
+file = "../../src/core/telemetry/tracing.py"
+old = 'line["attributes"] = cleaned(span.attributes, request.register)'
+new = 'line["attributes"] = dict(span.attributes)'
+
+[[mutation]]
+name = "a span keeps an attribute that its kind does not allow"
+file = "../../src/core/telemetry/tracing.py"
+old = 'for name, value in attributes.items() if name in ALLOWED[self.kind]}'
+new = 'for name, value in attributes.items()}'
+
+[[mutation]]
+name = "a trace that cannot be written stops the request"
+file = "../../src/core/telemetry/tracing.py"
+old = 'self.lost += 1'
+new = 'raise'
+
+[[mutation]]
+name = "the trace is scanned before the step has read what is private"
+file = "../../src/core/telemetry/tracing.py"
+old = """_Request(path, _starts(path) + 1, attempt, register)"""
+new = """_Request(path, _starts(path) + 1, attempt, __import__("copy").deepcopy(register))"""

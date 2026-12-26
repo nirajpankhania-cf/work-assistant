@@ -138,8 +138,8 @@ new = '''            models=self._agents.models,'''
 [[mutation]]
 name = "the graph is not told that the task is late"
 file = "../../src/core/run/task.py"
-old = '''is_late=self._is_late)'''
-new = '''is_late=lambda: False)'''
+old = '''is_late=self._is_late,'''
+new = '''is_late=lambda: False,'''
 
 [[mutation]]
 name = "a late task with a write intent is stopped, and a write that landed is not reported"

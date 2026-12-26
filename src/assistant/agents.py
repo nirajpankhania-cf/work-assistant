@@ -31,6 +31,7 @@ from core.router.policy import PolicyReading, read_policies
 from core.run.queue import Received
 from core.run.task import Agents, Settings, run_task
 from core.run.worker import RunStopped
+from core.telemetry.tracing import TracedModels, Tracing
 from workflows.it.evidence import evidence as it_evidence
 from workflows.it.history import history_reader
 from workflows.it.spec import it_spec
@@ -152,7 +153,8 @@ class Setup:
 def start(setup: Setup) -> Callable[[Received, int], Outcome]:
     """Builds the agents once, in the worker's process, and works each request with them."""
     models = Watched(models_for(setup.service_url, setup.replay, os.environ))
-    agents = agents_for(models, setup.on, setup.policies, wait=sleep)
+    tracing = Tracing()
+    agents = agents_for(TracedModels(models, tracing), setup.on, setup.policies, wait=sleep)
     settings = Settings(
         service_url=setup.service_url,
         state_folder=setup.state_folder,
@@ -160,6 +162,7 @@ def start(setup: Setup) -> Callable[[Received, int], Outcome]:
         writes_enabled=setup.writes_enabled,
         now=lambda: datetime.now(UTC),
         wait=sleep,
+        tracing=tracing,
     )
 
     def work(task: Received, attempt: int) -> Outcome:

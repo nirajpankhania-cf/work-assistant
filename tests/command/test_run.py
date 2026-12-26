@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from core.journal import open_journal
 from tests.command.conftest import Finished, finished
 from tests.contracts.support import CHECKER, LABELS, WORLD
 from tests.joined.mock import Mock, serving
@@ -59,6 +60,17 @@ def test_run_says_how_each_request_ended_and_what_it_wrote(ran: Ran) -> None:
     ended = {f"{each['task_id']} {each['workflow']} {each['action']}" for each in ran.outcomes()}
 
     assert (ended - set(said), said[-1].partition(" to ")[0]) == (set(), "44 outcomes written")
+
+
+def test_run_leaves_a_whole_trace_of_every_request_with_its_model_calls(ran: Ran) -> None:
+    traces = {
+        file.stem: [json.loads(line) for line in file.read_text("utf-8").splitlines()]
+        for file in (ran.out / "state" / "traces").iterdir()
+    }
+    whole = {task_id for task_id, lines in traces.items() if lines[-1]["name"] == task_id}
+    read = {task_id for task_id, lines in traces.items() if any(line["kind"] == "model" for line in lines)}
+
+    assert (whole, read) == (set(LABELS), set(LABELS))
 
 
 # ---------- the warnings ----------
@@ -121,6 +133,17 @@ def test_run_says_nothing_of_what_a_request_says(ran: Ran) -> None:
 
 
 # ---------- the same folder again ----------
+def test_run_that_cannot_write_its_traces_warns_and_still_ends(tmp_path: Path, replies: Path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    open_journal(out / "state").close()  # first, or the file below looks like the trace of a lost journal
+    (out / "state" / "traces").write_text("a file where the folder should be", "utf-8")
+    with serving(tmp_path / "mock.sqlite", _one_request(tmp_path / "world")) as mock:
+        process = finished(mock.url, out, replies)
+
+    assert (process.returncode, _warnings(process.stdout)) == (0, ["warning: 1 requests have no trace file"])
+
+
 def test_run_of_the_whole_queue_again_writes_and_asks_nothing_more(ran: Ran, replies: Path) -> None:
     before = (ran.outcomes(), ran.mock.audit())
 

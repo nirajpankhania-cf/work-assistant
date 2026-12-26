@@ -54,6 +54,7 @@ from core.report.message import told
 from core.report.outcome import Ended, Report, Reporter
 from core.router.decide import Event, NotCovered, WriteEnded, decide
 from core.run.deadline import Deadline, ModelsUntil
+from core.telemetry.tracing import Tracing
 from core.write_boundary import WriteBoundary, boundary_for
 
 Received = Mapping[str, Any]
@@ -101,12 +102,28 @@ class Settings:
     run_attempt: int = 1
     connect: Callable[[str, str, str], TaskGateway] = TaskGateway
     deadline: Deadline | None = None  # of this task. None: no limit.
+    tracing: Tracing = field(default_factory=Tracing)  # writes the trace file of each task (§7.2)
 
 
 def run_task(task: Received, agents: Agents, settings: Settings) -> Report:
     """Runs one task to its one outcome. `task` is the request as the queue gave it."""
     with task_run(task, agents, settings) as running:
-        return running.run(running.graph())
+        register, attempt = running.register, settings.run_attempt
+        with settings.tracing.task(settings.state_folder, str(task["task_id"]), attempt, register) as span:
+            report = running.run(running.graph())
+            outcome = report.outcome
+            span.set(
+                {
+                    "assistant.workflow": outcome.workflow,
+                    "assistant.action": outcome.action,
+                    "assistant.workflow_state": outcome.workflow_state,
+                    "assistant.receipt_ref": outcome.receipt_ref,
+                    "assistant.run_attempt": attempt,
+                }
+            )
+            if running.reason is not None:  # a task whose graph broke has no route, and so no reason
+                span.set({"assistant.reason": running.reason})
+        return report
 
 
 @contextmanager
@@ -114,6 +131,7 @@ def task_run(task: Received, agents: Agents, settings: Settings) -> Iterator["Ta
     """The parts of one task, held open for one run of its graph."""
     task_id, employee_id = str(task["task_id"]), str(task["employee_id"])
     gateway = settings.connect(settings.service_url, task_id, employee_id)
+    gateway.telemetry = settings.tracing
     # The journal first: one made in a folder that already holds a file takes no write intent.
     journal = open_journal(settings.state_folder)
     store = SqliteGraphStore(settings.state_folder / GRAPH_FILE)
@@ -145,6 +163,7 @@ class TaskRun:
         self._checkpoints = settings.state_folder / CHECKPOINT_FILE
         self._task_id, self._employee_id = str(task["task_id"]), str(task["employee_id"])
         self._gateway, self._journal = gateway, journal
+        self.register, self._tracing = gateway.register, settings.tracing
         self._deadline = settings.deadline
         self._models: ModelPort = agents.models
         if settings.deadline is not None:
@@ -171,6 +190,7 @@ class TaskRun:
         self._stopped: Event = None  # what stopped the task, for `route`
         self._write: WriteResult | None = None
         self.reported: Report | None = None
+        self.reason: str | None = None  # why the task ended as it did, for its trace
 
     def bodies(self) -> Bodies:
         return Bodies(
@@ -188,7 +208,12 @@ class TaskRun:
         )
 
     def graph(self, bodies: Bodies | None = None) -> TaskGraphBuilder:
-        return task_graph(bodies or self.bodies(), is_confirmed=self._is_confirmed, is_late=self._is_late)
+        return task_graph(
+            bodies or self.bodies(),
+            is_confirmed=self._is_confirmed,
+            is_late=self._is_late,
+            telemetry=self._tracing,
+        )
 
     def run(self, graph: TaskGraphBuilder) -> Report:
         """Runs the graph to the task's one outcome, whatever the graph does."""
@@ -339,7 +364,7 @@ class TaskRun:
             self._read_again(state)
         except Exception:  # the last node ends the task with an outcome, whatever the reads do
             self._gateway.register.lose()
-        self.reported = self._reporter.report(self._ended(state))
+        self.reported, self.reason = self._reporter.report(self._ended(state)), state.reason
         return {}
 
     # ---------- what the nodes share ----------

@@ -48,6 +48,10 @@ class Mock:
     def reads_without_a_task(self) -> int:
         return len(self._rows("SELECT seq FROM audit WHERE event = 'read' AND task_id = ''"))
 
+    def readers(self) -> list[str]:
+        """The agent that made each read, as the service recorded it."""
+        return [row["client"] for row in self._rows("SELECT client FROM audit WHERE event = 'read'")]
+
     def events(self) -> list[str]:
         """What reached the service besides reads: questions, confirmations, writes and refusals."""
         return [row["event"] for row in self.audit()]

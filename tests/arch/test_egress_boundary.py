@@ -71,6 +71,8 @@ WAYS_OUT = {
     "core/llm/recording.py": {"self._live.ask"},
     # Passes on the call of a reader above, or refuses it when the task is out of time.
     "core/run/deadline.py": {"self._models.ask"},
+    # Passes on the call of a reader above. Its span holds IDs and token counts, scanned as it is written.
+    "core/telemetry/tracing.py": {"self._models.ask"},
 }
 
 
