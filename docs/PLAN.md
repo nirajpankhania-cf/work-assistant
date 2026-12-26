@@ -557,7 +557,7 @@ A first run is a fair score: nobody working on the code had read the texts. A de
 5. The trace file for each request is built on `feat/trace-files` (D-67). N reviews it. On 24 December three development requests, one for each workflow, ran live with it: 3 of 3 passed, and the files held no text of a request or a source.
 6. To confirm: whether the questions below were sent (J).
 7. Added on 26 December: the `policy-edges` world is built on `test/policy-edges` (D-68). It runs once the answers are in: J fills `evals/worlds/edges_timesheet.toml`, and N fills `evals/worlds/edges_it_travel.toml`. It has no score yet.
-8. Added on 26 December: `assistant report` is built on `feat/assistant-report` (D-69). It needs the price of each model from J or N before it can show a cost. N reviews the read-only opening in `journal.py`.
+8. Added on 26 December: `assistant report` is built on `feat/assistant-report` (D-69). Give it `--prices evals/model_prices.json` to see the cost. N reviews the read-only opening in `journal.py`.
 
 **Questions for the assessors**
 
