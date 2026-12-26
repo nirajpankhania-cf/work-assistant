@@ -416,7 +416,7 @@ The remaining defaults in ARCHITECTURE.md §10 and EDGE_CASES.md section 3a go t
 | Monitoring view | J | `assistant report` page, and Phoenix if built |
 | What we would change before a pilot | Both | One slide, from measured misses |
 
-**The demo must show** (BRIEF.md §6): one request per workflow chosen by the assessors, the evidence graph for a timesheet, a question to the employee, the confirmed draft, the receipt, the audit trail, and one handoff that changed another agent's work. So the build needs: `assistant run --task <id>` on a fresh state file (N, Day 6), `assistant graph draw` for a task's evidence graph (N, Day 7), the service's audit for that task beside our trace, and a named handoff for each workflow (an answer recomputes the timesheet, a pending request turns a new trip into an amendment, an access finding overturns the Router). J drives. N narrates what the trace shows.
+**The demo must show** (BRIEF.md §6): one request per workflow chosen by the assessors, the evidence graph for a timesheet, a question to the employee, the confirmed draft, the receipt, the audit trail, and one handoff that changed another agent's work. So the build needs: `assistant run --task <id>` on a fresh state file (N, Day 6), `assistant graph` for a task's evidence graph (planned for N on Day 7, built by J on 26 December, D-70), the service's audit for that task beside our trace, and a named handoff for each workflow (an answer recomputes the timesheet, a pending request turns a new trip into an amendment, an access finding overturns the Router). J drives. N narrates what the trace shows.
 
 **Twenty minutes.**
 
@@ -558,6 +558,7 @@ A first run is a fair score: nobody working on the code had read the texts. A de
 6. To confirm: whether the questions below were sent (J).
 7. Added on 26 December: the `policy-edges` world is built on `test/policy-edges` (D-68). It runs once the answers are in: J fills `evals/worlds/edges_timesheet.toml`, and N fills `evals/worlds/edges_it_travel.toml`. It has no score yet.
 8. Added on 26 December: `assistant report` is built on `feat/assistant-report` (D-69). Give it `--prices evals/model_prices.json` to see the cost. N reviews the read-only opening in `journal.py`.
+9. Added on 26 December: `assistant graph` is built on `feat/graph-picture`, on top of `feat/assistant-report` (D-70). It is N's file in section 3, built by J. N reviews it. For the demo, choose a timesheet in which the employee was asked a question.
 
 **Questions for the assessors**
 

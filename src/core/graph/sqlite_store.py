@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from core.contracts import Shape
+from core.graph.export import UnknownTask, mermaid, picture
 from core.ports.graph_store import (
     ChargeCode,
     Edge,
@@ -144,6 +145,36 @@ def _put(writes: sqlite3.Connection, scope: str, item: Node | Edge) -> None:
     writes.execute(_PUT_EDGE, (scope, item.src, item.type, item.dst, starts, ends, _canonical(item.props)))
 
 
+def saved_graph(path: Path, task_id: str) -> tuple[tuple[Node, ...], tuple[Edge, ...]]:
+    """What a run saved about one request: its own records, and the shared ones it does not replace.
+
+    The file is opened read-only, so none is made and none is changed. Raises UnknownTask.
+    """
+    scope = (task_id, _REF)
+    try:
+        reads = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            own = "SELECT 1 FROM nodes WHERE scope=? AND id=? AND type='Task'"
+            if reads.execute(own, (task_id, task_id)).fetchone() is None:
+                raise UnknownTask
+            sql = "SELECT id, type, props, raw FROM nodes WHERE scope IN (?,?) ORDER BY scope='ref' DESC, id"
+            nodes = {
+                row[0]: Node(id=row[0], type=row[1], props=json.loads(row[2]), raw=row[3])
+                for row in reads.execute(sql, scope)
+            }  # the shared scope first, so the task's own record takes its place
+            edges = [
+                Edge(src=src, type=kind, dst=dst)
+                for src, kind, dst in reads.execute(
+                    "SELECT src, type, dst FROM edges WHERE scope IN (?,?)", scope
+                )
+            ]
+        finally:
+            reads.close()
+    except sqlite3.DatabaseError:  # its message can quote a path
+        raise UnknownTask from None
+    return tuple(nodes.values()), tuple(edges)
+
+
 class SqliteTaskGraph:
     """One task's view. It reads through the confined connection and writes its own scope only."""
 
@@ -220,7 +251,7 @@ class SqliteGraphStore:
         return SqliteTaskGraph(self._readers[task_id], self._writer, self._queries, task_id, employee_id)
 
     def export(self, task_id: str) -> str:
-        raise NotImplementedError("the evidence graph drawing is not built yet")
+        return mermaid(picture(task_id, *saved_graph(self._path, task_id)))
 
     def close(self) -> None:
         for connection in (self._writer, *self._readers.values()):
