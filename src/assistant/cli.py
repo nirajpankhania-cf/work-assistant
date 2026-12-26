@@ -72,6 +72,9 @@ def parser() -> argparse.ArgumentParser:
     report = named.add_parser("report", help="write metrics.json and report.html about a finished run")
     report.add_argument("--out", type=Path, required=True, help="the output folder of that run")
     report.add_argument("--prices", type=Path, help="a JSON file with the USD price of each model's tokens")
+    graph = named.add_parser("graph", help="draw the evidence behind one request of a finished run")
+    graph.add_argument("--out", type=Path, required=True, help="the output folder of that run")
+    graph.add_argument("--task", required=True, help="the ID of the request")
     return commands
 
 
@@ -81,6 +84,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if options.command == "report":
             return _report(options, os.environ)
+        if options.command == "graph":
+            return _graph(options, os.environ)
         return run(options, os.environ)
     except RunStopped as stopped:
         return _failed(2, str(stopped))
@@ -96,6 +101,13 @@ def _report(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     from assistant.ops_report import report  # here, so that a fault in the report can never stop a run
 
     _say(report(options.out, _state_folder(options, settings), options.prices))
+    return 0
+
+
+def _graph(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    from assistant.evidence_graph import draw
+
+    _say(draw(options.out, _state_folder(options, settings) / "graph.sqlite", options.task))
     return 0
 
 
