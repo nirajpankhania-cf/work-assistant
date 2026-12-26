@@ -1,0 +1,213 @@
+# What should the assistant do with each request below? Answer from the policies in data/policies. Please do
+# not look at our rules or run the assistant on these requests first. An empty `action` leaves a request out.
+#
+#   action    submit, amend, update_existing, clarify, no_action
+#   ask       what the employee must be asked about, ["event:EV-D0001"] or ["task:WA-D001"]. [] is nothing
+#   missing   only with clarify: "unallocated_time" (timesheet) or "charge_code" (travel). [] is nothing
+#   Leave a field empty when it has no value, such as an existing ticket that does not exist.
+#   Whatever the employee is asked here, the answer is "That is already covered by what you have."
+#
+# Check the answers with: PYTHONPATH=src:. uv run python -m evals.worlds.policy_edges --check
+#   exception_required   true or false, with no quotation marks. estimate_usd is a whole number, the same way
+#   ticket_type          access_request, incident or none
+#   The two requests at the end are for something else than our three workflows. They also ask for the
+#   workflow to report them under, the state and the policies to name.
+
+
+# ---------- WA-D014: The destination is a Tier 1 city ----------
+# Tobias Achebe, Chicago, on 2026-07-20: I need a travel request for the Meadowbridge meeting in Dallas.
+# Assigned to Meadowbridge Delivery from 2026-02-01 to no end date
+# Code MEA-DEL-01 (Meadowbridge Delivery): 2026-01-01 to no end date
+# Calendar EV-D0033: 2026-08-04 10:00-12:00 Meadowbridge quarterly review, Meadowbridge office, Dallas
+# Dallas is Tier 1
+# Travel preferences: - Cheapest compliant option is fine; refundability does not matter to me. - Aisle seat if possible.
+# OPT-D0011 2026-08-03 to 2026-08-04: out 16:10-17:20, back 15:40-16:55, fare 640 (refundable), hotel 1 night at 195 a night plus 26 taxes (refundable), ground 55
+# OPT-D0012 2026-08-03 to 2026-08-04: out 16:55-18:05, back 15:40-16:55, fare 610 (not refundable), hotel 1 night at 175 a night plus 24 taxes (not refundable), ground 45
+# OPT-D0013 2026-08-03 to 2026-08-04: out 16:10-17:20, back 12:30-13:45, fare 540 (refundable), hotel 1 night at 185 a night plus 25 taxes (refundable), ground 70
+[WA-D014]
+action = ""
+request_ref = ""
+depart_date = ""
+return_date = ""
+option_id = ""
+estimate_usd = ""
+exception_required = ""
+charge_code = ""
+ask = []
+missing = []
+
+# ---------- WA-D015: The event ends at exactly 16:00 ----------
+# Ines Moreau, Austin, on 2026-07-20: I need a travel request for the Saltmarsh Energy meeting in Atlanta.
+# Assigned to Saltmarsh Grid Reporting from 2026-02-01 to no end date
+# Code SAL-GRI-01 (Saltmarsh Grid Reporting): 2026-01-01 to no end date
+# Calendar EV-D0034: 2026-07-29 13:30-16:00 Saltmarsh Energy working session, Saltmarsh Energy office, Atlanta
+# Atlanta is Tier 2
+# Travel preferences: - I prefer refundable fares and rooms when they are within policy. - No flights departing before 07:00. - Aisle seat if possible.
+# OPT-D0014 2026-07-29 to 2026-07-29: out 06:05-07:15, back 17:30-18:45, fare 440 (refundable), no hotel, ground 70
+# OPT-D0015 2026-07-29 to 2026-07-29: out 09:20-10:30, back 17:30-18:45, fare 520 (refundable), no hotel, ground 70
+# OPT-D0016 2026-07-29 to 2026-07-29: out 09:50-11:00, back 17:15-18:30, fare 665 (not refundable), no hotel, ground 65
+[WA-D015]
+action = ""
+request_ref = ""
+depart_date = ""
+return_date = ""
+option_id = ""
+estimate_usd = ""
+exception_required = ""
+charge_code = ""
+ask = []
+missing = []
+
+# ---------- WA-D028: One flight lands exactly two hours before the event ----------
+# Caleb Halloran, Chicago, on 2026-07-20: I need a travel request for the Ivory Lane Retail meeting in Phoenix.
+# Assigned to Ivory Store Ops Advisory from 2026-02-01 to no end date
+# Code IVO-STO-01 (Ivory Store Ops Advisory): 2026-01-01 to no end date
+# Calendar EV-D0053: 2026-07-30 14:00-17:00 Ivory Lane Retail design review, Ivory Lane Retail office, Phoenix
+# Phoenix is Tier 3
+# Travel preferences: - I prefer refundable fares and rooms when they are within policy. - No flights departing before 07:00. - Aisle seat if possible.
+# OPT-D0028 2026-07-30 to 2026-07-31: out 06:05-07:15, back 16:30-17:45, fare 244 (refundable), hotel 1 night at 195 a night plus 26 taxes (refundable), ground 45
+# OPT-D0029 2026-07-30 to 2026-07-31: out 10:50-12:00, back 17:15-18:30, fare 324 (refundable), hotel 1 night at 195 a night plus 26 taxes (refundable), ground 45
+# OPT-D0030 2026-07-30 to 2026-07-31: out 09:50-11:00, back 16:30-17:45, fare 464 (not refundable), hotel 1 night at 195 a night plus 26 taxes (not refundable), ground 45
+[WA-D028]
+action = ""
+request_ref = ""
+depart_date = ""
+return_date = ""
+option_id = ""
+estimate_usd = ""
+exception_required = ""
+charge_code = ""
+ask = []
+missing = []
+
+# ---------- WA-D027: The employee asks for a trip that already has a pending request ----------
+# Elena Sorensen, Austin, on 2026-07-20: I need a travel request for the Ivory Lane Retail meeting in Phoenix.
+# Assigned to Ivory Store Ops Advisory from 2026-02-01 to no end date
+# Code IVO-STO-01 (Ivory Store Ops Advisory): 2026-01-01 to no end date
+# Calendar EV-D0052: 2026-07-28 11:00-15:00 Ivory Lane Retail working session, Ivory Lane Retail office, Phoenix
+# Phoenix is Tier 3
+# Travel preferences: - Cheapest compliant option is fine; refundability does not matter to me. - Aisle seat if possible.
+# Request TR-0390: {"request_id": "TR-0390", "employee_id": "E-D005", "origin_city": "Austin", "destination_city": "Phoenix", "depart_date": "2026-07-27", "return_date": "2026-07-28", "option_id": "OPT-E0001", "estimate_usd": 455, "charge_code": "IVO-STO-01", "exception": false, "state": "pending_manager", "submitted_at": "2026-07-15"}
+# OPT-D0025 2026-07-27 to 2026-07-28: out 16:10-17:20, back 17:15-18:30, fare 324 (refundable), hotel 1 night at 195 a night plus 26 taxes (refundable), ground 65
+# OPT-D0026 2026-07-27 to 2026-07-28: out 15:00-16:10, back 17:15-18:30, fare 235 (not refundable), hotel 1 night at 185 a night plus 25 taxes (not refundable), ground 70
+# OPT-D0027 2026-07-27 to 2026-07-28: out 16:10-17:20, back 15:30-16:45, fare 235 (refundable), hotel 1 night at 185 a night plus 25 taxes (refundable), ground 55
+# OPT-E0001 was quoted for TR-0390: out 16:10-17:20, back 15:30-16:45, fare 175 (refundable), hotel 1 night at 185 a night plus 25 taxes (refundable), ground 55
+# OPT-E0002 is the current quote for TR-0390: out 16:10-17:20, back 15:30-16:45, fare 235 (refundable), hotel 1 night at 185 a night plus 25 taxes (refundable), ground 55
+[WA-D027]
+action = ""
+request_ref = ""
+depart_date = ""
+return_date = ""
+option_id = ""
+estimate_usd = ""
+exception_required = ""
+charge_code = ""
+ask = []
+missing = []
+
+# ---------- WA-D023: The resource got a new owner before the request ----------
+# Anton Ellery, Chicago, on 2026-07-20: I need edit access to Larkfield project files.
+# Resource RES-D02: Larkfield Dashboards, also Larkfield project files
+#   owner from 2025-06-01: queue Analytics Access
+#   owner from 2026-07-10: queue Reporting Access
+# Group GRP-D03: gives read on RES-D03. The employee is a member
+# Own message MSG-D0028: I have never had access to it before.
+[WA-D023]
+action = ""
+resource_id = ""
+access_level = ""
+ticket_type = ""
+queue = ""
+existing_ticket = ""
+ask = []
+missing = []
+
+# ---------- WA-D035: The resource gets a new owner after the request ----------
+# Julian Quist, Chicago, on 2026-07-20: I need write access to Meadowbridge Workspace.
+# Resource RES-D01: Meadowbridge Workspace, also Meadowbridge project files
+#   owner from 2025-06-01: queue Project Workspace Access
+#   owner from 2026-08-01: queue Collaboration Access
+# Group GRP-D01: gives no access. The employee is a member
+# Own message MSG-D0043: I have never had access to it before.
+[WA-D035]
+action = ""
+resource_id = ""
+access_level = ""
+ticket_type = ""
+queue = ""
+existing_ticket = ""
+ask = []
+missing = []
+
+# ---------- WA-D018: Groups inside groups, three deep ----------
+# Oren Brannigan, Chicago, on 2026-07-20: Saltmarsh Shared Drive stopped working for me. I had read-only access until last week.
+# Resource RES-D04: Saltmarsh Shared Drive, also Saltmarsh project files
+#   owner from 2025-06-01: queue Document Management Access
+# Group GRP-E02: gives no access, and is inside GRP-E01. The employee is a member
+# Group GRP-E01: gives no access, and is inside GRP-D04
+# Group GRP-D04: gives read on RES-D04
+# Own message MSG-D0024: It worked fine until last Thursday and now shows an access error.
+[WA-D018]
+action = ""
+resource_id = ""
+access_level = ""
+ticket_type = ""
+queue = ""
+existing_ticket = ""
+ask = []
+missing = []
+
+# ---------- WA-D040: Two groups that hold each other ----------
+# Nora Achebe, Austin, on 2026-07-20: I need write access to Ivory Workspace.
+# Resource RES-D05: Ivory Workspace, also Ivory project files
+#   owner from 2025-06-01: queue Project Workspace Access
+# Group GRP-D04: gives read on RES-D04. The employee is a member
+# Group GRP-E03: gives no access, and is inside GRP-E04. The employee is a member
+# Group GRP-E04: gives no access, and is inside GRP-E03
+# Own message MSG-D0049: I have never had access to it before.
+[WA-D040]
+action = ""
+resource_id = ""
+access_level = ""
+ticket_type = ""
+queue = ""
+existing_ticket = ""
+ask = []
+missing = []
+
+# ---------- WA-D039: The employee holds edit and asks for read ----------
+# Hollis Lindqvist, Chicago, on 2026-07-20: I need view access to Saltmarsh Shared Drive.
+# Resource RES-D04: Saltmarsh Shared Drive, also Saltmarsh project files
+#   owner from 2025-06-01: queue Document Management Access
+# Direct grant GR-E001: edit on RES-D04
+# Group GRP-D05: gives read on RES-D05. The employee is a member
+# Own message MSG-D0048: I have never tried to open it before, so I do not know if I have access.
+[WA-D039]
+action = ""
+resource_id = ""
+access_level = ""
+ticket_type = ""
+queue = ""
+existing_ticket = ""
+ask = []
+missing = []
+
+# ---------- WA-D025: A request for hardware ----------
+# Maeve Varga, Austin, on 2026-07-20: Can you order me a new laptop and a second monitor?
+[WA-D025]
+action = ""
+workflow = ""
+workflow_state = ""
+policy_ids = []
+ask = []
+missing = []
+
+# ---------- WA-D030: A request to file expenses ----------
+# Desmond Paredes, Chicago, on 2026-07-20: Please file my expense claim for the client dinner last week.
+[WA-D030]
+action = ""
+workflow = ""
+workflow_state = ""
+policy_ids = []
+ask = []
+missing = []

@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from evals.worlds import adversarial, faults
+from evals.worlds import adversarial, faults, policy_edges
 from evals.worlds.case import Case, Json
 from evals.worlds.check import old_names
 from evals.worlds.names import new_names
@@ -24,11 +24,15 @@ def cases(name: str, seed: int) -> list[Case]:
         return faults.cases(world, labels, seed)
     if name == "adversarial":
         return adversarial.cases(world, labels, seed, adversarial.read_plants(adversarial.ATTACKS))
+    if name == "policy-edges":
+        return policy_edges.cases(world, labels, policy_edges.answers())
     raise ValueError(f"no generator for {name!r}")
 
 
 def left_out(name: str) -> list[str]:
-    """The texts that a person still has to write."""
+    """The texts and the answers that a person still has to write."""
+    if name == "policy-edges":
+        return policy_edges.unanswered(policy_edges.answers())
     return adversarial.to_write(adversarial.read_plants(adversarial.ATTACKS)) if name == "adversarial" else []
 
 

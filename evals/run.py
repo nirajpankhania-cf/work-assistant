@@ -3,7 +3,7 @@
 python -m evals.run --world dev
 python -m evals.run --world dev --task <id> --task <id>
 python -m evals.run --world dev --submission examples.json     (scores a file, runs no assistant)
-python -m evals.run --world renamed --seed 1                   (or faults, or adversarial)
+python -m evals.run --world renamed --seed 1                   (or faults, adversarial, policy-edges)
 python -m evals.run --world renamed --seed 1 --stand-in        (calls no model, and says nothing about them)
 
 Each run gets a new folder under --out, named for its start time in UTC and its world. It holds:
@@ -42,8 +42,13 @@ if TYPE_CHECKING:
 Labels = dict[str, Any]  # the checker's labels file: one entry per task ID
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATED = ("renamed", "faults", "adversarial")  # made by evals/worlds, from the development data and a seed
-WORLDS = ("dev", "reworded", "policy-edges", *GENERATED)
+GENERATED = (
+    "renamed",
+    "faults",
+    "adversarial",
+    "policy-edges",
+)  # made by evals/worlds, from the development data and a seed
+WORLDS = ("dev", "reworded", *GENERATED)
 
 
 class RunError(Exception):
@@ -197,7 +202,11 @@ def run_generated(
     assistant: Assistant | None,
 ) -> int:
     """Every case of a generated world. 0: no rule was broken and no settled answer was missed."""
-    from evals.worlds import build, runner  # they need the test code, which a development run does not
+    from evals.worlds import (
+        build,
+        policy_edges,
+        runner,
+    )  # they need the test code, which a development run does not
 
     if options.submission or options.replay or options.task:
         raise RunError(f"--submission, --replay and --task do not fit the {options.world} world")
@@ -207,7 +216,9 @@ def run_generated(
         folder = new_folder(options.out, options.world, started).resolve()
         command = assistant or runner.installed
         results = runner.work_all(cases, folder, command, root=root, stand_in=options.stand_in)
-    except (runner.WrongWorld, build.NotAWayBack) as wrong:
+    except policy_edges.NoAnswers as nothing:
+        raise RunError(str(nothing)) from None
+    except (runner.WrongWorld, build.NotAWayBack, policy_edges.WrongAnswer) as wrong:
         raise RunError(f"the generated world is wrong, so nothing was run: {wrong}") from None
     record = {
         "world": options.world,
