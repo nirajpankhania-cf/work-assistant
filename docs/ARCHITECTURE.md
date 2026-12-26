@@ -945,6 +945,8 @@ Phoenix runs as one local process with its own SQLite file. No trace leaves the 
 
 ### 7.3 Operations view
 
+**Built (D-69):** `assistant report`, from the journal and the trace files: outcomes, writes and recovered writes, the confirmation-binding check, declines, questions, failed service calls, tokens, cost when prices are given, time per request, alerts, and a row for each request that links to its trace. **Not built:** Phoenix, the service's audit, the counts of guards, fallbacks and message checks, the link to a graph, and the alert on the fallback rate. The rest of this section is the full design.
+
 Two views, for two jobs.
 
 - **Phoenix** is the dashboard for traces. An operator opens a run, picks a task, and sees every agent step, model call and service call in order, with the route change and any fallback marked. The message span shows the brief beside the text and the checks that ran.
@@ -1074,10 +1076,10 @@ src/
     journal.sql         those tables and their triggers
     orchestration/      graph.py (builds the LangGraph graph), state.py, registry.py
     messaging/          brief.py, checks.py (C1 to C6), style.py
-    report/             outcome.py, ops.py
+    report/             outcome.py, message.py, ops.py (the numbers of a run), page.py (the same as HTML)
     telemetry/          spans.py (allowlist), scrub.py, exporters.py
     run/                task.py (one request), queue.py, runner.py (the loop), worker.py (the process that can be killed), deadline.py, start.py (start checks), receipts.py (last states), submission.py, watchdog.py
-  assistant/            cli.py (`assistant run`), agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works)
+  assistant/            cli.py (`assistant run` and `assistant report`), ops_report.py, agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works)
                         reviewed.py and reviewed_policies/ (the policies as a person last read them, with no values)
   workflows/            the plug-ins
     timesheet/          spec.py, agent.py, rules.py, templates.py

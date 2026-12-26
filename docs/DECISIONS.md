@@ -85,6 +85,7 @@ Two facts drive most entries:
 | D-66 | 2026-12-24 | A ticket is written as labels and values, so that a colleague's message does not block it | Chosen by Julian, Niraj to confirm |
 | D-67 | 2026-12-24 | One trace file for each request, and no Phoenix | Chosen by Julian, Niraj to confirm |
 | D-68 | 2026-12-26 | The `policy-edges` answers come from two sheets, and an unanswered situation is not run | Proposed, for Julian and Niraj to confirm |
+| D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -787,6 +788,17 @@ Two facts drive most entries:
 - **Why:** the person who did not write a rule writes its expected answer. A whole label has many fields that only follow from the answer, and a person would make mistakes in them.
 - **Cost:** the evidence that a label requires is what any right answer rests on. It does not require the group, grant or successor record that only the rule leads to, so a missing citation of one is not seen here.
 - **Revisit if:** the assessors say what they expect for a request outside the pilot (D-30). Those two answers are ours alone.
+
+## D-69 `assistant report` reads the files of a run, and says what it does not measure
+
+- **Chose:** `assistant report --out <folder>` reads the journal and the trace files of a run and writes `metrics.json` and `report.html` in that folder. It opens the journal read-only and calls no service and no model. The page is one file that loads nothing. Prices come from a file given with `--prices`, in USD for a million tokens of each model. `evals/model_prices.json` holds the standard prices of the three readers from the public pricing page on 26 December 2026, for Global Standard deployments and prompts up to 100,000 tokens. Our longest prompt so far has 1,880 tokens. A model with no price makes the cost unknown, and the page names it. The page has a list of what it does not measure.
+- **Replaced:** the part of ARCHITECTURE.md §7.3 that reads the service's audit, and the counts of guard trips, fallbacks, quarantined instructions, coverage gaps and message checks. The run does not record those yet (D-67), and a zero would look like a result.
+- **Why:** the client asked for an operations view, and the holdout gives us no access to the service's audit. The `run` command loads the report's code only when the report is asked for, so a fault in it cannot stop a run.
+- **Cost:**
+  - Tokens of a try that failed are not counted, so the real cost can be higher.
+  - A reply that arrived just as the run was killed is not in the journal, so a question or a confirmation can be missing. In the saved `killed-after` run, one of each was.
+  - The first-draft rate is a share of the requests with a draft. The checker's first-pass rate counts only the requests that should write, so the two can differ.
+- **Revisit if:** the run starts to record guards and fallbacks.
 
 ## Open decisions
 

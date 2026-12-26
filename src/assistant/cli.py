@@ -69,6 +69,9 @@ def parser() -> argparse.ArgumentParser:
         default=os.environ.get("ASSISTANT_RUN_SECONDS") or "3600",
         help="the most the whole queue may take",
     )
+    report = named.add_parser("report", help="write metrics.json and report.html about a finished run")
+    report.add_argument("--out", type=Path, required=True, help="the output folder of that run")
+    report.add_argument("--prices", type=Path, help="a JSON file with the USD price of each model's tokens")
     return commands
 
 
@@ -76,6 +79,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Exit 0: the file is complete. 1: it is not. 2: the run did not start or cannot go on. 130: Ctrl-C."""
     options = parser().parse_args(argv)
     try:
+        if options.command == "report":
+            return _report(options, os.environ)
         return run(options, os.environ)
     except RunStopped as stopped:
         return _failed(2, str(stopped))
@@ -87,12 +92,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _failed(1, f"stopped by an error: {type(failed).__name__}")
 
 
+def _report(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    from assistant.ops_report import report  # here, so that a fault in the report can never stop a run
+
+    _say(report(options.out, _state_folder(options, settings), options.prices))
+    return 0
+
+
+def _state_folder(options: argparse.Namespace, settings: Mapping[str, str]) -> Path:
+    return Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
+
+
 def run(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     url = options.service_url or settings.get("ASSISTANT_SERVICE_URL", "")
     if not url:
         raise RunStopped("give --service-url or set ASSISTANT_SERVICE_URL")
     writes_enabled = _writes_enabled(settings)
-    state_folder = Path(settings.get("ASSISTANT_STATE_DIR") or options.out / "state")
+    state_folder = _state_folder(options, settings)
     check_state_folder(state_folder, writes_enabled=writes_enabled)
     # Before the queue is read, so that two runs never work at once. After a kill this waits up to 10 seconds.
     try:
