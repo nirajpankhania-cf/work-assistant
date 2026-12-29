@@ -92,6 +92,16 @@ def test_second_reading_that_differs_anywhere_leaves_the_amount_unread(
     assert (result.claim_ids, result.unread) == (("claim:N-1:0", "claim:N-1:2"), REFUSED)
 
 
+def test_second_reading_with_words_that_are_not_in_the_text_does_not_agree(world: World) -> None:
+    alone = _piece("Survey most of the morning", 120, "admin")
+    week = Week(notes=[note("N-1", "2031-03-04", "Survey most of the morning.")])
+    second = _changed(alone, quote="Survey for most of the morning")
+
+    model = ScriptedModel(WorkReadings(claims=(alone,)), WorkReadings(claims=(second,)))
+
+    assert world.read_week(week, model).claim_ids == ()
+
+
 def test_second_reading_with_two_amounts_the_other_way_round_does_not_agree(world: World) -> None:
     text = "Survey most of the morning, filing the rest."
     survey, filing = _piece("Survey most", 120, "admin"), _piece("filing the rest", 60, "admin")

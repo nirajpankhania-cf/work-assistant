@@ -153,6 +153,8 @@ def test_minutes_stated_times_that_give_no_one_length_give_none(quote: str) -> N
     [
         "pier audit 2-3 hours",
         "pier audit, 2 to 3 hrs",
+        "PIER AUDIT, 2-3 HOURS",
+        "pier audit, 2:30-3 hours",
         "invoices, 9 to 10 min",
         "pier audit, 13 to 15 July",
         "pier audit, 13 to 15",
@@ -180,8 +182,8 @@ def test_minutes_stated_times_that_give_no_one_length_give_none(quote: str) -> N
         "called the 9-10-3 line",
         "1-1 with Kim about the pier audit",
         "called at 5 to 3 about the pier audit",
-        "invoices from room 9\n- 12:00 call",
-        "pier audit (2027-2032)",
+        "invoices from 9:00\n- 12:00 call",
+        "pier audit, 2027-2032",
         "1200-1500 words of the pier audit",
         "ticket 1204-1216 on invoices",
         "900-1200, invoices",
@@ -189,6 +191,8 @@ def test_minutes_stated_times_that_give_no_one_length_give_none(quote: str) -> N
     ids=[
         "hours",
         "hrs",
+        "hours in capitals",
+        "hours and minutes to hours",
         "minutes",
         "days before a month",
         "days",
