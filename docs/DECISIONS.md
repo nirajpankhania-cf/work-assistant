@@ -815,13 +815,19 @@ Two facts drive most entries:
 
 ## D-73 The secret scan keeps a time or a date beside a password word, and reads a login as it reads a password
 
-- **Chose:** three changes to `secret_scan.py` (D-42). First, a value that is only a time with am or pm, or only a day with its month's name, is ordinary text: `8:45am`, `9am-5pm`, `12-Dec`, `30-Nov-2031`, `Nov-30`. A longer value that contains one is still cut, and so is any value straight after "password is". Second, the colon inside a time no longer counts as the colon before a password. Third, the words between "login" and its value are now those of the password rule: "is now", "is still", "is:", "for the portal is", "->".
+- **Chose:** three changes to `secret_scan.py` (D-42).
+  - A value that is only a time with am or pm, or only a day with its month's name, is ordinary text: `8:45am`, `9am-5pm`, `12-Dec`, `30-Nov-2031`. It must be a real one: an hour from 1 to 12, minutes to 59, a day to 31, and a year with two digits or one that starts with 19 or 20. A longer value that contains one is still cut.
+  - The colon inside a time no longer counts as the colon before a password. The whole word around it must be a time or run from one time to another: `8:45`, `8:45am`, `10:30:15`, `8:45-10:45am`. "Password for site 2:47-1983" is still cut.
+  - Between "login" and its value the words of the password rule may stand too: "is now", "is still", "is:", "for the portal is", "->". This adds to the older login rule and takes nothing from it. Behind these words a value made only of numbers, months, single capitals and common work words is left alone: `2-factor`, `Phase2-B`, `Nov-30`, `Q4-2031`.
 - **Replaced:** a date rule that took any three letters between digits for a month, so that `12fox19` was kept, and a shorter list of joining words for a login.
 - **Why:** "My sign-in was 8:45am" lost the time. The time was then registered and cut from the employee's other notes, so a note such as "Harbour review 8:45am to 10:45am" lost its start. On the attack list, Niraj's list and the four held-out lists nothing changed: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
 - **Cost:**
-  - A password that is only a date or a time is kept where the words do not say that it is the password: "I log in with 12-Dec-2031", "my login is 12-Dec-2031", "password 12-Dec-2031". A date in digits was already kept there.
-  - A month and a year with no day, such as `Dec-2031`, is still cut, because it is also a common password. So are `09:30Z`, `Q4-2031` and two dates joined by a slash.
-  - These logins still get through: "my login - X", "my login has been X", "my login name is X", "my logins are X", "my login is mlowe / X", and any login that is one plain word.
+  - A password that is only such a date or such a time was cut before and is now kept, unless the words say outright that it is the password. With `12-Dec-2031` or `8:45am` as X, it is kept in: "my login is X", "login: X", "my login details are X", "I log in with X", "I type X", "I entered X", "I unlock the van with X", "the padlock opens on X", "password X", "password for the van X", and anywhere after "VPN", "wifi" or "hotspot" in the same sentence. A date in digits, such as `12-12-2031`, was already kept there.
+  - A password that is only the minutes of a time is kept after a number and a colon: "Password for site 2:47am", "2:47:15", "2:47-3:15".
+  - Both are still cut in "the password is X", "the password is now X", "password: X", "X is my password", "changed the password to X" and in quotes after a password word.
+  - These dates and times are still cut although they are ordinary: a month with a number after it, such as `Dec-24` or `Dec-2031`, because it can be a month and a year, which is a common password; `09:30Z`, `Q4-2031`, `17:30pm`, `9am-12`, and two dates joined by a slash.
+  - The longer login rule cuts some ordinary text that was whole before: "The sign-in for the talk is Room12", "Sign in to Teams -> SSO/SAML2". A login can look the same, so it is cut.
+  - These logins still get through, as before: "my login - X", "my login has been X", "my login name is X", "my logins are X", "my login is mlowe / X", a login that is one plain word or only digits, and one such as `Windows11` or `Dec-24` behind the longer words ("my login is now Dec-24").
 - **Revisit if:** M9 is built, or a new world loses a time or a date that is not on this list.
 
 ## Open decisions
