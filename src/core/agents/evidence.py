@@ -32,7 +32,14 @@ from core.llm.prompts.evidence import (
     session_input,
     work_input,
 )
-from core.llm.readings import AnswerReading, AnswerReadings, CancelReading, ChoiceReading, WorkReadings
+from core.llm.readings import (
+    AnswerReading,
+    AnswerReadings,
+    CancelReading,
+    ChoiceReading,
+    WorkReading,
+    WorkReadings,
+)
 from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import CallId, ModelCall, ModelFailure, ModelPort
 from core.ports.service import GetRoute, ServiceRead, ServiceReader
@@ -301,9 +308,8 @@ def _work_agrees(graph: TaskGraph, models: ModelPort, call: ModelCall, read: Wor
     """M11 on a note or an own message: the same pieces of work, each with the same amount and kind."""
     second = _read_again(graph, models, call, M11_WORK_VERSION, WorkReadings)
     return second is not None and _same(
-        text,
-        [(each.quote, (each.minutes, each.category, each.another_day)) for each in read.claims],
-        [(each.quote, (each.minutes, each.category, each.another_day)) for each in second.claims],
+        [_work_piece(text, each) for each in read.claims],
+        [_work_piece(text, each) for each in second.claims],
     )
 
 
@@ -313,9 +319,8 @@ def _answer_agrees(
     """M11 on an answer: it settles the same things, with the same amounts."""
     second = _read_again(graph, models, call, M11_ANSWER_VERSION, AnswerReadings)
     return second is not None and _same(
-        text,
-        [(each.quote, (each.disposition, each.minutes, each.category)) for each in read.facts],
-        [(each.quote, (each.disposition, each.minutes, each.category)) for each in second.facts],
+        [_answer_piece(text, each) for each in read.facts],
+        [_answer_piece(text, each) for each in second.facts],
     )
 
 
@@ -328,12 +333,54 @@ def _read_again[OutputT: Shape](
     return _ask(graph, models, again, output, _Found(), "again")
 
 
-def _same(text: str, first: Sequence[tuple[str, object]], second: Sequence[tuple[str, object]]) -> bool:
+@dataclass(frozen=True)
+class _Piece:
+    """One thing a reading states, and where its quote stands in the text. `first` is -1 when it does not."""
+
+    first: int
+    last: int
+    minutes: int | None
+    kind: tuple[str | bool | None, ...]
+    project: str | None
+
+
+def _work_piece(text: str, read: WorkReading) -> _Piece:
+    return _piece(text, read.quote, read.minutes, (read.category, read.another_day), read.project_mention)
+
+
+def _answer_piece(text: str, read: AnswerReading) -> _Piece:
+    return _piece(text, read.quote, read.minutes, (read.disposition, read.category), read.project_mention)
+
+
+def _piece(
+    text: str, quote: str, minutes: int | None, kind: tuple[str | bool | None, ...], project: str | None
+) -> _Piece:
+    first = text.index(quote) if is_quoted_from(quote, text) else -1
+    return _Piece(first, first + len(quote), minutes, kind, project)
+
+
+def _same(first: Sequence[_Piece], second: Sequence[_Piece]) -> bool:
     """Both readings state the same things in the order of the text. Every quote must stand in the text."""
-    if not all(is_quoted_from(quote, text) for quote, _ in (*first, *second)):
+    if any(each.first < 0 for each in (*first, *second)):
         return False
-    in_order = [sorted(read, key=lambda each: text.index(each[0])) for read in (first, second)]
-    return [said for _, said in in_order[0]] == [said for _, said in in_order[1]]
+    one, other = _grouped_as(second, first), _grouped_as(first, second)
+    return [(each.minutes, each.kind) for each in one] == [(each.minutes, each.kind) for each in other]
+
+
+def _grouped_as(wholes: Sequence[_Piece], read: Sequence[_Piece]) -> list[_Piece]:
+    """`read` in the order of the text, with its pieces joined where the other reading quotes them as one.
+
+    "9 to 12 and 1 to 4 on the audit" is one piece of work or two, and both are right (D-72). They are
+    joined only when they add up, and only on one project: then no line of the timesheet can differ.
+    """
+    joined = list(read)
+    for whole in wholes:
+        parts = [each for each in joined if whole.first <= each.first and each.last <= whole.last]
+        one_project = len({each.project for each in parts}) == 1
+        same_kind = all(each.kind == whole.kind for each in parts)
+        if one_project and same_kind and sum(each.minutes or 0 for each in parts) == whole.minutes:
+            joined = [each for each in joined if each not in parts] + [whole]
+    return sorted(joined, key=lambda each: each.first)
 
 
 def _read_cancellation(

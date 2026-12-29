@@ -103,6 +103,46 @@ def test_second_reading_with_two_amounts_the_other_way_round_does_not_agree(worl
     assert result.claim_ids == ()
 
 
+SPLIT = "Pier audit at the yard for a morning and for an afternoon. Invoices till I left."
+MORNING = _piece("Pier audit at the yard for a morning", 200, "project", project_mention="Pier audit")
+AFTERNOON = _piece("for an afternoon", 160, "project", project_mention="Pier audit")
+WHOLE_DAY = _piece("Pier audit at the yard for a morning and for an afternoon", 360, "project")
+INVOICES = _piece("Invoices till I left", 70, "admin")
+SPLIT_NOTE = Week(notes=[note("N-1", "2031-03-04", SPLIT)])
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [((MORNING, AFTERNOON), (WHOLE_DAY,)), ((WHOLE_DAY,), (MORNING, AFTERNOON))],
+    ids=["the second reader joins them", "the first reader joins them"],
+)
+def test_second_reading_that_groups_one_piece_of_work_another_way_agrees(
+    world: World, first: tuple[WorkReading, ...], second: tuple[WorkReading, ...]
+) -> None:
+    model = ScriptedModel(WorkReadings(claims=(*first, INVOICES)), WorkReadings(claims=(*second, INVOICES)))
+
+    assert world.read_week(SPLIT_NOTE, model).unread == ()
+
+
+@pytest.mark.parametrize(
+    "afternoon",
+    [
+        _changed(AFTERNOON, minutes=170),
+        _changed(AFTERNOON, category="training"),
+        _changed(AFTERNOON, another_day=True),
+        _changed(AFTERNOON, project_mention="Ferry slip"),
+        _changed(AFTERNOON, quote="Invoices"),
+    ],
+    ids=["another sum", "another kind", "another day", "two projects", "a part from elsewhere"],
+)
+def test_second_reading_that_joins_what_is_not_one_piece_of_work_does_not_agree(
+    world: World, afternoon: WorkReading
+) -> None:
+    model = ScriptedModel(WorkReadings(claims=(MORNING, afternoon)), WorkReadings(claims=(WHOLE_DAY,)))
+
+    assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
+
+
 def test_second_reading_never_saves_a_quote_that_is_not_in_the_source(world: World) -> None:
     invented = _changed(SURVEY, quote="Harbour survey 4h", minutes=240)
     model = ScriptedModel(WorkReadings(claims=(invented,)))

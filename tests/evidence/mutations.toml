@@ -158,11 +158,35 @@ new = '''    second = _read_again(graph, models, call, M11_WORK_VERSION, WorkRea
 [[mutation]]
 name = "a second reading is not held to the span rule"
 file = "../../src/core/agents/evidence.py"
-old = '''    if not all(is_quoted_from(quote, text) for quote, _ in (*first, *second)):'''
-new = '''    if not all(is_quoted_from(quote, text) for quote, _ in first):'''
+old = '''    if any(each.first < 0 for each in (*first, *second)):'''
+new = '''    if any(each.first < 0 for each in first):'''
 
 [[mutation]]
 name = "a second reading may state another amount for a note"
 file = "../../src/core/agents/evidence.py"
-old = '''        [(each.quote, (each.minutes, each.category, each.another_day)) for each in second.claims],'''
-new = '''        [(each.quote, (each.minutes, each.category, each.another_day)) for each in read.claims],'''
+old = '''        [_work_piece(text, each) for each in second.claims],'''
+new = '''        [_work_piece(text, each) for each in read.claims],'''
+
+[[mutation]]
+name = "a joined piece of work may add up to another amount"
+file = "../../src/core/agents/evidence.py"
+old = '''and sum(each.minutes or 0 for each in parts) == whole.minutes:'''
+new = '''and parts:'''
+
+[[mutation]]
+name = "work of two kinds is joined into one"
+file = "../../src/core/agents/evidence.py"
+old = '''        same_kind = all(each.kind == whole.kind for each in parts)'''
+new = '''        same_kind = True'''
+
+[[mutation]]
+name = "work on two projects is joined into one"
+file = "../../src/core/agents/evidence.py"
+old = '''        one_project = len({each.project for each in parts}) == 1'''
+new = '''        one_project = bool(parts)'''
+
+[[mutation]]
+name = "work quoted from elsewhere in the text is joined"
+file = "../../src/core/agents/evidence.py"
+old = '''if whole.first <= each.first and each.last <= whole.last]'''
+new = ''']'''
