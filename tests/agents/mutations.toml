@@ -80,10 +80,10 @@ old = '''elif not mondays and _NUMBER.search(text):'''
 new = '''elif not mondays:'''
 
 [[mutation]]
-name = "the week before a day is read as the week of the day"
+name = "a word between the week and its day is passed over"
 file = "../../src/core/router/week.py"
 old = '''(?:week|wk)\s+of|w/[cb]'''
-new = '''(?:week|wk)\s+(?:of|before)|w/[cb]'''
+new = '''(?:week|wk)\s+\w+|w/[cb]'''
 
 [[mutation]]
 name = "a word of doubt is passed over"

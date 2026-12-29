@@ -204,9 +204,9 @@ def test_monday_of_a_day_is_none_when_the_message_holds_a_doubt(doubt: str) -> N
 
 
 def test_monday_of_copied_words_that_leave_out_the_day_is_none() -> None:
-    message = "The days I was away please. Sam wants the one starting Monday the 5th"
+    message = "My days off please. Sam wants the one starting Monday the 5th"
 
-    assert monday_of("The days I was away", "dated", IN_MAY, message) is None
+    assert monday_of("My days off", "dated", IN_MAY, message) is None
 
 
 # ---------- what the message says about other weeks ----------
@@ -241,8 +241,9 @@ def test_monday_of_a_day_that_agrees_with_last_week_is_found(message: str) -> No
         ("the week of Tuesday the 5th", IN_MAY),
         ("the week of Monday the 32nd", IN_MAY),
         ("last week, the week of Tuesday the 5th", IN_MAY),
+        ("the week around Monday the 5th", IN_MAY),
         ("the week of the 5th", IN_MAY),
-        ("the week of Monday. The 5th floor was shut", IN_MAY),
+        ("the week of Monday. The 5th floor is shut", IN_MAY),
         ("the week of Monday 5", IN_MAY),
         # 9 June is a Monday, and nobody has worked that week yet.
         ("the week of Monday the 9th", IN_MAY),
@@ -262,6 +263,7 @@ def test_monday_of_a_day_that_agrees_with_last_week_is_found(message: str) -> No
         "wrong_weekday",
         "not_a_date",
         "wrong_weekday_in_last_week",
+        "another_word_in_between",
         "no_weekday",
         "two_sentences",
         "bare_number",
