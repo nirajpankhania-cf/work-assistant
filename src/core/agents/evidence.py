@@ -513,7 +513,11 @@ _AFTER_HOURS = (
 _DURATION = re.compile(
     rf"(?<![\w.:-])(?<!\d/)(?:{_HALF_HOUR}|{_HOURS}{_AFTER_HOURS}|{_MINUTES})(?!\w)", re.IGNORECASE
 )
-_UP_TO = re.compile(rf"(?<!\w)(?:\d+|{_WORD})\s+to\s+$", re.IGNORECASE)
+# "2 to 3 hours". A date or a time before a dash is not a first amount: "9:00 - 2 hours".
+_UP_TO = re.compile(
+    rf"(?<![\w:/.-])(?:{_DIGITS}|{_WORD})(?:\s+(?:to|till|until|or)\s+|\s*[\N{{EN DASH}}\N{{EM DASH}}-]\s*)$",
+    re.IGNORECASE,
+)
 _HALVES = ("half", "half_hour", "half_d", "half_w")
 
 

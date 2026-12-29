@@ -220,3 +220,15 @@ name = "a project whose name only shares a word passes for the other"
 file = "../../src/core/agents/evidence.py"
 old = '''    return set(short) <= set(long) and all('''
 new = '''    return bool(set(short) & set(long)) and all('''
+
+[[mutation]]
+name = "2 - 3 hours is read as three hours"
+file = "../../src/core/agents/evidence.py"
+old = '''|\s*[\N{{EN DASH}}\N{{EM DASH}}-]\s*)$'''
+new = ''')$'''
+
+[[mutation]]
+name = "the last part of a date is read as a first amount"
+file = "../../src/core/agents/evidence.py"
+old = '''(?<![\w:/.-])(?:{_DIGITS}|{_WORD})('''
+new = '''(?<!\w)(?:{_DIGITS}|{_WORD})('''
