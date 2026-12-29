@@ -282,20 +282,32 @@ new = '''{_JOINING_WORD}(?=[\s:=,]|$)'''
 [[mutation]]
 name = "a time with am or pm is taken for a secret"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''(?:[:.]\d{2})?(?i:[ap]\.?m)?"'''
-new = '''(?:[:.]\d{2})?"'''
+old = '''|{_HOUR}(?i:[ap]\.?m))"'''
+new = ''')"'''
+
+[[mutation]]
+name = "any number with am or pm is taken for a time"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''_HOUR = r"(?:0?[1-9]|1[0-2])(?:[:.][0-5]\d)?"'''
+new = '''_HOUR = r"\d{1,2}(?:[:.]\d{2})?"'''
+
+[[mutation]]
+name = "any digits after a month are taken for a year"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''_YEAR = r"(?:19|20)?\d{2}"'''
+new = '''_YEAR = r"\d{2,4}"'''
 
 [[mutation]]
 name = "a date with its month's name is taken for a secret"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?"'''
+old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]{_YEAR})?"'''
 new = '''    r""'''
 
 [[mutation]]
 name = "a month with a number after it is taken for a date"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?"'''
-new = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?|{_MONTH}[/.-]{_DAY}"'''
+old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]{_YEAR})?"'''
+new = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]{_YEAR})?|{_MONTH}[/.-]{_DAY}"'''
 
 [[mutation]]
 name = "a secret that contains a time or a date is kept"

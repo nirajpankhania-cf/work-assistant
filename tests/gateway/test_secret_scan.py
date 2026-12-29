@@ -354,12 +354,21 @@ def test_secret_spans_leave_a_date_with_a_month_name_whole(text: str) -> None:
         ("I log in with Dec-24 these days.", "Dec-24"),
         ("My login is March/31 these days.", "March/31"),
         ("I log in with June.25 these days.", "June.25"),
+        ("I log in with 99:99am these days.", "99:99am"),
+        ("I log in with 47-88pm these days.", "47-88pm"),
+        ("I log in with 13:45pm these days.", "13:45pm"),
+        ("I log in with 8:45-9:60am these days.", "8:45-9:60am"),
+        ("I log in with 0-8am these days.", "0-8am"),
+        ("I log in with 12-Dec-4471 these days.", "12-Dec-4471"),
+        ("I log in with 12Dec203 these days.", "12Dec203"),
         ("The password is 12-Dec-2031.", "12-Dec-2031"),
         ("The password is 8:45am.", "8:45am"),
     ],
     ids=[
         *("ends in a date", "starts with a time", "no month", "no day", "no day or month", "a day, no month"),
-        *("month and day or year", "a short month", "a slash", "a dot", "a date", "a time"),
+        *("month and day or year", "a short month", "a slash", "a dot", "no such time", "no such hours"),
+        *("an hour past 12", "no such minutes", "no such first hour", "a far year", "half a year"),
+        *("a date", "a time"),
     ],
 )
 def test_secret_spans_cover_a_secret_that_only_looks_like_a_time_or_a_date(text: str, secret: str) -> None:
