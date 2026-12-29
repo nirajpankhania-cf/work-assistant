@@ -170,20 +170,20 @@ new = '''        [_work_piece(text, each) for each in read.claims],'''
 [[mutation]]
 name = "a joined piece of work may add up to another amount"
 file = "../../src/core/agents/evidence.py"
-old = '''and sum(each.minutes or 0 for each in parts) == whole.minutes:'''
-new = '''and parts:'''
+old = ''' and sum(amounts) == whole.minutes:'''
+new = ''':'''
 
 [[mutation]]
 name = "work of two kinds is joined into one"
 file = "../../src/core/agents/evidence.py"
-old = '''        same_kind = all(each.kind == whole.kind for each in parts)'''
-new = '''        same_kind = True'''
+old = '''all(each.kind == whole.kind and each.project'''
+new = '''all(each.project'''
 
 [[mutation]]
-name = "work on two projects is joined into one"
+name = "work on another project than that of the whole is joined"
 file = "../../src/core/agents/evidence.py"
-old = '''        one_project = len({each.project for each in parts}) == 1'''
-new = '''        one_project = bool(parts)'''
+old = ''' and each.project == whole.project for each in parts)'''
+new = ''' for each in parts)'''
 
 [[mutation]]
 name = "work quoted from elsewhere in the text is joined"
@@ -196,3 +196,27 @@ name = "2 to 3 hours is read as three hours"
 file = "../../src/core/agents/evidence.py"
 old = '''    if _UP_TO.search(quote[: part.start()]):'''
 new = '''    if False:'''
+
+[[mutation]]
+name = "a joined piece of work may have no amount"
+file = "../../src/core/agents/evidence.py"
+old = ''' and len(amounts) == len(parts)'''
+new = ''''''
+
+[[mutation]]
+name = "a second reading may name another project for the same work"
+file = "../../src/core/agents/evidence.py"
+old = ''' and _one_project(each.project, its.project)'''
+new = ''''''
+
+[[mutation]]
+name = "two projects named together pass for one of them"
+file = "../../src/core/agents/evidence.py"
+old = ''' and all(word.isalpha() and word != "and" for word in more)'''
+new = ''''''
+
+[[mutation]]
+name = "a project whose name only shares a word passes for the other"
+file = "../../src/core/agents/evidence.py"
+old = '''    return set(short) <= set(long) and all('''
+new = '''    return bool(set(short) & set(long)) and all('''

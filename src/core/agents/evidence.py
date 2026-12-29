@@ -364,21 +364,35 @@ def _same(first: Sequence[_Piece], second: Sequence[_Piece]) -> bool:
     if any(each.first < 0 for each in (*first, *second)):
         return False
     one, other = _grouped_as(second, first), _grouped_as(first, second)
-    return [(each.minutes, each.kind) for each in one] == [(each.minutes, each.kind) for each in other]
+    return len(one) == len(other) and all(
+        (each.minutes, each.kind) == (its.minutes, its.kind) and _one_project(each.project, its.project)
+        for each, its in zip(one, other, strict=True)
+    )
+
+
+def _one_project(one: str | None, other: str | None) -> bool:
+    """The same name, or a shorter form of it, such as "Pier" for "Pier audit". A name with "and", a sign or a
+    number more than the other may be another project, or two."""
+    if not one or not other:
+        return one == other
+    short, long = sorted((re.findall(r"\w+|[^\w\s]", each.casefold()) for each in (one, other)), key=len)
+    more = set(long) - set(short)
+    return set(short) <= set(long) and all(word.isalpha() and word != "and" for word in more)
 
 
 def _grouped_as(wholes: Sequence[_Piece], read: Sequence[_Piece]) -> list[_Piece]:
     """`read` in the order of the text, with its pieces joined where the other reading quotes them as one.
 
-    "9 to 12 and 1 to 4 on the audit" is one piece of work or two, and both are right (D-72). They are
-    joined only when they add up, and only on one project: then no line of the timesheet can differ.
+    "9 to 12 and 1 to 4 on the audit" is one piece of work or two, and both are right (D-72). Pieces are
+    joined only when each has an amount, they add up, and each is of the kind and the project of the whole.
+    Then no line of the timesheet can differ.
     """
     joined = list(read)
     for whole in wholes:
         parts = [each for each in joined if whole.first <= each.first and each.last <= whole.last]
-        one_project = len({each.project for each in parts}) == 1
-        same_kind = all(each.kind == whole.kind for each in parts)
-        if one_project and same_kind and sum(each.minutes or 0 for each in parts) == whole.minutes:
+        alike = all(each.kind == whole.kind and each.project == whole.project for each in parts)
+        amounts = [each.minutes for each in parts if each.minutes]
+        if parts and alike and len(amounts) == len(parts) and sum(amounts) == whole.minutes:
             joined = [each for each in joined if each not in parts] + [whole]
     return sorted(joined, key=lambda each: each.first)
 

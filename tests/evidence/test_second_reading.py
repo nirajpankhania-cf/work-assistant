@@ -116,7 +116,7 @@ def test_second_reading_with_two_amounts_the_other_way_round_does_not_agree(worl
 SPLIT = "Pier audit at the yard for a morning and for an afternoon. Invoices till I left."
 MORNING = _piece("Pier audit at the yard for a morning", 200, "project", project_mention="Pier audit")
 AFTERNOON = _piece("for an afternoon", 160, "project", project_mention="Pier audit")
-WHOLE_DAY = _piece("Pier audit at the yard for a morning and for an afternoon", 360, "project")
+WHOLE_DAY = _changed(MORNING, quote="Pier audit at the yard for a morning and for an afternoon", minutes=360)
 INVOICES = _piece("Invoices till I left", 70, "admin")
 SPLIT_NOTE = Week(notes=[note("N-1", "2031-03-04", SPLIT)])
 
@@ -153,6 +153,80 @@ def test_second_reading_that_joins_what_is_not_one_piece_of_work_does_not_agree(
     assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
 
 
+@pytest.mark.parametrize("project", ["Ferry slip", None], ids=["another", "none"])
+def test_second_reading_that_joins_two_pieces_under_another_project_does_not_agree(
+    world: World, project: str | None
+) -> None:
+    whole = _changed(WHOLE_DAY, project_mention=project)
+    model = ScriptedModel(WorkReadings(claims=(MORNING, AFTERNOON)), WorkReadings(claims=(whole,)))
+
+    assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
+
+
+def test_second_reading_that_joins_two_projects_under_both_names_does_not_agree(world: World) -> None:
+    ferry = _changed(AFTERNOON, project_mention="Ferry slip")
+    both = _changed(WHOLE_DAY, project_mention="Pier audit and Ferry slip")
+    model = ScriptedModel(WorkReadings(claims=(MORNING, ferry)), WorkReadings(claims=(both,)))
+
+    assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
+
+
+def test_second_reading_that_joins_a_piece_with_no_amount_does_not_agree(world: World) -> None:
+    morning, nothing = _changed(MORNING, minutes=360), _changed(AFTERNOON, minutes=0)
+    model = ScriptedModel(WorkReadings(claims=(morning, nothing)), WorkReadings(claims=(WHOLE_DAY,)))
+
+    assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ((MORNING, AFTERNOON, WHOLE_DAY), (WHOLE_DAY,)),
+        ((WHOLE_DAY,), (MORNING, AFTERNOON, WHOLE_DAY)),
+        ((MORNING, AFTERNOON), (WHOLE_DAY, WHOLE_DAY)),
+        ((WHOLE_DAY, WHOLE_DAY), (MORNING, AFTERNOON)),
+    ],
+    ids=["by the first", "by the second", "as two wholes by the second", "as two wholes by the first"],
+)
+def test_second_reading_does_not_agree_when_one_reader_counts_work_twice(
+    world: World, first: tuple[WorkReading, ...], second: tuple[WorkReading, ...]
+) -> None:
+    model = ScriptedModel(WorkReadings(claims=first), WorkReadings(claims=second))
+
+    assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
+
+
+@pytest.mark.parametrize(
+    "project",
+    [
+        "Ferry slip",
+        "Ferry audit",
+        None,
+        "Pier audit and Ferry slip",
+        "Pier audit & Ferry slip",
+        "Pier audit 2",
+    ],
+    ids=["another", "another that shares a word", "none", "two with and", "two with a sign", "with a number"],
+)
+def test_second_reading_of_one_piece_on_another_project_does_not_agree(
+    world: World, project: str | None
+) -> None:
+    second = WorkReadings(claims=(_changed(MORNING, project_mention=project),))
+
+    assert world.read_week(SPLIT_NOTE, ScriptedModel(WorkReadings(claims=(MORNING,)), second)).claim_ids == ()
+
+
+@pytest.mark.parametrize(
+    "project", ["Pier", "the pier audit", "PIER AUDIT"], ids=["shorter", "longer", "in capitals"]
+)
+def test_second_reading_that_names_the_project_with_more_or_fewer_words_agrees(
+    world: World, project: str
+) -> None:
+    second = WorkReadings(claims=(_changed(MORNING, project_mention=project),))
+
+    assert world.read_week(SPLIT_NOTE, ScriptedModel(WorkReadings(claims=(MORNING,)), second)).unread == ()
+
+
 def test_second_reading_never_saves_a_quote_that_is_not_in_the_source(world: World) -> None:
     invented = _changed(SURVEY, quote="Harbour survey 4h", minutes=240)
     model = ScriptedModel(WorkReadings(claims=(invented,)))
@@ -180,11 +254,11 @@ PIER = AnswerReading(
 )
 
 
-def _answered(world: World, second: Shape | ModelFailure) -> Any:
+def _answered(world: World, second: Shape | ModelFailure, first: tuple[AnswerReading, ...] = (PIER,)) -> Any:
     world.read_week(Week(events=[event("EV-1", "2031-03-05", "sam.okoro@client.example")]), ScriptedModel())
     return read_answer(
         graph=world.store.task(TASK, EMPLOYEE),
-        models=ScriptedModel(AnswerReadings(facts=(PIER,)), second),
+        models=ScriptedModel(AnswerReadings(facts=first), second),
         answer=ANSWER,
         about=About(type="event", id="EV-1"),
     )
@@ -216,6 +290,16 @@ def test_second_reading_of_an_answer_that_differs_leaves_it_unread(
         (),
         (Unread(call_id="M4", source_id="ANS-1", reason="minutes_disagree"),),
     )
+
+
+def test_second_reading_of_an_answer_that_joins_a_part_with_no_amount_does_not_agree(world: World) -> None:
+    morning = PIER.model_copy(update={"quote": "the pier audit"})
+    nothing = PIER.model_copy(update={"quote": "so all morning", "minutes": None})
+    whole = PIER.model_copy(update={"quote": "the pier audit, so all morning"})
+
+    result = _answered(world, AnswerReadings(facts=(whole,)), first=(morning, nothing))
+
+    assert result.claim_ids == ()
 
 
 # ---------- the prompts ----------
