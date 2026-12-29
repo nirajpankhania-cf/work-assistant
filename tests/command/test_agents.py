@@ -44,6 +44,14 @@ def test_agents_for_takes_the_policy_numbers_from_the_served_text() -> None:
     assert agents.policy.same_day_departure_from == time(11)
 
 
+def test_agents_for_hands_the_kernel_the_policies_as_they_were_served() -> None:
+    served = _travel_policy("12:00", "11:00")
+
+    agents = agents_for(NoModel(), ON, served, wait=lambda _: None)
+
+    assert agents.served_policies == served
+
+
 def test_agents_for_leaves_out_a_workflow_whose_policy_cannot_be_read() -> None:
     served = _travel_policy("Fly from", "Those are for the fare only. Fly from")
 

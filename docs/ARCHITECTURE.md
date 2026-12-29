@@ -563,7 +563,7 @@ The `frame` node calls `frame_request` in `src/core/agents/router.py` (D-50). Th
 - `Framed`: the frame, the fields that the message states and code could not use (`unread`), and whether the message holds a second request (`more_than_one`). `RequestFrame` has no field for the last two, so the node has to put them on the trace.
 - `Unframed`: the model gave no reading. It holds a `NodeError` for `decide` and the nearest workflow for the outcome. It is never an empty frame.
 
-A request the pilot does not cover keeps its nearest workflow and no details.
+A request the pilot does not cover keeps its nearest workflow and no details. No plug-in works on it, so `frame` also loads the reference data and cites the policies that govern it (D-76). `policy_ruling_out` in `src/core/router/policy.py` finds the out-of-scope policy by words. It compares the request with the title of each such policy and with what its sentences are about, and leaves out every word that another policy uses. When no policy fits, or more than one does, only the policy for every request is cited.
 
 Ten rules make the framework safe to use here. Each has a test.
 
@@ -873,7 +873,7 @@ The Reporter is code. One field of an outcome is written by a model, `employee_m
 | --- | --- |
 | `workflow`, `action`, `missing_information` | the `RouteDecision` and the Proposal's blockers |
 | `facts` | the Proposal's facts, which have exactly the checker's keys; `confirmed_minutes` is the sum of `entries` |
-| `policy_ids` | the policies the task's Decisions cite (§6.2) whose `Policy` node has `status` `in_force`, sorted. Every specialist cites the consent policy and its workflow policy, so these are the two. Superseded and out-of-scope policies are never listed. A task with no cited policy lists none (D-41) |
+| `policy_ids` | the policies the task's Decisions cite (§6.2) whose `Policy` node has `status` `in_force`, sorted. Every specialist cites the consent policy and its workflow policy, so these are the two. For a request the pilot does not cover, the kernel cites the consent policy and the policy that puts its subject out of scope, and that policy is listed too, although its `status` is `out_of_scope` (D-76). A covered request never lists an out-of-scope policy, and a superseded policy is never listed. A task with no cited policy lists none (D-41) |
 | `follow_up_questions` | one templated question per missing item |
 | `receipt_ref`, `workflow_state` | a fresh read of the record, not the write response. If that read fails, the write response's state is reported and the report marks it `state_from = write_response`. With no write: empty and `draft` for a `clarify`; the workflow's own existing record, read fresh, for a `no_action` that refers to one; otherwise empty and `no_request`. A final pass re-reads every receipt just before the file is written, because an approver can move a record after submission |
 | `employee_message` | the Messenger (§5.7): a model-written message that passed every check, or the template for that workflow, action and state. Both say what happened, the receipt, the state, what is pending and who owns the next step. At least 120 characters by assertion. |
@@ -1147,7 +1147,7 @@ Open decisions carried over, with the default taken until the team or the assess
 | Is a code's `valid_to` inclusive, and does a successor take over on its own `valid_from`? | Yes to both. Covered by `policy-edges`. |
 | A timesheet already exists for the week (there is no amendment route) | `no_action`, report the existing record |
 | A requote equals the amount already on the request | `no_action`, report the existing request |
-| An out-of-scope request (expenses, hardware) | Settled by D-30: nearest workflow, `no_action`, no write, and the message says plainly that the assistant cannot handle it. Whether `policy_ids` should name the out-of-scope policy cannot be told from development. Ask the assessors. |
+| An out-of-scope request (expenses, hardware) | Settled by D-30: nearest workflow, `no_action`, no write, and the message says plainly that the assistant cannot handle it. D-76 names the consent policy and the policy that puts the subject out of scope. The policies settle only that nothing is done and nothing is written. The workflow label, the state and the policy IDs are our own reading. Ask the assessors. |
 | A write times out and lookups find no record | Do not resend; end as `clarify`. Revisit if the assessors confirm the service always saves before it times out. |
 | Prefers refundable, and no refundable option is within the limit | The cheapest option within the limit, not an exception |
 | A day trip has no room: does it count as refundable? | Settled by D-38: yes, judged on the fare |

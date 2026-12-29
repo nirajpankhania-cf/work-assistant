@@ -519,6 +519,24 @@ def test_report_policy_cited_by_a_decision_but_not_in_force_is_not_listed(
     assert report.outcome.policy_ids == ("POL-A",)
 
 
+def test_report_of_a_request_that_is_not_covered_lists_the_out_of_scope_policy_and_no_superseded_one(
+    drafts: DraftJournal,
+) -> None:
+    graph = _graph(
+        rows=_cites("POL-OLD", "POL-OUT", "POL-A"),
+        nodes=(
+            _policy("POL-OLD", "superseded"),
+            _policy("POL-OUT", "out_of_scope"),
+            _policy("POL-A", "in_force"),
+        ),
+    )
+    ended = _ended(route=RouteDecision(action="no_action", reason="unsupported"))
+
+    report = _reporter(drafts, graph=graph).report(ended)
+
+    assert report.outcome.policy_ids == ("POL-A", "POL-OUT")
+
+
 def test_report_cited_record_that_is_not_a_policy_is_not_listed_whatever_its_status(
     drafts: DraftJournal,
 ) -> None:

@@ -90,8 +90,20 @@ new = '''        return route.action'''
 [[mutation]]
 name = "a cited policy that is not in force is listed"
 file = "../../src/core/report/outcome.py"
-old = ''' and n.props.get("status") == IN_FORCE)'''
+old = ''' and n.props.get("status") in holds)'''
 new = ''')'''
+
+[[mutation]]
+name = "a covered request lists a policy that is out of scope"
+file = "../../src/core/report/outcome.py"
+old = "if not_covered else {IN_FORCE}"
+new = "if True else {IN_FORCE}"
+
+[[mutation]]
+name = "a request that is not covered does not list the policy that rules it out"
+file = "../../src/core/report/outcome.py"
+old = "holds = {IN_FORCE, OUT_OF_SCOPE}"
+new = "holds = {IN_FORCE}"
 
 [[mutation]]
 name = "a cited source that is not a policy is listed as one"

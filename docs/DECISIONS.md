@@ -87,6 +87,7 @@ Two facts drive most entries:
 | D-68 | 2026-12-26 | The `policy-edges` answers come from two sheets, and an unanswered situation is not run | Proposed, for Julian and Niraj to confirm |
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
+| D-76 | 2026-12-29 | A request the pilot does not cover names the policy that rules it out | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -341,6 +342,7 @@ Two facts drive most entries:
 - **Why:** none of these requests authorises a write, and a wrong write fails a zero-tolerance gate. A plain message costs nothing.
 - **Cost:** with two requests in one sentence, the second is dropped and the employee is not told. `RequestFrame` has no field for it. The `workflow_state` and `policy_ids` that the checker expects for these outcomes are not known.
 - **Revisit if:** the assessors say which `workflow_state` and `policy_ids` they expect, or the team takes up two requests in one sentence, before the Router is built on Day 6.
+- **Added to by:** D-76 (2026-12-29), which says which policies such a request names.
 
 ## D-31 Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command
 
@@ -435,6 +437,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18. Before the change a failed node read, a journal that could not write, a journal that could not be read and a reader that broke its port each left `report()` with an exception. A route that did not fit the workflow dropped the receipt of a record that existed. A record finding of another workflow was reported as the outcome's record. The Reporter's outcomes for the 44 development requests pass all nine gates of the assessors' checker, and 21 deliberate breaks of its rules are each caught by a test.
 - **Cost:** the gateway refuses a read by ID of a record the task has just created, because only a listing adds a record to the scope. Without a listing after the write, 34 of the 39 written development tasks report the write response's state. The checker cannot see this until an approver moves a record. A retryable outcome keeps its row in the journal, so the retry's final outcome is refused and the file built from the journal would show the old `clarify`. Both need guard code and have their own branches. Any `NodeError` turns a settled `no_action` or blocked `clarify` into a `clarify` with no missing item, which §5.7 does not want for a failed message. A task whose Decisions cite no policy lists none, and with no `Policy` node in the graph every task lists none. `no_request` for a `no_action` outside IT is not checked by any development request. A task with no ID cannot be given an outcome.
 - **Revisit if:** the gateway adds a written record to its scope, the journal lets a final outcome replace a retryable one, the graph builder loads policies under another status word, the task graph settles which errors reach the Reporter, or the Messenger merges.
+- **Superseded in part by:** D-76 (2026-12-29), for a request the pilot does not cover. It also lists the out-of-scope policy it cites.
 
 ## D-42 The airlock cuts a secret with a visible marker, and cuts only the secret
 
@@ -811,6 +814,22 @@ Two facts drive most entries:
   - The third column is what was proposed, not what was written. The receipt is in the journal and the outcome.
   - The files hold the employee's own notes. They stay in the run's folder, and git ignores their names.
 - **Revisit if:** the graph gets edges from a claim to its session and from a session to its line.
+
+## D-76 A request the pilot does not cover names the policy that rules it out
+
+- **Chose:** a request the pilot does not cover lists in `policy_ids`, and cites, every policy in force that says it applies to every request. Today that is the consent policy. When exactly one served policy puts the subject of the request out of scope, that policy is listed and cited too. A hardware request is reported under `it` and an expense claim under `travel`, both as `no_action` with the state `no_request`. A covered request never lists an out-of-scope policy.
+- **How it is found:** by code, from the served policies, with no policy ID and no list of subjects in `src/`. `policy_ruling_out` in `src/core/router/policy.py` takes the policies whose header says that they are out of scope and that have started. The subject of such a policy is its title and what its sentences are about, without the words that another policy uses too. A request that shares a word with exactly one of them is ruled out by it. With none, or with two, no such policy is named.
+- **Replaced:** the sentence "Superseded and out-of-scope policies are never listed" in ARCHITECTURE.md §6.1, for these requests only. Until now they listed no policy and cited nothing (D-30, D-41).
+- **Why:** the contract asks for the procedures that govern the request. The consent policy says that it applies to every request, and the hardware and expense policies say themselves that the assistant does not do this work. Before this change the `policy-edges` world passed 9 of 11 with live models. Both failures were these two requests, on `policy_ids`, `citations_valid` and `required_evidence`.
+- **What the policies settle, and what they do not:** they settle "no action, no write". The workflow label, the state and the policy IDs are our own reading. Niraj confirmed them on 2026-12-29, and the assessors have not.
+- **Not built:** Niraj's idea of a separate outcome for a rejected request. OUTPUT_CONTRACT.md allows three workflows only, so a hardware request has to carry the label of one it does not belong to. Raise this with the client before a pilot.
+- **Proof:** on 2026-12-29 the `policy-edges` world passes 11 of 11 with stand-in readings. It has not been run again with live models.
+- **Cost:**
+  - Words are compared, not meanings. A request for a keyboard names no hardware policy, because no policy has that word. It then lists the consent policy alone.
+  - A request that names a laptop and an expense claim fits two policies, so neither is named.
+  - A request for someone else, to undo something, or too unclear to classify goes through the same step. It now lists the consent policy, where it listed nothing.
+  - Each such request reads the reference data, as every other request does. If a read fails, the outcome is still `no_action`, and it may list no policy.
+- **Revisit if:** the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
 
 ## Open decisions
 

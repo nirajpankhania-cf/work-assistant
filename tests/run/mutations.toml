@@ -68,8 +68,8 @@ new = '''            None,
 [[mutation]]
 name = "the reference load is given no day, so a policy not yet in force is read as in force"
 file = "../../src/core/run/task.py"
-old = '''self._builder.load_reference(self._on)'''
-new = '''self._builder.load_reference(None)'''
+old = '''_read(self._builder.load_reference(self._on))'''
+new = '''_read(self._builder.load_reference(None))'''
 
 [[mutation]]
 name = "the reference load reads policies through the Evidence agent's handle"
@@ -195,3 +195,34 @@ name = "route does not ask the journal whether the write landed"
 file = "../../src/core/run/task.py"
 old = '''        stopped = self._landed() or self._stopped'''
 new = '''        stopped = self._stopped'''
+
+# ---------- a request that the pilot does not cover (D-76) ----------
+[[mutation]]
+name = "a request that is not covered cites no policy"
+file = "../../src/core/run/task.py"
+old = "                self._cite_policies()"
+new = "                pass"
+
+[[mutation]]
+name = "the first request of a run cites policies that nobody has loaded"
+file = "../../src/core/run/task.py"
+old = "        self._builder.load_reference(self._on)\n        texts"
+new = "        texts"
+
+[[mutation]]
+name = "a request that is not covered is not told which policy rules it out"
+file = "../../src/core/run/task.py"
+old = "            policies += (ruling,)"
+new = "            pass"
+
+[[mutation]]
+name = "a policy that cannot be cited turns a request that is not covered into a clarify"
+file = "../../src/core/run/task.py"
+old = "with suppress(Exception):  # with no policy named"
+new = "with suppress():  # with no policy named"
+
+[[mutation]]
+name = "a covered request cites the policies of one that is not"
+file = "../../src/core/run/task.py"
+old = "        if frame.unsupported is not None:"
+new = "        self._cite_policies()\n        if frame.unsupported is not None:"
