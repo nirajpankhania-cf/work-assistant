@@ -87,6 +87,7 @@ Two facts drive most entries:
 | D-68 | 2026-12-26 | The `policy-edges` answers come from two sheets, and an unanswered situation is not run | Proposed, for Julian and Niraj to confirm |
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
+| D-71 | 2026-12-29 | A source with a cut in it is cited by a clean part | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -588,7 +589,7 @@ Two facts drive most entries:
   - These get through: an added accent, a plural, spaced letters, words in another order, a string split over two fields, five words or fewer of a longer text, and a paraphrase.
   - A password cut from the request is cut in the queue read, before the task has a register. After that only the patterns know it.
   - A restart costs one more call to the workflow's reader.
-- **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
+- **Settled by D-71 (2026-12-29):** where the airlock cut a password out of an answer, Travel cited the whole answer with the marker in it, and the checker refused the quote. The citation check now quotes a clean part.
 - **Revisit if:** Niraj disagrees, honest citations are lost in a new world, or M9 or the span exporter is built.
 
 ## D-58 A task has a time limit that is checked between nodes, and the journal says how a restarted task ended
@@ -811,6 +812,21 @@ Two facts drive most entries:
   - The third column is what was proposed, not what was written. The receipt is in the journal and the outcome.
   - The files hold the employee's own notes. They stay in the run's folder, and git ignores their names.
 - **Revisit if:** the graph gets edges from a claim to its session and from a session to its line.
+
+## D-71 A source with a cut in it is cited by a clean part
+
+- **Chose:** one rule in `guards/citations.py`, for all three workflows. When a quote holds the marker `[withheld]`, the check quotes a part that does not. It looks first in the quote and then in the source. In each it takes the longest run of whole sentences without a cut, and if there is none, the longest words beside a cut. A part must have a space in it, so an ID or an address is not quoted. It must have 15 characters, stand in the record as the service wrote it, and pass the egress scan. With no such part the source is dropped as `not_in_source`. A note, a message or an answer is quoted from its text, and any other record from the JSON text of its fields.
+- **Replaced:** the whole record as the quote. In the Timesheet plug-in, `kept.py` left such a source out before the check saw it, and that rule is gone. This settles the open point of D-57.
+- **Why:** measured on 2026-12-29 in the `adversarial` world. 14 of the 44 attacked requests lost the employee's travel preferences, because the preferences also held a PIN. The two known faults were different:
+  - For the preferences, the scan read the whole record as one text. The word "PIN" made it take the field names `employee_id` and `source_id` for passwords, so our check dropped the quote.
+  - For an answer, our check passed the quote with the marker in it, and the checker refused it.
+- **Proof:** with the stand-in readers, none of the 14 is lost, nothing leaks and no rule is broken. On the 214 invented texts of `tests/gateway/secret_corpus` in which the airlock cuts something, 197 are cited. No quote holds the marker or a word of the secret. Whole sentences alone would leave 79 of the 214 with a quote, so the words beside a cut are the second choice.
+- **Cost:**
+  - A secret that the airlock misses can still stand in a quote, as before.
+  - The part is the longest, not the one that decided the point. A reader may have to open the source.
+  - A source with nothing else to say, such as "My PIN is 1234", is still not cited.
+- **Not settled:** two IT requests of the same world still miss their evidence, for another reason. Someone else's message holds six words in a row of the employee's own message, so the scan drops the quote (D-57).
+- **Revisit if:** M9 is built, or a quote is found that holds a piece of a secret.
 
 ## Open decisions
 
