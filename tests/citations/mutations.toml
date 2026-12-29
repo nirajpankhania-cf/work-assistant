@@ -119,6 +119,93 @@ file = "../../src/core/guards/citations.py"
 old = '''    if raw is None or _never_quoted(node):'''
 new = '''    if _never_quoted(node):'''
 
+# ---------- a source with a cut in it (D-71) ----------
+[[mutation]]
+name = "a quote with the marker in it is kept"
+file = "../../src/core/guards/citations.py"
+old = '''    if WITHHELD in quote:
+'''
+new = '''    if False:
+'''
+
+[[mutation]]
+name = "a source with no clean part is quoted with its marker"
+file = "../../src/core/guards/citations.py"
+old = '''        if clean is None:
+            return "not_in_source"
+        quote = clean
+'''
+new = '''        quote = clean or quote
+'''
+
+[[mutation]]
+name = "the longest part is taken though it holds a private string"
+file = "../../src/core/guards/citations.py"
+old = ''' if not scan(part, register)), None)'''
+new = '''), None)'''
+
+[[mutation]]
+name = "a quote across a cut is not cited by its own words"
+file = "../../src/core/guards/citations.py"
+old = '''    own = [quote] if quote else []
+'''
+new = '''    own: list[str] = []
+'''
+
+[[mutation]]
+name = "the words beside a cut in the quote are taken before its whole sentences"
+file = "../../src/core/guards/citations.py"
+old = '''in (map(_without_cut_sentences, own), own, '''
+new = '''in (own, '''
+
+[[mutation]]
+name = "the words beside a cut in the source are taken before its whole sentences"
+file = "../../src/core/guards/citations.py"
+old = '''own, map(_without_cut_sentences, source), source):'''
+new = '''own, source):'''
+
+[[mutation]]
+name = "a source of one sentence with a cut in it is lost"
+file = "../../src/core/guards/citations.py"
+old = '''map(_without_cut_sentences, source), source):'''
+new = '''map(_without_cut_sentences, source)):'''
+
+[[mutation]]
+name = "a decimal point ends a sentence"
+file = "../../src/core/guards/citations.py"
+old = '''((?<=[.!?])\s+|\n)'''
+new = '''((?<=[.!?])\s*|\n)'''
+
+[[mutation]]
+name = "the shortest clean part is taken"
+file = "../../src/core/guards/citations.py"
+old = '''key=len, reverse=True):'''
+new = '''key=len):'''
+
+[[mutation]]
+name = "an address or an ID is quoted as words"
+file = "../../src/core/guards/citations.py"
+old = ''' and " " in part:'''
+new = ''':'''
+
+[[mutation]]
+name = "a short sentence hides the longer words beside the cut"
+file = "../../src/core/guards/citations.py"
+old = '''            if len(part) >= MIN_QUOTE and '''
+new = '''            if '''
+
+[[mutation]]
+name = "a record is quoted without the escapes of its JSON text"
+file = "../../src/core/guards/citations.py"
+old = '''yield part if is_text else json.dumps(part, ensure_ascii=False)[1:-1]'''
+new = '''yield part'''
+
+[[mutation]]
+name = "a message is quoted from the fields that the gateway added"
+file = "../../src/core/guards/citations.py"
+old = '''    source = _texts(node, raw)[:1] if is_text'''
+new = '''    source = _texts(node, raw) if is_text'''
+
 # ---------- required evidence ----------
 [[mutation]]
 name = "a required group with no valid citation is not reported as a gap"

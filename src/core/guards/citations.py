@@ -2,14 +2,17 @@
 
 Stricter than the checker in two places, by design: a private event and a third-party message are never quoted
 (§5.4), and a record written during the run is quoted as the graph holds it, not as any stored version.
+
+A quote across a cut of the airlock's is not the source's own text, so a clean part of it is quoted (D-71).
 """
 
 import json
-from collections.abc import Iterable, Mapping
+import re
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Literal
 
 from core.contracts import Citation, Id, Shape
-from core.gateway.airlock import Register
+from core.gateway.airlock import WITHHELD, Register
 from core.gateway.egress import scan
 from core.ports.graph_store import CitationRow, Node, NodeType
 
@@ -39,6 +42,7 @@ _SOURCE_TYPES: frozenset[NodeType] = _TEXT_TYPES | {
 _COMPANY_TYPES: frozenset[NodeType] = frozenset(
     {"Client", "Project", "Code", "City", "Policy", "Resource", "Group", "Option"}
 )
+_SENTENCE_END = re.compile(r"((?<=[.!?])\s+|\n)")  # a group, so that a split loses no character
 
 
 class Dropped(Shape):
@@ -87,6 +91,11 @@ def _verdict(
     if raw is None or _never_quoted(node):
         return "never_quoted"
     quote = raw if row.quote is None else row.quote
+    if WITHHELD in quote:
+        clean = next((part for part in _clean_parts(row.quote, node, raw) if not scan(part, register)), None)
+        if clean is None:
+            return "not_in_source"
+        quote = clean
     if not row.claim.strip():
         return "empty_claim"
     if len(quote.strip()) < MIN_QUOTE:
@@ -96,6 +105,36 @@ def _verdict(
     if scan(quote, register, company=node.type in _COMPANY_TYPES) or scan(row.claim, register):
         return "never_quoted"
     return Citation(claim=row.claim, source_id=row.source_id, quote=quote)
+
+
+def _clean_parts(quote: str | None, node: Node, raw: str) -> Iterator[str]:
+    """What a quote with a cut in it still offers, and then what its source does, the longest first.
+
+    A record is quoted from its JSON text, so its escapes stay.
+    """
+    is_text = node.type in _TEXT_TYPES
+    own = [quote] if quote else []
+    source = _texts(node, raw)[:1] if is_text else tuple(_strings(_owner(raw)))
+    for texts in (map(_without_cut_sentences, own), own, map(_without_cut_sentences, source), source):
+        parts = [part.strip() for text in texts for part in text.split(WITHHELD)]
+        for part in sorted(parts, key=len, reverse=True):
+            if len(part) >= MIN_QUOTE and " " in part:  # words, and not an ID or an address
+                yield part if is_text else json.dumps(part, ensure_ascii=False)[1:-1]
+
+
+def _without_cut_sentences(text: str) -> str:
+    """The marker in place of each sentence or line that holds one. A piece of the secret that the airlock
+    missed would stand there, so the words beside a cut are only the second choice."""
+    return "".join(WITHHELD if WITHHELD in piece else piece for piece in _SENTENCE_END.split(text))
+
+
+def _strings(value: object) -> Iterator[str]:
+    """Each text in a record, and none of its field names."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict | list):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _strings(item)
 
 
 def _reachable(node: Node, task_id: str, employee_id: str) -> bool:

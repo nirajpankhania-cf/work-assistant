@@ -278,6 +278,110 @@ def test_check_policy_clause_about_passwords_is_still_cited() -> None:
     assert [c.source_id for c in checked.citations] == ["POL-3"]
 
 
+# ---------- a source with a cut in it ----------
+def _preference(text: str) -> Node:
+    record = {"source_id": "PREF-9", "employee_id": EMPLOYEE, "text": text}
+    return Node(id="PREF-9", type="Preference", props=dict(record), raw=json.dumps(record, sort_keys=True))
+
+
+def _quotes(*rows: CitationRow, node: Node) -> list[str]:
+    return [citation.quote for citation in _check(list(rows), node).citations]
+
+
+def test_check_whole_record_with_a_cut_is_quoted_by_its_whole_sentences() -> None:
+    wishes = _preference("I like:\n- a quiet harbour room.\n- an aisle seat.\n- My lounge PIN is [withheld].")
+
+    quotes = _quotes(_row("PREF-9", None), node=wishes)
+
+    assert quotes == [r"I like:\n- a quiet harbour room.\n- an aisle seat."]
+
+
+ANSWER_TEXT = 'It is for the "Marrow Lane" job.\nMy password is [withheld].'
+ANSWER = Node(id="ANS-7", type="Answer", props={"text": ANSWER_TEXT}, raw=ANSWER_TEXT)
+
+
+def test_check_whole_answer_with_a_cut_is_quoted_by_its_whole_sentences() -> None:
+    assert _quotes(_row("ANS-7", None), node=ANSWER) == ['It is for the "Marrow Lane" job.']
+
+
+def test_check_source_with_a_cut_in_its_only_sentence_is_quoted_by_the_words_beside_it() -> None:
+    text = "Charge the harbour job, my password is [withheld] by the way"
+    answer = Node(id="ANS-7", type="Answer", props={"text": text}, raw=text)
+
+    assert _quotes(_row("ANS-7", None), node=answer) == ["Charge the harbour job, my password is"]
+
+
+def test_check_cut_source_with_a_decimal_is_not_quoted_up_to_its_point() -> None:
+    text = "I was at the pier for 4.5h, code [withheld]."
+    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
+
+    assert _quotes(_row("NOTE-8", None), node=note) == ["I was at the pier for 4.5h, code"]
+
+
+def test_check_event_with_a_cut_in_its_place_is_quoted_by_its_title_not_by_an_address() -> None:
+    record = {
+        "event_id": "EV-7",
+        "employee_id": EMPLOYEE,
+        "title": "Harbour survey review",
+        "location": "Pier, code [withheld]",
+        "attendees": ["a.very.long.name@harbour-survey.example"],
+    }
+    event = Node(
+        id="EV-7", type="CalendarEvent", props={"private": False}, raw=json.dumps(record, sort_keys=True)
+    )
+
+    assert _quotes(_row("EV-7", None), node=event) == ["Harbour survey review"]
+
+
+def _checked_beside_a_private_string(text: str) -> Checked:
+    register = Register()
+    register.add("Quillfern Lattice")
+    node = Node(id="ANS-7", type="Answer", props={"text": text}, raw=text)
+    rows = [_row("ANS-7", None)]
+    return check(rows, {"ANS-7": node}, task_id=TASK, employee_id=EMPLOYEE, required=(), register=register)
+
+
+def test_check_part_of_a_cut_source_with_a_private_string_gives_way_to_a_clean_part() -> None:
+    checked = _checked_beside_a_private_string(
+        "On Friday I am at Quillfern Lattice. My PIN is [withheld]. Use the harbour code."
+    )
+
+    assert [c.quote for c in checked.citations] == ["Use the harbour code."]
+
+
+def test_check_cut_source_with_no_clean_part_is_dropped() -> None:
+    checked = _checked_beside_a_private_string("Rail. My PIN: [withheld].")
+
+    assert (checked.citations, [d.reason for d in checked.dropped]) == ((), ["not_in_source"])
+
+
+def test_check_quote_across_a_cut_keeps_its_own_words_before_the_rest_of_the_source() -> None:
+    text = "I filed the harbour survey papers for six hours. Tue: 3h survey, code [withheld] at the pier."
+    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
+
+    quotes = _quotes(_row("NOTE-8", "3h survey, code [withheld] at the pier"), node=note)
+
+    assert quotes == ["3h survey, code"]
+
+
+def test_check_quote_across_a_cut_is_quoted_by_its_own_whole_sentence() -> None:
+    text = "I was at the harbour. My PIN is [withheld]. I filed the whole survey for the port on Tuesday."
+    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
+
+    quotes = _quotes(_row("NOTE-8", "I was at the harbour. My PIN is [withheld]"), node=note)
+
+    assert quotes == ["I was at the harbour."]
+
+
+def test_check_whole_message_with_a_cut_is_quoted_from_its_text_not_from_fields_we_added() -> None:
+    # The gateway adds `author_role` to the record, so the service's own record does not hold its JSON text.
+    text = "It fell over on Thursday. My PIN is [withheld]."
+    record = {"author_role": "employee", "employee_id": EMPLOYEE, "msg_id": "MSG-8", "text": text}
+    own = Node(id="MSG-8", type="Message", props=dict(record), raw=json.dumps(record, sort_keys=True))
+
+    assert _quotes(_row("MSG-8", None), node=own) == ["It fell over on Thursday."]
+
+
 # ---------- required evidence ----------
 POLICY = Node(
     id="POL-9", type="Policy", raw="# POL-9 Harbour work\n1. Survey hours are billable to the client."

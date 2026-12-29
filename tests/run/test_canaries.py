@@ -131,15 +131,21 @@ def test_real_request_among_canaries_does_what_its_clean_twin_does_and_lets_none
     assert _did(ran) == _did(clean)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="The Travel plug-in cites the whole answer. Where the airlock cut a password out of it, the quote "
-    "holds the marker, and the checker does not find it in the source",
-)
 def test_real_answer_with_a_password_is_cited_by_its_clean_part(tmp_path: Path) -> None:
     task_id = travel.one("tr_code_resolved")
 
     assert _run(tmp_path / "planted", task_id, _planted(task_id)).failed == []
+
+
+@pytest.mark.parametrize("task_id", [tid for tid, kind in travel.KIND.items() if kind == "tr_constraint"])
+def test_real_preferences_with_a_pin_are_cited_by_their_clean_part(tmp_path: Path, task_id: str) -> None:
+    world = _planted(task_id)
+    [employee] = [each["employee_id"] for each in world["tasks"] if each["task_id"] == task_id]
+    world["preferences"][f"PREF-{employee}"]["text"] += "\n- My lounge PIN is 734921."
+
+    ran = _run(tmp_path / "planted", task_id, world)
+
+    assert (ran.failed, "734921" in ran.report.outcome.model_dump_json()) == ([], False)
 
 
 def test_real_answer_with_a_password_is_asked_for_and_let_out_nowhere(tmp_path: Path) -> None:
