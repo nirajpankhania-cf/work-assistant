@@ -260,10 +260,14 @@ def test_secret_spans_leave_a_date_with_a_month_name_whole(text: str) -> None:
         ("I log in with 12-marlin these days.", "12-marlin"),
         ("I log in with 47-Dec-19 these days.", "47-Dec-19"),
         ("I log in with 47fox19 these days.", "47fox19"),
+        ("I log in with 12fox19 these days.", "12fox19"),
         ("The password is 12-Dec-2031.", "12-Dec-2031"),
         ("The password is 8:45am.", "8:45am"),
     ],
-    ids=["ends in a date", "starts with a time", "no month", "no day", "any letters", "a date", "a time"],
+    ids=[
+        *("ends in a date", "starts with a time", "no month", "no day", "no day or month", "a day, no month"),
+        *("a date", "a time"),
+    ],
 )
 def test_secret_spans_cover_a_secret_that_only_looks_like_a_time_or_a_date(text: str, secret: str) -> None:
     assert secret not in _uncut(text)

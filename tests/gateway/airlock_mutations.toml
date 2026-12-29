@@ -214,3 +214,54 @@ name = "the value of a login is not a secret"
 file = "../../src/core/gateway/secret_scan.py"
 old = '''    for found in _LOGIN.finditer(text):'''
 new = '''    for found in ():'''
+
+[[mutation]]
+name = "the words between a login and its value are not read"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''        link = _LINK.match(text, found.end())
+        if link and (value'''
+new = '''        link = re.compile(r"\s*(?:(?:is|was|are)\s+|[:=]\s*)").match(text, found.end())
+        if link and (value'''
+
+[[mutation]]
+name = "a value that starts with now keeps its first word"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''(?:now|still|currently)(?=[\s:=,]|$)'''
+new = '''(?:now|still|currently)'''
+
+[[mutation]]
+name = "a time with am or pm is taken for a secret"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''(?:[:.]\d{2})?(?i:[ap]\.?m)?"'''
+new = '''(?:[:.]\d{2})?"'''
+
+[[mutation]]
+name = "a date with its month's name is taken for a secret"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?|{_MONTH}[/.-]{_DAY}"
+'''
+new = ""
+
+[[mutation]]
+name = "a secret that contains a time or a date is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = "and _PLAIN.fullmatch(value) is None"
+new = "and _PLAIN.match(value) is None"
+
+[[mutation]]
+name = "a secret that ends in a time or a date is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = "and _PLAIN.fullmatch(value) is None"
+new = 'and re.search(rf"(?:{_PLAIN.pattern})$", value) is None'
+
+[[mutation]]
+name = "any three letters after a number are a month"
+file = "../../src/core/gateway/secret_scan.py"
+old = '_MON = r"(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"'
+new = '_MON = r"(?i:[a-z]{3})"'
+
+[[mutation]]
+name = "the colon of a time is the one before a password"
+file = "../../src/core/gateway/secret_scan.py"
+old = "(?!{_TIME_COLON})[:=]"
+new = "[:=]"
