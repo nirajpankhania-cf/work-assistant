@@ -62,8 +62,8 @@ class Readings:
 
 def request_reading(task: Json) -> Json:
     label = LABELS[task["task_id"]]
-    empty = ("week_words", "week_is", "travel_kind", "client", "city", "request_ref", "resource", "level")
-    reading: Json = {**dict.fromkeys([*empty, "history"]), "workflow": label["workflow"]}
+    empty = ("week_words", "week_is", "week_monday", "travel_kind", "client", "city", "request_ref")
+    reading: Json = {**dict.fromkeys([*empty, "resource", "level", "history"]), "workflow": label["workflow"]}
     reading |= {"coverage": "covered", "more_than_one": False}
     if label["workflow"] == "timesheet" and (monday := week_of(task)):
         reading |= {"week_words": monday.isoformat(), "week_is": "dated"}

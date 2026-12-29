@@ -15,9 +15,9 @@ from core.gateway.airlock import WITHHELD
 from core.llm.schemas import RequestReading
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
 from core.records import Task
-from core.router.week import WeekKind, monday_of
+from core.router.week import confirmed_monday, monday_of
 
-PROMPT = "v1"
+PROMPT = "v2"
 Intent = TimesheetIntent | TravelIntent | ITIntent
 Unsupported = Literal["out_of_scope", "for_someone_else", "undo", "unclear"]
 
@@ -105,9 +105,12 @@ class _Said:
         self.unread.append(field)
         return None
 
-    def monday(self, copied: str | None, kind: WeekKind | None, said_on: date) -> date | None:
+    def monday(self, reading: RequestReading, said_on: date) -> date | None:
+        copied, kind = reading.week_words, reading.week_is
         words = self.words("week", copied)
-        monday = monday_of(words, kind, said_on, self._message) if words and kind else None
+        monday = monday_of(words, kind, said_on) if words and kind else None
+        if monday is None and words and kind == "dated":
+            monday = confirmed_monday(words, reading.week_monday, said_on)
         if monday is None and "week" not in self.unread and (copied or kind):
             self.unread.append("week")
         return monday
@@ -121,7 +124,7 @@ def _stands_in(message: str, words: str) -> bool:
 def _intent(reading: RequestReading, said: _Said, said_on: date) -> Intent:
     match reading.workflow:
         case "timesheet":
-            return TimesheetIntent(week_start=said.monday(reading.week_words, reading.week_is, said_on))
+            return TimesheetIntent(week_start=said.monday(reading, said_on))
         case "travel":
             return TravelIntent(
                 kind=reading.travel_kind or "new",
@@ -138,7 +141,9 @@ def _intent(reading: RequestReading, said: _Said, said_on: date) -> Intent:
 
 
 def _call(task: Task) -> ModelCall:
-    return ModelCall(call_id="M1", role="reader.small", prompt_version=PROMPT, input=task.utterance)
+    # The day comes first and in a tag of its own, so that no line of the message can pass for it.
+    asked = f"<sent>{task.received_at:%Y-%m-%d (%A)}</sent>\n<request>\n{task.utterance}\n</request>"
+    return ModelCall(call_id="M1", role="reader.small", prompt_version=PROMPT, input=asked)
 
 
 def nearest_workflow(message: str) -> Workflow:

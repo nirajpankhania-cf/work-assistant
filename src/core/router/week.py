@@ -24,57 +24,46 @@ _ISO = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
 _SLASHED = re.compile(r"(?<![\d/.])(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4}))?(?![\d/])")
 
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-_WEEKDAY = (
-    r"(?P<weekday>mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?"
-    r"|sat(?:urday)?|sun(?:day)?)\b"
+# "Monday the 5" or "Mon 5th". A bare number after a weekday can be hours, so it is no day.
+_DAY_WITH_NO_MONTH = re.compile(
+    r"\b(?P<weekday>mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?"
+    r"|sat(?:urday)?|sun(?:day)?)\b,?\s+"
+    rf"(?:the\s+(?P<day>\d{{1,2}}){_TH}|(?P<ordinal>\d{{1,2}})(?:st|nd|rd|th))\b"
 )
-_STARTS = r"start(?:s|ed|ing)?|beg(?:ins?|an|inning)|commenc(?:es?|ed|ing)"
-# "the week of Monday the Nth", and nothing in between: "the week before Monday the Nth" is another week.
-_WEEK_OF_A_DAY = re.compile(
-    r"\b(?:(?:week|wk)\s+of|w/[cb]|(?:week|wk|the\s+one),?\s+(?:(?:that|which)\s+)?"
-    rf"(?:{_STARTS}|(?P<ends>end(?:s|ed|ing)?))(?:\s+on)?)"
-    rf"\s+{_WEEKDAY},?\s+(?:the\s+(?P<day>\d{{1,2}}){_TH}|(?P<ordinal>\d{{1,2}})(?:st|nd|rd|th))\b"
-)
-_ANY_WEEK = re.compile(r"\b(?:(?P<which>this|last)\s+)?(?:week|wk)s?\b")
 _NUMBER = re.compile(r"\d+")
-# Any of these, anywhere in the message, may point away from the week that the day names.
-_DOUBT = re.compile(
-    r"\b(?:before|after|follow\w*|previous\w*|prior|preced\w*|next|earlier|later|since|until|till|between"
-    r"|up\s+to|onwards?|not|no|never|\w+n['\u2019]t|(?:do|did|is|was|has|have)nt|except\w*|exclud\w*|without"
-    r"|skip\w*|ignor\w*|forget|but|instead|rather|other|another|each|every|both"
-    r"|current|last(?!\s+(?:week|wk))|same|like|copy|plus"
-    r"|already|was|were|sent|did|done|went|filed|finished|signed|approved|rejected|paid|is\s+in"
-    r"|(?:i|you|we|they|ve|have|has|had|is|been)\s+submitted"
-    r"|ago|months?|years?|quarters?|fortnights?|withheld"
-    r"|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|\w+teenth|twentieth|thirtieth"
-    rf"|{_MONTH})\b"
-)
 
-# Another day could mean either of two weeks: "ending Monday the Nth", "the week of Sunday the Nth".
-_STARTS_ON, _ENDS_ON = range(5), range(4, 7)
 _ENDS, _SATURDAY = re.compile(r"\b(?:end\w*|to|until)\b"), 5
 
 
-def monday_of(words: str, kind: WeekKind, said_on: date, message: str = "") -> date | None:
-    """The Monday, or None when the words fit no week or more than one.
-
-    The message is read only for a dated week whose words hold a day with no month. It never chooses the week.
-    """
+def monday_of(words: str, kind: WeekKind, said_on: date) -> date | None:
+    """The Monday, or None when the words fit no week or more than one."""
     text = words.lower()
     mondays = {monday for day in _days(text, said_on) for monday in _weeks_of(day, text)}
     if kind != "dated":
-        mondays.add(_weeks_ago(kind, said_on))
-    elif not mondays and _NUMBER.search(text):
-        return _week_with_no_month(message.lower(), said_on)
+        mondays.add(_monday(said_on) - timedelta(weeks=_WEEKS_BACK[kind]))
     return mondays.pop() if len(mondays) == 1 else None
+
+
+def confirmed_monday(words: str, named: str | None, said_on: date) -> date | None:
+    """The Monday that the model names, when the copied words alone lead code to the same one.
+
+    For a day with no month, such as "Monday the Nth", which `monday_of` does not read. The model says which
+    week is meant, and code checks it: the day has to fall on that weekday in one near month only, and in a
+    week that has begun.
+    """
+    text = words.lower()
+    days = [*_DAY_WITH_NO_MONTH.finditer(text)]
+    if not days or len(days) != len(_NUMBER.findall(text)) or any(each.search(text) for each in _NAMED):
+        return None
+    mondays = set.intersection(*(_weeks_near(found, text, said_on) for found in days))
+    if len(mondays) != 1:
+        return None
+    monday = mondays.pop()
+    return monday if str(monday) == named and monday <= said_on else None
 
 
 def _monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
-
-
-def _weeks_ago(kind: str, said_on: date) -> date:
-    return _monday(said_on) - timedelta(weeks=_WEEKS_BACK[kind])
 
 
 def _weeks_of(day: date, text: str) -> tuple[date, ...]:
@@ -85,41 +74,13 @@ def _weeks_of(day: date, text: str) -> tuple[date, ...]:
     return (monday, monday + timedelta(weeks=1))
 
 
-def _week_with_no_month(message: str, said_on: date) -> date | None:
-    """The week of "Monday the Nth", when it has begun and nothing in the message is in doubt.
-
-    The copied words may be cut short, so the whole message has to be free of another number, a word of doubt
-    and another week.
-    """
-    found = _WEEK_OF_A_DAY.search(message)
-    if found is None or len(_NUMBER.findall(message)) != 1 or _DOUBT.search(message):
-        return None
-    mondays = _mondays_near(found, said_on)
-    if len(mondays) != 1 or mondays[0] > said_on or _names_another_week(message, found, mondays[0], said_on):
-        return None
-    return mondays[0]
-
-
-def _mondays_near(found: re.Match[str], said_on: date) -> list[date]:
-    """One for each month that has this day on this weekday: the month before, this month and the next one."""
+def _weeks_near(found: re.Match[str], text: str, said_on: date) -> set[date]:
+    """The weeks this day can be in: in the month before, this month or the next one."""
     this_month = said_on.year * 12 + said_on.month - 1
     months = (divmod(this_month + away, 12) for away in (-1, 0, 1))
     number, weekday = found["day"] or found["ordinal"], _WEEKDAYS.index(found["weekday"][:3])
-    if weekday not in (_ENDS_ON if found["ends"] else _STARTS_ON):
-        return []
     days = [day for year, month in months for day in _day(number, month + 1, str(year), said_on)]
-    return [_monday(day) for day in days if day.weekday() == weekday]
-
-
-def _names_another_week(message: str, found: re.Match[str], monday: date, said_on: date) -> bool:
-    """Whether the word "week" stands outside the phrase, or a "last week" counts back to another Monday."""
-    for week in _ANY_WEEK.finditer(message):
-        if week["which"]:
-            if _weeks_ago(week["which"], said_on) != monday:
-                return True
-        elif week.start() not in range(*found.span()):
-            return True
-    return False
+    return {monday for day in days if day.weekday() == weekday for monday in _weeks_of(day, text)}
 
 
 def _days(words: str, said_on: date) -> Iterator[date]:

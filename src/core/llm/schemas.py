@@ -42,7 +42,7 @@ def _accepted(schema: Any) -> Any:
 
 
 _SLOTS: dict[Workflow, tuple[str, ...]] = {
-    "timesheet": ("week_words", "week_is"),
+    "timesheet": ("week_words", "week_is", "week_monday"),
     "travel": ("travel_kind", "client", "city", "request_ref"),
     "it": ("resource", "level", "history"),
 }
@@ -61,6 +61,7 @@ class RequestReading(Shape):
     more_than_one: bool
     week_words: str | None
     week_is: WeekKind | None
+    week_monday: str | None  # a date as text: one that is no date leaves the week unread and refuses nothing
     travel_kind: Literal["new", "change"] | None
     client: str | None
     city: str | None
