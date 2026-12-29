@@ -45,7 +45,7 @@ class Readings:
         return ModelReply[OutputT](output=read, model="stand-in", input_tokens=1, output_tokens=1)
 
     def _request(self, asked: str) -> Json:
-        start = asked.partition(CUT)[0]
+        start = request_in(asked).partition(CUT)[0]
         self._now = next(task for task in WORLD["tasks"] if task["utterance"].startswith(start))
         return request_reading(self._now)
 
@@ -58,6 +58,12 @@ class Readings:
         texts = re.findall(r'<text number="\d+">\n(.*?)\n</text>', asked, re.DOTALL)
         history = HISTORY.get(LABELS[self._now["task_id"]]["typology"], "never_had")
         return {"history": history, "text": len(texts) - 1, "quote": texts[-1].partition(CUT)[0]}
+
+
+def request_in(asked: str) -> str:
+    """The employee's words, without the day and the tags that the Router puts around them."""
+    _, tag, rest = asked.partition("<request>\n")
+    return rest.removesuffix("\n</request>") if tag else asked
 
 
 def request_reading(task: Json) -> Json:

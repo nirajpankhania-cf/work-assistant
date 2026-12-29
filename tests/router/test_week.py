@@ -90,6 +90,7 @@ IN_MAY = date(2031, 5, 14)  # a Wednesday. The 5th is a Monday in May, and not i
         "w/c Monday, the 5",
         "THURSDAY THE 8TH",
         "Monday the 5th to Friday the 9th",
+        "Monday the 5th, Sunday the 11th",  # the Sunday alone could also start the next week
         "the week ending Sunday the 11th",
     ],
     ids=str,
