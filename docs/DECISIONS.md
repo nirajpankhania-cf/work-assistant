@@ -87,7 +87,7 @@ Two facts drive most entries:
 | D-68 | 2026-12-26 | The `policy-edges` answers come from two sheets, and an unanswered situation is not run | Proposed, for Julian and Niraj to confirm |
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
-| D-75 | 2026-12-29 | A day with no month names a week only when everything the employee said leaves one week | Proposed, for Julian and Niraj to confirm |
+| D-75 | 2026-12-29 | A day with no month names a week only in a fixed phrase, and only when nothing raises a doubt | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -813,21 +813,26 @@ Two facts drive most entries:
   - The files hold the employee's own notes. They stay in the run's folder, and git ignores their names.
 - **Revisit if:** the graph gets edges from a claim to its session and from a session to its line.
 
-## D-75 A day with no month names a week only when everything the employee said leaves one week
+## D-75 A day with no month names a week only in a fixed phrase, and only when nothing raises a doubt
 
-- **Chose:** `monday_of` reads "Monday the 13th" and "the 13th". Such a day can be in the month before, the current month or the next one. A week is found only when one week fits every one of these:
-  - each day with no month in the copied words, on its weekday when one is given
-  - each day in the rest of the message that names a week, as in "the one starting Monday the 13th"
-  - "this week", "last week", "next week" or "the week before last", as the model reads it or, for a dated week, as it stands in the message
+- **Chose:** `monday_of` reads "the week of Monday the 5th" for a week that the model calls `dated`, when the copied words hold a number and no date with its month. All of these must hold, or no week is found:
+  - The message has the whole phrase: a week word ("week of", "week starting", "the one starting", "week ending", "w/c"), then a weekday, then "the 5th", "5th" or "the 5". A bare "Monday 5" may be hours, so it is not read.
+  - The message has no other number.
+  - The message has no word that may point to another week or month, such as "before", "after", "not", "except", "already", "last month" or a month name. The list is `_DOUBT` in `src/core/router/week.py`.
+  - The message has no other "week". "Last week" and "this week" may stand there when they count back to the same Monday.
+  - The day falls on that weekday in only one of three months: the month before, this month and the next one. Its week has begun.
+  - The weekday is Monday to Friday, or Friday to Sunday for "week ending".
 
-  A week that has not started is not taken. Words that hold a day with its month are read as before.
-- **Replaced:** the rule of D-50 that only the copied words count, for a day with no month. Until now such a day was not read at all. "Monday the 13th" gave no week, and "last week, the one starting Monday the 20th" gave last week, although the 20th was in this week.
-- **Why:** measured live on 2026-12-29. One reworded request ended as `clarify` in both runs, although only one week fits it. The model may copy the day and leave out "last week", or the other way round, so neither part can be checked without the message.
-- **Cost:**
-  - "The week of the 13th", with no weekday and no "last week", still ends as `clarify`. So does "Monday the 2nd" in March of most years, because 2 February is a Monday too.
-  - "Get my timesheet in this week, the one starting Monday the 13th" ends as `clarify`, because code cannot tell that "this week" is about the sending.
-  - The model's copied words are not kept in a run, so the cause was found by trying every copy the model could have made, and not by reading the one it did.
-- **Revisit if:** a live run shows a week that ends as `clarify` for one of these reasons.
+  "This week", "last week" and "the week before last" are read as they were before this decision.
+- **Replaced:** two rules. Under D-50 a day with no month was not read at all, so "Monday the 5th" gave no week. The first version of this decision, never merged, took the week that fitted everything in the message. A review found that it read "the week before Monday the 18th" as the week of the 18th, passed over a month that did not fit, and let a day elsewhere in the message choose the week.
+- **Why:** a timesheet for the wrong week is worse than a question. The model may copy only part of a phrase, so code checks the whole message, and the message can only stop the rule. Measured on 2026-12-29 with no model call: every run of words the model could copy from the 132 requests of the development data and two rewordings, under each of the four kinds. One request differs from the rule before, and it goes from no week to the labelled one. Over the days of 2024 to 2035, with three phrases each, no week is wrong.
+- **Cost:** more questions. These still end as `clarify`:
+  - In February and March outside a leap year, every request for the 1st to the 28th of either month, because those days fall on the same weekdays in both. Over the twelve years, 31,831 of the 62,830 past weeks named in these two months ended this way, and none of the 334,792 named in the other ten.
+  - A request that also gives a time, a number of hours or a second date, as in "Monday the 5th to Friday the 9th".
+  - A harmless use of a listed word, such as "I have not done it yet", "no rush" or "may I".
+  - "Timesheet for Monday the 5th", "the 5th" and "the week of Sunday the 4th".
+- **Not covered:** the list of words is not complete. When the model copies the wrong week from a message that has two, and no listed word stands there, code takes the copied one. The same is true for a date with its month.
+- **Revisit if:** a live run shows a request that ends as `clarify` for one of these reasons, or a wrong week.
 
 ## Open decisions
 
