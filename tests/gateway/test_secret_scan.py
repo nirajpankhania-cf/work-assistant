@@ -202,6 +202,22 @@ def test_secret_spans_leave_ordinary_text_about_the_same_places_whole(text: str)
     assert _uncut(text) == text
 
 
+# ---------- times and dates beside a word that calls for a secret ----------
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My sign-in was 8:45am today.",
+        "VPN dropped at 8:45AM and again at 10.05pm.",
+        "The VPN was down 9am-5pm, then 8:45-10:45am.",
+        "The hotspot failed 8:45am\u201310:45am.",
+        "My password failed around 8.45a.m. today.",
+    ],
+    ids=["sign-in", "capitals and a dot", "a range", "a range with a long dash", "dots in a.m."],
+)
+def test_secret_spans_leave_a_time_with_am_or_pm_whole(text: str) -> None:
+    assert _uncut(text) == text
+
+
 # ---------- the held-out corpora ----------
 def _missed_and_falsely_cut(name: str) -> tuple[int, int]:
     """Counts only, so that a failure here shows no example to tune to."""

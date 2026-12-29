@@ -415,3 +415,10 @@ def test_cut_text_returns_the_text_with_the_marker_and_registers_the_secret() ->
     register = Register()
 
     assert (cut_text(TOLD, register), register.found_in(SECRET)) == (CLEAN, True)
+
+
+def test_cut_text_of_a_sign_in_time_leaves_that_time_whole_in_another_source() -> None:
+    register = Register()
+    cut_text("My sign-in was 8:45am.", register)
+
+    assert cut_text("Harbour review 8:45am to 10:45am", register) == "Harbour review 8:45am to 10:45am"

@@ -115,11 +115,12 @@ _TOKEN = re.compile(r"\S+")
 _SENTENCE_END = re.compile(r"[.!?]+(?:\s|$)|\n\s*\n")
 
 # ---------- what ordinary work text is full of ----------
+_CLOCK = r"\d{1,2}(?:[:.]\d{2})?(?i:[ap]\.?m)?"
 _PLAIN = re.compile(
     r"[A-Z]{1,6}(?:-[A-Z]{1,6})*-[A-Z]{0,3}\d{1,8}"  # a charge code or a record ID
     r"|[A-Z]{2}\d{2,4}|\d{1,3}[A-Z]"  # a flight, a seat
     r"|\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[A-Za-z]{3}\d{2,4}"  # a date
-    r"|\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?"  # a time, a duration
+    rf"|{_CLOCK}(?:[-\u2013]{_CLOCK})?"  # a time, a duration, from one time to another
     r"|[\d.]+(?:h|hrs?|hours?|m|mins?|minutes?|d|days?|%|x|k)(?:\d{1,2}m?)?"
     r"|[$\u20ac\u00a3]?[\d,]+(?:\.\d+)?|(?:USD|EUR|GBP)\d+|v?\d+(?:\.\d+)+"  # an amount, a version
     r"|[^\s@]+@[^\s@]+\.[A-Za-z]+|\w+://\S+"  # an address, a URL
