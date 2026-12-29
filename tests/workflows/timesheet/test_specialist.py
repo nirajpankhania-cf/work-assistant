@@ -10,6 +10,7 @@ import pytest
 from core import contracts as c
 from core.agents.evidence import keep_claim
 from core.graph.sqlite_store import SqliteGraphStore
+from core.guards.citations import check
 from core.llm.readings import AnswerReading, AnswerReadings, ChoiceReading
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
@@ -385,14 +386,34 @@ def test_specialist_request_with_no_week_proposes_nothing_and_asks_nothing(desk:
     )
 
 
-def test_specialist_words_with_a_cut_in_them_are_not_quoted(desk: Desk) -> None:
-    # The source holds other words there, so a quote across the cut is not in it.
-    words = "3h Harbour Survey [withheld] drawings"
-    desk.states("N-1", words, 180, project_mention="Harbour Survey")
+def _quotes_that_leave(desk: Desk, source_id: str) -> list[str]:
+    """What the citation check lets out of a source, for the points the specialist left in the graph."""
+    rows = [row for row in desk.graph.query(TaskCitations()) if row.source_id == source_id]
+    sources = {source_id: desk.graph.node(source_id)}
+    checked = check(rows, sources, task_id=TASK, employee_id=EMPLOYEE, required=())
+    return [citation.quote for citation in checked.citations]
+
+
+@pytest.mark.parametrize(
+    ("words", "text", "quote"),
+    [
+        (
+            "3h of post and filing [withheld] papers",
+            "3h of post and filing [withheld] papers.",
+            "3h of post and filing",
+        ),
+        ("3h filing", "3h filing. The gate code is [withheld].", "3h filing. The gate code is"),
+    ],
+    ids=["cut_inside_the_words", "words_too_short_and_a_cut_beside_them"],
+)
+def test_specialist_note_with_a_cut_is_cited_by_its_clean_part(
+    desk: Desk, words: str, text: str, quote: str
+) -> None:
+    desk.states("N-1", words, 180, category="admin", text=text)
 
     proposal = desk.proposes()
 
-    assert (_entries(proposal), "N-1" in desk.cited()) == ([("P-1-CODE", 180)], False)
+    assert (_entries(proposal), _quotes_that_leave(desk, "N-1")) == ([("ADMIN", 180)], [quote])
 
 
 # ---------- a timesheet that is there ----------

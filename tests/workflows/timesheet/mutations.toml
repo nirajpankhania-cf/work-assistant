@@ -450,12 +450,14 @@ old = '''[each for each in policies if graph.node(each).props.get("status") == I
 new = '''list(policies)'''
 
 [[mutation]]
-name = "words with a cut in them are quoted"
+name = "a source with a cut in it is kept from the citation check"
 file = "../../../src/workflows/timesheet/kept.py"
-old = '''            if quote is not None and WITHHELD in quote:
-                continue  # the source holds other words there
+old = '''            cited: dict[str, JsonValue] = {} if quote is None else {"quote": quote}
 '''
-new = ''''''
+new = '''            if quote is not None and "[withheld]" in quote:
+                continue
+            cited: dict[str, JsonValue] = {} if quote is None else {"quote": quote}
+'''
 
 [[mutation]]
 name = "a quote too short for the checker is cited as it is"
