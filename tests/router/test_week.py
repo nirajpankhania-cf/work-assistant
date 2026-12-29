@@ -75,3 +75,117 @@ def test_monday_of_a_week_starting_on_a_weekend_is_none() -> None:
 
 def test_monday_of_a_week_ending_on_a_weekend_is_the_monday_before() -> None:
     assert monday_of("the week ending 9 March", "dated", SAID_ON) == date(2031, 3, 3)
+
+
+# ---------- a day with no month ----------
+IN_MAY = date(2031, 5, 14)  # a Wednesday. The 5th is a Monday in May, and not in April or June.
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "the one starting Monday the 5th",
+        "w/c Mon 5th",
+        "the week of Monday 5",
+        "Tues, 6th",
+        "Mon 5th to Fri 9th",
+    ],
+    ids=str,
+)
+def test_monday_of_a_weekday_and_a_day_that_fit_one_week_is_found(words: str) -> None:
+    assert monday_of(words, "dated", IN_MAY) == date(2031, 5, 5)
+
+
+@pytest.mark.parametrize(
+    ("words", "said_on"),
+    [
+        # 3 February and 3 March 2031 are both Mondays.
+        ("Monday the 3rd", SAID_ON),
+        ("Monday the 32nd", IN_MAY),
+        ("Tuesday the 5th", IN_MAY),
+        # 31 March is a Monday, and the words name April.
+        ("Monday 31 April", date(2031, 4, 9)),
+        ("the 5th", IN_MAY),
+        ("Monday at 9:05", IN_MAY),
+        # Only 9 June fits, and nobody has worked that week yet.
+        ("Monday the 9th", IN_MAY),
+    ],
+    ids=[
+        "two_weeks_fit",
+        "not_a_date",
+        "wrong_weekday",
+        "month_without_that_day",
+        "no_weekday",
+        "a_time",
+        "to_come",
+    ],
+)
+def test_monday_of_a_day_with_no_month_that_settles_no_week_is_none(words: str, said_on: date) -> None:
+    assert monday_of(words, "dated", said_on) is None
+
+
+def test_monday_of_last_week_whose_words_name_a_day_in_it_is_last_week() -> None:
+    # 3 February is a Monday too, and "last week" settles which month is meant.
+    assert monday_of("last week, the one starting Monday the 3rd", "last", SAID_ON) == date(2031, 3, 3)
+
+
+@pytest.mark.parametrize("words", ["last week, Monday the 12th", "last week, the 12th"], ids=str)
+def test_monday_of_last_week_whose_words_name_a_day_in_another_week_is_none(words: str) -> None:
+    assert monday_of(words, "last", IN_MAY) is None
+
+
+def test_monday_of_a_week_that_ends_in_the_next_month_is_found() -> None:
+    assert monday_of("the week ending Friday the 2nd", "dated", date(2031, 4, 30)) == date(2031, 4, 28)
+
+
+def test_monday_of_last_week_whose_words_name_a_day_with_no_weekday_is_last_week() -> None:
+    assert monday_of("last week, the 5th to the 9th", "last", IN_MAY) == date(2031, 5, 5)
+
+
+# ---------- what the rest of the message says about a week with no month ----------
+def test_monday_of_a_dated_week_that_the_message_calls_last_week_is_none_when_it_is_this_week() -> None:
+    message = "My timesheet for last week, the one starting Monday the 12th"
+
+    assert monday_of("Monday the 12th", "dated", IN_MAY, message) is None
+
+
+@pytest.mark.parametrize(
+    ("message", "monday"),
+    [
+        ("Last week please, the one starting Monday the 3rd", date(2031, 3, 3)),
+        ("The week before last, starting Monday the 3rd", None),
+        ("This week, starting Monday the 3rd", None),
+        ("Next week, starting Monday the 3rd", None),
+        ("The one starting Monday the 3rd", None),
+    ],
+    ids=["agrees", "before_last", "this", "next", "not_said"],
+)
+def test_monday_of_a_day_that_fits_two_weeks_is_found_only_when_the_message_settles_it(
+    message: str, monday: date | None
+) -> None:
+    assert monday_of("Monday the 3rd", "dated", SAID_ON, message) == monday
+
+
+@pytest.mark.parametrize("kind", ["last", "dated"], ids=str)
+def test_monday_of_last_week_that_the_message_dates_to_this_week_is_none(kind: WeekKind) -> None:
+    message = "Last week's timesheet please, the one starting Monday the 12th"
+
+    assert monday_of("Last week", kind, IN_MAY, message) is None
+
+
+def test_monday_of_a_dated_week_whose_copied_words_leave_out_the_day_is_read_from_the_message() -> None:
+    message = "Last week's timesheet please, the one starting Monday the 5th"
+
+    assert monday_of("Last week", "dated", IN_MAY, message) == date(2031, 5, 5)
+
+
+def test_monday_of_last_week_is_not_changed_by_a_day_that_names_no_week() -> None:
+    message = "Last week's timesheet please, I need it by Friday the 16th"
+
+    assert monday_of("Last week", "last", IN_MAY, message) == date(2031, 5, 5)
+
+
+def test_monday_of_a_dated_week_that_only_another_day_of_the_message_could_settle_is_none() -> None:
+    message = "Hours for the week I was away. I need it by Friday the 9th"
+
+    assert monday_of("the week I was away", "dated", IN_MAY, message) is None
