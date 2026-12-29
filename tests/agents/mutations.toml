@@ -68,6 +68,88 @@ old = '''return mondays.pop() if len(mondays) == 1 else None'''
 new = '''return min(mondays) if mondays else None'''
 
 [[mutation]]
+name = "the model's week is used without a check"
+file = "../../src/core/agents/router.py"
+old = '''monday = confirmed_monday(words, reading.week_monday, said_on)'''
+new = '''monday = date.fromisoformat(reading.week_monday or "2031-01-06")'''
+
+[[mutation]]
+name = "the model's week is used for a week that is not dated"
+file = "../../src/core/agents/router.py"
+old = '''if monday is None and words and kind == "dated":'''
+new = '''if monday is None and words:'''
+
+[[mutation]]
+name = "the model is not told when the request was sent"
+file = "../../src/core/agents/router.py"
+old = '''<sent>{task.received_at:%Y-%m-%d (%A)}</sent>\n'''
+new = ''''''
+
+[[mutation]]
+name = "the model's week does not have to be the one code finds"
+file = "../../src/core/router/week.py"
+old = '''return monday if str(monday) == named and monday <= said_on else None'''
+new = '''return monday if monday <= said_on else None'''
+
+[[mutation]]
+name = "a day with no month names a week that is still to come"
+file = "../../src/core/router/week.py"
+old = '''str(monday) == named and monday <= said_on'''
+new = '''str(monday) == named'''
+
+[[mutation]]
+name = "another number in the copied words is passed over"
+file = "../../src/core/router/week.py"
+old = ''' or len(days) != len(_NUMBER.findall(text))'''
+new = ''''''
+
+[[mutation]]
+name = "a day that fits two weeks takes one of them"
+file = "../../src/core/router/week.py"
+old = '''    if len(mondays) != 1:
+        return None
+    monday = mondays.pop()'''
+new = '''    if not mondays:
+        return None
+    monday = date.fromisoformat(named) if named in map(str, mondays) else mondays.pop()'''
+
+[[mutation]]
+name = "two days in two weeks take one of them"
+file = "../../src/core/router/week.py"
+old = '''set.intersection(*('''
+new = '''set.union(*('''
+
+[[mutation]]
+name = "a day with no month is taken on another weekday"
+file = "../../src/core/router/week.py"
+old = '''if day.weekday() == weekday for monday'''
+new = '''for monday'''
+
+[[mutation]]
+name = "the month to come is not looked at"
+file = "../../src/core/router/week.py"
+old = '''for away in (-1, 0, 1)'''
+new = '''for away in (-1, 0)'''
+
+[[mutation]]
+name = "the month before is not looked at"
+file = "../../src/core/router/week.py"
+old = '''for away in (-1, 0, 1)'''
+new = '''for away in (0, 1)'''
+
+[[mutation]]
+name = "a bare number after a weekday is read as a day"
+file = "../../src/core/router/week.py"
+old = '''(?P<ordinal>\d{{1,2}})(?:st|nd|rd|th))\b"'''
+new = '''(?P<ordinal>\d{{1,2}}){_TH})\b"'''
+
+[[mutation]]
+name = "a date with its month is checked as a day without one"
+file = "../../src/core/router/week.py"
+old = ''' or any(each.search(text) for each in _NAMED)'''
+new = ''''''
+
+[[mutation]]
 name = "a week counts back from the service date"
 file = "../../src/core/agents/router.py"
 old = '''_intent(reading, said, task.received_at.date())'''
