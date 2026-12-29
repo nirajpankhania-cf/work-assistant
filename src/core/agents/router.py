@@ -94,7 +94,7 @@ def _frame(task: Task, as_of: date, intent: Intent, unsupported: Unsupported | N
 
 
 class _Said:
-    """Keeps the words that stand in the message, exactly as copied, and lists the fields of the others."""
+    """Keeps the words that stand in the message, and lists the fields of the others."""
 
     def __init__(self, message: str) -> None:
         self._message, self.unread = message, list[str]()
@@ -102,8 +102,10 @@ class _Said:
     def words(self, field: str, copied: str | None) -> str | None:
         if copied is None or (copied.strip() and _stands_in(self._message, copied)):
             return copied
-        self.unread.append(field)
-        return None
+        found = _in_one_case(self._message, copied) if copied.strip() else None
+        if found is None:
+            self.unread.append(field)
+        return found
 
     def monday(self, copied: str | None, kind: WeekKind | None, said_on: date) -> date | None:
         words = self.words("week", copied)
@@ -116,6 +118,18 @@ class _Said:
 def _stands_in(message: str, words: str) -> bool:
     """Whole words only: "TR-77" would otherwise be found in "TR-7741", and name another record."""
     return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", message) is not None
+
+
+def _in_one_case(message: str, words: str) -> str | None:
+    """The words in the letters of a message that is all small letters or all capitals (D-74).
+
+    A model gives "quillon" back as "Quillon". In any other message a word with no capital is not a name: the
+    employee writes "Quillon" there, and "stile" is not the town of Stile.
+    """
+    if not (message.islower() or message.isupper()):
+        return None
+    alike = words.lower() if message.islower() else words.upper()
+    return alike if _stands_in(message, alike) else None
 
 
 def _intent(reading: RequestReading, said: _Said, said_on: date) -> Intent:

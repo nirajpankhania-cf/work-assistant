@@ -111,6 +111,43 @@ def test_frame_leaves_out_and_lists_a_name_that_is_not_in_the_message(
 
 
 @pytest.mark.parametrize(
+    ("message", "city", "client"),
+    [
+        ("need to go to lisbon for tarnfield foods", "lisbon", "tarnfield foods"),
+        ("LISBON FOR TARNFIELD FOODS PLEASE", "LISBON", "TARNFIELD FOODS"),
+    ],
+    ids=["no capitals", "all capitals"],
+)
+def test_frame_keeps_a_name_from_a_message_in_one_case_in_the_letters_of_the_message(
+    message: str, city: str, client: str
+) -> None:
+    # The model gives "lisbon" back as "Lisbon" (D-74).
+    found = _framed(message, {**TRAVEL, "city": "Lisbon", "client": "Tarnfield Foods"})
+
+    intent = TravelIntent(kind="new", client_mention=client, city_mention=city)
+    assert (found.frame.intent, found.unread) == (intent, ())
+
+
+@pytest.mark.parametrize(
+    ("message", "city"),
+    [
+        ("It would be a haven for the Tarnfield team", "Haven"),
+        ("Climb the stile to Tarnfield", "Stile"),
+        ("Reading the Pinewell wiki", "reading"),
+        ("Trip to lisbon please", "Lisbon"),
+    ],
+    ids=["an ordinary word", "another one", "a first word", "a name with no capital"],
+)
+def test_frame_leaves_out_a_word_written_otherwise_in_a_message_that_has_capitals(
+    message: str, city: str
+) -> None:
+    # Someone who writes capitals gives a name its capital, so this word is not one.
+    found = _framed(message, {**TRAVEL, "city": city})
+
+    assert (found.frame.intent, found.unread) == (TravelIntent(kind="new"), ("city",))
+
+
+@pytest.mark.parametrize(
     "reading",
     [
         {**TIMESHEET, "week_words": "03/04", "week_is": "dated"},

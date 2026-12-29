@@ -24,9 +24,30 @@ new = '''return words in message'''
 [[mutation]]
 name = "a name that cannot be used is left out silently"
 file = "../../src/core/agents/router.py"
-old = '''        self.unread.append(field)
-        return None'''
-new = '''        return None'''
+old = '''        if found is None:
+            self.unread.append(field)
+        return found'''
+new = '''        return found'''
+
+[[mutation]]
+name = "a word with no capital is a name though the message writes capitals"
+file = "../../src/core/agents/router.py"
+old = '''    if not (message.islower() or message.isupper()):
+        return None
+'''
+new = ''''''
+
+[[mutation]]
+name = "a name from a message in one case is used without looking for it"
+file = "../../src/core/agents/router.py"
+old = '''return alike if _stands_in(message, alike) else None'''
+new = '''return alike'''
+
+[[mutation]]
+name = "the letters of the model replace those of the message"
+file = "../../src/core/agents/router.py"
+old = '''return alike if _stands_in(message, alike) else None'''
+new = '''return words if _stands_in(message, alike) else None'''
 
 [[mutation]]
 name = "a model failure becomes an empty frame"
