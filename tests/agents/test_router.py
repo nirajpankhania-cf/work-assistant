@@ -126,12 +126,18 @@ def test_frame_lists_a_week_that_is_stated_and_cannot_be_settled(reading: dict[s
 
 
 def test_frame_of_a_week_named_by_a_day_with_no_month_holds_its_monday() -> None:
-    # 3 February is a Monday too. "last week" stands outside the copied words and settles the month.
-    reading = {**TIMESHEET, "week_words": "the one starting Monday the 3rd", "week_is": "dated"}
+    task = Task(
+        task_id="T-1",
+        employee_id="E-7",
+        received_at=datetime(2031, 5, 14, 9, 5),
+        utterance="My timesheet please, the week of Monday the 5th",
+    )
+    reading = {**TIMESHEET, "week_words": "Monday the 5th", "week_is": "dated"}
 
-    found = _framed("Last week's timesheet please, the one starting Monday the 3rd", reading)
+    found = frame_request(task, AS_OF, Model(reading))
 
-    assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=date(2031, 3, 3)), ())
+    assert isinstance(found, Framed)
+    assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=date(2031, 5, 5)), ())
 
 
 def test_frame_with_no_week_named_holds_no_week_and_lists_nothing() -> None:

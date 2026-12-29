@@ -64,56 +64,110 @@ new = '''    return day'''
 [[mutation]]
 name = "a date that fits two weeks takes one of them"
 file = "../../src/core/router/week.py"
-old = '''mondays = set[date].intersection(*weeks) if weeks else set[date]()'''
-new = '''mondays = {min(set[date].union(*weeks))} if weeks else set[date]()'''
+old = '''return mondays.pop() if len(mondays) == 1 else None'''
+new = '''return min(mondays) if mondays else None'''
 
 [[mutation]]
-name = "a day with no month that fits two weeks takes one of them"
+name = "a day with no month is read although the words mean last week"
 file = "../../src/core/router/week.py"
-old = '''    if len(mondays) != 1:'''
-new = '''    if not mondays:'''
+old = '''    elif not mondays and _NUMBER.search(text):'''
+new = '''    if (kind != "dated" or not mondays) and _NUMBER.search(text):'''
 
 [[mutation]]
-name = "a day with no month is taken on another weekday"
+name = "a day the copied words leave out settles the week"
 file = "../../src/core/router/week.py"
-old = '''if weekday is None or day.weekday() == _WEEKDAYS.index(weekday[:3])'''
-new = '''if day'''
+old = '''elif not mondays and _NUMBER.search(text):'''
+new = '''elif not mondays:'''
+
+[[mutation]]
+name = "the week before a day is read as the week of the day"
+file = "../../src/core/router/week.py"
+old = '''(?:week|wk)\s+of|w/[cb]'''
+new = '''(?:week|wk)\s+(?:of|before)|w/[cb]'''
+
+[[mutation]]
+name = "a word of doubt is passed over"
+file = "../../src/core/router/week.py"
+old = ''' or _DOUBT.search(message):'''
+new = ''':'''
+
+[[mutation]]
+name = "a month named elsewhere is passed over"
+file = "../../src/core/router/week.py"
+old = '''    rf"|{_MONTH})\b"'''
+new = '''    r")\b"'''
+
+[[mutation]]
+name = "a day in another sentence is read as the day of the week"
+file = "../../src/core/router/week.py"
+old = '''{_WEEKDAY},?\s+'''
+new = '''{_WEEKDAY}[.,]?\s+'''
+
+[[mutation]]
+name = "a bare number after a weekday is read as a day"
+file = "../../src/core/router/week.py"
+old = '''(?P<ordinal>\d{{1,2}})(?:st|nd|rd|th))\b'''
+new = '''(?P<ordinal>\d{{1,2}}){_TH})\b'''
+
+[[mutation]]
+name = "another number in the message is passed over"
+file = "../../src/core/router/week.py"
+old = '''found is None or len(_NUMBER.findall(message)) != 1 or'''
+new = '''found is None or'''
+
+[[mutation]]
+name = "a day that fits two weeks takes one of them"
+file = "../../src/core/router/week.py"
+old = '''if len(mondays) != 1 or mondays[0] > said_on'''
+new = '''if not mondays or mondays[0] > said_on'''
 
 [[mutation]]
 name = "a day with no month names a week that is still to come"
 file = "../../src/core/router/week.py"
-old = '''    return None if no_month and monday > said_on else monday'''
-new = '''    return monday'''
+old = ''' or mondays[0] > said_on or'''
+new = ''' or'''
 
 [[mutation]]
-name = "a day the named month does not have is looked for in another month"
+name = "a day with no month is taken on another weekday"
 file = "../../src/core/router/week.py"
-old = '''        text = pattern.sub("|", text)'''
-new = '''        text = pattern.sub(lambda hit: hit[0], text)'''
+old = '''for day in days if day.weekday() == weekday]'''
+new = '''for day in days]'''
 
 [[mutation]]
-name = "a week that runs into the next month is not found"
+name = "the month to come is not looked at"
 file = "../../src/core/router/week.py"
 old = '''for away in (-1, 0, 1)'''
 new = '''for away in (-1, 0)'''
 
 [[mutation]]
-name = "last week in the message does not count against a day with no month"
+name = "the month before is not looked at"
 file = "../../src/core/router/week.py"
-old = '''    elif no_month:'''
-new = '''    elif no_month and not said:'''
+old = '''for away in (-1, 0, 1)'''
+new = '''for away in (0, 1)'''
 
 [[mutation]]
-name = "a day that names the week outside the copied words is not read"
+name = "a week that starts on a weekend is taken"
 file = "../../src/core/router/week.py"
-old = '''[*_weeks_with_no_month(text, said_on), *_weeks_named_in(said, said_on)]'''
-new = '''_weeks_with_no_month(text, said_on)'''
+old = '''_STARTS_ON, _ENDS_ON = range(5), range(4, 7)'''
+new = '''_STARTS_ON, _ENDS_ON = range(7), range(4, 7)'''
 
 [[mutation]]
-name = "a day that names no week counts as the week"
+name = "a week that ends on its first day is taken"
 file = "../../src/core/router/week.py"
-old = '''for found in _days_with_no_month(message) if found["week"]'''
-new = '''for found in _days_with_no_month(message)'''
+old = '''_STARTS_ON, _ENDS_ON = range(5), range(4, 7)'''
+new = '''_STARTS_ON, _ENDS_ON = range(5), range(7)'''
+
+[[mutation]]
+name = "last week in the message does not count against the day"
+file = "../../src/core/router/week.py"
+old = '''if _weeks_ago(week["which"], said_on) != monday:'''
+new = '''if monday > said_on:'''
+
+[[mutation]]
+name = "another week in the message does not count against the day"
+file = "../../src/core/router/week.py"
+old = '''elif week.start() not in range(*found.span()):'''
+new = '''elif monday > said_on:'''
 
 [[mutation]]
 name = "the week is read without the rest of the message"
