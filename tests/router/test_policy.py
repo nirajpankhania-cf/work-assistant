@@ -10,7 +10,12 @@ import pytest
 
 from assistant.reviewed import reviewed_policies
 from core.contracts import PolicyParams, Workflow
-from core.router.policy import InternalCharge, PolicyReading
+from core.router.policy import (
+    InternalCharge,
+    PolicyReading,
+    policies_for_every_request,
+    policy_ruling_out,
+)
 from core.router.policy import read_policies as read_against
 from tests.contracts.support import WORLD
 
@@ -207,3 +212,84 @@ def test_read_policies_does_not_let_a_policy_on_another_subject_govern_a_request
     assert "NEW-9" not in {
         i for ids in read_policies(_with("NEW-9", text), ON).governing.values() for i in ids
     }
+
+
+EVERY_REQUEST = (
+    "# ZP-1 Records\nEffective {day}. Applies to all requests.\n\n1. Keep a record of each request."
+)
+
+
+def test_policies_for_every_request_are_those_in_force_that_say_so() -> None:
+    texts = {
+        **SERVED,
+        "ZP-1": EVERY_REQUEST.format(day="2026-03-01"),
+        "ZP-2": EVERY_REQUEST.format(day="2031-03-01"),
+    }
+
+    assert policies_for_every_request(texts, ON) == ("AQ-CONSENT-2026", "ZP-1")
+
+
+# ---------- the policy that puts a request out of scope ----------
+LEAVE = (
+    "# ZP-7 Absence\nEffective 2026-03-01. Out of scope for this pilot.\n\n"
+    "Holiday and parental leave requests are filed in the staff system with a manager's approval. The "
+    "assistant does not book holidays."
+)
+NAMED = {
+    "the word is in the title": ("My hardware is broken.", "AQ-IT-HARDWARE-2026"),
+    "the word is in the text": ("Can you get me a bigger Monitor?", "AQ-IT-HARDWARE-2026"),
+    "one of the thing the policy has many of": ("Did my expenses get paid?", "AQ-EXPENSE-2026"),
+    "a policy that development does not have": ("Please book my holiday in May.", "ZP-7"),
+}
+
+
+@pytest.mark.parametrize(("request_text", "expected"), NAMED.values(), ids=NAMED)
+def test_policy_ruling_out_is_the_out_of_scope_policy_on_the_subject_of_the_request(
+    request_text: str, expected: str
+) -> None:
+    assert policy_ruling_out(request_text, _with("ZP-7", LEAVE), ON) == expected
+
+
+NOT_NAMED = {
+    "a thing no policy is about": "What will my pay be in May?",
+    "how the claims are handled": "Please file my parking permit with finance.",
+    "whose approval is needed": "Get my manager's approval for a parking permit.",
+    "words that any request has": "When can I go home?",
+    "a policy in force": "I need edit access to the Quillon Ledger.",
+    "no words": "",
+}
+
+
+@pytest.mark.parametrize("request_text", NOT_NAMED.values(), ids=NOT_NAMED)
+def test_policy_ruling_out_with_no_policy_on_the_subject_is_none(request_text: str) -> None:
+    assert policy_ruling_out(request_text, _with("ZP-7", LEAVE), ON) is None
+
+
+def test_policy_ruling_out_does_not_go_by_a_word_that_other_policies_use_too() -> None:
+    # "request" is in what one of the two out-of-scope policies is about, and in the policies in force too.
+    assert policy_ruling_out("I have a request about my pay.", SERVED, ON) is None
+
+
+def test_policy_ruling_out_with_a_superseded_policy_on_the_subject_is_none() -> None:
+    text = LEAVE.replace("Out of scope for this pilot.", "Superseded by ZP-8.")
+
+    assert policy_ruling_out("Please book my holiday in May.", _with("ZP-7", text), ON) is None
+
+
+def test_policy_ruling_out_with_two_policies_on_the_subject_is_none() -> None:
+    both = "Please order a monitor and file the expense claim for it."
+
+    assert policy_ruling_out(both, SERVED, ON) is None
+
+
+@pytest.mark.parametrize("starts", ["Effective 2031-03-01.", ""], ids=["not yet", "no date"])
+def test_policy_ruling_out_with_a_policy_not_known_to_be_in_effect_is_none(starts: str) -> None:
+    text = LEAVE.replace("Effective 2026-03-01.", starts)
+
+    assert policy_ruling_out("Please book my holiday in May.", _with("ZP-7", text), ON) is None
+
+
+def test_policy_ruling_out_does_not_take_a_small_word_for_the_subject() -> None:
+    text = LEAVE.replace("Holiday and", "Your holiday and your")
+
+    assert policy_ruling_out("What is your opinion?", _with("ZP-7", text), ON) is None
