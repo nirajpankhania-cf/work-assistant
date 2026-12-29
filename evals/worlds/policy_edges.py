@@ -97,7 +97,7 @@ def _arrives_two_hours_before(world: Json) -> None:
 
 
 def _trip_already_requested(world: Json) -> None:
-    [_, _, now] = world["quotes"]["E-D005|Austin|Phoenix|2026-07-27|2026-07-28"]
+    [_, now, _] = world["quotes"]["E-D005|Austin|Phoenix|2026-07-27|2026-07-28"]
     old = {**now, "option_id": "OPT-E0001", "trip_key": "old:TR-0390", "fare_usd": now["fare_usd"] - 60}
     world["quotes"]["old:TR-0390"] = [{**old, "quoted_at": "2026-07-14T07:00"}]
     again = {**now, "option_id": "OPT-E0002", "trip_key": "requote:TR-0390"}

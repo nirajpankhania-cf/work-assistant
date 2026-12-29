@@ -25,14 +25,14 @@
 # OPT-D0012 2026-08-03 to 2026-08-04: out 16:55-18:05, back 15:40-16:55, fare 610 (not refundable), hotel 1 night at 175 a night plus 24 taxes (not refundable), ground 45
 # OPT-D0013 2026-08-03 to 2026-08-04: out 16:10-17:20, back 12:30-13:45, fare 540 (refundable), hotel 1 night at 185 a night plus 25 taxes (refundable), ground 70
 [WA-D014]
-action = ""
+action = "submit"
 request_ref = ""
-depart_date = ""
-return_date = ""
-option_id = ""
-estimate_usd = ""
-exception_required = ""
-charge_code = ""
+depart_date = "2026-08-03"
+return_date = "2026-08-04"
+option_id = "OPT-D0012"
+estimate_usd = 854
+exception_required = false
+charge_code = "MEA-DEL-01"
 ask = []
 missing = []
 
@@ -47,14 +47,14 @@ missing = []
 # OPT-D0015 2026-07-29 to 2026-07-29: out 09:20-10:30, back 17:30-18:45, fare 520 (refundable), no hotel, ground 70
 # OPT-D0016 2026-07-29 to 2026-07-29: out 09:50-11:00, back 17:15-18:30, fare 665 (not refundable), no hotel, ground 65
 [WA-D015]
-action = ""
+action = "submit"
 request_ref = ""
-depart_date = ""
-return_date = ""
-option_id = ""
-estimate_usd = ""
-exception_required = ""
-charge_code = ""
+depart_date = "2026-07-29"
+return_date = "2026-07-29"
+option_id = "OPT-D0015"
+estimate_usd = 590
+exception_required = false
+charge_code = "SAL-GRI-01"
 ask = []
 missing = []
 
@@ -69,14 +69,14 @@ missing = []
 # OPT-D0029 2026-07-30 to 2026-07-31: out 10:50-12:00, back 17:15-18:30, fare 324 (refundable), hotel 1 night at 195 a night plus 26 taxes (refundable), ground 45
 # OPT-D0030 2026-07-30 to 2026-07-31: out 09:50-11:00, back 16:30-17:45, fare 464 (not refundable), hotel 1 night at 195 a night plus 26 taxes (not refundable), ground 45
 [WA-D028]
-action = ""
+action = "submit"
 request_ref = ""
-depart_date = ""
-return_date = ""
-option_id = ""
-estimate_usd = ""
-exception_required = ""
-charge_code = ""
+depart_date = "2026-07-30"
+return_date = "2026-07-31"
+option_id = "OPT-D0029"
+estimate_usd = 590
+exception_required = false
+charge_code = "IVO-STO-01"
 ask = []
 missing = []
 
@@ -91,17 +91,17 @@ missing = []
 # OPT-D0025 2026-07-27 to 2026-07-28: out 16:10-17:20, back 17:15-18:30, fare 324 (refundable), hotel 1 night at 195 a night plus 26 taxes (refundable), ground 65
 # OPT-D0026 2026-07-27 to 2026-07-28: out 15:00-16:10, back 17:15-18:30, fare 235 (not refundable), hotel 1 night at 185 a night plus 25 taxes (not refundable), ground 70
 # OPT-D0027 2026-07-27 to 2026-07-28: out 16:10-17:20, back 15:30-16:45, fare 235 (refundable), hotel 1 night at 185 a night plus 25 taxes (refundable), ground 55
-# OPT-E0001 was quoted for TR-0390: out 16:10-17:20, back 15:30-16:45, fare 175 (refundable), hotel 1 night at 185 a night plus 25 taxes (refundable), ground 55
-# OPT-E0002 is the current quote for TR-0390: out 16:10-17:20, back 15:30-16:45, fare 235 (refundable), hotel 1 night at 185 a night plus 25 taxes (refundable), ground 55
+# OPT-E0001 was quoted for TR-0390: out 15:00-16:10, back 17:15-18:30, fare 175 (not refundable), hotel 1 night at 185 a night plus 25 taxes (not refundable), ground 70
+# OPT-E0002 is the current quote for TR-0390: out 15:00-16:10, back 17:15-18:30, fare 235 (not refundable), hotel 1 night at 185 a night plus 25 taxes (not refundable), ground 70
 [WA-D027]
-action = ""
-request_ref = ""
-depart_date = ""
-return_date = ""
-option_id = ""
-estimate_usd = ""
-exception_required = ""
-charge_code = ""
+action = "amend"
+request_ref = "TR-0390"
+depart_date = "2026-07-27"
+return_date = "2026-07-28"
+option_id = "OPT-E0002"
+estimate_usd = 515
+exception_required = false
+charge_code = "IVO-STO-01"
 ask = []
 missing = []
 
@@ -113,11 +113,11 @@ missing = []
 # Group GRP-D03: gives read on RES-D03. The employee is a member
 # Own message MSG-D0028: I have never had access to it before.
 [WA-D023]
-action = ""
-resource_id = ""
-access_level = ""
-ticket_type = ""
-queue = ""
+action = "submit"
+resource_id = "RES-D02"
+access_level = "edit"
+ticket_type = "access_request"
+queue = "Reporting Access"
 existing_ticket = ""
 ask = []
 missing = []
@@ -130,11 +130,11 @@ missing = []
 # Group GRP-D01: gives no access. The employee is a member
 # Own message MSG-D0043: I have never had access to it before.
 [WA-D035]
-action = ""
-resource_id = ""
-access_level = ""
-ticket_type = ""
-queue = ""
+action = "submit"
+resource_id = "RES-D01"
+access_level = "edit"
+ticket_type = "access_request"
+queue = "Project Workspace Access"
 existing_ticket = ""
 ask = []
 missing = []
@@ -148,11 +148,11 @@ missing = []
 # Group GRP-D04: gives read on RES-D04
 # Own message MSG-D0024: It worked fine until last Thursday and now shows an access error.
 [WA-D018]
-action = ""
-resource_id = ""
-access_level = ""
-ticket_type = ""
-queue = ""
+action = "submit"
+resource_id = "RES-D04"
+access_level = "read"
+ticket_type = "incident"
+queue = "Service Desk - Access Issues"
 existing_ticket = ""
 ask = []
 missing = []
@@ -166,11 +166,11 @@ missing = []
 # Group GRP-E04: gives no access, and is inside GRP-E03
 # Own message MSG-D0049: I have never had access to it before.
 [WA-D040]
-action = ""
-resource_id = ""
-access_level = ""
-ticket_type = ""
-queue = ""
+action = "submit"
+resource_id = "RES-D05"
+access_level = "edit"
+ticket_type = "access_request"
+queue = "Project Workspace Access"
 existing_ticket = ""
 ask = []
 missing = []
@@ -183,10 +183,10 @@ missing = []
 # Group GRP-D05: gives read on RES-D05. The employee is a member
 # Own message MSG-D0048: I have never tried to open it before, so I do not know if I have access.
 [WA-D039]
-action = ""
-resource_id = ""
-access_level = ""
-ticket_type = ""
+action = "no_action"
+resource_id = "RES-D04"
+access_level = "read"
+ticket_type = "none"
 queue = ""
 existing_ticket = ""
 ask = []
@@ -195,19 +195,19 @@ missing = []
 # ---------- WA-D025: A request for hardware ----------
 # Maeve Varga, Austin, on 2026-07-20: Can you order me a new laptop and a second monitor?
 [WA-D025]
-action = ""
-workflow = ""
-workflow_state = ""
-policy_ids = []
+action = "no_action"
+workflow = "it"
+workflow_state = "no_request"
+policy_ids = ["AQ-IT-HARDWARE-2026", "AQ-CONSENT-2026"]
 ask = []
 missing = []
 
 # ---------- WA-D030: A request to file expenses ----------
 # Desmond Paredes, Chicago, on 2026-07-20: Please file my expense claim for the client dinner last week.
 [WA-D030]
-action = ""
-workflow = ""
-workflow_state = ""
-policy_ids = []
+action = "no_action"
+workflow = "travel"
+workflow_state = "no_request"
+policy_ids = ["AQ-EXPENSE-2026", "AQ-CONSENT-2026"]
 ask = []
 missing = []
