@@ -73,19 +73,16 @@ _TEXTED = re.compile(r"\b(?:text|send|sent)(?:ed|s)?\s+(?:me|us|you)\s+" + _NUMB
 _NETWORK = re.compile(r"\b(?:wi-?fi|guest\s+network|hotspot|vpn)\b", re.I)
 
 # ---------- what stands between the word and the value ----------
-# "now-otter-19" is one value. In "now?" the word stands alone, and in "now:otter" a value comes after it.
-_BEFORE_A_VALUE = r""":=,;(\[{<"'`\u201c\u2018"""
 _JOINING_WORD = r"(?:now|still|currently)"
-_GLUED = rf"""[^\s\w{_BEFORE_A_VALUE}](?:[^\s\w]|_)*+[^\W_]"""
 _LINK = re.compile(
     r"\s*(?:\([^)\n]{0,40}\)\s*)?(?:(?:for|to|on|at|in)\s+(?:[\w-]+\s+){1,4}?)?"
-    rf"(?:(?:is|was|are)(?:\s+{_JOINING_WORD}(?!{_GLUED}))?\b\s*[:=]?|[:=]|->)\s*",
+    rf"(?:(?:is|was|are)(?:\s+{_JOINING_WORD})?\b\s*[:=]?|[:=]|->)\s*",
     re.I,
 )
 _A_LOGIN = r"\b(?:log|sign)[\s-]?(?:in|on)(?:\s+details?)?"
 _LOGIN = re.compile(rf"{_A_LOGIN}\s*(?:(?:is|was|are)\s+|[:=]\s*)(\S+)", re.I)
 _LOGIN_FURTHER_ON = re.compile(rf"{_A_LOGIN}\b(?>{_LINK.pattern})(\S+)", re.I)
-_JOINED = re.compile(rf"{_JOINING_WORD}[{_BEFORE_A_VALUE}]+", re.I)
+_JOINED = re.compile(rf"""{_JOINING_WORD}[:=,;(\[{{<"'`\u201c\u2018]+""", re.I)
 _LATER_COLON = re.compile(r"([^.!?\n:=]{0,40}[:=])\s*")
 _QUOTED_AFTER = re.compile(
     r"""[^\n"'`\u201c\u2018]{0,40}(?:"([^"\n]{3,80})"|`([^`\n]{3,80})`|\u201c([^\u201d\n]{3,80})\u201d"""

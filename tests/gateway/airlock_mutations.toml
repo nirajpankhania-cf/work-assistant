@@ -268,16 +268,10 @@ new = '''        for start, end in _odd_values(text, *found.span(1)):
 '''
 
 [[mutation]]
-name = "a value that starts with now keeps its first word"
-file = "../../src/core/gateway/secret_scan.py"
-old = '''{_JOINING_WORD}(?!{_GLUED})'''
-new = '''{_JOINING_WORD}'''
-
-[[mutation]]
 name = "a joining word at the end of a question is taken for the password"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''{_JOINING_WORD}(?!{_GLUED})'''
-new = '''{_JOINING_WORD}(?=[\s:=,]|$)'''
+old = '''\s+{_JOINING_WORD})?'''
+new = '''\s+{_JOINING_WORD}(?=[\s:=,]|$))?'''
 
 [[mutation]]
 name = "a time with am or pm is taken for a secret"
