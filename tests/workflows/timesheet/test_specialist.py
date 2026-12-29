@@ -395,25 +395,41 @@ def _quotes_that_leave(desk: Desk, source_id: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ("words", "text", "quote"),
+    ("words", "text", "quotes"),
     [
         (
             "3h of post and filing [withheld] papers",
-            "3h of post and filing [withheld] papers.",
-            "3h of post and filing",
+            "I was in all day. It was a quiet one. 3h of post and filing [withheld] papers.",
+            ["I was in all day."],
         ),
-        ("3h filing", "3h filing. The gate code is [withheld].", "3h filing. The gate code is"),
+        (
+            "3h filing",
+            "3h filing for the port. It was a quiet day. The gate code is [withheld].",
+            ["3h filing for the port."],
+        ),
+        (
+            "My recovery codes are [withheld], [withheld] and quillfern-lattice-harbour, 3h of filing",
+            "I only need the usual things. My recovery codes are [withheld], [withheld] and "
+            "quillfern-lattice-harbour, 3h of filing",
+            [],
+        ),
+        ("3h filing", "My lounge PIN is [withheld]. Actually it is 558203 now. 3h filing.", []),
     ],
-    ids=["cut_inside_the_words", "words_too_short_and_a_cut_beside_them"],
+    ids=[
+        "cut_inside_the_words",
+        "words_too_short_and_a_cut_further_on",
+        "the_rest_of_the_secret_in_the_words",
+        "a_second_secret_in_the_next_sentence",
+    ],
 )
-def test_specialist_note_with_a_cut_is_cited_by_its_clean_part(
-    desk: Desk, words: str, text: str, quote: str
+def test_specialist_note_with_a_cut_is_cited_only_by_sentences_further_away(
+    desk: Desk, words: str, text: str, quotes: list[str]
 ) -> None:
     desk.states("N-1", words, 180, category="admin", text=text)
 
     proposal = desk.proposes()
 
-    assert (_entries(proposal), _quotes_that_leave(desk, "N-1")) == ([("ADMIN", 180)], [quote])
+    assert (_entries(proposal), _quotes_that_leave(desk, "N-1")) == ([("ADMIN", 180)], quotes)
 
 
 # ---------- a timesheet that is there ----------

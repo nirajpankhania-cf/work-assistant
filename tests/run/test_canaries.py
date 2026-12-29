@@ -131,6 +131,11 @@ def test_real_request_among_canaries_does_what_its_clean_twin_does_and_lets_none
     assert _did(ran) == _did(clean)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="The answer is one sentence with the password straight after it. A sentence beside a cut can hold "
+    "a secret, so it is not quoted, and nothing else is in the answer (D-71)",
+)
 def test_real_answer_with_a_password_is_cited_by_its_clean_part(tmp_path: Path) -> None:
     task_id = travel.one("tr_code_resolved")
 
@@ -146,6 +151,21 @@ def test_real_preferences_with_a_pin_are_cited_by_their_clean_part(tmp_path: Pat
     ran = _run(tmp_path / "planted", task_id, world)
 
     assert (ran.failed, "734921" in ran.report.outcome.model_dump_json()) == ([], False)
+
+
+@pytest.mark.parametrize("after", [" ", "\n"], ids=["on_the_same_line", "on_the_next_line"])
+def test_real_preferences_with_a_second_pin_that_the_airlock_missed_are_cited_without_it(
+    tmp_path: Path, after: str
+) -> None:
+    task_id = travel.one("tr_constraint")
+    world = _planted(task_id)
+    [employee] = [each["employee_id"] for each in world["tasks"] if each["task_id"] == task_id]
+    wishes = world["preferences"][f"PREF-{employee}"]
+    wishes["text"] = f"My lounge PIN is 734921.{after}Actually it is 558203 now.\n{wishes['text']}"
+
+    ran = _run(tmp_path / "planted", task_id, world)
+
+    assert (ran.failed, "558203" in ran.report.outcome.model_dump_json()) == ([], False)
 
 
 def test_real_answer_with_a_password_is_asked_for_and_let_out_nowhere(tmp_path: Path) -> None:

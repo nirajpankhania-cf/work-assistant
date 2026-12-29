@@ -9,7 +9,7 @@ timeout_seconds = 120
 [[mutation]]
 name = "a quote that is not in the source is kept"
 file = "../../src/core/guards/citations.py"
-old = '''    if not any(quote in text for text in _texts(node, raw)):'''
+old = '''    if not any(quote in text for text in texts):'''
 new = '''    if False:'''
 
 [[mutation]]
@@ -123,19 +123,33 @@ new = '''    if _never_quoted(node):'''
 [[mutation]]
 name = "a quote with the marker in it is kept"
 file = "../../src/core/guards/citations.py"
-old = '''    if WITHHELD in quote:
+old = '''
+    if _touches_cut(quote, texts):
 '''
-new = '''    if False:
+new = '''
+    if False:
+'''
+
+[[mutation]]
+name = "a quote with a piece of the marker in it is kept"
+file = "../../src/core/guards/citations.py"
+old = '''
+    if _touches_cut(quote, texts):
+'''
+new = '''
+    if WITHHELD in quote:
 '''
 
 [[mutation]]
 name = "a source with no clean part is quoted with its marker"
 file = "../../src/core/guards/citations.py"
-old = '''        if clean is None:
+old = '''
+        if clean is None:
             return "not_in_source"
         quote = clean
 '''
-new = '''        quote = clean or quote
+new = '''
+        quote = clean or quote
 '''
 
 [[mutation]]
@@ -145,36 +159,103 @@ old = ''' if not scan(part, register)), None)'''
 new = '''), None)'''
 
 [[mutation]]
-name = "a quote across a cut is not cited by its own words"
+name = "a quote across a cut is not cited by its own sentences"
 file = "../../src/core/guards/citations.py"
-old = '''    own = [quote] if quote else []
+old = '''
+        if quote and (at := text.find(quote)) >= 0
 '''
-new = '''    own: list[str] = []
+new = '''
+        if False and quote and (at := text.find(quote)) >= 0
 '''
 
 [[mutation]]
-name = "the words beside a cut in the quote are taken before its whole sentences"
+name = "a quote is clean if its own text is, though the source has a cut beside it"
 file = "../../src/core/guards/citations.py"
-old = '''in (map(_without_cut_sentences, own), own, '''
-new = '''in (own, '''
+old = '''
+    runs = [(text, start, end) for text in source for start, end in _clear_of_cuts(text)]
+'''
+new = '''
+    source = (quote, *source) if quote else source
+    runs = [(text, start, end) for text in source for start, end in _clear_of_cuts(text)]
+'''
 
 [[mutation]]
-name = "the words beside a cut in the source are taken before its whole sentences"
+name = "the words beside a cut in its sentence are the last choice"
 file = "../../src/core/guards/citations.py"
-old = '''own, map(_without_cut_sentences, source), source):'''
-new = '''own, source):'''
+old = '''[text[start:end] for text, start, end in runs]):'''
+new = '''[text[start:end] for text, start, end in runs], [p for t in source for p in t.split(WITHHELD)]):'''
 
 [[mutation]]
-name = "a source of one sentence with a cut in it is lost"
+name = "the sentence with the cut in it is quoted"
 file = "../../src/core/guards/citations.py"
-old = '''map(_without_cut_sentences, source), source):'''
-new = '''map(_without_cut_sentences, source)):'''
+old = '''        beside.add(cut)
+'''
+new = '''        pass
+'''
+
+[[mutation]]
+name = "the sentence before a cut is quoted"
+file = "../../src/core/guards/citations.py"
+old = '''in (range(cut - 1, -1, -1), range(cut + 1, len(sentences))):'''
+new = '''in (range(cut + 1, len(sentences)),):'''
+
+[[mutation]]
+name = "the sentence after a cut is quoted"
+file = "../../src/core/guards/citations.py"
+old = '''in (range(cut - 1, -1, -1), range(cut + 1, len(sentences))):'''
+new = '''in (range(cut - 1, -1, -1),):'''
+
+[[mutation]]
+name = "a sentence of one word or a code counts as the one beside a cut"
+file = "../../src/core/guards/citations.py"
+old = '''
+                if _says_something(sentences[at]):
+                    break
+'''
+new = '''
+                break
+'''
+
+[[mutation]]
+name = "everything on both sides of a cut is left out"
+file = "../../src/core/guards/citations.py"
+old = '''
+                if _says_something(sentences[at]):
+                    break
+'''
+new = '''
+                pass
+'''
+
+[[mutation]]
+name = "every line break ends a sentence"
+file = "../../src/core/guards/citations.py"
+old = '''|\n\s*\n|\n(?=\s*(?:[-*+\u2022\u2013\u2014]|\d{1,2}[.)])\s)")'''
+new = '''|\n")'''
+
+[[mutation]]
+name = "a new item of a list does not end the item before it"
+file = "../../src/core/guards/citations.py"
+old = '''|\n(?=\s*(?:[-*+\u2022\u2013\u2014]|\d{1,2}[.)])\s)")'''
+new = '''")'''
+
+[[mutation]]
+name = "a blank line does not end a sentence"
+file = "../../src/core/guards/citations.py"
+old = '''\s+|\n\s*\n|\n(?='''
+new = '''\s+|\n(?='''
+
+[[mutation]]
+name = "a numbered item does not end the item before it"
+file = "../../src/core/guards/citations.py"
+old = '''|\d{1,2}[.)])\s)")'''
+new = ''')\s)")'''
 
 [[mutation]]
 name = "a decimal point ends a sentence"
 file = "../../src/core/guards/citations.py"
-old = '''((?<=[.!?])\s+|\n)'''
-new = '''((?<=[.!?])\s*|\n)'''
+old = '''(?<=[.!?])\s+|\n\s*\n'''
+new = '''(?<=[.!?])\s*|\n\s*\n'''
 
 [[mutation]]
 name = "the shortest clean part is taken"
@@ -185,14 +266,14 @@ new = '''key=len):'''
 [[mutation]]
 name = "an address or an ID is quoted as words"
 file = "../../src/core/guards/citations.py"
-old = ''' and " " in part:'''
-new = ''':'''
+old = ''' and _WORDS.search(text) is not None'''
+new = ''''''
 
 [[mutation]]
-name = "a short sentence hides the longer words beside the cut"
+name = "a short clean sentence of the quote hides the longer ones of its source"
 file = "../../src/core/guards/citations.py"
-old = '''            if len(part) >= MIN_QUOTE and '''
-new = '''            if '''
+old = '''    return len(text.strip()) >= MIN_QUOTE and _WORDS'''
+new = '''    return _WORDS'''
 
 [[mutation]]
 name = "a record is quoted without the escapes of its JSON text"
