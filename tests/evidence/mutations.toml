@@ -37,13 +37,13 @@ new = '''    return quote in source'''
 [[mutation]]
 name = "a work claim is kept though its minutes disagree with its quote"
 file = "../../src/core/agents/evidence.py"
-old = '''    if minutes_stated(quote, text) != minutes:'''
+old = '''    if minutes_stated(quote) != minutes:'''
 new = '''    if False:'''
 
 [[mutation]]
 name = "an answer's work is kept though its minutes disagree with its quote"
 file = "../../src/core/agents/evidence.py"
-old = '''    if stated != fact.minutes and not (again and again()):'''
+old = '''    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes and not (again and again()):'''
 new = '''    if False:'''
 
 [[mutation]]
@@ -191,171 +191,8 @@ file = "../../src/core/agents/evidence.py"
 old = '''if whole.first <= each.first and each.last <= whole.last]'''
 new = ''']'''
 
-# ---------- a clock range (D-72) ----------
-[[mutation]]
-name = "a note's clock range is read without the words around its quote"
-file = "../../src/core/agents/evidence.py"
-old = '''    if minutes_stated(quote, text) != minutes:'''
-new = '''    if minutes_stated(quote) != minutes:'''
-
-[[mutation]]
-name = "an answer's clock range is read without the words around its quote"
-file = "../../src/core/agents/evidence.py"
-old = '''minutes_stated(reading.quote, answer.text)'''
-new = '''minutes_stated(reading.quote)'''
-
 [[mutation]]
 name = "2 to 3 hours is read as three hours"
 file = "../../src/core/agents/evidence.py"
 old = '''    if _UP_TO.search(quote[: part.start()]):'''
 new = '''    if False:'''
-
-[[mutation]]
-name = "a clock range is read though the text names a break"
-file = "../../src/core/agents/clock_ranges.py"
-old = ''' or _NOT_ALL_WORKED.search(source):'''
-new = ''':'''
-
-[[mutation]]
-name = "a break is noticed only when it is called one"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    r"|\bwith\b(?:[^.;\n]|\.\d){0,25}?(?:\d\s*[hm]|\b(?:hours?|hrs?|minutes?|mins?))\b",'''
-new = ''''''
-
-[[mutation]]
-name = "a quote that stands in the text twice is read where it stands first"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if source.count(quote) != 1 or'''
-new = '''    if quote not in source or'''
-
-[[mutation]]
-name = "two clock ranges are read as the first"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if len(found) != 1 or not _is_of_times(found[0]):'''
-new = '''    if not found or not _is_of_times(found[0]):'''
-
-[[mutation]]
-name = "a range beside the quote is read for it"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''if first <= each.start() and each.end() <= last]'''
-new = '''if first <= each.end() and each.start() <= last]'''
-
-[[mutation]]
-name = "a range of sections, tickets or drawings is read as times"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''_BEFORE.search(before) and _AFTER.match(after)'''
-new = '''True'''
-
-[[mutation]]
-name = "the words before a bare range are not looked at"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''_BEFORE.search(before) and _AFTER.match(after)'''
-new = '''_AFTER.match(after)'''
-
-[[mutation]]
-name = "the words after a bare range are not looked at"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''_BEFORE.search(before) and _AFTER.match(after)'''
-new = '''_BEFORE.search(before)'''
-
-[[mutation]]
-name = "days before the name of a month are read as hours"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''(?!(?i:{_MONTH})\b)[A-Z]'''
-new = '''[A-Z]'''
-
-[[mutation]]
-name = "2-3 hours is read as one hour"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if _UNIT.match(after):'''
-new = '''    if False:'''
-
-[[mutation]]
-name = "a number that touches a letter or a sign is read as a time"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''(?<![\w.:/#$£€-])'''
-new = ''''''
-
-[[mutation]]
-name = "a number that goes on after the range is cut off"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''(?![\w:/%-]|\.\d|{_TO}\d)'''
-new = ''''''
-
-[[mutation]]
-name = "the days 13 to 15 are read as hours"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if parts["minute"] is None and (hour > 12 or words.startswith("0")):'''
-new = '''    if False:'''
-
-[[mutation]]
-name = "a date with a dot is read as a time"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if "." in words and not parts["half"] and 1 <= minute <= 12:'''
-new = '''    if False:'''
-
-[[mutation]]
-name = "years are read as times"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if re.match(r"(?:19|20)\d\d", words):'''
-new = '''    if False:'''
-
-[[mutation]]
-name = "a time that does not exist is read"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if hour > 23 or minute > 59 or (parts["half"] and not 1 <= hour <= 12):'''
-new = '''    if False:'''
-
-[[mutation]]
-name = "12am is read as midday"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''hour % 12 * 60'''
-new = '''hour * 60'''
-
-[[mutation]]
-name = "a range over midnight is read"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''        if over_midnight:'''
-new = '''        if False:'''
-
-[[mutation]]
-name = "a range of twelve hours or more is read"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    return length if 0 < length < _HALF_DAY else None'''
-new = '''    return length if 0 < length else None'''
-
-[[mutation]]
-name = "a range that ends before it starts is read"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    return length if 0 < length < _HALF_DAY else None'''
-new = '''    return length if length < _HALF_DAY else None'''
-
-[[mutation]]
-name = "9 to 5 is read on a clock of 24 hours"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''        length %= _HALF_DAY'''
-new = '''        length %= 2 * _HALF_DAY'''
-
-[[mutation]]
-name = "one time on the 24-hour clock does not fix the other"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if None in clocks and "24h" not in clocks:'''
-new = '''    if None in clocks:'''
-
-[[mutation]]
-name = "a number at the end of a line and a time on the next are read as a range"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''_TO = rf"[^\S\n]*(?:[{_DASH}]|'''
-new = '''_TO = rf"\s*(?:[{_DASH}]|'''
-
-[[mutation]]
-name = "a number before a spaced dash and a time is read as the start of a range"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if all(shown) or (any(shown) and not parted):'''
-new = '''    if any(shown):'''
-
-[[mutation]]
-name = "a time beside a bare number shows nothing"
-file = "../../src/core/agents/clock_ranges.py"
-old = '''    if all(shown) or (any(shown) and not parted):'''
-new = '''    if all(shown):'''

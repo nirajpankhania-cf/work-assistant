@@ -105,3 +105,7 @@ def test_minutes_stated_a_fraction_it_does_not_know_gives_none(quote: str) -> No
 
 def test_minutes_stated_spaced_minutes_before_a_verb_are_added() -> None:
     assert minutes_stated("2h 30 drawing up the survey") == 150
+
+
+def test_minutes_stated_an_amount_between_two_numbers_gives_none() -> None:
+    assert minutes_stated("2 to 3 hours of filing") is None

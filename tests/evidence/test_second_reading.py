@@ -169,26 +169,6 @@ def test_second_reading_is_kept_and_not_asked_for_again_after_a_restart(world: W
     assert (world.read_week(ONE_NOTE, again), again.calls) == (once, [])
 
 
-def test_a_clock_range_around_a_break_needs_no_second_reading(world: World) -> None:
-    before = _piece("Pier audit from 8 to 11:30", 210, "project", project_mention="Pier audit")
-    week = Week(notes=[note("N-1", "2031-03-04", "Pier audit from 8 to 11:30 and 12 to 3")])
-    model = ScriptedModel(WorkReadings(claims=(before, _changed(before, quote="12 to 3", minutes=180))))
-
-    result = world.read_week(week, model)
-
-    assert ([call.call_id for call in model.calls], len(result.claim_ids)) == (["M2"], 2)
-
-
-def test_a_clock_range_quoted_without_its_break_is_put_to_the_second_reader(world: World) -> None:
-    whole = _piece("Pier audit 8:00-16:00", 480, "project", project_mention="Pier audit")
-    week = Week(notes=[note("N-1", "2031-03-04", "Pier audit 8:00-16:00 with an hour for lunch")])
-    second = WorkReadings(claims=(_changed(whole, minutes=420),))
-
-    result = world.read_week(week, ScriptedModel(WorkReadings(claims=(whole,)), second))
-
-    assert (result.claim_ids, result.unread) == ((), REFUSED)
-
-
 # ---------- an answer ----------
 ANSWER = Answer(answer_id="ANS-1", text="The same as Monday's on the pier audit, so all morning.")
 PIER = AnswerReading(
@@ -200,14 +180,12 @@ PIER = AnswerReading(
 )
 
 
-def _answered(
-    world: World, second: Shape | ModelFailure, first: AnswerReading = PIER, answer: Answer = ANSWER
-) -> Any:
+def _answered(world: World, second: Shape | ModelFailure) -> Any:
     world.read_week(Week(events=[event("EV-1", "2031-03-05", "sam.okoro@client.example")]), ScriptedModel())
     return read_answer(
         graph=world.store.task(TASK, EMPLOYEE),
-        models=ScriptedModel(AnswerReadings(facts=(first,)), second),
-        answer=answer,
+        models=ScriptedModel(AnswerReadings(facts=(PIER,)), second),
+        answer=ANSWER,
         about=About(type="event", id="EV-1"),
     )
 
@@ -238,16 +216,6 @@ def test_second_reading_of_an_answer_that_differs_leaves_it_unread(
         (),
         (Unread(call_id="M4", source_id="ANS-1", reason="minutes_disagree"),),
     )
-
-
-def test_a_clock_range_in_an_answer_quoted_without_its_break_is_put_to_the_second_reader(
-    world: World,
-) -> None:
-    answer = Answer(answer_id="ANS-1", text="Pier audit 8:00-16:00 minus lunch")
-    whole = PIER.model_copy(update={"quote": "Pier audit 8:00-16:00", "minutes": 480})
-    second = AnswerReadings(facts=(whole.model_copy(update={"minutes": 420}),))
-
-    assert _answered(world, second, whole, answer).claim_ids == ()
 
 
 # ---------- the prompts ----------
