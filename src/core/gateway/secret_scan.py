@@ -74,9 +74,11 @@ _LOGIN = re.compile(r"\b(?:log|sign)[\s-]?(?:in|on)(?:\s+details?)?\b", re.I)
 _NETWORK = re.compile(r"\b(?:wi-?fi|guest\s+network|hotspot|vpn)\b", re.I)
 
 # ---------- what stands between the word and the value ----------
+# "now-otter-19" is one value. In "now?" the word stands alone, and in "now:otter" a value comes after it.
+_GLUED = r"""[^\s\w:=,;(\[{<"'`\u201c\u2018](?:[^\s\w]|_)*+[^\W_]"""
 _LINK = re.compile(
     r"\s*(?:\([^)\n]{0,40}\)\s*)?(?:(?:for|to|on|at|in)\s+(?:[\w-]+\s+){1,4}?)?"
-    r"(?:(?:is|was|are)(?:\s+(?:now|still|currently)(?=[\s:=,]|$))?\b\s*[:=]?|[:=]|->)\s*",
+    rf"(?:(?:is|was|are)(?:\s+(?:now|still|currently)(?!{_GLUED}))?\b\s*[:=]?|[:=]|->)\s*",
     re.I,
 )
 _TIME_COLON = r"(?<=\d):(?=[0-5]\d(?i:[ap]\.?m)?(?!\w))"

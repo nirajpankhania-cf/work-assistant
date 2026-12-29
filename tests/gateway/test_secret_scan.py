@@ -103,6 +103,20 @@ def test_secret_spans_cover_a_value_that_starts_with_now_from_its_first_letter(w
     assert _uncut(f"My {word} is now-otter-19 today.") == f"My {word} is | today."
 
 
+JOINING_WORDS = ["now", "still", "currently"]
+PUNCTUATION = [".", "?", "!", ";", ",", ":", "...", "?!"]
+CLOSING_MARKS = [")", "]", '"', "'", "\u201d", '."', '?"', ").", '",']
+
+
+@pytest.mark.parametrize("ending", ["", *PUNCTUATION, *CLOSING_MARKS], ids=ascii)
+@pytest.mark.parametrize("word", JOINING_WORDS, ids=str)
+@pytest.mark.parametrize("named", ["password is", "credentials are", "login is"], ids=str)
+def test_secret_spans_do_not_take_the_joining_word_for_the_value(named: str, word: str, ending: str) -> None:
+    text = f"I do not know what the {named} {word}{ending}"
+
+    assert (_uncut(text), _uncut(f"{text} Please help.")) == (text, f"{text} Please help.")
+
+
 @pytest.mark.parametrize(
     "text",
     [

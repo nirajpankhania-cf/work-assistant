@@ -226,8 +226,14 @@ new = '''        link = re.compile(r"\s*(?:(?:is|was|are)\s+|[:=]\s*)").match(te
 [[mutation]]
 name = "a value that starts with now keeps its first word"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''(?:now|still|currently)(?=[\s:=,]|$)'''
+old = '''(?:now|still|currently)(?!{_GLUED})'''
 new = '''(?:now|still|currently)'''
+
+[[mutation]]
+name = "a joining word at the end of a question is taken for the password"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''(?:now|still|currently)(?!{_GLUED})'''
+new = '''(?:now|still|currently)(?=[\s:=,]|$)'''
 
 [[mutation]]
 name = "a time with am or pm is taken for a secret"
