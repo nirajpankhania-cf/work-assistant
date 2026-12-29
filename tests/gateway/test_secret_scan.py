@@ -403,10 +403,12 @@ def test_secret_spans_do_not_read_the_colon_of_a_time_as_a_password_that_follows
         ("Password for room 214:45:12", "45:12"),
         ("Password for site 17:30am", "30am"),
         ("Password for site B2:47am", "47am"),
+        ("Password for the talk at 9am: marlinbay", "marlinbay"),
     ],
     ids=[
         *("digits after a hyphen", "more groups", "a hash", "asterisks", "a comma", "two marks"),
         *("no such hour", "a room", "no such hour with am", "a letter before the hour"),
+        "a colon after a time",
     ],
 )
 def test_secret_spans_cover_a_password_straight_after_a_number_and_a_colon(text: str, secret: str) -> None:

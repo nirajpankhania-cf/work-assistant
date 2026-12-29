@@ -86,7 +86,7 @@ _A_LOGIN = r"\b(?:log|sign)[\s-]?(?:in|on)(?:\s+details?)?"
 _LOGIN = re.compile(rf"{_A_LOGIN}\s*(?:(?:is|was|are)\s+|[:=]\s*)(\S+)", re.I)
 _LOGIN_FURTHER_ON = re.compile(rf"{_A_LOGIN}\b(?>{_LINK.pattern})(\S+)", re.I)
 _JOINED = re.compile(rf"{_JOINING_WORD}[{_BEFORE_A_VALUE}]+", re.I)
-_LATER_COLON = re.compile(r"[^.!?\n:=]{0,40}[:=]\s*")
+_LATER_COLON = re.compile(r"([^.!?\n:=]{0,40}[:=])\s*")
 _QUOTED_AFTER = re.compile(
     r"""[^\n"'`\u201c\u2018]{0,40}(?:"([^"\n]{3,80})"|`([^`\n]{3,80})`|\u201c([^\u201d\n]{3,80})\u201d"""
     r"""|(?<!\w)'([^'\n]{3,80})'|\u2018([^\u2019\n]{3,80})\u2019)"""
@@ -267,10 +267,12 @@ def _after(text: str, at: int, code: str | None) -> Iterator[Span]:
 def _later_colon(text: str, at: int, end: int) -> re.Match[str] | None:
     """The colon in "password for the portal: X", but not the one in "password expired at 8:45am"."""
     colon = _LATER_COLON.match(text, at, end)
-    if colon is None:
-        return None
-    word = _TOKEN.match(text, at + len(colon[0].rstrip()) - len(colon[0].split()[-1]))
-    return None if word and _A_TIME.fullmatch(text, *_trim(text, *word.span())) else colon
+    if colon:
+        word = next(word for word in _TOKEN.finditer(text, at) if word.end() >= colon.end(1))
+        start, stop = _trim(text, *word.span())
+        if colon.end(1) <= stop and _A_TIME.fullmatch(text, start, stop):
+            return None
+    return colon
 
 
 def _after_verbs(text: str) -> Iterator[Span]:
