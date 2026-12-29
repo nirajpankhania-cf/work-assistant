@@ -16,6 +16,7 @@ from typing import Any, Literal
 
 from pydantic import JsonValue
 
+from core.agents.clock_ranges import minutes_between_times
 from core.contracts import About, AnswerFact, ContractError, EventFact, Id, Shape, Span, WorkClaim
 from core.graph.build import GraphBuilder, ReadFailed
 from core.llm.prompts.evidence import (
@@ -256,7 +257,8 @@ def _checked(
         )
     except ContractError:
         return "contradicts_itself"
-    if fact.minutes is not None and minutes_stated(reading.quote) != fact.minutes and not (again and again()):
+    stated = None if fact.minutes is None else minutes_stated(reading.quote, answer.text)
+    if stated != fact.minutes and not (again and again()):
         return "minutes_disagree"
     return fact
 
@@ -460,7 +462,7 @@ def _work_refused(quote: str, minutes: int, text: str) -> Reason | None:
     """The span rule (§2.2): the quote is in the source, and read again it states the same minutes."""
     if not is_quoted_from(quote, text):
         return "quote_not_in_source"
-    if minutes_stated(quote) != minutes:
+    if minutes_stated(quote, text) != minutes:
         return "minutes_disagree"
     return None
 
@@ -499,15 +501,23 @@ _AFTER_HOURS = (
 _DURATION = re.compile(
     rf"(?<![\w.:-])(?<!\d/)(?:{_HALF_HOUR}|{_HOURS}{_AFTER_HOURS}|{_MINUTES})(?!\w)", re.IGNORECASE
 )
+_UP_TO = re.compile(rf"(?<!\w)(?:\d+|{_WORD})\s+to\s+$", re.IGNORECASE)
 _HALVES = ("half", "half_hour", "half_d", "half_w")
 
 
-def minutes_stated(quote: str) -> int | None:
-    """The one length of time the quote states, in whole minutes. None when it states none, or several."""
+def minutes_stated(quote: str, source: str | None = None) -> int | None:
+    """The one length of time the quote states, in whole minutes. None when it states none, or several.
+
+    A stated length comes first. A clock range is read with the words around the quote in its source.
+    """
     found = list(_DURATION.finditer(quote))
+    if not found:
+        return minutes_between_times(quote, source or quote)
     if len(found) != 1:
         return None
     part = found[0]
+    if _UP_TO.search(quote[: part.start()]):
+        return None  # "2 to 3 hours" is not one length of time
     hours = _count(part["hours"], part["hours_word"]) + (0.5 if any(part[name] for name in _HALVES) else 0)
     minutes = _count(part["minutes"], part["minutes_word"]) + int(
         part["bare"] or part["more"] or part["spaced"] or 0
