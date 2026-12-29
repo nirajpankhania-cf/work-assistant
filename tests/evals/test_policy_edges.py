@@ -73,6 +73,25 @@ def test_every_situation_changes_the_world_and_leaves_no_reference_broken() -> N
     assert (world != WORLD, broken_references(world, LABELS)) == (True, [])
 
 
+def test_pending_trip_costs_what_its_first_option_cost() -> None:
+    world = edges.world_of(WORLD)
+
+    [option] = world["quotes"]["old:TR-0390"]
+
+    lodging = option["lodging"]
+    nights = lodging["nights"] * lodging["nightly_rate_usd"] + lodging["taxes_usd"]
+    total = option["fare_usd"] + nights + option["ground_usd"]
+    assert world["travel_requests"]["TR-0390"]["estimate_usd"] == total
+
+
+def test_current_quote_of_the_pending_trip_flies_home_90_minutes_after_the_event_or_later() -> None:
+    world = edges.world_of(WORLD)
+
+    [option] = world["quotes"]["requote:TR-0390"]
+
+    assert option["return"]["depart"] >= "16:30"  # the event ends at 15:00
+
+
 def test_making_the_world_leaves_the_development_data_as_it_was() -> None:
     edges.world_of(WORLD)
 
