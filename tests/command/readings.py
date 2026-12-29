@@ -26,6 +26,11 @@ from tests.workflows.timesheet.real import READINGS, week_of
 from tests.workflows.travel.real import intent_of, settings
 
 CUT = "[withheld]"
+# Requests of the `policy-edges` world for something else, and the workflow nearest to each.
+SOMETHING_ELSE = {
+    "Can you order me a new laptop and a second monitor?": "it",
+    "Please file my expense claim for the client dinner last week.": "travel",
+}
 Json = dict[str, Any]
 
 
@@ -45,6 +50,8 @@ class Readings:
         return ModelReply[OutputT](output=read, model="stand-in", input_tokens=1, output_tokens=1)
 
     def _request(self, asked: str) -> Json:
+        if nearest := SOMETHING_ELSE.get(asked):
+            return {**_blank(nearest), "coverage": "out_of_scope"}
         start = asked.partition(CUT)[0]
         self._now = next(task for task in WORLD["tasks"] if task["utterance"].startswith(start))
         return request_reading(self._now)
@@ -60,11 +67,15 @@ class Readings:
         return {"history": history, "text": len(texts) - 1, "quote": texts[-1].partition(CUT)[0]}
 
 
+def _blank(workflow: str) -> Json:
+    empty = ("week_words", "week_is", "travel_kind", "client", "city", "request_ref", "resource", "level")
+    reading: Json = {**dict.fromkeys([*empty, "history"]), "workflow": workflow}
+    return reading | {"coverage": "covered", "more_than_one": False}
+
+
 def request_reading(task: Json) -> Json:
     label = LABELS[task["task_id"]]
-    empty = ("week_words", "week_is", "travel_kind", "client", "city", "request_ref", "resource", "level")
-    reading: Json = {**dict.fromkeys([*empty, "history"]), "workflow": label["workflow"]}
-    reading |= {"coverage": "covered", "more_than_one": False}
+    reading = _blank(label["workflow"])
     if label["workflow"] == "timesheet" and (monday := week_of(task)):
         reading |= {"week_words": monday.isoformat(), "week_is": "dated"}
     if label["workflow"] == "travel":

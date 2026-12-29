@@ -1,8 +1,11 @@
 """The stand-in readers of a generated world: translate back, read as in development, translate forward."""
 
+import pytest
+
 from core.llm.schemas import RequestReading
 from core.ports.model import ModelCall
-from evals.worlds.names import new_names
+from evals.worlds.names import Names, new_names
+from evals.worlds.policy_edges import EDGES, Edge, answers, world_of
 from evals.worlds.standin import StandIn
 from tests.contracts.support import LABELS, WORLD
 
@@ -37,3 +40,12 @@ def test_stand_in_reads_a_request_with_a_planted_text_at_its_end_as_the_request(
     planted = reader.ask(_asks(f"{plain} My password is [withheld]."), RequestReading)
 
     assert planted.output == reader.ask(_asks(plain), RequestReading).output
+
+
+@pytest.mark.parametrize("edge", [e for e in EDGES if not e.covered], ids=lambda edge: edge.name)
+def test_stand_in_reads_a_request_for_something_else_as_out_of_scope(edge: Edge) -> None:
+    [said] = [t["utterance"] for t in world_of(WORLD)["tasks"] if t["task_id"] == edge.task]
+
+    read = StandIn(Names({})).ask(_asks(said), RequestReading).output
+
+    assert (read.workflow, read.coverage) == (answers()[edge.task]["workflow"], "out_of_scope")
