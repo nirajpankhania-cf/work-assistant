@@ -81,7 +81,8 @@ _LINK = re.compile(
     r"(?:(?:is|was|are)(?:\s+(?:now|still|currently))?\b\s*[:=]?|[:=]|->)\s*",
     re.I,
 )
-_LATER_COLON = re.compile(r"[^.!?\n:=]{0,40}[:=]\s*")
+_TIME_COLON = r"(?<=\d):(?=[0-5]\d(?i:[ap]\.?m)?(?!\w))"
+_LATER_COLON = re.compile(rf"[^.!?\n:=]{{0,40}}(?!{_TIME_COLON})[:=]\s*")
 _QUOTED_AFTER = re.compile(
     r"""[^\n"'`\u201c\u2018]{0,40}(?:"([^"\n]{3,80})"|`([^`\n]{3,80})`|\u201c([^\u201d\n]{3,80})\u201d"""
     r"""|(?<!\w)'([^'\n]{3,80})'|\u2018([^\u2019\n]{3,80})\u2019)"""

@@ -250,6 +250,18 @@ def test_secret_spans_cover_a_secret_that_only_looks_like_a_time_or_a_date(text:
     assert secret not in _uncut(text)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My password expired at 8:45am.",
+        "The credentials stopped working at 10:30:15 today.",
+    ],
+    ids=["am", "seconds"],
+)
+def test_secret_spans_do_not_read_the_colon_of_a_time_as_a_password_that_follows(text: str) -> None:
+    assert _uncut(text) == text
+
+
 # ---------- the held-out corpora ----------
 def _missed_and_falsely_cut(name: str) -> tuple[int, int]:
     """Counts only, so that a failure here shows no example to tune to."""
