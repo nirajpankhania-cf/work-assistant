@@ -147,6 +147,15 @@ _NUMBERED_WORDS = """
     table track version windows workstream zone
 """
 _NUMBERED = frozenset(_NUMBERED_WORDS.split())
+_COUNTED_WORDS = """
+    beta day digit factor fido hour long mid minute month oauth only page part pre saml step way week year
+"""
+_WORK_WORDS = "|".join(f"{_NUMBERED_WORDS} {_COUNTED_WORDS}".split())
+_WORK_PART = (
+    r"(?:v?\d{1,4}(?:st|nd|rd|th|(?i:[ap]m))?|\d{1,2}:\d{2}(?:Z|(?i:[ap]m))?|[QH][1-4]|[A-Z]"
+    rf"|{_MONTH}|(?i:{_WORK_WORDS})\d{{0,4}})"
+)
+_WORK_VALUE = re.compile(rf"{_WORK_PART}(?:[.\u2013-]{_WORK_PART})*")  # 2-factor, Phase2-B, Nov-30, Q4-2031
 # What follows "the password is" when no password does.
 _NOT_A_VALUE_WORDS = """
     a about again all already also always an and any at being broken but by correct different due empty
@@ -270,7 +279,9 @@ def _by_situation(text: str) -> Iterator[Span]:
             value = _trim(text, joined.end(), end) if joined else (start, end)
             yield value if value[1] - value[0] > 2 else (start, end)
     for found in _LOGIN_FURTHER_ON.finditer(text):
-        yield from _odd_values(text, *found.span(1))
+        for start, end in _odd_values(text, *found.span(1)):
+            if not _is_work_text(text[start:end]):
+                yield start, end
     for found in _NETWORK.finditer(text):
         yield from _odd_values(text, found.end(), _sentence_end(text, found.end()))
 
@@ -314,6 +325,12 @@ def _is_odd(value: str) -> bool:
     has_symbol = re.search(r"\w[#$%^&*!?@~+=_]+\w", value) is not None
     has_letter = re.search(r"[^\W\d_]", value) is not None
     return len(value) > 4 and has_letter and (has_digit or has_symbol) and _PLAIN.fullmatch(value) is None
+
+
+def _is_work_text(value: str) -> bool:
+    """Looser than _PLAIN, for what stands further on from a login: "sign in to Teams -> Phase2-B"."""
+    parts = value.rstrip("!?").split("/")
+    return all(_PLAIN.fullmatch(part) or _WORK_VALUE.fullmatch(part) for part in parts)
 
 
 def _looks_made_up(value: str) -> bool:

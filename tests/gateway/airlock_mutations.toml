@@ -240,6 +240,34 @@ old = '''    for found in _LOGIN_FURTHER_ON.finditer(text):'''
 new = '''    for found in ():'''
 
 [[mutation]]
+name = "work text further on from a login is taken for its value"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''            if not _is_work_text(text[start:end]):'''
+new = '''            if True:'''
+
+[[mutation]]
+name = "a login that starts with work text is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''_WORK_VALUE.fullmatch(part)'''
+new = '''_WORK_VALUE.match(part)'''
+
+[[mutation]]
+name = "a login with one part that is work text is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''return all(_PLAIN'''
+new = '''return any(_PLAIN'''
+
+[[mutation]]
+name = "a login straight after is may look like work text"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''        for start, end in _odd_values(text, *found.span(1)):  # only the first: "is broken since Phase2-B"
+'''
+new = '''        for start, end in _odd_values(text, *found.span(1)):
+            if _is_work_text(text[start:end]):
+                continue
+'''
+
+[[mutation]]
 name = "a value that starts with now keeps its first word"
 file = "../../src/core/gateway/secret_scan.py"
 old = '''{_JOINING_WORD}(?!{_GLUED})'''

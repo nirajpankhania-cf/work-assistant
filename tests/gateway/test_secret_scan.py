@@ -164,6 +164,55 @@ def test_secret_spans_leave_work_text_about_a_login_whole(text: str) -> None:
 @pytest.mark.parametrize(
     "text",
     [
+        "The login is now 2-factor.",
+        "My sign-in is still 2-step.",
+        "The sign-on for the workshop is 10-minute long.",
+        "The sign-in for visitors is 1st-floor only.",
+        "My login for the portal is still Windows11 only.",
+        "Sign in to Teams -> Phase2-B channel",
+        "My login for the portal is still Level-2.",
+        "The login is now OAuth2.",
+        "My sign-in for the workshop was Nov-30.",
+        "My sign-in for the workshop is Dec-2031.",
+        "The sign-on for the portal is Q4-2031.",
+        "Sign in to the lab: RES-X11/RES-X12",
+        "My sign-in for the workshop is still RES-X11!",
+        "The sign-in for the workshop was 09:30-10:45Z.",
+    ],
+    ids=[
+        *("factors", "steps", "minutes", "a floor", "a numbered word", "a letter after it", "a hyphen"),
+        *("a protocol", "month first", "month and year", "a quarter", "two records", "an exclamation"),
+        "a time zone",
+    ],
+)
+def test_secret_spans_leave_an_ordinary_word_further_on_from_a_login_whole(text: str) -> None:
+    assert _uncut(text) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("My login is now 12-marlin.", "12-marlin"),
+        ("My login is now 2-factor-marlin.", "2-factor-marlin"),
+        ("My login for the portal is Marlin11.", "Marlin11"),
+        ("My login for the portal is Windows11!bay.", "Windows11!bay"),
+        ("My login for the portal is RES-X11/marlin7.", "RES-X11/marlin7"),
+        ("My login is Windows11.", "Windows11"),
+        ("My login: 2-step", "2-step"),
+    ],
+    ids=[
+        *("another word after a number", "more than factors", "another word", "more than a numbered word"),
+        "a record and another word",
+        *("straight after is", "straight after a colon"),
+    ],
+)
+def test_secret_spans_cover_a_login_that_is_nearly_an_ordinary_word(text: str, secret: str) -> None:
+    assert secret not in _uncut(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "The guide is https://x.example/it/passwords/how-to-change?lang=en-GB#step3 today.",
         "The charge code is 44180 and the booking code was 60418827.",
         "The project code for this is 2031.",
