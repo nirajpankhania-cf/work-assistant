@@ -116,10 +116,17 @@ _SENTENCE_END = re.compile(r"[.!?]+(?:\s|$)|\n\s*\n")
 
 # ---------- what ordinary work text is full of ----------
 _CLOCK = r"\d{1,2}(?:[:.]\d{2})?(?i:[ap]\.?m)?"
+_DAY = r"(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?"
+_MON = r"(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+_MONTH = (
+    rf"(?:{_MON}|(?i:sept|january|february|march|april|june|july|august|september|october|november|december))"
+)
 _PLAIN = re.compile(
     r"[A-Z]{1,6}(?:-[A-Z]{1,6})*-[A-Z]{0,3}\d{1,8}"  # a charge code or a record ID
     r"|[A-Z]{2}\d{2,4}|\d{1,3}[A-Z]"  # a flight, a seat
-    r"|\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[A-Za-z]{3}\d{2,4}"  # a date
+    r"|\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}"  # a date
+    rf"|{_DAY}{_MON}(?:\d{{2,4}})?"  # a date with its month's name
+    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?|{_MONTH}[/.-]{_DAY}"
     rf"|{_CLOCK}(?:[-\u2013]{_CLOCK})?"  # a time, a duration, from one time to another
     r"|[\d.]+(?:h|hrs?|hours?|m|mins?|minutes?|d|days?|%|x|k)(?:\d{1,2}m?)?"
     r"|[$\u20ac\u00a3]?[\d,]+(?:\.\d+)?|(?:USD|EUR|GBP)\d+|v?\d+(?:\.\d+)+"  # an amount, a version

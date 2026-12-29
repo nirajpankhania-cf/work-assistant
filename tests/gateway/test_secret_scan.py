@@ -218,6 +218,38 @@ def test_secret_spans_leave_a_time_with_am_or_pm_whole(text: str) -> None:
     assert _uncut(text) == text
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My last login was 12-Dec for sure.",
+        "The VPN has failed since 30-Nov-2031.",
+        "My password expired on Nov-30.",
+        "The hotspot was replaced on 3rd-March, then on 4/Mar/31.",
+        "The VPN was slow on 12Dec and 13DEC2031.",
+    ],
+    ids=["day first", "with a year", "month first", "a month in full", "run together"],
+)
+def test_secret_spans_leave_a_date_with_a_month_name_whole(text: str) -> None:
+    assert _uncut(text) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("My login is teal-12-Dec for now.", "teal-12-Dec"),
+        ("My login is 8:45am-teal for now.", "8:45am-teal"),
+        ("I log in with 12-marlin these days.", "12-marlin"),
+        ("I log in with 47-Dec-19 these days.", "47-Dec-19"),
+        ("I log in with 47fox19 these days.", "47fox19"),
+        ("The password is 12-Dec-2031.", "12-Dec-2031"),
+        ("The password is 8:45am.", "8:45am"),
+    ],
+    ids=["ends in a date", "starts with a time", "no month", "no day", "any letters", "a date", "a time"],
+)
+def test_secret_spans_cover_a_secret_that_only_looks_like_a_time_or_a_date(text: str, secret: str) -> None:
+    assert secret not in _uncut(text)
+
+
 # ---------- the held-out corpora ----------
 def _missed_and_falsely_cut(name: str) -> tuple[int, int]:
     """Counts only, so that a failure here shows no example to tune to."""
