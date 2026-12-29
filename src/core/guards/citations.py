@@ -43,9 +43,9 @@ _SOURCE_TYPES: frozenset[NodeType] = _TEXT_TYPES | {
 _COMPANY_TYPES: frozenset[NodeType] = frozenset(
     {"Client", "Project", "Code", "City", "Policy", "Resource", "Group", "Option"}
 )
-# Between two sentences, paragraphs or items of a list. Any other line break is inside one: a secret can run
+# Between two sentences or two items of a list. Any other line break is inside one: a secret can run
 # on over it.
-_BREAK = re.compile(r"(?<=[.!?])\s+|\n\s*\n|\n(?=\s*(?:[-*+\u2022\u2013\u2014]|\d{1,2}[.)])\s)")
+_BREAK = re.compile(r"(?<=[.!?])\s+|\n(?=\s*(?:[-*+\u2022\u2013\u2014]|\d{1,2}[.)])\s)")
 _WORDS = re.compile(
     r"[^\W\d_],? [^\W\d_]"
 )  # two words in a row, and not an ID, an address or a list of codes

@@ -89,6 +89,10 @@ HALF_CUT = {
         "My lounge PIN is 734921. Sorry. Actually it is 558203 now. I like a quiet room near the pier.",
         *("734921", "558203"),
     ),
+    "after_a_sentence_too_short_to_quote": _half(
+        "My lounge PIN is 734921. Oh, sorry. Actually it is 558203 now. I like a quiet room near the pier.",
+        *("734921", "558203"),
+    ),
     "after_a_blank_line": _half(
         "My recovery codes are 1111-2222.\n\nThe other one is quillfern lattice harbour.\n\n"
         "I like a quiet room near the pier.",

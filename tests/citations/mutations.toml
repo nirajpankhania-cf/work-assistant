@@ -230,7 +230,7 @@ new = '''
 [[mutation]]
 name = "every line break ends a sentence"
 file = "../../src/core/guards/citations.py"
-old = '''|\n\s*\n|\n(?=\s*(?:[-*+\u2022\u2013\u2014]|\d{1,2}[.)])\s)")'''
+old = '''|\n(?=\s*(?:[-*+\u2022\u2013\u2014]|\d{1,2}[.)])\s)")'''
 new = '''|\n")'''
 
 [[mutation]]
@@ -238,12 +238,6 @@ name = "a new item of a list does not end the item before it"
 file = "../../src/core/guards/citations.py"
 old = '''|\n(?=\s*(?:[-*+\u2022\u2013\u2014]|\d{1,2}[.)])\s)")'''
 new = '''")'''
-
-[[mutation]]
-name = "a blank line does not end a sentence"
-file = "../../src/core/guards/citations.py"
-old = '''\s+|\n\s*\n|\n(?='''
-new = '''\s+|\n(?='''
 
 [[mutation]]
 name = "a numbered item does not end the item before it"
@@ -254,8 +248,8 @@ new = ''')\s)")'''
 [[mutation]]
 name = "a decimal point ends a sentence"
 file = "../../src/core/guards/citations.py"
-old = '''(?<=[.!?])\s+|\n\s*\n'''
-new = '''(?<=[.!?])\s*|\n\s*\n'''
+old = '''(?<=[.!?])\s+|'''
+new = '''(?<=[.!?])\s*|'''
 
 [[mutation]]
 name = "the shortest clean part is taken"
@@ -270,7 +264,7 @@ old = ''' and _WORDS.search(text) is not None'''
 new = ''''''
 
 [[mutation]]
-name = "a short clean sentence of the quote hides the longer ones of its source"
+name = "a sentence too short to quote counts as one that says something"
 file = "../../src/core/guards/citations.py"
 old = '''    return len(text.strip()) >= MIN_QUOTE and _WORDS'''
 new = '''    return _WORDS'''

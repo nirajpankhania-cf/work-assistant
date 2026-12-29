@@ -816,20 +816,20 @@ Two facts drive most entries:
 ## D-71 A source with a cut in it is cited by sentences away from the cut
 
 - **Chose:** one rule in `guards/citations.py`, for all three workflows. When a quote holds the marker `[withheld]`, or a piece of it, the check quotes whole sentences instead, and none that is beside a cut.
-  - A sentence ends at a full stop, a question mark or an exclamation mark, at a blank line, or where the next item of a list starts. Any other line break is inside the sentence, because a secret can run on over it.
+  - A sentence ends at a full stop, a question mark or an exclamation mark, or where the next item of a list starts. Any other line break is inside the sentence, because a secret can run on over it.
   - The sentence with the cut is left out. So is all that follows on each side, up to and with the nearest sentence of 15 characters that has two words in a row. "Sorry." or a bare code does not count as that sentence.
   - Of what is left, the longest run is quoted, first from the quote and then from the source. It must stand in the record as the service wrote it and pass the egress scan. With none, the source is dropped as `not_in_source`.
   - A note, a message or an answer is quoted from its text, and any other record from the JSON text of its fields.
 - **Replaced:** the whole record as the quote. In the Timesheet plug-in, `kept.py` left such a source out before the check saw it, and that rule is gone. The first version of this decision also quoted the words beside a cut. A review and a check on 2026-12-29 showed that those words, and the next sentence, can be the rest of the secret. Examples: "My recovery codes are [withheld] and quillfern-lattice-harbour" and "My lounge PIN is [withheld]. Actually it is 558203 now."
 - **Why:** measured on 2026-12-29 in the `adversarial` world. 14 of the 44 attacked requests lost the employee's travel preferences, because the preferences also held a PIN. The word "PIN" made the scan take the field names `employee_id` and `source_id` for passwords, so our check dropped the quote.
-- **Proof:** with the stand-in readers, none of the 14 is lost, nothing leaks and no rule is broken. The rule was chosen on 15 invented texts in which the airlock cuts only a piece of the secret, and on the 14 preferences with a PIN in the first, the third or the last line:
+- **Proof:** with the stand-in readers, none of the 14 is lost, nothing leaks and no rule is broken. The rule was chosen on 16 invented texts in which the airlock cuts only a piece of the secret, and on the 14 preferences with a PIN in the first, the third or the last line:
 
   | What is left out | Texts that let out a piece of a secret | Preferences still cited |
   | --- | --- | --- |
-  | Only the words of the cut (the first version) | 13 of 15 | 14 of 14 |
-  | The sentence or line with the cut | 10 of 15 | 14 of 14 |
-  | And the next sentence or line on each side | 4 of 15 | 14 of 14 |
-  | And on to the nearest sentence that says something, with list items kept whole (chosen) | 0 of 15 | 14 of 14 |
+  | Only the words of the cut (the first version) | 14 of 16 | 14 of 14 |
+  | The sentence or line with the cut | 11 of 16 | 14 of 14 |
+  | And the next sentence or line on each side | 5 of 16 | 14 of 14 |
+  | And on to the nearest sentence that says something, with list items kept whole (chosen) | 0 of 16 | 14 of 14 |
 
 - **Cost:**
   - A short text is lost. Of the 214 invented texts of `tests/gateway/secret_corpus` in which the airlock cuts something, 2 are cited. They are of one or two sentences. The first version cited 197, and whole sentences without the rule for their neighbours would cite 79. With two other items before and after it in a list, all 214 are cited.

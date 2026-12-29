@@ -429,6 +429,22 @@ def test_check_sentence_beside_a_cut_in_the_source_but_not_in_the_quote_is_left_
     assert quotes == []
 
 
+def test_check_quote_with_a_clean_sentence_too_short_to_quote_gives_way_to_the_rest_of_its_source() -> None:
+    text = "I filed the survey for six hours. Rail is fine. I go home at noon. My PIN is [withheld]."
+    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
+
+    quotes = _quotes(_row("NOTE-8", "Rail is fine. I go home at noon. My PIN is [withheld]"), node=note)
+
+    assert quotes == ["I filed the survey for six hours. Rail is fine."]
+
+
+def test_check_numbered_list_with_a_cut_in_one_item_is_quoted_by_an_item_further_away() -> None:
+    text = "1) a quiet harbour room\n2) an aisle seat please\n3) My PIN is [withheld]"
+    answer = Node(id="ANS-7", type="Answer", props={"text": text}, raw=text)
+
+    assert _quotes(_row("ANS-7", None), node=answer) == ["1) a quiet harbour room"]
+
+
 def test_check_whole_message_with_a_cut_is_quoted_from_its_text_not_from_fields_we_added() -> None:
     # The gateway adds `author_role` to the record, so the service's own record does not hold its JSON text.
     text = "It fell over on Thursday. I need it for Friday. My PIN is [withheld]."
