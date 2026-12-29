@@ -1,0 +1,56 @@
+# How well words and a name match (D-74). Each entry breaks one rule on purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/names/mutations.toml
+# The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/names", "--deselect", "tests/names/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "one of two records that fit equally is given"
+file = "../../src/core/names.py"
+old = ''' or (len(held) > 1 and held[1][0] == held[0][0])'''
+new = ''''''
+
+[[mutation]]
+name = "a record that holds none of the words is given"
+file = "../../src/core/names.py"
+old = ''' or held[0][0] == 0'''
+new = ''''''
+
+[[mutation]]
+name = "words of two names of a record add up"
+file = "../../src/core/names.py"
+old = '''return max(sum('''
+new = '''return sum(sum('''
+
+[[mutation]]
+name = "one word in the name is enough to hold them all"
+file = "../../src/core/names.py"
+old = '''return 0 < len(_words(words)) == _held(words, record)'''
+new = '''return _held(words, record) > 0'''
+
+[[mutation]]
+name = "three letters start a word"
+file = "../../src/core/names.py"
+old = '''SHORTEST_START = 4'''
+new = '''SHORTEST_START = 3'''
+
+[[mutation]]
+name = "a longer word stands for a shorter one"
+file = "../../src/core/names.py"
+old = '''whole.startswith(word)'''
+new = '''word.startswith(whole)'''
+
+[[mutation]]
+name = "a word said twice counts twice"
+file = "../../src/core/names.py"
+old = '''    return frozenset(re.findall('''
+new = '''    return tuple(re.findall('''
+
+[[mutation]]
+name = "capitals tell two words apart"
+file = "../../src/core/names.py"
+old = '''text.casefold()'''
+new = '''text'''
