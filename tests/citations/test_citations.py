@@ -304,6 +304,13 @@ def test_check_whole_answer_with_a_cut_is_quoted_by_its_whole_sentences() -> Non
     assert _quotes(_row("ANS-7", None), node=ANSWER) == ['It is for the "Marrow Lane" job.']
 
 
+def test_check_source_with_words_on_both_sides_of_a_cut_is_quoted_by_the_longer_side() -> None:
+    text = "Rail is fine by me. My PIN is [withheld]. Charge all of it to the harbour survey."
+    answer = Node(id="ANS-7", type="Answer", props={"text": text}, raw=text)
+
+    assert _quotes(_row("ANS-7", None), node=answer) == ["Charge all of it to the harbour survey."]
+
+
 def test_check_source_with_a_cut_in_its_only_sentence_is_quoted_by_the_words_beside_it() -> None:
     text = "Charge the harbour job, my password is [withheld] by the way"
     answer = Node(id="ANS-7", type="Answer", props={"text": text}, raw=text)
