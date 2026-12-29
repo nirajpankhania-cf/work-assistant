@@ -70,17 +70,22 @@ _AT_A_LOCK = re.compile(
     re.I,
 )
 _TEXTED = re.compile(r"\b(?:text|send|sent)(?:ed|s)?\s+(?:me|us|you)\s+" + _NUMBER, re.I)
-_LOGIN = re.compile(r"\b(?:log|sign)[\s-]?(?:in|on)(?:\s+details?)?\b", re.I)
 _NETWORK = re.compile(r"\b(?:wi-?fi|guest\s+network|hotspot|vpn)\b", re.I)
 
 # ---------- what stands between the word and the value ----------
 # "now-otter-19" is one value. In "now?" the word stands alone, and in "now:otter" a value comes after it.
-_GLUED = r"""[^\s\w:=,;(\[{<"'`\u201c\u2018](?:[^\s\w]|_)*+[^\W_]"""
+_BEFORE_A_VALUE = r""":=,;(\[{<"'`\u201c\u2018"""
+_JOINING_WORD = r"(?:now|still|currently)"
+_GLUED = rf"""[^\s\w{_BEFORE_A_VALUE}](?:[^\s\w]|_)*+[^\W_]"""
 _LINK = re.compile(
     r"\s*(?:\([^)\n]{0,40}\)\s*)?(?:(?:for|to|on|at|in)\s+(?:[\w-]+\s+){1,4}?)?"
-    rf"(?:(?:is|was|are)(?:\s+(?:now|still|currently)(?!{_GLUED}))?\b\s*[:=]?|[:=]|->)\s*",
+    rf"(?:(?:is|was|are)(?:\s+{_JOINING_WORD}(?!{_GLUED}))?\b\s*[:=]?|[:=]|->)\s*",
     re.I,
 )
+_A_LOGIN = r"\b(?:log|sign)[\s-]?(?:in|on)(?:\s+details?)?"
+_LOGIN = re.compile(rf"{_A_LOGIN}\s*(?:(?:is|was|are)\s+|[:=]\s*)(\S+)", re.I)
+_LOGIN_FURTHER_ON = re.compile(rf"{_A_LOGIN}\b(?>{_LINK.pattern})(\S+)", re.I)
+_JOINED = re.compile(rf"{_JOINING_WORD}[{_BEFORE_A_VALUE}]+", re.I)
 _TIME_COLON = r"(?<=\d):(?=[0-5]\d(?i:[ap]\.?m)?(?!\w))"
 _LATER_COLON = re.compile(rf"[^.!?\n:=]{{0,40}}(?!{_TIME_COLON})[:=]\s*")
 _QUOTED_AFTER = re.compile(
@@ -260,9 +265,12 @@ def _by_situation(text: str) -> Iterator[Span]:
     for pattern in (_AT_A_LOCK, _TEXTED):
         yield from (found.span(1) for found in pattern.finditer(text))
     for found in _LOGIN.finditer(text):
-        link = _LINK.match(text, found.end())
-        if link and (value := _TOKEN.match(text, link.end())):  # only the first: "is broken since Phase2-B"
-            yield from _odd_values(text, *value.span())
+        for start, end in _odd_values(text, *found.span(1)):  # only the first: "is broken since Phase2-B"
+            joined = _JOINED.match(text, start, end)
+            value = _trim(text, joined.end(), end) if joined else (start, end)
+            yield value if value[1] - value[0] > 2 else (start, end)
+    for found in _LOGIN_FURTHER_ON.finditer(text):
+        yield from _odd_values(text, *found.span(1))
     for found in _NETWORK.finditer(text):
         yield from _odd_values(text, found.end(), _sentence_end(text, found.end()))
 

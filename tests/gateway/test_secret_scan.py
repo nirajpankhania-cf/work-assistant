@@ -4,6 +4,7 @@ The held-out files beside it were written by another author. They are scored, ne
 """
 
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -96,6 +97,32 @@ def test_secret_spans_cover_a_secret_introduced_another_way(text: str, secrets: 
 )
 def test_secret_spans_cover_the_value_of_a_login(text: str, secret: str) -> None:
     assert secret not in _uncut(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "left"),
+    [
+        ("My login is now:98835161", "My login is now:|"),
+        ("My sign-in is still:4471-8823.", "My sign-in is still:|."),
+        ("My login is now,98835161", "My login is now,|"),
+        ("My login is now=marlinbay", "My login is now=|"),
+        ('My login is currently"4471-88"', 'My login is currently"|"'),
+        ("My login is still:47", "My login is |"),
+    ],
+    ids=["a colon", "a colon in still", "a comma", "an equals sign", "a quote", "too short to stand alone"],
+)
+def test_secret_spans_cover_a_login_with_no_space_after_the_joining_word(text: str, left: str) -> None:
+    assert _uncut(text) == left
+
+
+@pytest.mark.parametrize("repeated", ["login:", "login->"], ids=str)
+def test_secret_spans_read_a_long_run_of_logins_in_a_fraction_of_a_second(repeated: str) -> None:
+    text = repeated * (48_000 // len(repeated))
+
+    began = time.process_time()  # this process only, so a busy machine changes nothing
+    secret_spans(text)
+
+    assert time.process_time() - began < 0.5
 
 
 @pytest.mark.parametrize("word", ["login", "password"], ids=str)

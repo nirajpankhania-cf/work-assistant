@@ -212,28 +212,44 @@ new = '''        return text'''
 [[mutation]]
 name = "the value of a login is not a secret"
 file = "../../src/core/gateway/secret_scan.py"
+old = '''_A_LOGIN = r"'''
+new = '''_A_LOGIN = r"(?!)'''
+
+[[mutation]]
+name = "a login with no space after the joining word is kept"
+file = "../../src/core/gateway/secret_scan.py"
 old = '''    for found in _LOGIN.finditer(text):'''
 new = '''    for found in ():'''
 
 [[mutation]]
+name = "the joining word is registered as part of the login"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''if joined else (start, end)'''
+new = '''if False else (start, end)'''
+
+[[mutation]]
+name = "one or two digits after a joining word are registered alone"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''yield value if value[1] - value[0] > 2 else (start, end)'''
+new = '''yield value'''
+
+[[mutation]]
 name = "the words between a login and its value are not read"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''        link = _LINK.match(text, found.end())
-        if link and (value'''
-new = '''        link = re.compile(r"\s*(?:(?:is|was|are)\s+|[:=]\s*)").match(text, found.end())
-        if link and (value'''
+old = '''    for found in _LOGIN_FURTHER_ON.finditer(text):'''
+new = '''    for found in ():'''
 
 [[mutation]]
 name = "a value that starts with now keeps its first word"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''(?:now|still|currently)(?!{_GLUED})'''
-new = '''(?:now|still|currently)'''
+old = '''{_JOINING_WORD}(?!{_GLUED})'''
+new = '''{_JOINING_WORD}'''
 
 [[mutation]]
 name = "a joining word at the end of a question is taken for the password"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''(?:now|still|currently)(?!{_GLUED})'''
-new = '''(?:now|still|currently)(?=[\s:=,]|$)'''
+old = '''{_JOINING_WORD}(?!{_GLUED})'''
+new = '''{_JOINING_WORD}(?=[\s:=,]|$)'''
 
 [[mutation]]
 name = "a time with am or pm is taken for a secret"
