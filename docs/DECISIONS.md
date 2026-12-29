@@ -812,6 +812,17 @@ Two facts drive most entries:
   - The files hold the employee's own notes. They stay in the run's folder, and git ignores their names.
 - **Revisit if:** the graph gets edges from a claim to its session and from a session to its line.
 
+## D-73 The secret scan keeps a time or a date beside a password word, and reads a login as it reads a password
+
+- **Chose:** three changes to `secret_scan.py` (D-42). First, a value that is only a time with am or pm, or only a day with its month's name, is ordinary text: `8:45am`, `9am-5pm`, `12-Dec`, `30-Nov-2031`, `Nov-30`. A longer value that contains one is still cut, and so is any value straight after "password is". Second, the colon inside a time no longer counts as the colon before a password. Third, the words between "login" and its value are now those of the password rule: "is now", "is still", "is:", "for the portal is", "->".
+- **Replaced:** a date rule that took any three letters between digits for a month, so that `12fox19` was kept, and a shorter list of joining words for a login.
+- **Why:** "My sign-in was 8:45am" lost the time. The time was then registered and cut from the employee's other notes, so a note such as "Harbour review 8:45am to 10:45am" lost its start. On the attack list, Niraj's list and the four held-out lists nothing changed: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
+- **Cost:**
+  - A password that is only a date or a time is kept where the words do not say that it is the password: "I log in with 12-Dec-2031", "my login is 12-Dec-2031", "password 12-Dec-2031". A date in digits was already kept there.
+  - A month and a year with no day, such as `Dec-2031`, is still cut, because it is also a common password. So are `09:30Z`, `Q4-2031` and two dates joined by a slash.
+  - These logins still get through: "my login - X", "my login has been X", "my login name is X", "my logins are X", "my login is mlowe / X", and any login that is one plain word.
+- **Revisit if:** M9 is built, or a new world loses a time or a date that is not on this list.
+
 ## Open decisions
 
 Defaults we have taken until the team or the assessors say otherwise. The full list with reasons is in ARCHITECTURE.md section 10. Move a row into the log above when it is settled.
