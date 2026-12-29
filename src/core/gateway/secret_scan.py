@@ -86,8 +86,7 @@ _A_LOGIN = r"\b(?:log|sign)[\s-]?(?:in|on)(?:\s+details?)?"
 _LOGIN = re.compile(rf"{_A_LOGIN}\s*(?:(?:is|was|are)\s+|[:=]\s*)(\S+)", re.I)
 _LOGIN_FURTHER_ON = re.compile(rf"{_A_LOGIN}\b(?>{_LINK.pattern})(\S+)", re.I)
 _JOINED = re.compile(rf"{_JOINING_WORD}[{_BEFORE_A_VALUE}]+", re.I)
-_TIME_COLON = r"(?<=\d):(?=[0-5]\d(?i:[ap]\.?m)?(?!\w))"
-_LATER_COLON = re.compile(rf"[^.!?\n:=]{{0,40}}(?!{_TIME_COLON})[:=]\s*")
+_LATER_COLON = re.compile(r"[^.!?\n:=]{0,40}[:=]\s*")
 _QUOTED_AFTER = re.compile(
     r"""[^\n"'`\u201c\u2018]{0,40}(?:"([^"\n]{3,80})"|`([^`\n]{3,80})`|\u201c([^\u201d\n]{3,80})\u201d"""
     r"""|(?<!\w)'([^'\n]{3,80})'|\u2018([^\u2019\n]{3,80})\u2019)"""
@@ -124,6 +123,7 @@ _SENTENCE_END = re.compile(r"[.!?]+(?:\s|$)|\n\s*\n")
 _HOUR = r"(?:0?[1-9]|1[0-2])(?:[:.][0-5]\d)?"
 _TIME = rf"(?:(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?|{_HOUR}(?i:[ap]\.?m))"
 _TIMES = rf"(?:(?:{_HOUR}|{_TIME})[-\u2013])?{_TIME}"  # a time, or from one time to another
+_A_TIME = re.compile(rf"{_TIMES}[!?]?")
 _DAY = r"(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?"
 _MON = r"(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
 _MONTH = (
@@ -256,12 +256,21 @@ def _after(text: str, at: int, code: str | None) -> Iterator[Span]:
     if code:
         yield from _code_values(text, at, end, every=code.lower().endswith("s"))
         return
-    link = _LINK.match(text, at) or _LATER_COLON.match(text, at, end)
+    link = _LINK.match(text, at) or _later_colon(text, at, end)
     if link and (phrase := _phrase(text, link.end())):
         yield phrase
     elif link and (value := _TOKEN.match(text, link.end())):
         yield from _plain_word(text, *value.span())
     yield from _odd_values(text, at, end)
+
+
+def _later_colon(text: str, at: int, end: int) -> re.Match[str] | None:
+    """The colon in "password for the portal: X", but not the one in "password expired at 8:45am"."""
+    colon = _LATER_COLON.match(text, at, end)
+    if colon is None:
+        return None
+    word = _TOKEN.match(text, at + len(colon[0].rstrip()) - len(colon[0].split()[-1]))
+    return None if word and _A_TIME.fullmatch(text, *_trim(text, *word.span())) else colon
 
 
 def _after_verbs(text: str) -> Iterator[Span]:

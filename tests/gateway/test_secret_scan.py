@@ -380,11 +380,37 @@ def test_secret_spans_cover_a_secret_that_only_looks_like_a_time_or_a_date(text:
     [
         "My password expired at 8:45am.",
         "The credentials stopped working at 10:30:15 today.",
+        "My password failed from 8:45-10:45am today.",
+        "Did my password expire at 8:45?",
+        "My credentials failed twice (first at 17:30), then worked.",
     ],
-    ids=["am", "seconds"],
+    ids=["am", "seconds", "a range", "a question", "brackets"],
 )
 def test_secret_spans_do_not_read_the_colon_of_a_time_as_a_password_that_follows(text: str) -> None:
     assert _uncut(text) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("Password for site 2:47-1983", "47-1983"),
+        ("Password for floor 3:45-77-12", "45-77-12"),
+        ("Password for floor 3:45#99", "45#99"),
+        ("Credentials for desk 7:19*44*82", "19*44*82"),
+        ("Password for site 2:47,marlinbay", "47,marlinbay"),
+        ("Password for site 2:47!!", "47!!"),
+        ("Password for site 47:30:15", "30:15"),
+        ("Password for room 214:45:12", "45:12"),
+        ("Password for site 17:30am", "30am"),
+        ("Password for site B2:47am", "47am"),
+    ],
+    ids=[
+        *("digits after a hyphen", "more groups", "a hash", "asterisks", "a comma", "two marks"),
+        *("no such hour", "a room", "no such hour with am", "a letter before the hour"),
+    ],
+)
+def test_secret_spans_cover_a_password_straight_after_a_number_and_a_colon(text: str, secret: str) -> None:
+    assert secret not in _uncut(text)
 
 
 # ---------- the held-out corpora ----------

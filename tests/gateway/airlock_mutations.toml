@@ -330,5 +330,11 @@ new = '_MON = r"(?i:[a-z]{3})"'
 [[mutation]]
 name = "the colon of a time is the one before a password"
 file = "../../src/core/gateway/secret_scan.py"
-old = "(?!{_TIME_COLON})[:=]"
-new = "[:=]"
+old = "return None if word and _A_TIME.fullmatch(text, *_trim(text, *word.span())) else colon"
+new = "return colon"
+
+[[mutation]]
+name = "a password that starts like the minutes of a time is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = "_A_TIME.fullmatch(text, "
+new = "_A_TIME.match(text, "
