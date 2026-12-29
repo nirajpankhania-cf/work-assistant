@@ -332,11 +332,10 @@ def test_secret_spans_leave_a_time_with_am_or_pm_whole(text: str) -> None:
     [
         "My last login was 12-Dec for sure.",
         "The VPN has failed since 30-Nov-2031.",
-        "My password expired on Nov-30.",
         "The hotspot was replaced on 3rd-March, then on 4/Mar/31.",
         "The VPN was slow on 12Dec and 13DEC2031.",
     ],
-    ids=["day first", "with a year", "month first", "a month in full", "run together"],
+    ids=["day first", "with a year", "a month in full", "run together"],
 )
 def test_secret_spans_leave_a_date_with_a_month_name_whole(text: str) -> None:
     assert _uncut(text) == text
@@ -351,12 +350,16 @@ def test_secret_spans_leave_a_date_with_a_month_name_whole(text: str) -> None:
         ("I log in with 47-Dec-19 these days.", "47-Dec-19"),
         ("I log in with 47fox19 these days.", "47fox19"),
         ("I log in with 12fox19 these days.", "12fox19"),
+        ("I log in with August-29 these days.", "August-29"),
+        ("I log in with Dec-24 these days.", "Dec-24"),
+        ("My login is March/31 these days.", "March/31"),
+        ("I log in with June.25 these days.", "June.25"),
         ("The password is 12-Dec-2031.", "12-Dec-2031"),
         ("The password is 8:45am.", "8:45am"),
     ],
     ids=[
         *("ends in a date", "starts with a time", "no month", "no day", "no day or month", "a day, no month"),
-        *("a date", "a time"),
+        *("month and day or year", "a short month", "a slash", "a dot", "a date", "a time"),
     ],
 )
 def test_secret_spans_cover_a_secret_that_only_looks_like_a_time_or_a_date(text: str, secret: str) -> None:

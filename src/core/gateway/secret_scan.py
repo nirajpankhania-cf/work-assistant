@@ -132,7 +132,7 @@ _PLAIN = re.compile(
     r"|[A-Z]{2}\d{2,4}|\d{1,3}[A-Z]"  # a flight, a seat
     r"|\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}"  # a date
     rf"|{_DAY}{_MON}(?:\d{{2,4}})?"  # a date with its month's name
-    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?|{_MONTH}[/.-]{_DAY}"
+    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?"  # not Dec-24, which can be a month and a year
     rf"|{_CLOCK}(?:[-\u2013]{_CLOCK})?"  # a time, a duration, from one time to another
     r"|[\d.]+(?:h|hrs?|hours?|m|mins?|minutes?|d|days?|%|x|k)(?:\d{1,2}m?)?"
     r"|[$\u20ac\u00a3]?[\d,]+(?:\.\d+)?|(?:USD|EUR|GBP)\d+|v?\d+(?:\.\d+)+"  # an amount, a version

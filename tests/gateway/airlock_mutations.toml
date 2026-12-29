@@ -288,9 +288,14 @@ new = '''(?:[:.]\d{2})?"'''
 [[mutation]]
 name = "a date with its month's name is taken for a secret"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?|{_MONTH}[/.-]{_DAY}"
-'''
-new = ""
+old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?"'''
+new = '''    r""'''
+
+[[mutation]]
+name = "a month with a number after it is taken for a date"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?"'''
+new = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]\d{{2,4}})?|{_MONTH}[/.-]{_DAY}"'''
 
 [[mutation]]
 name = "a secret that contains a time or a date is kept"
