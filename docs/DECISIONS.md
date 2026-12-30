@@ -88,7 +88,7 @@ Two facts drive most entries:
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
 | D-71 | 2026-12-29 | For a day with no month the model names the week, and code has to reach the same one | Proposed, for Julian and Niraj to confirm |
-| D-72 | 2026-12-29 | Two readings may group the same work differently, and code does not confirm clock ranges | Proposed, for Julian and Niraj to confirm |
+| D-76 | 2026-12-30 | Two readings may group the same work differently, and code does not confirm clock ranges | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -763,7 +763,7 @@ Two facts drive most entries:
 - **Cost:** one more call on the largest reader for each source with such an amount, and its seconds count toward the time limit of the task. Two models can make the same mistake, and then a wrong amount reaches the draft. The employee still confirms the draft before anything is sent. A second reading that names another project for the same work is not noticed.
 - **Measured on 2026-12-24:** the five timesheets above, on real models, went from one pass to five. M11 was asked about four notes and agreed each time. They were read while this was built, so it is a development score.
 - **Revisit if:** an agreed amount turns out wrong.
-- **Changed by D-72:** two readings may group one piece of work differently, and they must name the same project.
+- **Changed by D-76:** two readings may group one piece of work differently.
 
 ## D-66 A ticket is written as labels and values, so that a colleague's message does not block it
 
@@ -838,21 +838,28 @@ Two facts drive most entries:
   - The 46 invented requests the first prompt was chosen on: 44 as listed. The other 2, read five times with each prompt, give the same with both.
 - **Revisit if:** a live run gives a wrong week, or many requests end as `clarify` for one of these reasons.
 
-## D-72 Two readings may group the same work differently, and code does not confirm clock ranges
+## D-76 Two readings may group the same work differently, and code does not confirm clock ranges
 
-- **Chose:** three changes to the check of an amount.
-  - **One piece of work or two.** When the second reader (M11) is asked, entries of one reading are joined where the other reading quotes them as one. Each entry must stand inside that quote and have an amount. The amounts must add up to the whole, and each entry must be of its kind and name its project.
-  - **The same project.** The two readings must also name the same project for each piece of work. One name may be a shorter form of the other, such as "Pier" for "Pier audit". "Pier audit and Ferry slip" is not a form of "Pier audit".
+- **Chose:** two changes to the check of an amount.
+  - **One piece of work or two.** The two readings are first compared as in D-65. If they agree, they agree. Only if they do not, entries of one reading are joined where the other reading quotes them as one. Each entry must stand inside that quote and have an amount. The amounts must add up to the whole, and each entry must be of its kind and name its project. After a join, each entry of the two readings must also name the same project, in the same words.
   - **No amount in "2 or 3 hours".** "2 to 3 hours", "2 - 3 hours", "2 or 3 hours" and "two till three hours" were read as 3 hours. They now state no amount, and M11 is asked.
-- **Replaced:** the rule in D-65 that both readings must have the same number of entries, and its cost that another project for the same work is not noticed.
+- **Replaced:** the rule in D-65 that both readings must have the same number of entries.
 - **Why:** on 44 requests in new words, read by real models twice on 2026-12-29, one note was left unread in one run and its hours were missing. The work was two ranges around a break. The first reader gave two entries both times. The second reader gave two in one run and one with the sum in the other.
-- **Tried and taken out: a parser for clock ranges.** Code read "9:00-12:30" as 210 minutes, so that M11 was not needed for it. It was safe only if a list of words could name every way in which a note says that not all of the time was worked. No such list is complete. A misspelled word or a new phrase gets through, and then "9:00-17:00" is confirmed as eight hours when the first reader has missed the break. The parser also fixed nothing: the note above is read without it. It saved 25 calls to M11 in a run of the first set of requests and 6 in a run of the second. Wrong hours cost more than those calls, so every clock range goes to M11, as before.
+- **Tried and taken out:**
+  - **A parser for clock ranges.** Code read "9:00-12:30" as 210 minutes, so that M11 was not needed for it. It was safe only if a list of words could name every way in which a note says that not all of the time was worked. No such list is complete. A misspelled word or a new phrase gets through, and then "9:00-17:00" is confirmed as eight hours when the first reader has missed the break. The parser also fixed nothing: the note above is read without it. Wrong hours cost more than the calls it saved, so every clock range goes to M11, as before.
+  - **Joining before the comparison.** It could change the order of two quotes that start at the same place, and then refused readings that agreed.
+  - **Comparing the project of every entry.** It refused work that was kept before, when a reader named the project in other words.
 - **Cost:**
   - When entries are joined, only their sum is checked twice, not how it is split between them. They are on one project, one day and of one kind, so the timesheet is the same.
-  - Two readings that name one project in words that do not contain each other, such as a short form and the full name, do not agree. The hours are then left unread and not guessed.
-  - Two models can still make the same mistake (D-65).
-- **Measured on 2026-12-29:** with the readings kept from four runs of requests in new words and no new model call. M11 is asked for 29 notes in each run of the first set and 19 in each run of the second, the same as before. Before, the note above was unread in one run. Now every note is read in all four. These runs were read while this was built, so it is a development score.
-- **Revisit if:** an agreed amount turns out wrong, or the time that M11 takes comes near the time limit.
+  - Readings that group the work differently and name a project in different words, such as a short form and the full name, do not agree. The hours are then left unread, as before.
+  - **Still open:** when the two readings group the work alike and name different projects for it, this is not noticed (D-65). A strict `xfail` test pins it.
+  - A number and a dash before an amount, as in "Sprint 3 - 2 hours", now also goes to M11.
+  - Two models can still make the same mistake (D-65). If both read "2 to 3 hours" as 3 hours, 3 hours are kept.
+- **Measured on 2026-12-30:**
+  - 2,000,000 random pairs of readings: nothing that was accepted before is refused. Every pair that is newly accepted gives the same total for each project, day and kind in both readings.
+  - The kept readings of 73 earlier live runs, with no new model call: M11 is asked as often as before. No claim is lost. Three notes around a break, unread before, are now read.
+  - 18 invented notes with breaks, two ranges and amounts such as "2 to 3 hours", each read twice by the real readers: the same result as before on all 36 readings. No reading needed a join. Both builds kept one wrong amount: the two readers both gave a full day and left the lunch inside it.
+- **Revisit if:** an agreed amount or project turns out wrong, or the time that M11 takes comes near the time limit.
 
 ## Open decisions
 
