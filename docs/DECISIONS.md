@@ -103,6 +103,7 @@ Two facts drive most entries:
 | D-84 | 2026-12-30 | `assistant run --task` works one request, in a folder where none was started | Chosen by Niraj. Julian to confirm |
 | D-85 | 2026-12-30 | One page shows a finished request step by step, and it says only what was recorded (2026-12-30) | Chosen by Niraj. Julian to confirm |
 | D-86 | 2026-12-30 | The trace says which checks ran and which fallbacks were used | Chosen by Niraj. Julian to confirm |
+| D-87 | 2026-12-30 | Questions to the employee say days, names and times, and fall back to IDs | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -1053,6 +1054,7 @@ Two facts drive most entries:
   - The year of a date far from today is not shown. The weekday is.
   - Record references, such as TS-0102, are still IDs.
 - **Revisit if:** a name turns out to hold private text that the register does not know, or an employee needs the ID to find a calendar entry.
+- **Added to by:** D-87 (2026-12-30). The questions use the same names, days and times.
 
 ## D-81 The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name"
 
@@ -1144,6 +1146,25 @@ Two facts drive most entries:
 - **Why:** A viewer must be able to say what was checked and what was not, without reading guard code. A guard that did not run has no line, so the page cannot claim it ran. A decision span would repeat the evidence graph. A message span belongs to the writing model, which is not built.
 
 - **Cost:** A guard line has no length. Rungs 4 and 5 are not traced. Evidence counts as missing only when a draft was proposed. A request with no quote and nothing missing has no citation line. A request that ends with nothing to write can pass with fewer kinds of evidence than a draft needs. The ops report does not count guards or fallbacks yet.
+
+## D-87 Questions to the employee say days, names and times, and fall back to IDs
+
+- **Chose:**
+  - A question says a day with its weekday ("Monday 3 March"), a project or a resource by its name, and a ticket by its type and level ("an access request for edit access"). A ticket has no name, and its summary is never read.
+  - A calendar entry is named by its day and times alone. Its ID stays beside them when another question of the same task has the same day and times.
+  - When two projects or tickets in one question have the same words, each keeps its ID beside it. A record that the graph cannot name keeps its ID.
+  - The Liaison still fills one template per reason from `template_vars` (D-36). The kernel gives it the words for those vars. The outgoing scan reads the words first. When it refuses them, the question is asked with the IDs, and the scan reads those too. When it refuses both, nothing is asked, as before.
+  - Travel puts the IDs of the projects in `template_vars`, not their names.
+- **Replaced:** the first wording of D-36, which said IDs and ISO dates and which D-36 itself calls unreviewed.
+- **Why:** a business audience reads these questions at the final presentation, and an employee does not know a calendar entry by its ID.
+- **Cost:**
+  - A private title that is also a project name used to end the task without a question. The question now goes out with the project IDs, which the employee may not know. The answer reader accepts a project ID.
+  - An entry that is not asked about can have the same day and times as one that is. Then the question does not say which of the two it means.
+  - The words of a resource are its name alone, also when another resource has the same name. D-80 does the same.
+  - The year is not shown. The weekday is.
+- **Not affected:** no model reads the text of a question. The readers of an answer get the day and times, or the project names, from the graph.
+- **Proof:** Julian has not reviewed it. `test_ask_question_with_a_private_string_never_reaches_the_channel`, `test_ask_with_a_private_word_in_a_slot_asks_with_the_ids` and `test_ask_with_a_secret_in_the_name_of_a_resource_asks_with_its_id` attack the guard.
+- **Revisit if:** an employee cannot tell which entry or ticket a question means.
 
 ## Open decisions
 
