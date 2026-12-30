@@ -97,6 +97,8 @@ Two facts drive most entries:
 | D-78 | 2026-12-30 | "Between 2 and 3 hours" states no amount, and overlapping quotes are not joined | Chosen by Niraj. Julian to confirm |
 | D-79 | 2026-12-30 | Part of a resource's name is taken only after the whole request is read | Chosen by Niraj. Julian to confirm |
 | D-80 | 2026-12-30 | The employee message says names, days and hours, and falls back to IDs | Chosen by Niraj. Julian to confirm |
+| D-81 | 2026-12-30 | The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name" | Chosen by Niraj. Julian to confirm |
+| D-82 | 2026-12-30 | The picked policy is saved before it is cited | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -938,6 +940,7 @@ Two facts drive most entries:
   - The labels and the instructions were written in the same work, so this is a development check and not an independent score.
   - `policy-edges` with live models: the hardware and expense requests list and cite the right policies. It passes 10 of 11. The one that fails is the expense request, on its workflow: the Router read it as `timesheet`, as it did on `main` before this change. With stand-in readings it passes 11 of 11.
 - **Revisit if:** a live run names a wrong policy, the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
+- **Added to by:** D-82 (2026-12-30). The pick is saved before it is cited, so a rerun finishes the same citation.
 
 ## D-75 Two readings may group the same work differently, and code does not confirm clock ranges
 
@@ -993,6 +996,7 @@ Two facts drive most entries:
   - Speed: every pattern that this changes, and the whole scan, on 7,656 fragments repeated 60 to 200 times. None is slow where `main` is not.
   - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
 - **Revisit if:** M9 is built, or a world loses a time or a date that matters to a request.
+- **Changed by:** D-81 (2026-12-30). It closes three gaps listed under Cost: the inner secret after "My login is pwd=kestrel7x", "my login - X" and "my login name is X".
 
 ## D-77 After one timeout the next model is asked
 
@@ -1044,6 +1048,42 @@ Two facts drive most entries:
   - The year of a date far from today is not shown. The weekday is.
   - Record references, such as TS-0102, are still IDs.
 - **Revisit if:** a name turns out to hold private text that the register does not know, or an employee needs the ID to find a calendar entry.
+
+## D-81 The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name"
+
+- **Chose:** three additions to `secret_scan.py`. They add to D-76 and take nothing back from it. There is no new exception.
+  - In "My login is pwd=kestrel7x" the register now holds both `pwd=kestrel7x` and `kestrel7x`. What any rule finds inside the value straight after a login word is registered as well as the whole. D-76 did this only for a value further on from a login.
+  - A login after a dash is found: "my login - X", also with a long dash or with no space before the dash. A space must follow the dash. The value must stand on the same line, because a dash on the next line starts a list.
+  - A login after "login name" is found: "my login name is X", "Login name: X", "login name - X". So are "sign-in name", "login names" and "login_name".
+  - The last two follow the rule of D-76 for a value further on from a login. The value counts only if it holds a digit or a symbol and is not work text such as `Phase2-B`, a record or a time.
+- **Replaced:** three gaps that D-76 lists as open.
+- **Why:** a person who writes "my login is pwd=X" and later "X is on the wall" has told the same secret twice. The second time it went on to the models and could stand in outgoing text.
+- **Cost:**
+  - Some ordinary text after "sign in -" or "login name" was whole before and is now cut. It is also registered, so it is cut from later texts and may not leave. Measured on 67 invented values, 16 are cut: a name with a number that is not a common work word (`Room12`, `Harbour2`, `Site3`), an error code (`AADSTS50011`, `ERR_TIMEOUT`), two words joined by a symbol (`John_Smith`, `health&safety`), a product or a standard (`iOS18`, `ISO27001`) and an unusual ID (`NW1-2AB`). `main` already cuts all 16 after "Sign in:". "Could not log in - AADSTS50011" is the likeliest in an IT request.
+  - A short find inside a login is registered too. After "My PIN for login is 8:45AM" the register holds `45AM`, and outgoing text with "9:45AM" is stopped.
+  - Still open: a login that is one plain word, only digits or work text ("my login - Dec-24"), "my login username is X", "my login has been X", a place before the dash ("my login for the portal - X"), and a dash with no space after it ("my login -X").
+- **Proof:** measured on 2026-12-30 against `main` at e32c1b0.
+  - 300,000 random sequences of one, two or three texts. Compared were the characters cut, the strings registered, and what `found_in` and the egress scan find. There is no case where `main` has something and this does not. This has more in about 19,000.
+  - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
+  - Speed: 3,000 fragments, each repeated 100 times in three texts. 84.1 seconds on `main` and 84.7 here. The largest difference for one text is 0.02 seconds.
+  - Julian has not reviewed it.
+- **Revisit if:** an IT request loses an error code that matters, or M9 is built.
+
+## D-82 The picked policy is saved before it is cited
+
+- **Adds to:** D-74. It replaces the line of D-74's cost list that begins "Open: the two citations are two writes".
+- **Chose:**
+  - The picked policy IDs, the ruling one first, are saved as a `Finding` node of the task (`<task>:frame:pick`) before the Decision and its edges. A step that runs again reads them, asks no reader and writes the same Decision and edges. An answer of none is not saved, so a step that runs again asks again.
+  - A saved pick is dropped when one of its policies is no longer served. No reader is asked then, so no second pick can stand beside citations already written.
+- **Tried and dropped:** naming no policy when M1 set `more_than_one`. M1 also sets it for one request that names two items. A request for a new laptop and a second monitor lost its correct policies 6 times of 6, and the policy-edges world fell from 10 to 9 of 11.
+- **Replaced:** a rerun returned as soon as it saw the Decision, so a citation that stopped part way stayed half done.
+- **Why:** the citation is a Decision and two edges, written one by one. With the pick saved first, a rerun can write the rest without a second reading, which might pick another policy.
+- **Cost:**
+  - A message with two requests can still be answered with the policy for one of them, as before.
+  - A write that is refused while the process goes on is swallowed and the outcome is final. Only a step that runs again finishes it.
+  - A dropped pick names nothing, even when another pick would now be right.
+- **Proof:** offline, `tests/run/test_not_covered.py` stops the write after the pick, after the Decision and after the first edge. Each rerun ends with both citations and one call to the reader.
+- **Revisit if:** the service's policies can change while a task is being worked.
 
 ## Open decisions
 
