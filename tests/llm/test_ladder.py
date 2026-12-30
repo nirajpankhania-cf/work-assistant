@@ -249,3 +249,61 @@ def test_ask_with_timeouts_on_every_model_asks_each_once_and_ends_at_60_seconds(
         setup.ask()
 
     assert (setup.wire.deployments, setup.clock.now - started) == (["small", "mid", "large"], 60.0)
+
+
+# ---------- the rungs that were used (§7.2, §8.1) ----------
+def test_ask_that_gets_a_503_once_reports_the_retry_as_rung_2() -> None:
+    setup = Setup(refused(503), ok())
+
+    setup.ask()
+
+    assert setup.rungs == [("M2", 2)]
+
+
+def test_ask_that_repairs_a_reply_reports_rung_1() -> None:
+    setup = Setup(NOT_JSON, ok())
+
+    setup.ask()
+
+    assert setup.rungs == [("M2", 1)]
+
+
+def test_ask_that_moves_to_the_next_model_reports_two_retries_and_then_rung_3() -> None:
+    setup = Setup(*[refused(503)] * 3, ok())
+
+    setup.ask()
+
+    assert setup.rungs == [("M2", 2), ("M2", 2), ("M2", 3)]
+
+
+def test_ask_that_times_out_reports_the_next_model_as_rung_3() -> None:
+    setup = Setup(TIMEOUT, ok())
+
+    setup.ask()
+
+    assert setup.rungs == [("M2", 3)]
+
+
+def test_ask_the_largest_model_that_times_out_reports_its_second_try_as_rung_2() -> None:
+    setup = Setup(TIMEOUT, ok())
+
+    setup.ask(role="reader.large")
+
+    assert setup.rungs == [("M2", 2)]
+
+
+def test_ask_that_is_answered_at_once_reports_no_rung() -> None:
+    setup = Setup(ok())
+
+    setup.ask()
+
+    assert setup.rungs == []
+
+
+def test_ask_with_a_report_that_fails_still_gives_the_reading() -> None:
+    def fails(_call_id: str, _rung: int) -> None:
+        raise OSError("no room")
+
+    setup = Setup(TIMEOUT, ok(), fell_back=fails)
+
+    assert setup.ask().model == "mid"

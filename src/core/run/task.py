@@ -58,6 +58,7 @@ from core.report.message import told
 from core.report.outcome import Ended, Report, Reporter
 from core.router.decide import Event, NotCovered, WriteEnded, decide
 from core.router.outside import outside_policies
+from core.run import guard_spans
 from core.run.deadline import Deadline, ModelsUntil
 from core.run.queue import has_a_cut
 from core.telemetry.tracing import Tracing
@@ -241,7 +242,7 @@ class TaskRun:
                 workflow, write = _WORKFLOW_OF[kind], receipt
         failed = NodeError(node="graph", kind="bug")
         ended = Ended(self._task_id, self._employee_id, workflow, (), write=write, error=failed)
-        return self._reporter.report(ended)
+        return self._reported(ended)
 
     # ---------- the nodes ----------
     def _frame(self, _state: TaskState) -> Update:
@@ -389,6 +390,7 @@ class TaskRun:
             self._agents.estimate,
             register=self._gateway.register,
         )
+        guard_spans.preflight(self._tracing, checked)
         if isinstance(checked, Refused):
             self._stopped = checked
             return {"sealed_id": None}
@@ -404,12 +406,14 @@ class TaskRun:
             list_records(reader, sealed.material)
             still_quoted(reader, sealed)
         reply = self._liaison(state).confirm(sealed)
+        guard_spans.confirmation(self._tracing, reply)
         if not isinstance(reply, Confirmation):
             self._stopped = reply
         return {}
 
     def _submit(self, _state: TaskState) -> Update:
         result = self._boundary.commit(self._task_id)  # the write does not read the state (§5.1)
+        guard_spans.write_boundary(self._tracing, result)
         kind = self._sealed_kind()
         self._write = result
         self._stopped = (
@@ -422,10 +426,16 @@ class TaskRun:
             self._read_again(state)
         except Exception:  # the last node ends the task with an outcome, whatever the reads do
             self._gateway.register.lose()
-        self.reported, self.reason = self._reporter.report(self._ended(state)), state.reason
+        self.reported, self.reason = self._reported(self._ended(state)), state.reason
         return {}
 
     # ---------- what the nodes share ----------
+    def _reported(self, ended: Ended) -> Report:
+        report = self._reporter.report(ended)
+        drafted = ended.proposal is not None and ended.proposal.draft is not None
+        guard_spans.citations(self._tracing, report, drafted=drafted)
+        return report
+
     def _is_confirmed(self) -> bool:
         """The journal's word, by the task ID this process was given. The write boundary asks the same."""
         try:

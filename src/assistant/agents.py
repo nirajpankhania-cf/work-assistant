@@ -8,6 +8,7 @@ import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
+from functools import partial
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Any, Literal
@@ -24,14 +25,14 @@ from core.llm.recording import Replay, ReplayError
 from core.llm.roles import RoleError, deployments
 from core.orchestration.handover import Evidence
 from core.orchestration.registry import WorkflowSpec, load_specs
-from core.ports.model import ModelCall, ModelPort, ModelReply
+from core.ports.model import CallId, ModelCall, ModelPort, ModelReply
 from core.ports.service import ServiceFailure
 from core.records import Task
 from core.router.policy import PolicyReading, read_policies
 from core.run.queue import Received
 from core.run.task import Agents, Settings, run_task
 from core.run.worker import RunStopped
-from core.telemetry.tracing import TracedModels, Tracing
+from core.telemetry.tracing import TracedModels, Tracing, note_fallback
 from workflows.it.evidence import evidence as it_evidence
 from workflows.it.history import history_reader
 from workflows.it.spec import it_spec
@@ -121,8 +122,14 @@ class Watched:
             raise RunStopped(self.missed) from None
 
 
-def models_for(service_url: str, replay: Path | None, settings: Mapping[str, str]) -> ModelPort:
-    """The readers, or a recording of them. `settings` is the environment. Raises RunStopped."""
+def models_for(
+    service_url: str,
+    replay: Path | None,
+    settings: Mapping[str, str],
+    fell_back: Callable[[CallId, int], None] = lambda _call_id, _rung: None,
+) -> ModelPort:
+    """The readers, or a recording of them. `settings` is the environment. `fell_back` hears of each rung of
+    the ladder that is used (§8.1); a recording has no ladder. Raises RunStopped."""
     try:
         roles = deployments(settings)
     except RoleError as wrong:  # names the setting, never its value
@@ -136,7 +143,7 @@ def models_for(service_url: str, replay: Path | None, settings: Mapping[str, str
     if not endpoint:
         raise RunStopped(f"{ENDPOINT} is not set")
     provider = AzureFoundry(endpoint, entra_sign_in(), HttpxTransport(), monotonic)
-    return Ladder(provider, roles, instructions(), monotonic, sleep)
+    return Ladder(provider, roles, instructions(), monotonic, sleep, fell_back)
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,8 +160,9 @@ class Setup:
 
 def start(setup: Setup) -> Callable[[Received, int], Outcome]:
     """Builds the agents once, in the worker's process, and works each request with them."""
-    models = Watched(models_for(setup.service_url, setup.replay, os.environ))
     tracing = Tracing()
+    fell_back = partial(note_fallback, tracing)
+    models = Watched(models_for(setup.service_url, setup.replay, os.environ, fell_back))
     agents = agents_for(TracedModels(models, tracing), setup.on, setup.policies, wait=sleep)
     settings = Settings(
         service_url=setup.service_url,
