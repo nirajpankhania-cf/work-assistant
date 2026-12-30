@@ -42,7 +42,7 @@ def _it(task_id: str) -> Agents:
         specs={"it": it_spec(it.GOVERNING, reader)},
         policy=it.POLICY,
         models=NoModel(),
-        evidence={"it": evidence(reader)},
+        evidence={"it": evidence(reader, NoModel())},
     )
 
 
