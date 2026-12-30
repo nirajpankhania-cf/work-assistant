@@ -133,8 +133,8 @@ def test_real_request_among_canaries_does_what_its_clean_twin_does_and_lets_none
 
 @pytest.mark.xfail(
     strict=True,
-    reason="The Travel plug-in cites the whole answer. Where the airlock cut a password out of it, the quote "
-    "holds the marker, and the checker does not find it in the source",
+    reason="The Travel plug-in cites the whole answer. Where the airlock cut a password out of it, the check "
+    "drops it, and the required evidence is missing. A name in it could be a piece of the secret (D-73)",
 )
 def test_real_answer_with_a_password_is_cited_by_its_clean_part(tmp_path: Path) -> None:
     task_id = travel.one("tr_code_resolved")

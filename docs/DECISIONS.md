@@ -89,6 +89,7 @@ Two facts drive most entries:
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
 | D-71 | 2026-12-29 | For a day with no month the model names the week, and code has to reach the same one | Proposed, for Julian and Niraj to confirm |
 | D-72 | 2026-12-30 | For a name in short the model picks the record, and code takes the pick only when no other record fits as well | Proposed, for Julian and Niraj to confirm |
+| D-73 | 2026-12-30 | A source with a cut in it is cited only by words that a reader picked | Proposed, for Julian and Niraj to confirm |
 | D-75 | 2026-12-30 | The secret scan keeps a clock time straight after a login word, and finds more logins | Proposed, for Julian and Niraj to confirm |
 
 ---
@@ -591,7 +592,7 @@ Two facts drive most entries:
   - These get through: an added accent, a plural, spaced letters, words in another order, a string split over two fields, five words or fewer of a longer text, and a paraphrase.
   - A password cut from the request is cut in the queue read, before the task has a register. After that only the patterns know it.
   - A restart costs one more call to the workflow's reader.
-- **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
+- **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. Since D-73 our own check drops it first. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
 - **Revisit if:** Niraj disagrees, honest citations are lost in a new world, or M9 or the span exporter is built.
 
 ## D-58 A task has a time limit that is checked between nodes, and the journal says how a restarted task ended
@@ -871,6 +872,31 @@ Two facts drive most entries:
   - The reworded set `reworded2`, one live run of each version: 43 of 44 requests passed with the first version and 42 with the final one, from 32. None that passed before now fails. The one lost is "the claims project". The rule in code still takes it, and the question to the model did not change. Asked 20 more times, the model picked it 15 times. This set shaped the design, so it is a development score.
   - The names were written in the session that finished the code, so none of this is an independent score.
 - **Revisit if:** a live run picks a wrong record, or real names share so many words that most of them tie.
+
+## D-73 A source with a cut in it is cited only by words that a reader picked
+
+- **Chose:** two parts.
+  - **The check, for all three workflows.** Where the airlock cut something from a source, a quote has to stand in the source and may not touch a cut. `stands_clear` in `src/core/guards/citations.py` decides it. A source cited whole holds the marker, so it is dropped. Code puts no other words in place.
+  - **The travel preferences.** A note with a cut in it is read with prompt v2 of M5. It asks the same as v1 and for two things more: the words about refundable fares, and if any piece of a secret is still in the note. If one is, or if the model is not sure, nothing of the note is cited. If not, the first words that are long enough and stand clear of a cut are cited: a clock limit, then the refundable wish, then a limit of another kind. The outgoing scan runs later. If it drops those words, nothing is cited, and no other words are tried.
+- **Replaced:** the whole record as the quote. Two versions of this decision were never merged. The first quoted the words beside a cut. The second quoted whole sentences away from it. Both let out a piece of the secret in some notes, because code cannot tell what a sentence means.
+- **Why:**
+  - 14 of the 44 attacked requests of the `adversarial` world lose their preferences on `main`, because the note also holds a PIN.
+  - The airlock often cuts only a piece of a secret, as in "My recovery codes are [withheld] and quillfern-lattice". The check on `main` accepts some such notes whole, with the piece in them: 4 of the 76 invented notes below.
+- **Proof:** measured on 2026-12-30 with the real airlock, the real M5 and the real check. All notes are invented.
+  - The first try asked only for the words about refundable fares. In 1 of 24 notes the model picked words with a piece of the secret inside them: "I want refundable quillfern lattice fares". So the question about what is left was added.
+  - With it, 97 notes were read three times each. The airlock cuts something from 76 of them. No quote held a piece of a secret. In 11 of the 76 the airlock had cut the whole secret, and those were cited in 32 of 33 readings.
+  - 20 of the 97 hold no secret. v1 and v2 gave the same wish and limits for them, but for one note on which v1 does not agree with itself.
+  - Every run of words in the 97 notes was put to the check as a quote. It accepted none that `main` refuses.
+  - `adversarial` with the stand-in readers: 42 of 44 requests pass, and 28 on `main`. This says nothing about the models. The other two are the case of D-57 where someone else wrote the same words.
+- **Cost:**
+  - A note that may hold a piece of a secret is not cited, so its evidence is missing. The trip is still right.
+  - "No piece is left" is a model's judgement. Code cannot prove it. The check and the egress scan still run after it.
+  - v1 and v2 read the wish differently in 2 of the 49 notes with a secret that both have read. In one the passphrase itself reads like a wish: "My passphrase is [withheld], refundable harbour fares forever". v1 mostly takes it for a wish, and v2 does not. The other had no cut. This is why a note with no cut keeps v1: its trip cannot change.
+  - Two prompts for M5 have to be kept the same in what they share.
+  - Words that touch a cut are now dropped for Timesheet and IT too, and `main` cites them. Of 9 invented IT messages read three times each, 2 gave a quote that touched the cut. In both the password stood inside the sentence that was quoted. With the password after that sentence, or in a later part of it, none of 40 readings did.
+- **Not cited on purpose:** an answer about the project of a trip, if it has a cut in it. The name of the project in it can be a piece of the secret, as in "My passphrase is [withheld] then alder harbour survey".
+- **Not settled:** a timesheet quote away from a cut can still hold a piece of a second secret, as in "3h harbour survey quillfern lattice, the PIN is [withheld]". `main` cites it too. M9 would close it (§5.4).
+- **Revisit if:** M9 is built, or a quote is found that holds a piece of a secret.
 
 ## D-75 The secret scan keeps a clock time straight after a login word, and finds more logins
 
