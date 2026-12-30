@@ -14,7 +14,7 @@ An employee asks for their week's timesheet. The assistant reads only that emplo
 ## How to get to it (user POV)
 
 - An employee request in the queue, such as `WA-D002` ("Fill in and submit my timesheet for the week starting 2026-07-13").
-- Later: `uv run assistant run --task WA-D002` (see [assistant-run](./assistant-run.md)).
+- Through the product: `uv run assistant run --task WA-D002 --service-url <URL> --out <new folder>` (see [assistant-run](./assistant-run.md)).
 
 ## Driving it with verify.sh
 

@@ -1,7 +1,7 @@
 """Run the assistant on a world and score it with the assessors' checker (PLAN.md Day 4).
 
 python -m evals.run --world dev
-python -m evals.run --world dev --task <id> --task <id>
+python -m evals.run --world dev --task <id> --task <id>       (one run for each, on its own fresh state)
 python -m evals.run --world dev --submission examples.json     (scores a file, runs no assistant)
 python -m evals.run --world renamed --seed 1                   (or faults, adversarial, policy-edges)
 python -m evals.run --world renamed --seed 1 --stand-in        (calls no model, and says nothing about them)
@@ -97,7 +97,9 @@ def parser() -> argparse.ArgumentParser:
     options = argparse.ArgumentParser(prog="evals.run", description="Run a world and score it.")
     options.add_argument("--world", choices=WORLDS, required=True)
     options.add_argument("--seed", type=int, default=0, help="for a generated world")
-    options.add_argument("--task", action="append", help="only this request. May be given again")
+    options.add_argument(
+        "--task", action="append", help="work and score only this request. Given again: another run"
+    )
     options.add_argument("--repeat", type=int, default=1, help="runs of one world, each on a fresh state")
     options.add_argument("--out", type=Path, default=Path("runs"), help="each run gets a dated folder here")
     options.add_argument("--submission", type=Path, help="score this file and do not run the assistant")
@@ -162,8 +164,10 @@ def run_once(
     root: Path,
     now: Callable[[], datetime],
     assistant: Assistant,
+    task: str | None = None,
 ) -> int:
-    """One run in a new folder on a fresh state. Returns the checker's exit code."""
+    """One run in a new folder on a fresh state. Returns the checker's exit code. `task`: the one request
+    that the assistant works. None: the whole queue."""
     started, clock = now(), time.perf_counter()
     folder = new_folder(options.out, found.name, started)
     (folder / "labels.json").write_text(json.dumps(labels, indent=1), encoding="utf-8")
@@ -171,7 +175,9 @@ def run_once(
         if options.submission:
             shutil.copyfile(options.submission, folder / "submissions.json")
         else:
-            finished = subprocess.run(assistant(url, folder, options.replay), check=False)
+            command = assistant(url, folder, options.replay)
+            command += ["--task", task] if task else []
+            finished = subprocess.run(command, check=False)
             if finished.returncode != 0:
                 raise RunError(f"the assistant exited with {finished.returncode}; the run is not scored")
     if not (folder / "submissions.json").is_file():
@@ -259,9 +265,21 @@ def main(
             raise RunError("--stand-in is for a generated world")
         found = world(options.world, root)
         labels = labels_for(json.loads(found.labels.read_text(encoding="utf-8")), options.task)
+        # A given file is scored as one. The assistant works one named request in each run.
+        one_each = list(labels) if options.task and not options.submission else []
+        runs: list[tuple[Labels, str | None]] = [({task: labels[task]}, task) for task in one_each]
         exits = [
-            run_once(options, found, labels, root=root, now=now, assistant=assistant or assistant_command)
+            run_once(
+                options,
+                found,
+                scored,
+                root=root,
+                now=now,
+                assistant=assistant or assistant_command,
+                task=task,
+            )
             for _ in range(options.repeat)
+            for scored, task in runs or [(labels, None)]
         ]
         return max(exits)
     except RunError as error:
