@@ -120,7 +120,7 @@ def test_frame_leaves_out_and_lists_a_name_that_is_not_in_the_message(
 def test_frame_keeps_a_name_from_a_message_in_one_case_in_the_letters_of_the_message(
     message: str, city: str, client: str
 ) -> None:
-    # The model gives "lisbon" back as "Lisbon" (D-74).
+    # The model gives "lisbon" back as "Lisbon" (D-72).
     found = _framed(message, {**TRAVEL, "city": "Lisbon", "client": "Tarnfield Foods"})
 
     intent = TravelIntent(kind="new", client_mention=client, city_mention=city)

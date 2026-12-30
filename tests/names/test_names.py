@@ -2,7 +2,7 @@
 
 import pytest
 
-from core.names import Known, best_fit, holds_all
+from core.names import Known, agreed, best_fit
 
 KILN = Known("R-KILN", ("Tallow Kiln Audit", "Ember count"))
 GLAZE = Known("R-GLAZE", ("Tallow Glaze Study",))
@@ -45,10 +45,21 @@ def test_best_fit_a_word_said_twice_counts_once() -> None:
     assert best_fit("kiln, kiln and glaze", RECORDS) is None
 
 
+# ---------- the pick of a model ----------
 @pytest.mark.parametrize(
-    ("words", "expected"),
-    [("Tallow Audit", True), ("orrery repo", True), ("the kiln", False), ("kiln count", False), ("", False)],
-    ids=["a word left out", "the start of a word", "a word of no name", "words of two names", "none"],
+    ("words", "index", "record_id"),
+    [("Tallow Audit", 0, "R-KILN"), ("Tallow Audit", 1, None), ("Tallow Audit", None, None)],
+    ids=["the one that fits best", "another one", "no pick"],
 )
-def test_holds_all_only_when_every_word_is_in_one_name(words: str, expected: bool) -> None:
-    assert any(holds_all(words, each) for each in RECORDS) is expected
+def test_agreed_is_the_pick_only_when_no_other_record_fits_as_well(
+    words: str, index: int | None, record_id: str | None
+) -> None:
+    assert agreed(words, RECORDS, lambda: index) == record_id
+
+
+@pytest.mark.parametrize("words", ["Tallow", "the furnace"], ids=["a tie", "no word in a name"])
+def test_agreed_does_not_ask_the_model_for_a_pick_it_could_not_take(words: str) -> None:
+    def never() -> int:
+        raise AssertionError("no pick can be taken here")
+
+    assert agreed(words, RECORDS, never) is None

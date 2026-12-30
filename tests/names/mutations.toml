@@ -1,4 +1,4 @@
-# How well words and a name match (D-74). Each entry breaks one rule on purpose. The fast tests must fail for every one.
+# How well words and a name match (D-72). Each entry breaks one rule on purpose. The fast tests must fail for every one.
 # Run: uv run python scripts/mutation_check.py tests/names/mutations.toml
 # The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
 test_command = [
@@ -26,10 +26,22 @@ old = '''return max(sum('''
 new = '''return sum(sum('''
 
 [[mutation]]
-name = "one word in the name is enough to hold them all"
+name = "any pick of the model is taken"
 file = "../../src/core/names.py"
-old = '''return 0 < len(_words(words)) == _held(words, record)'''
-new = '''return _held(words, record) > 0'''
+old = '''return ahead if index is not None and records[index].record_id == ahead else None'''
+new = '''return None if index is None else records[index].record_id'''
+
+[[mutation]]
+name = "the record that fits best is taken without a pick"
+file = "../../src/core/names.py"
+old = '''return ahead if index is not None and records[index].record_id == ahead else None'''
+new = '''return ahead'''
+
+[[mutation]]
+name = "the model is asked for a pick that could not be taken"
+file = "../../src/core/names.py"
+old = '''index = pick() if ahead else None'''
+new = '''index = pick()'''
 
 [[mutation]]
 name = "three letters start a word"

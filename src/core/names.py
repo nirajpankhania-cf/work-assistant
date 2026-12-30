@@ -1,4 +1,4 @@
-"""Which record's name holds the most of an employee's words (D-74). Pure.
+"""Which record's name holds the most of an employee's words (D-72). Pure.
 
 This says how well words and a name match, and never what the words mean: "Tallow review" can be the project
 of that name or a review for Tallow. A model reads that (M6), and its pick counts only when no other record
@@ -6,7 +6,7 @@ fits as well. A whole name is found before this, by each workflow.
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from core.contracts import Id
@@ -30,9 +30,14 @@ def best_fit(words: str, records: Iterable[Known]) -> Id | None:
     return held[0][1]
 
 
-def holds_all(words: str, record: Known) -> bool:
-    """Every word stands in one name of the record, whole or as the start of a word ("repo")."""
-    return 0 < len(_words(words)) == _held(words, record)
+def agreed(words: str, records: Sequence[Known], pick: Callable[[], int | None]) -> Id | None:
+    """The record a model picked, when no other record holds as many of the words. `pick` gives its index.
+
+    The model is asked only when one record is ahead, because no other pick could be taken.
+    """
+    ahead = best_fit(words, records)
+    index = pick() if ahead else None
+    return ahead if index is not None and records[index].record_id == ahead else None
 
 
 def _held(words: str, record: Known) -> int:

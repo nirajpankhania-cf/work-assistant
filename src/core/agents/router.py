@@ -124,7 +124,7 @@ def _stands_in(message: str, words: str) -> bool:
 
 
 def _in_one_case(message: str, words: str) -> str | None:
-    """The words in the letters of a message that is all small letters or all capitals (D-74).
+    """The words in the letters of a message that is all small letters or all capitals (D-72).
 
     A model gives "quillon" back as "Quillon". In any other message a word with no capital is not a name: the
     employee writes "Quillon" there, and "stile" is not the town of Stile.
