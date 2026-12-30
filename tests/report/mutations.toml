@@ -177,3 +177,34 @@ name = "a message that broke ends the task without an outcome"
 file = "../../src/core/report/outcome.py"
 old = '''    except Exception:  # a plug-in's brief or template broke. The outcome is right all the same.'''
 new = '''    except KeyError:'''
+
+# ---------- the notice about a cut secret (§5.7) ----------
+[[mutation]]
+name = "a cut in the request is not looked at"
+file = "../../src/core/report/outcome.py"
+old = "is_secret_cut = self._request_was_cut or self._register.own_secret_was_cut"
+new = "is_secret_cut = self._register.own_secret_was_cut"
+
+[[mutation]]
+name = "a secret that the task's register knows of is not looked at"
+file = "../../src/core/report/outcome.py"
+old = "is_secret_cut = self._request_was_cut or self._register.own_secret_was_cut"
+new = "is_secret_cut = self._request_was_cut"
+
+[[mutation]]
+name = "the notice repeats the secret"
+file = "../../src/core/report/outcome.py"
+old = "        message = with_notice(message, is_secret_cut=is_secret_cut)"
+new = '        message = " ".join([with_notice(message, is_secret_cut=is_secret_cut), *self._register._secrets])'
+
+[[mutation]]
+name = "the notice makes a message that is too short long enough"
+file = "../../src/core/report/outcome.py"
+old = "_message(_words_for(ended, built.outcome), self._register)"
+new = "_message(f'{_words_for(ended, built.outcome)} {CUT_SECRET_NOTICE}', self._register)"
+
+[[mutation]]
+name = "a request that no run finished says nothing of its secret"
+file = "../../src/core/report/outcome.py"
+old = "    message = with_notice(LAST_RESORT_MESSAGE, is_secret_cut=is_secret_cut)"
+new = "    message = LAST_RESORT_MESSAGE"

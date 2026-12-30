@@ -541,11 +541,11 @@ def test_register_after_a_secret_too_short_to_look_for_says_one_was_cut() -> Non
 
 def test_register_after_the_employee_repeats_a_secret_of_another_person_says_one_was_cut() -> None:
     register = Register()
-    cut_text(TOLD, register)
+    cut_text("The password is marigold.", register)
 
-    cut_text(f"I tried {SECRET} twice.", register, by_employee=True)
+    cleaned = cut_text("Marked in marigold on the plan.", register, by_employee=True)
 
-    assert register.own_secret_was_cut is True
+    assert (cleaned, register.own_secret_was_cut) == ("Marked in [withheld] on the plan.", True)
 
 
 def test_register_that_was_lost_does_not_say_that_a_secret_was_cut() -> None:

@@ -7,7 +7,7 @@ from typing import Any
 
 from core.gateway.client import TaskGateway
 from core.report.message import moved_on
-from core.report.outcome import MIN_MESSAGE, nothing_done
+from core.report.outcome import CUT_SECRET_NOTICE, MIN_MESSAGE, nothing_done, with_notice
 from core.run.receipts import fresh_states
 from tests.command.relay import relaying
 from tests.joined.mock import Mock
@@ -55,6 +55,18 @@ def test_fresh_states_record_that_moved_no_longer_tells_the_old_state(run: Run, 
     [last], _ = fresh_states([written], [TASK], Connected(mock.url), _no_wait)
 
     assert last.employee_message == moved_on(written.receipt_ref, "approved")
+
+
+def test_fresh_states_record_that_moved_keeps_the_notice_about_a_cut_secret(run: Run, mock: Mock) -> None:
+    clean: Any = run().outcome
+    told = with_notice(clean.employee_message, is_secret_cut=True)
+    _approve(mock, clean.receipt_ref)
+
+    [last], _ = fresh_states(
+        [clean.model_copy(update={"employee_message": told})], [TASK], Connected(mock.url), _no_wait
+    )
+
+    assert last.employee_message == f"{moved_on(clean.receipt_ref, 'approved')} {CUT_SECRET_NOTICE}"
 
 
 def test_fresh_states_record_that_did_not_move_keeps_its_message(run: Run, mock: Mock) -> None:

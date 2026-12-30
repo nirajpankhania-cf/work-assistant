@@ -14,7 +14,7 @@ from core.agents.router import nearest_workflow
 from core.contracts import Outcome
 from core.journal import RunJournal, Start, StoredOutcome, open_journal
 from core.report.outcome import nothing_done
-from core.run.queue import Received, by_time
+from core.run.queue import Received, by_time, has_a_cut
 from core.run.worker import RunStopped
 
 # Works one request, as this attempt, for at most so many seconds. None: it raised, it took its process down
@@ -114,7 +114,9 @@ def _was_an_outage(state_folder: Path, task: Received, attempt: int) -> bool:
     if attempt > 1 and stored.outcome.action == "clarify":  # the journal no longer says why it ended
         return True
     # A read that timed out leaves this too, in the workflow that the Router read.
-    return stored.outcome == nothing_done(task["task_id"], stored.outcome.workflow)
+    kind = stored.outcome.workflow
+    nothing = [nothing_done(task["task_id"], kind, is_secret_cut=cut) for cut in (False, True)]
+    return stored.outcome in nothing
 
 
 def _worked(
@@ -149,7 +151,8 @@ def _may_have_written(state_folder: Path, task_id: str) -> bool:
 
 
 def _unfinished(task: Received) -> Outcome:
-    return nothing_done(task["task_id"], nearest_workflow(str(task.get("utterance", ""))))
+    nearest = nearest_workflow(str(task.get("utterance", "")))
+    return nothing_done(task["task_id"], nearest, is_secret_cut=has_a_cut(task))
 
 
 def is_open(state_folder: Path, task_id: str) -> bool:
