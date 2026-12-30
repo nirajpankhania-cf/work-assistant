@@ -28,8 +28,9 @@ def cite(
 ) -> tuple[Id, ...]:
     """Stores one Decision for each kind of source and returns their IDs.
 
-    A source is quoted whole. Where the airlock cut something from it, it is quoted by the first words that
-    can be cited of those that a reader `picked` in it (D-73).
+    A source is quoted whole. Where the airlock cut something from it, the quote is the first of the words a
+    reader `picked` in it, in their order, that are long enough and clear of the cut. With none, it is left
+    whole and the citation check drops it (D-73).
     """
     made = []
     for kind, source_ids in sources.items():

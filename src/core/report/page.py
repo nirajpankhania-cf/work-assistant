@@ -7,7 +7,7 @@ from core.report.ops import Metrics, Request
 
 NOT_MEASURED = (
     "Unnecessary questions and forbidden attempts: only the service's own audit knows them.",
-    "Guard trips and fallbacks: the run does not record them yet.",
+    "Guard trips and fallbacks: the trace records them, but this report does not count them.",
     "Tokens of a model call that was tried again: only the reply that was used is counted, so the real cost "
     "can be higher.",
     "The time of a start that was killed: its trace has no end.",
