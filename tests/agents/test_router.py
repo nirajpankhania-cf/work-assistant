@@ -127,6 +127,12 @@ def test_frame_keeps_a_name_from_a_message_in_one_case_in_the_letters_of_the_mes
     assert (found.frame.intent, found.unread) == (intent, ())
 
 
+def test_frame_leaves_out_a_name_that_a_message_in_one_case_does_not_hold() -> None:
+    found = _framed("need to go to lisbon please", {**TRAVEL, "city": "Porto"})
+
+    assert (found.frame.intent, found.unread) == (TravelIntent(kind="new"), ("city",))
+
+
 @pytest.mark.parametrize(
     ("message", "city"),
     [
@@ -134,8 +140,9 @@ def test_frame_keeps_a_name_from_a_message_in_one_case_in_the_letters_of_the_mes
         ("Climb the stile to Tarnfield", "Stile"),
         ("Reading the Pinewell wiki", "reading"),
         ("Trip to lisbon please", "Lisbon"),
+        ("Do the READING for Tarnfield first", "Reading"),
     ],
-    ids=["an ordinary word", "another one", "a first word", "a name with no capital"],
+    ids=["an ordinary word", "another one", "a first word", "a name with no capital", "a stressed word"],
 )
 def test_frame_leaves_out_a_word_written_otherwise_in_a_message_that_has_capitals(
     message: str, city: str
