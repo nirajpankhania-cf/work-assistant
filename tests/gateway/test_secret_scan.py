@@ -115,7 +115,7 @@ def test_secret_spans_cover_the_value_of_a_login(text: str, secret: str) -> None
     [
         *("login:" * 8_000, "login->" * 8_000, "login: 8:45am " * 4_000, "login is" + " " * 48_000),
         "login -> " + "1.10am-" * 24 + "q_1",
-        *("login - " * 6_000, "login name: " * 4_000, "login name" + " " * 48_000, "login" + "-" * 48_000),
+        *("login - " * 6_000, "login name: " * 4_000, "login name is" + " " * 48_000, "login" + "-" * 48_000),
     ],
     ids=[
         *("colons", "arrows", "times", "spaces", "times that hold a number and a time"),
