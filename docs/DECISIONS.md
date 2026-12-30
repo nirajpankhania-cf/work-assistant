@@ -101,6 +101,7 @@ Two facts drive most entries:
 | D-82 | 2026-12-30 | The picked policy is saved before it is cited | Chosen by Niraj. Julian to confirm |
 | D-83 | 2026-12-30 | The employee is told to change a secret that the assistant cut | Chosen by Niraj. Julian to confirm |
 | D-84 | 2026-12-30 | `assistant run --task` works one request, in a folder where none was started | Chosen by Niraj. Julian to confirm |
+| D-85 | 2026-12-30 | One page shows a finished request step by step, and it says only what was recorded (2026-12-30) | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -1112,6 +1113,25 @@ Two facts drive most entries:
 - **Why:** the live demo shows one request. An old outcome in a used folder would pass for a new one. One run for each task keeps `--task` of the assistant to a single ID.
 - **Cost:** a `--task` run that was stopped cannot go on with the same command. A request that builds on an earlier one in the queue is worked without it.
 - **State:** the code and its tests are in.
+
+## D-85 One page shows a finished request step by step, and it says only what was recorded (2026-12-30)
+
+- **Chose:** `assistant show --out <run folder>` writes `show.html` into the folder of a finished run. It has the requests on the left, the conversation in the middle and the steps on the right. Play and Next reveal the conversation and the steps together, in the recorded order.
+  - Every sentence comes from the trace, the journal or the graph. A step with no record is not shown. A guard is named only when a guard line says it ran, and a rule that the code does not know gets a neutral sentence.
+  - A private calendar entry is "a private entry". The words of other people are not on the page, and neither is the title of an entry that somebody else organized.
+  - The exact question is saved beside its answer, in the props of the graph record that already points at the answer. A small wrapper round the employee channel in `run/task.py` remembers it, so the Liaison did not change.
+  - Only a request that was started once is replayed. The journal counts every start before its first piece of work, so it also counts a process that was killed or left no trace. With any other count, or with a second start in the trace, the page shows what was asked, the last saved message and one line that says why there are no steps. The details and the evidence stay.
+- **Replaced:** nothing on `main`. The evidence picture (`assistant graph`) and the numbers of a run (`assistant report`) stay as they are. Julian's viewer on his own branch is a separate piece of work.
+- **Why:** a business audience has to follow one request on a projector. A page that fills a gap with a likely sentence would be a claim that nobody can check.
+- **Why not replay a restart:** two versions told several starts as one story, and both got the time or the order wrong. The records say what each start did, but not what a person saw as one conversation.
+- **Cost:**
+  - A request that was stopped and resumed, or ended unfinished and run again, has no steps to watch.
+  - A run made before this shows that a question was asked, but not its words.
+  - The employee's yes or no is a note and not a quote, because the journal keeps no words for it. A yes has no line of its own time.
+  - A request outside the pilot has no saved Task record, so the page cannot show its words or its evidence.
+  - After a restart between the question and the save, the question is lost and only the answer is kept.
+  - The page holds employee names and their own words. It is a file of the run: git-ignored, and not for sending outside.
+- **Revisit if:** the two viewers are joined into one, or the journal gets a column for the question.
 
 ## Open decisions
 
