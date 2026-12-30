@@ -70,8 +70,30 @@ def test_template_filled_from_its_brief_is_long_enough_for_the_output_contract(
 
 
 def test_clarify_message_names_the_itinerary() -> None:
-    assert "leaving on 2031-03-20 and returning on 2031-03-21" in _told(FACTS, "clarify", "draft")
+    assert "leaving on Thursday 20 March and returning on Friday 21 March" in _told(FACTS, "clarify", "draft")
 
 
 def test_clarify_message_with_no_itinerary_is_still_a_sentence() -> None:
     assert "for your trip yet" in _told(FACTS.model_copy(update=UNKNOWN), "clarify", "draft")
+
+
+def test_message_about_a_trip_out_and_back_on_one_day_names_that_day_once() -> None:
+    one_day = FACTS.model_copy(update={"return_date": date(2031, 3, 20)})
+
+    text = _told(one_day, "clarify", "draft")
+
+    assert "for your day trip on Thursday 20 March yet" in text
+
+
+def test_message_about_a_trip_across_two_years_gives_both_years() -> None:
+    new_year = FACTS.model_copy(update={"depart_date": date(2031, 12, 31), "return_date": date(2032, 1, 2)})
+
+    text = _told(new_year, "clarify", "draft")
+
+    assert "Wednesday 31 December 2031 and returning on Friday 2 January 2032" in text
+
+
+def test_submitted_message_writes_a_large_estimate_with_a_comma() -> None:
+    dear = FACTS.model_copy(update={"estimate_usd": 1240})
+
+    assert "an estimate of USD 1,240" in _told(dear, "submit", "pending_manager")

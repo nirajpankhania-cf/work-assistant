@@ -150,7 +150,7 @@ Each row comes from one of the client's points. "Default" is what the design wou
 
 The client asked for a fallback for everything. The rules and the ladder are in §8.1: a fallback never writes, a failed reader is not evidence, between a question and a guess the assistant asks, between a guess and no write it does not write, and every fallback is traced and counted. The IDs match §2.4 (model calls) and §8.2 (dependencies). `scripts/check_design_revision.py` fails if an ID there has no row here.
 
-"The ladder" in the tables means rungs 1 to 3 of §8.1 have already been tried: one repair retry, two retries with backoff, then the next model for that role.
+"The ladder" in the tables means rungs 1 to 3 of §8.1 have already been tried: one repair retry, two retries with backoff (none after a timeout, except one on the last model), then the next model for that role.
 
 ### 4a. Model calls
 

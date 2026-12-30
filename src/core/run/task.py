@@ -50,6 +50,7 @@ from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import ModelPort
 from core.ports.service import GetRoute, ServiceFailure
 from core.records import Answer
+from core.report import wording
 from core.report.message import told
 from core.report.outcome import Ended, Report, Reporter
 from core.router.decide import Event, NotCovered, WriteEnded, decide
@@ -443,8 +444,16 @@ class TaskRun:
             proposal=proposal,
             write=self._receipt() or self._write,
             error=error,
-            tell=partial(told, spec, route, proposal, error) if spec is not None or unclear else None,
+            tell=partial(
+                told, spec, route, proposal, error, names=self._names_of(proposal), register=self.register
+            )
+            if spec is not None or unclear
+            else None,
         )
+
+    def _names_of(self, proposal: Proposal[Any, Any] | None) -> Mapping[str, str]:
+        """The words for the IDs of the facts, for the employee message alone."""
+        return wording.names(proposal.facts, self._graph) if proposal is not None else {}
 
     def _spec(self, state: TaskState) -> WorkflowSpec[Any, Any]:
         if state.workflow is None:

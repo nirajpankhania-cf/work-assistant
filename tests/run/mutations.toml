@@ -299,5 +299,7 @@ new = '''            pass'''
 [[mutation]]
 name = "a request that cannot be told gets no words with no plug-in"
 file = "../../src/core/run/task.py"
-old = '''if spec is not None or unclear else None,'''
-new = '''if spec is not None else None,'''
+old = '''            if spec is not None or unclear
+'''
+new = '''            if spec is not None
+'''
