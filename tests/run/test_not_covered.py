@@ -33,18 +33,23 @@ POLICIES = {
 ASKED = "Could you sort me a space for the car?"
 PARKING = 1  # the place of ZP-8 among the policies out of scope
 Work = Callable[..., c.Outcome]
-# The graph file takes one citation of a decision and refuses the next one.
-ONE_CITATION = """
-CREATE TRIGGER one_citation BEFORE INSERT ON edges
-WHEN (SELECT count(*) FROM edges WHERE type='SUPPORTED_BY') > 0
-BEGIN SELECT RAISE(ABORT, 'no room'); END
-"""
+# Where the writes of a citation can stop: the rows that the graph file then refuses.
+NO_DECISION = "nodes WHEN NEW.type='Decision'"
+NO_CITATION = "edges WHEN NEW.type='SUPPORTED_BY'"
+ONE_CITATION = "edges WHEN (SELECT count(*) FROM edges WHERE type='SUPPORTED_BY') > 0"
 
 
-def _refuse_a_second_citation(path: Path) -> None:
+def _graph_file(path: Path, statement: str) -> None:
     SqliteGraphStore(path).close()  # makes the tables
     with closing(sqlite3.connect(path)) as db, db:
-        db.execute(ONE_CITATION)
+        db.execute(statement)
+
+
+def _refuse(path: Path, rows: str) -> None:
+    table, when = rows.split(" ", 1)
+    _graph_file(
+        path, f"CREATE TRIGGER full BEFORE INSERT ON {table} {when} BEGIN SELECT RAISE(ABORT, 'full'); END"
+    )
 
 
 class Picks:
@@ -84,7 +89,8 @@ def work(tmp_path: Path) -> Work:
         policies: Mapping[str, str] = POLICIES,
         framing_takes: float = 0,  # seconds of the 60 that the task has
         framed_before: bool = False,  # by a process that died before the step was saved
-        second_citation_fails: bool = False,
+        second_reading_of_two: bool = False,  # M1 sets its flag only when the step runs again
+        refused: str | None = None,  # the writes the graph file refuses, until the first process dies
         more_than_one: bool = False,  # the Router's flag for a second request in the message
     ) -> c.Outcome:
         clock = [0.0]
@@ -101,13 +107,15 @@ def work(tmp_path: Path) -> Work:
         settings = replace(settings, deadline=Deadline(lambda: clock[0], seconds=60))
         given = replace(agents(framer=framer), served_policies=policies, models=models or Picks(PARKING))
         given = replace(given, frame=lambda task: Framed(framer(task), more_than_one=more_than_one))
+        again = replace(given, frame=lambda task: Framed(framer(task), more_than_one=True))
         task = {**TASK, "utterance": ASKED}
-        if second_citation_fails:
-            _refuse_a_second_citation(tmp_path / GRAPH_FILE)
+        if refused:
+            _refuse(tmp_path / GRAPH_FILE, refused)
         if framed_before:
             with task_run(task, given, settings) as died:
                 died.bodies().frame(TaskState(task_id="T", employee_id="E", run_attempt=1))
-        return run_task(task, given, settings).outcome
+            _graph_file(tmp_path / GRAPH_FILE, "DROP TRIGGER IF EXISTS full")
+        return run_task(task, again if second_reading_of_two else given, settings).outcome
 
     return work_it
 
@@ -214,7 +222,7 @@ def test_run_task_frame_run_again_keeps_the_policies_of_the_first_reading(work: 
 def test_run_task_not_covered_with_a_failed_second_write_keeps_the_picked_policy_not_the_general_one(
     work: Work,
 ) -> None:
-    outcome = work(second_citation_fails=True)
+    outcome = work(refused=ONE_CITATION)
 
     assert outcome.policy_ids == ("ZP-8",)
 
@@ -223,5 +231,28 @@ def test_run_task_frame_run_again_after_no_pick_asks_again(work: Work) -> None:
     models = Picks(None, PARKING)  # an answer of none is not stored, so there is nothing to keep
 
     outcome = work(models=models, framed_before=True)
+
+    assert outcome.policy_ids == ("ZP-1", "ZP-8")
+
+
+STOPPED_AFTER = {"the pick": NO_DECISION, "the decision": NO_CITATION, "the first citation": ONE_CITATION}
+
+
+@pytest.mark.parametrize("refused", STOPPED_AFTER.values(), ids=STOPPED_AFTER)
+def test_run_task_frame_run_again_after_a_stopped_write_finishes_both_citations_and_asks_once(
+    work: Work, refused: str
+) -> None:
+    models = Picks(PARKING, 0)  # a second reading that would name another policy
+
+    outcome = work(models=models, refused=refused, framed_before=True)
+
+    cited = sorted(each.source_id for each in outcome.citations)
+    assert (cited, outcome.policy_ids, len(models.calls)) == (["ZP-1", "ZP-8"], ("ZP-1", "ZP-8"), 1)
+
+
+def test_run_task_frame_run_again_finishes_a_saved_pick_when_the_message_now_reads_as_two_requests(
+    work: Work,
+) -> None:
+    outcome = work(refused=ONE_CITATION, framed_before=True, second_reading_of_two=True)
 
     assert outcome.policy_ids == ("ZP-1", "ZP-8")

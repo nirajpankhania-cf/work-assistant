@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from pydantic import JsonValue
 
@@ -247,31 +247,44 @@ class TaskRun:
         if frame.unsupported is not None:
             self._stopped = NotCovered()
             update |= {"action": "no_action", "reason": "unsupported"}  # the edge to `route` reads this
-            # One policy would answer half of a message that holds two requests, so none is named (D-74).
-            if frame.unsupported == "out_of_scope" and not read.more_than_one:
+            if frame.unsupported == "out_of_scope":
                 with suppress(Exception):  # with no policy named, it is still a request to do nothing with
-                    self._cite_policies()
+                    self._cite_policies(read.more_than_one)
         return update
 
-    def _cite_policies(self) -> None:
-        """No plug-in works on a request outside the pilot, so the kernel cites its policies (D-74)."""
-        served = outside_policies(self._agents.served_policies, self._on)
-        if not (served.for_every_request and served.ruling):
-            return  # nothing could be named, so no reader is asked
-        decision = f"{self._task_id}:frame:policies"
-        with suppress(UnknownNode):
-            self._graph.node(decision)
-            return  # an earlier process picked. The store has no delete: a second pick would stand beside it
-        listed = [(each.title, each.text) for each in served.ruling]
-        pick = pick_policy(str(self._record["utterance"]), listed, self._models)
-        if pick is None:
+    def _cite_policies(self, more_than_one: bool) -> None:
+        """No plug-in works on a request outside the pilot, so the kernel cites its policies (D-74).
+
+        The pick is saved before it is cited. A step that runs again writes the same Decision and edges, and
+        each is stored once, so a citation that stopped part way is finished.
+        """
+        if not (policy_ids := self._picked_policies(more_than_one)):
             return
         self._builder.load_reference(self._on)
+        decision = f"{self._task_id}:frame:policies"
         props: dict[str, JsonValue] = {"claim": "These policies govern the request."}
         self._graph.put_node(Node(id=decision, type="Decision", props=props))
         # The ruling policy first: if the writes stop part way, the general one must not stand alone.
-        for policy_id in (served.ruling[pick].policy_id, *served.for_every_request):
+        for policy_id in policy_ids:
             self._graph.put_edge(Edge(src=decision, type="SUPPORTED_BY", dst=policy_id))
+
+    def _picked_policies(self, more_than_one: bool) -> list[str]:
+        """The policies to cite, the ruling one first. A saved pick asks no reader again. Empty: none."""
+        saved = f"{self._task_id}:frame:pick"
+        with suppress(UnknownNode):
+            return cast(list[str], self._graph.node(saved).props["policy_ids"])
+        if more_than_one:
+            return []  # one policy would answer half of the message
+        served = outside_policies(self._agents.served_policies, self._on)
+        if not (served.for_every_request and served.ruling):
+            return []  # nothing could be named, so no reader is asked
+        listed = [(each.title, each.text) for each in served.ruling]
+        pick = pick_policy(str(self._record["utterance"]), listed, self._models)
+        if pick is None:
+            return []
+        policy_ids = [served.ruling[pick].policy_id, *served.for_every_request]
+        self._graph.put_node(Node(id=saved, type="Finding", props={"policy_ids": list(policy_ids)}))
+        return policy_ids
 
     def _gather(self, state: TaskState) -> Update:
         if self._loaded:  # after a question: the answer is in the graph, and nothing else has changed
