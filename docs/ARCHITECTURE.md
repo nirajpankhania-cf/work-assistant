@@ -782,7 +782,7 @@ The API returns private text raw (S4), and one private value anywhere in a draft
 The journal is one SQLite file, `journal.sqlite`, in the state folder. Its tables:
 
 ```text
-answers(task_id, about, answer_id, text)                      one row per question asked. The text is kept,
+answers(task_id, about, answer_id, text)                      one row per question asked. The answer's text is kept,
                                                               after the secret cut, because the service cannot return it again
 sealed_drafts(sealed_id, task_id, draft_attempt, material, write_extras, material_hash)
 confirmations(sealed_id, confirmation_id, service_hash)       written by the Liaison only. The service_hash must equal the sealed hash
@@ -958,6 +958,7 @@ Phoenix runs as one local process with its own SQLite file. No trace leaves the 
 Two views, for two jobs.
 
 - **Phoenix** is the dashboard for traces. An operator opens a run, picks a task, and sees every agent step, model call and service call in order, with the route change and any fallback marked. The message span shows the brief beside the text and the checks that ran.
+- **`assistant show --out <run folder>`** (built) writes `show.html` into the folder of a finished run, for showing one request to an audience. The conversation and the steps appear together, in the recorded order. Every sentence comes from the trace, the journal or the graph, and a step with no record is not shown. A request that was started more than once, by the count in the journal, is not replayed: the page shows what was asked and the last message, and says why. The words of other people and the titles of private entries are never on it. The exact question is saved beside its answer in the graph, so a run made before that shows only that a question was asked.
 - **`assistant report`** writes `metrics.json` and a static HTML page from the trace files, the journal and, where it can be read, the service's audit: outcomes by workflow and action; writes, recovered acknowledgments and the confirmation-binding check; declined confirmations by reading and the first-pass rate; questions per request and the unnecessary count; guard trips, quarantined instructions and coverage gaps; fallbacks used by ID; messages by source (model or template) and failed checks; fare-engine retries; dropped spans; cost and latency per request; and a row per task linking to its trace and its graph. It needs no server, so it is also what an operator has when Phoenix is down.
 
 Any write without a matching confirmation, a second write on a task, an egress block, a forbidden or scope event in the audit, a missed run (§8.3) or a fallback rate above the alert level is an alert.
@@ -1086,10 +1087,10 @@ src/
     journal.sql         those tables and their triggers
     orchestration/      graph.py (builds the LangGraph graph), state.py, registry.py
     messaging/          brief.py, checks.py (C1 to C6), style.py
-    report/             outcome.py, message.py, ops.py (the numbers of a run), page.py (the same as HTML)
+    report/             outcome.py, message.py, ops.py (the numbers of a run), page.py (the same as HTML), kept.py (what a finished run saved about one request), moments.py (that, as steps in plain words), checks.py (the words for a guard line), draft_table.py, show_page.py (the page of `assistant show`)
     telemetry/          spans.py (allowlist), scrub.py, exporters.py
     run/                task.py (one request), queue.py, runner.py (the loop), worker.py (the process that can be killed), deadline.py, start.py (start checks), receipts.py (last states), submission.py, watchdog.py
-  assistant/            cli.py (`assistant run`, `assistant report` and `assistant graph`), ops_report.py, evidence_graph.py, agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works)
+  assistant/            cli.py (`assistant run`, `assistant report`, `assistant graph` and `assistant show`), ops_report.py, evidence_graph.py, show_request.py, agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works)
                         reviewed.py and reviewed_policies/ (the policies as a person last read them, with no values)
   workflows/            the plug-ins
     timesheet/          spec.py, agent.py, rules.py, templates.py

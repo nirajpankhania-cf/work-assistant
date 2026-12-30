@@ -23,9 +23,11 @@ from core.agents.liaison import Liaison
 from core.agents.router import nearest_workflow, pick_policy
 from core.agents.submitter import list_records, still_quoted
 from core.contracts import (
+    About,
     Agent,
     Confirmation,
     ContractError,
+    Draft,
     NodeError,
     PolicyParams,
     Proposal,
@@ -46,6 +48,7 @@ from core.orchestration.graph import Bodies, TaskGraphBuilder, Update, run_to_en
 from core.orchestration.handover import Evidence, answer_pointer
 from core.orchestration.registry import EvidenceRead, SpecialistInput, WorkflowSpec
 from core.orchestration.state import TaskState
+from core.ports.employee_channel import Confirmed, DeclineReply, EmployeeChannel
 from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import ModelPort
 from core.ports.service import GetRoute, ServiceFailure
@@ -337,7 +340,8 @@ class TaskRun:
 
     def _ask(self, state: TaskState) -> Update:
         self._read_again(state)
-        liaison = self._liaison(state)
+        line = _KeepsQuestions(self._gateway.channel())
+        liaison = self._liaison(state, line)
         for need in (n for n in self._proposal_of(state).needs if n.about.key in state.need_ids):
             reply = liaison.ask(need)
             if not isinstance(reply, Answer):
@@ -346,7 +350,13 @@ class TaskRun:
             told = {"answer_id": reply.answer_id, "about": need.about.key, "text": reply.text}
             self._graph.put_node(Node(id=reply.answer_id, type="Answer", props={**told}, raw=reply.text))
             pointer: dict[str, JsonValue] = {"answer_id": reply.answer_id}
-            self._graph.put_node(Node(id=answer_pointer(need.about), type="Finding", props=pointer))
+            node_id = answer_pointer(need.about)
+            if question := line.asked.get(need.about.key):
+                pointer["question"] = question
+            else:  # answered in an earlier process, which may have kept the wording
+                with suppress(UnknownNode):
+                    pointer = {**self._graph.node(node_id).props, **pointer}
+            self._graph.put_node(Node(id=node_id, type="Finding", props=pointer))
         return {"need_ids": ()}
 
     def _route(self, state: TaskState) -> Update:
@@ -484,12 +494,12 @@ class TaskRun:
         props = self._graph.node(state.proposal_id or "").props
         return _proposal_shape(self._spec(state)).model_validate_json(json.dumps(props))
 
-    def _liaison(self, state: TaskState) -> Liaison:
+    def _liaison(self, state: TaskState, channel: EmployeeChannel | None = None) -> Liaison:
         decline_map = self._spec(state).decline_map
         return Liaison(
             self._task_id,
             self._journal.for_liaison(),
-            self._gateway.channel(),
+            channel or self._gateway.channel(),
             decline_map,
             register=self._gateway.register,
         )
@@ -507,6 +517,21 @@ class TaskRun:
         except (NotConfirmed, ContractError):
             drafts = reader.sealed_drafts(self._task_id)
             return drafts[-1].write_extras.kind if drafts else None
+
+
+class _KeepsQuestions:
+    """The employee's channel, which also remembers the wording of each question that went out."""
+
+    def __init__(self, channel: EmployeeChannel) -> None:
+        self._channel = channel
+        self.asked: dict[str, str] = {}  # by About.key
+
+    def confirm(self, draft: Draft) -> Confirmed | DeclineReply:
+        return self._channel.confirm(draft)
+
+    def ask(self, about: About, question: str) -> Answer:
+        self.asked[about.key] = question
+        return self._channel.ask(about, question)  # the Liaison has scanned it
 
 
 def _nothing_yet(_state: TaskState) -> Update:
