@@ -214,6 +214,12 @@ def test_second_reading_of_one_piece_on_another_project_does_not_agree(world: Wo
     assert world.read_week(SPLIT_NOTE, ScriptedModel(WorkReadings(claims=(MORNING,)), second)).claim_ids == ()
 
 
+def test_second_reading_that_lists_the_same_work_in_another_order_agrees(world: World) -> None:
+    second = WorkReadings(claims=(TRAINING, FILING, SURVEY))
+
+    assert world.read_week(ONE_NOTE, ScriptedModel(FIRST, second)).unread == ()
+
+
 def test_second_reading_that_reads_work_alike_agrees_when_two_quotes_start_at_one_place(
     world: World,
 ) -> None:
