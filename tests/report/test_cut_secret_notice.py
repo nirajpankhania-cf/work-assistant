@@ -1,6 +1,7 @@
 """The notice about a secret that was cut from the employee's own words (ARCHITECTURE.md §5.4, §5.7)."""
 
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -9,8 +10,11 @@ from core.contracts import Outcome, Proposal, RouteDecision
 from core.gateway.airlock import Register, cut_text
 from core.gateway.egress import scan
 from core.journal import Journal, open_journal
+from core.report.message import told
 from core.report.outcome import CUT_SECRET_NOTICE, LAST_RESORT_MESSAGE, Ended, Reporter, nothing_done
 from tests.report.test_outcome import GOOD_MESSAGE, IT_FACTS, ScriptedService, _graph
+from workflows.it.proposal import ITProposal
+from workflows.it.spec import it_spec
 
 SECRET = "Heron42lake"
 TOLD = f"My password is {SECRET}."
@@ -112,6 +116,31 @@ def test_report_with_the_notice_changes_nothing_else_of_the_outcome(
         "",
         "no_request",
     )
+
+
+@pytest.mark.parametrize(
+    ("private", "said"),
+    [((), "the Atlas board"), (("Atlas board",), "RES-X1")],
+    ids=["the version with names", "the version with IDs, when the scan refuses the names"],
+)
+def test_report_of_either_version_of_a_message_adds_the_notice_once(
+    journal: Journal, private: tuple[str, ...], said: str
+) -> None:
+    register = _register(by_employee=True)
+    for text in private:
+        register.add(text)
+    held = RouteDecision(action="no_action", reason="already_held")
+    proposal = ITProposal(facts=IT_FACTS)
+    names = {"RES-X1": "the Atlas board"}
+    spec = it_spec(("POL-NOW",), lambda *_: None)
+    tell = partial(told, spec, held, proposal, None, names=names, register=register)
+    reporter = Reporter(_graph(), journal.for_drafts(), ScriptedService({}), register=register)
+
+    outcome = reporter.report(Ended("T-1", "E-1", "it", (), held, proposal, tell=tell)).outcome
+
+    message = outcome.employee_message
+    assert said in message
+    assert message.endswith(f" {CUT_SECRET_NOTICE}") and message.count(CUT_SECRET_NOTICE) == 1
 
 
 # ---------- what it says ----------
