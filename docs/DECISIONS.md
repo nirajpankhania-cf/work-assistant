@@ -104,6 +104,7 @@ Two facts drive most entries:
 | D-85 | 2026-12-30 | One page shows a finished request step by step, and it says only what was recorded (2026-12-30) | Chosen by Niraj. Julian to confirm |
 | D-86 | 2026-12-30 | The trace says which checks ran and which fallbacks were used | Chosen by Niraj. Julian to confirm |
 | D-87 | 2026-12-30 | Questions to the employee say days, names and times, and fall back to IDs | Chosen by Niraj. Julian to confirm |
+| D-88 | 2026-12-30 | A request that cannot be told gets a question back, not a refusal | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -359,6 +360,7 @@ Two facts drive most entries:
 - **Cost:** with two requests in one sentence, the second is dropped and the employee is not told. `RequestFrame` has no field for it. The `workflow_state` and `policy_ids` that the checker expects for these outcomes are not known.
 - **Revisit if:** the assessors say which `workflow_state` and `policy_ids` they expect, or the team takes up two requests in one sentence, before the Router is built on Day 6.
 - **Added to by:** D-74 (2026-12-30), which says which policies such a request names.
+- **Changed by:** D-88 (2026-12-30). A request too unclear to classify now ends as `clarify` with the reason `record_unresolved`, and the employee is asked to say it again. It no longer ends as `no_action`. The other three cases stay as they are.
 
 ## D-31 Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command
 
@@ -1165,6 +1167,14 @@ Two facts drive most entries:
 - **Not affected:** no model reads the text of a question. The readers of an answer get the day and times, or the project names, from the graph.
 - **Proof:** Julian has not reviewed it. `test_ask_question_with_a_private_string_never_reaches_the_channel`, `test_ask_with_a_private_word_in_a_slot_asks_with_the_ids` and `test_ask_with_a_secret_in_the_name_of_a_resource_asks_with_its_id` attack the guard.
 - **Revisit if:** an employee cannot tell which entry or ticket a question means.
+
+## D-88 A request that cannot be told gets a question back, not a refusal
+
+- **Chose:** a request the Router reads as `unclear` ends as `clarify` with the reason `record_unresolved`. The kernel's fixed text says that it could not tell what is meant, that nothing was sent, changed or approved, and what to write, with one example for each workflow. It is final, and nothing is put through the question channel, so no question budget is spent. `out_of_scope`, `for_someone_else` and `undo` end as before. If an earlier run of the same attempt already sent the request, the employee is told its reference, or that there is no record that it arrived, and is not asked to say it again.
+- **Replaced:** the part of D-30 that reported `unclear` as `no_action` with reason `unsupported`, and told the employee that the assistant cannot help.
+- **Why:** a vague travel change ("The fare went up. Can you send the new one through?") is read as `unclear` about 1 time in 10. The assistant can help with it, so saying that it cannot is wrong.
+- **Cost:** the employee has to send a second message. The assistant does not link it to the first. The text is in English, also for a message that is not. A message that the pilot would never cover, but that the model reads as `unclear`, is now invited to try again. The `workflow_state` and `action` that the checker expects for such a request are not known. When an earlier run sent a request and its outcome was lost, and the second reading is unclear and gives another workflow, the employee gets the last-resort text and not the reference.
+- **Revisit if:** the assessors say what they expect for it, or the assistant gets a way to ask and then act on the answer in the same task.
 
 ## Open decisions
 
