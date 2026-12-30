@@ -450,8 +450,13 @@ def test_cut_text_of_a_login_that_names_its_secret_lets_the_register_find_the_se
         ["My login is now pin:493021"],
         ["My PIN is 493021", "My login is now desk:493021"],
         ["My login is now desk:493021", "My PIN is desk:493021"],
+        ["My login is pin=493021"],
+        ["Portal sign-in: PIN:493021"],
     ],
-    ids=["inside a login", "before a login that holds it", "after a login that holds it"],
+    ids=[
+        *("inside a login", "before a login that holds it", "after a login that holds it"),
+        *("straight after a login", "straight after a login and a colon"),
+    ],
 )
 def test_cut_text_cuts_a_secret_told_beside_a_login_from_a_later_text(told: list[str]) -> None:
     register = Register()
@@ -459,6 +464,13 @@ def test_cut_text_cuts_a_secret_told_beside_a_login_from_a_later_text(told: list
         cut_text(text, register)
 
     assert cut_text("Then 493021 expired.", register) == "Then [withheld] expired."
+
+
+def test_cut_text_of_a_quoted_password_leaves_a_word_of_it_whole_in_a_later_text() -> None:
+    register = Register()
+    cut_text('The password is "harbour office"', register)
+
+    assert cut_text("The harbour review", register) == "The harbour review"
 
 
 def test_cut_text_of_a_login_that_holds_a_named_secret_cuts_all_of_it() -> None:
