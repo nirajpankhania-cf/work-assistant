@@ -190,7 +190,7 @@ def test_specialist_project_in_other_words_is_picked_from_the_list(desk: Desk) -
 def test_specialist_list_for_the_model_gives_each_project_with_its_client(desk: Desk) -> None:
     desk.states("N-1", "3h on the canal job, drawings", 180, project_mention="the canal job")
 
-    desk.proposes(NONE_OF_THEM)
+    desk.proposes(ChoiceReading(index=1))
 
     assert '1: "Canal Works", "Port Office"' in desk.models.calls[0].input
 
@@ -206,6 +206,83 @@ def test_specialist_project_nobody_can_tell_is_never_guessed(desk: Desk, reply: 
     proposal = desk.proposes(reply)
 
     assert (proposal.draft, proposal.blockers, _entries(proposal)) == (None, ("unallocated_time",), [])
+
+
+def _week_with_a_project_in_short(desk: Desk) -> None:
+    desk.states("N-1", "2h Canal Works, gates", 120, project_mention="Canal Works")
+    desk.states("N-2", "Canal: 3h of drawings", 180, project_mention="Canal", day=TUESDAY)
+
+
+def test_specialist_project_in_short_is_read_again_beside_the_work_that_code_matched(desk: Desk) -> None:
+    _week_with_a_project_in_short(desk)
+
+    proposal = desk.proposes(NONE_OF_THEM, ChoiceReading(index=1))
+
+    assert _entries(proposal) == [("P-2-CODE", 120), ("P-2-CODE", 180)]
+    assert '<week>\n1: "2h Canal Works, gates"\n</week>' in desk.models.calls[1].input
+
+
+def test_specialist_second_reading_is_given_the_whole_sentence(desk: Desk) -> None:
+    _week_with_a_project_in_short(desk)
+
+    desk.proposes(NONE_OF_THEM, NONE_OF_THEM)
+
+    assert "<work>\nCanal: 3h of drawings\n</work>" in desk.models.calls[1].input
+
+
+def test_specialist_second_reading_is_not_shown_time_that_was_not_project_work(desk: Desk) -> None:
+    desk.states("N-1", "2h course on Canal Works", 120, "training", project_mention="Canal Works")
+    desk.states("N-2", "Canal: 3h of drawings", 180, project_mention="Canal", day=TUESDAY)
+
+    desk.proposes(NONE_OF_THEM, NONE_OF_THEM)
+
+    assert "<week>\n\n</week>" in desk.models.calls[1].input
+
+
+def test_specialist_second_reading_that_picks_a_project_with_fewer_of_the_words_is_not_used(
+    desk: Desk,
+) -> None:
+    _week_with_a_project_in_short(desk)
+
+    proposal = desk.proposes(NONE_OF_THEM, ChoiceReading(index=0))
+
+    assert (proposal.draft, proposal.blockers) == (None, ("unallocated_time",))
+
+
+def test_specialist_words_that_fit_two_projects_are_not_read_a_second_time(desk: Desk) -> None:
+    desk.states("N-1", "3h, canal or harbour", 180, project_mention="canal or harbour")
+
+    proposal = desk.proposes(NONE_OF_THEM)
+
+    assert (_entries(proposal), len(desk.models.calls)) == ([], 1)
+
+
+def _renames(desk: Desk, project_id: str, **changed: Any) -> None:
+    node = desk.graph.node(project_id)
+    desk.graph.put_node(Node(id=node.id, type=node.type, props={**node.props, **changed}))
+
+
+@pytest.mark.parametrize("mention", ["Port", "Port work", "Port follow-up"])
+def test_specialist_clients_name_is_not_charged_to_the_one_project_that_carries_it(
+    desk: Desk, mention: str
+) -> None:
+    # Both projects are for the Port Office.
+    _renames(desk, "P-2", name="Port Canal Repairs")
+    desk.states("N-1", "2h Port Canal Repairs, gates", 120, project_mention="Port Canal Repairs")
+    desk.states("N-2", f"3h more {mention}", 180, project_mention=mention, day=TUESDAY)
+
+    proposal = desk.proposes(NONE_OF_THEM, ChoiceReading(index=1))
+
+    assert (_entries(proposal), proposal.draft) == ([("P-2-CODE", 120)], None)
+
+
+def test_specialist_word_of_another_projects_former_name_is_not_read_a_second_time(desk: Desk) -> None:
+    _renames(desk, "P-1", aliases=["Canal count"])
+    desk.states("N-1", "3h, canal drawings", 180, project_mention="canal")
+
+    desk.proposes(NONE_OF_THEM)
+
+    assert len(desk.models.calls) == 1
 
 
 def test_specialist_mention_that_the_source_does_not_hold_is_not_used(desk: Desk) -> None:
