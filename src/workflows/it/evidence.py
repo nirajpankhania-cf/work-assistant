@@ -1,6 +1,6 @@
 """What gather reads for an IT request, and where the specialist finds it (ARCHITECTURE.md §4.4 step 2).
 
-No model is called here. Who reads the history of the access (M14) is an argument.
+Who reads the history of the access (M14) is an argument.
 """
 
 import json
@@ -10,14 +10,16 @@ from typing import cast
 
 from pydantic import JsonValue
 
-from core.agents.evidence import is_quoted_from
+from core.agents.evidence import is_quoted_from, pick_resource
 from core.contracts import HistoryClaim, Id, ITIntent, RequestFrame, Shape
 from core.graph.build import GraphBuilder, ReadFailed
+from core.names import Known, agreed
 from core.orchestration.handover import Evidence
 from core.ports.graph_store import Node, TaskGraph
+from core.ports.model import ModelPort
 from core.ports.service import GetRoute, ServiceFailure, ServiceRead, ServiceReader
 from core.records import Message, Resource
-from workflows.it.resource import named, search_terms
+from workflows.it.resource import named, search_terms, unseen
 
 WINDOW_DAYS = 14  # the most the service gives in one read
 _MESSAGES: GetRoute = "/v1/employees/{id}/messages"
@@ -40,7 +42,7 @@ class Found(Shape):
     claim: HistoryClaim | None = None
 
 
-def evidence(read_history: HistoryReader) -> Evidence:
+def evidence(read_history: HistoryReader, models: ModelPort) -> Evidence:
     def gather(reader: ServiceReader, builder: GraphBuilder, graph: TaskGraph, frame: RequestFrame) -> None:
         assert isinstance(frame.intent, ITIntent)
         mention = frame.intent.resource_mention or ""
@@ -53,10 +55,25 @@ def evidence(read_history: HistoryReader) -> Evidence:
             builder.store_resource(row)
         typed = [Resource.model_validate_json(json.dumps(row)) for row in rows.values()]
         claim = checked(read_history, mention, _messages(reader, builder, frame))
-        found = Found(resource_id=named(mention, typed), claim=claim)
+        resource_id = named(mention, typed) or _picked(graph, models, frame.task_id, mention, typed)
+        found = Found(resource_id=resource_id, claim=claim)
         leave(graph, frame.task_id, found)
 
     return gather
+
+
+def _picked(
+    graph: TaskGraph, models: ModelPort, task_id: Id, mention: str, listed: list[Resource]
+) -> Id | None:
+    """M6, for a name in short. It reads the whole request, and code checks its pick against `listed`."""
+
+    def read() -> int | None:
+        request = str(graph.node(task_id).props["utterance"])
+        names = [(each.name, *each.aliases) for each in listed]
+        return pick_resource(graph, models, request, words=mention, resources=names)
+
+    known = [Known(each.resource_id, (each.name, *each.aliases)) for each in listed]
+    return agreed(mention, (*known, unseen(mention)), read)
 
 
 def checked(read_history: HistoryReader, mention: str, texts: tuple[Said, ...]) -> HistoryClaim | None:

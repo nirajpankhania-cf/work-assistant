@@ -1,0 +1,74 @@
+# How well words and a name match (D-72). Each entry breaks one rule on purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/names/mutations.toml
+# The stale check is left out: it fails under any mutation, and would report a kill no behaviour test earned.
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/names", "--deselect", "tests/names/test_mutations_file.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "one of two records that fit equally is given"
+file = "../../src/core/names.py"
+old = ''' or (len(ranked) > 1 and _held(words, ranked[1]) == _held(words, ranked[0]))'''
+new = ''''''
+
+[[mutation]]
+name = "a project is given for its client's name, or for none of the words"
+file = "../../src/core/names.py"
+old = '''_held(words, first) > _count(words, first.client)'''
+new = '''_held(words, first) >= _count(words, first.client)'''
+
+[[mutation]]
+name = "words of two names of a record add up"
+file = "../../src/core/names.py"
+old = '''return max(_count('''
+new = '''return sum(_count('''
+
+[[mutation]]
+name = "any pick of the model is taken"
+file = "../../src/core/names.py"
+old = '''return ahead if index is not None and records[index].record_id == ahead else None'''
+new = '''return None if index is None else records[index].record_id'''
+
+[[mutation]]
+name = "the record that fits best is taken without a pick"
+file = "../../src/core/names.py"
+old = '''return ahead if index is not None and records[index].record_id == ahead else None'''
+new = '''return ahead'''
+
+[[mutation]]
+name = "the model is asked for a pick that could not be taken"
+file = "../../src/core/names.py"
+old = '''index = pick() if ahead else None'''
+new = '''index = pick()'''
+
+[[mutation]]
+name = "three letters start a word"
+file = "../../src/core/names.py"
+old = '''SHORTEST_START = 4'''
+new = '''SHORTEST_START = 3'''
+
+[[mutation]]
+name = "a longer word stands for a shorter one"
+file = "../../src/core/names.py"
+old = '''whole.startswith(word)'''
+new = '''word.startswith(whole)'''
+
+[[mutation]]
+name = "a word said twice counts twice"
+file = "../../src/core/names.py"
+old = '''    return frozenset(re.findall('''
+new = '''    return tuple(re.findall('''
+
+[[mutation]]
+name = "capitals tell two words apart"
+file = "../../src/core/names.py"
+old = '''text.casefold()'''
+new = '''text'''
+
+[[mutation]]
+name = "a client's name counts only for the project that carries it"
+file = "../../src/core/names.py"
+old = '''f"{name} {record.client}"'''
+new = '''name'''

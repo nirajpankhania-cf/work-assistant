@@ -151,6 +151,7 @@ def store_with(folder: Path, *, projects: tuple[str, ...], requests: tuple[Json,
     store.put_reference(Node(id="E-7", type="Employee", props={**ann, "manager_id": None}, raw="{}"))
     for city in CITIES:
         store.put_reference(_node("City", str(city["city_id"]), r.City, city))
+    store.put_reference(_node("Client", "CL-O", r.Client, ORRERY))
     for policy, status in (("POL-NOW", "in_force"), ("POL-OLD", "superseded")):
         store.put_reference(Node(id=policy, type="Policy", props={"status": status}, raw="Policy text"))
     graph = store.task("T-7", "E-7")

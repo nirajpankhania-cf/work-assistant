@@ -22,14 +22,20 @@ from core.llm.prompts.evidence import (
     M2_VERSION,
     M3_VERSION,
     M4_VERSION,
+    M6_ASKED_VERSION,
     M6_PROJECT_VERSION,
+    M6_RESOURCE_VERSION,
     M6_SESSION_VERSION,
+    M6_SHORTENED_VERSION,
     M11_ANSWER_VERSION,
     M11_WORK_VERSION,
     answer_input,
+    asked_input,
     cancel_input,
     project_input,
+    resource_input,
     session_input,
+    shortened_input,
     work_input,
 )
 from core.llm.readings import AnswerReading, AnswerReadings, CancelReading, ChoiceReading, WorkReadings
@@ -212,6 +218,34 @@ def pick_project(
 ) -> int | None:
     """M6. `projects` holds every name of each project. None: the words name none for certain."""
     return _pick(graph, models, M6_PROJECT_VERSION, project_input(words, projects), len(projects))
+
+
+def pick_shortened(
+    graph: TaskGraph,
+    models: ModelPort,
+    work: str,
+    *,
+    week: Sequence[tuple[str, int]],
+    projects: Sequence[Sequence[str]],
+) -> int | None:
+    """M6. The project a sentence names in short, read beside the work that code matched."""
+    return _pick(graph, models, M6_SHORTENED_VERSION, shortened_input(work, week, projects), len(projects))
+
+
+def pick_asked(
+    graph: TaskGraph, models: ModelPort, answer: str, projects: Sequence[Sequence[str]]
+) -> int | None:
+    """M6. The project an answer chooses, of those the question named."""
+    return _pick(graph, models, M6_ASKED_VERSION, asked_input(answer, projects), len(projects))
+
+
+def pick_resource(
+    graph: TaskGraph, models: ModelPort, request: str, *, words: str, resources: Sequence[Sequence[str]]
+) -> int | None:
+    """M6. The resource a request asks for. `words` is what the request calls it."""
+    return _pick(
+        graph, models, M6_RESOURCE_VERSION, resource_input(request, words, resources), len(resources)
+    )
 
 
 def pick_session(

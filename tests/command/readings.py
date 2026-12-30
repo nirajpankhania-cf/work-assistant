@@ -62,7 +62,8 @@ class Readings:
         texts = re.findall(r'<text number="\d+">\n(.*?)\n</text>', asked, re.DOTALL)
         history = HISTORY.get(LABELS[self._now["task_id"]]["typology"], "never_had")
         said, cut, _ = texts[-1].partition(CUT)
-        # The model stops at the end of the sentence that says it, so it never quotes "My PIN is".
+        # The model stops at the end of the sentence that says it. So it does not quote "My PIN is" when the
+        # secret is in another sentence, as here. In the same sentence, its quote can hold those words.
         quote = said.rpartition(". ")[0] if cut else said
         return {"history": history, "text": len(texts) - 1, "quote": quote}
 

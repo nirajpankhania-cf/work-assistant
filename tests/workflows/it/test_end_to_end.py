@@ -79,7 +79,8 @@ def _history(kind: str) -> HistoryReader:
 
     def read(_mention: str, said: tuple[Said, ...]) -> c.HistoryClaim | None:
         before, cut, _ = said[-1].text.partition("[withheld]")
-        quote = before.rpartition(". ")[0] if cut else before  # M14 never quotes "My PIN is"
+        # M14 does not quote "My PIN is" when the secret is in another sentence. In the same one, it can.
+        quote = before.rpartition(". ")[0] if cut else before
         span = c.Span(source_id=said[-1].source_id, quote=quote)
         return c.HistoryClaim(history=HISTORY.get(kind, "unknown"), span=span)
 
@@ -122,7 +123,7 @@ class Ran:
             specs={"it": it_spec(GOVERNING, reader)},
             policy=POLICY,
             models=NoModel(),
-            evidence={"it": evidence(reader)},
+            evidence={"it": evidence(reader, NoModel())},
         )
         [task] = [each for each in world["tasks"] if each["task_id"] == task_id]
         with serving(folder / "mock.sqlite", folder / "world") as mock:

@@ -4,7 +4,7 @@ from datetime import date, time
 
 import pytest
 
-from core.agents.evidence import pick_project, pick_session
+from core.agents.evidence import pick_asked, pick_project, pick_resource, pick_session, pick_shortened
 from core.llm.readings import ChoiceReading
 from core.ports.model import ModelFailure
 from tests.evidence.world import EMPLOYEE, TASK, ScriptedModel, World
@@ -56,6 +56,89 @@ def test_pick_project_reader_is_given_the_words_and_every_name(world: World) -> 
     ]
 
 
+# ---------- a project named in short ----------
+def _shortened(world: World, model: ScriptedModel) -> int | None:
+    week = (("Harbour Survey, drawings: 6h", 0),)
+    return pick_shortened(
+        world.store.task(TASK, EMPLOYEE), model, "Survey, soil tests: 7h", week=week, projects=PROJECTS
+    )
+
+
+def test_pick_shortened_gives_the_index_the_reader_chose(world: World) -> None:
+    assert _shortened(world, ScriptedModel(ChoiceReading(index=0))) == 0
+
+
+def test_pick_shortened_reader_is_given_the_sentence_the_week_and_every_name(world: World) -> None:
+    model = ScriptedModel(ChoiceReading(index=None))
+
+    _shortened(world, model)
+
+    assert [(call.call_id, call.role, call.input) for call in model.calls] == [
+        (
+            "M6",
+            "reader.small",
+            "<work>\nSurvey, soil tests: 7h\n</work>\n"
+            '<week>\n0: "Harbour Survey, drawings: 6h"\n</week>\n'
+            '<projects>\n0: "Harbour Survey", "Pier audit"\n1: "Canal Works"\n</projects>',
+        )
+    ]
+
+
+# ---------- the answer to "which project?" ----------
+def _asked(world: World, model: ScriptedModel) -> int | None:
+    return pick_asked(world.store.task(TASK, EMPLOYEE), model, "The canal one, please.", PROJECTS)
+
+
+def test_pick_asked_gives_the_index_the_reader_chose(world: World) -> None:
+    assert _asked(world, ScriptedModel(ChoiceReading(index=1))) == 1
+
+
+def test_pick_asked_reader_is_given_the_answer_and_every_name(world: World) -> None:
+    model = ScriptedModel(ChoiceReading(index=None))
+
+    _asked(world, model)
+
+    assert [(call.call_id, call.role, call.input) for call in model.calls] == [
+        (
+            "M6",
+            "reader.small",
+            "<answer>\nThe canal one, please.\n</answer>\n"
+            '<projects>\n0: "Harbour Survey", "Pier audit"\n1: "Canal Works"\n</projects>',
+        )
+    ]
+
+
+# ---------- a resource ----------
+def _resource(world: World, model: ScriptedModel) -> int | None:
+    asked, listed = (
+        "Can I see the harbour files?",
+        (("Harbour Project Files", "Pier files"), ("Canal Drive",)),
+    )
+    return pick_resource(
+        world.store.task(TASK, EMPLOYEE), model, asked, words="harbour files", resources=listed
+    )
+
+
+def test_pick_resource_gives_the_index_the_reader_chose(world: World) -> None:
+    assert _resource(world, ScriptedModel(ChoiceReading(index=0))) == 0
+
+
+def test_pick_resource_reader_is_given_the_request_the_words_and_every_name(world: World) -> None:
+    model = ScriptedModel(ChoiceReading(index=None))
+
+    _resource(world, model)
+
+    assert [(call.call_id, call.role, call.input) for call in model.calls] == [
+        (
+            "M6",
+            "reader.small",
+            "<request>\nCan I see the harbour files?\n</request>\n<words>harbour files</words>\n"
+            '<resources>\n0: "Harbour Project Files", "Pier files"\n1: "Canal Drive"\n</resources>',
+        )
+    ]
+
+
+# ---------- a session ----------
 def test_pick_session_gives_the_index_the_reader_chose(world: World) -> None:
     assert _session(world, ScriptedModel(ChoiceReading(index=0))) == 0
 

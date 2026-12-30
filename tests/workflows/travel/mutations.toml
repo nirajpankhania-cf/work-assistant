@@ -281,6 +281,25 @@ file = "../../../src/workflows/travel/preferences.py"
 old = '''constraints=limits'''
 new = '''constraints=()'''
 
+# ---------- an answer that names a project in short (D-72) ----------
+[[mutation]]
+name = "a project that the model picks is charged unchecked"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''return agreed(answer, known, read)'''
+new = '''return None if (index := read()) is None else projects[index].project_id'''
+
+[[mutation]]
+name = "a former name of another project is no rival for an answer in short"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''Known(p.project_id, (p.name, *p.aliases), client'''
+new = '''Known(p.project_id, (p.name,), client'''
+
+[[mutation]]
+name = "an answer that is only the client's name chooses the project that carries it"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''*p.aliases), client=str(graph.node(p.client_id).props["name"]))'''
+new = '''*p.aliases))'''
+
 # ---------- a source with a cut in it ----------
 [[mutation]]
 name = "words are cited where a piece of the secret may be left"
