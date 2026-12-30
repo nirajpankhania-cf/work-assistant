@@ -27,6 +27,7 @@ from core.contracts import (
     Agent,
     Confirmation,
     ContractError,
+    Draft,
     NodeError,
     PolicyParams,
     Proposal,
@@ -47,7 +48,7 @@ from core.orchestration.graph import Bodies, TaskGraphBuilder, Update, run_to_en
 from core.orchestration.handover import Evidence, answer_pointer
 from core.orchestration.registry import EvidenceRead, SpecialistInput, WorkflowSpec
 from core.orchestration.state import TaskState
-from core.ports.employee_channel import EmployeeChannel
+from core.ports.employee_channel import Confirmed, DeclineReply, EmployeeChannel
 from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import ModelPort
 from core.ports.service import GetRoute, ServiceFailure
@@ -502,7 +503,9 @@ class _KeepsQuestions:
     def __init__(self, channel: EmployeeChannel) -> None:
         self._channel = channel
         self.asked: dict[str, str] = {}  # by About.key
-        self.confirm = channel.confirm
+
+    def confirm(self, draft: Draft) -> Confirmed | DeclineReply:
+        return self._channel.confirm(draft)
 
     def ask(self, about: About, question: str) -> Answer:
         self.asked[about.key] = question
