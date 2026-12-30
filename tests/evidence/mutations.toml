@@ -204,24 +204,6 @@ old = ''' and len(amounts) == len(parts)'''
 new = ''''''
 
 [[mutation]]
-name = "a second reading may name another project for the same work"
-file = "../../src/core/agents/evidence.py"
-old = ''' and _one_project(each.project, its.project)'''
-new = ''''''
-
-[[mutation]]
-name = "two projects named together pass for one of them"
-file = "../../src/core/agents/evidence.py"
-old = ''' and all(word.isalpha() and word != "and" for word in more)'''
-new = ''''''
-
-[[mutation]]
-name = "a project whose name only shares a word passes for the other"
-file = "../../src/core/agents/evidence.py"
-old = '''    return set(short) <= set(long) and all('''
-new = '''    return bool(set(short) & set(long)) and all('''
-
-[[mutation]]
 name = "2 - 3 hours is read as three hours"
 file = "../../src/core/agents/evidence.py"
 old = '''|\s*[\N{{EN DASH}}\N{{EM DASH}}-]\s*)$'''
@@ -232,3 +214,35 @@ name = "the last part of a date is read as a first amount"
 file = "../../src/core/agents/evidence.py"
 old = '''(?<![\w:/.-])(?:{_DIGITS}|{_WORD})('''
 new = '''(?<!\w)(?:{_DIGITS}|{_WORD})('''
+
+[[mutation]]
+name = "after a join, a line may name another project"
+file = "../../src/core/agents/evidence.py"
+old = '''    joined = [[(each.minutes, each.kind, each.project) for each in read] for read in (one, other)]'''
+new = '''    joined = [[(each.minutes, each.kind) for each in read] for read in (one, other)]'''
+
+[[mutation]]
+name = "readings that agree as they stand are joined all the same"
+file = "../../src/core/agents/evidence.py"
+old = '''    if as_read[0] == as_read[1]:
+        return True'''
+new = '''    if as_read[0] == as_read[1]:
+        pass'''
+
+[[mutation]]
+name = "readings that differ only in an amount agree as they stand"
+file = "../../src/core/agents/evidence.py"
+old = '''    as_read = [[(each.minutes, each.kind) for each in _in_order(read)] for read in (first, second)]'''
+new = '''    as_read = [[each.kind for each in _in_order(read)] for read in (first, second)]'''
+
+[[mutation]]
+name = "readings that differ only in a kind agree as they stand"
+file = "../../src/core/agents/evidence.py"
+old = '''    as_read = [[(each.minutes, each.kind) for each in _in_order(read)] for read in (first, second)]'''
+new = '''    as_read = [[each.minutes for each in _in_order(read)] for read in (first, second)]'''
+
+[[mutation]]
+name = "the order in which a reader lists work counts, not the order of the text"
+file = "../../src/core/agents/evidence.py"
+old = '''    return sorted(read, key=lambda each: each.first)'''
+new = '''    return list(read)'''

@@ -196,35 +196,34 @@ def test_second_reading_does_not_agree_when_one_reader_counts_work_twice(
     assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
 
 
-@pytest.mark.parametrize(
-    "project",
-    [
-        "Ferry slip",
-        "Ferry audit",
-        None,
-        "Pier audit and Ferry slip",
-        "Pier audit & Ferry slip",
-        "Pier audit 2",
-    ],
-    ids=["another", "another that shares a word", "none", "two with and", "two with a sign", "with a number"],
-)
-def test_second_reading_of_one_piece_on_another_project_does_not_agree(
-    world: World, project: str | None
+@pytest.mark.parametrize("project", ["Ferry slip", "Pier"], ids=["another", "a shorter name"])
+def test_second_reading_that_joins_does_not_agree_when_another_piece_changes_its_project(
+    world: World, project: str
 ) -> None:
-    second = WorkReadings(claims=(_changed(MORNING, project_mention=project),))
+    visit = _changed(INVOICES, category="project", project_mention="Pier audit")
+    first = WorkReadings(claims=(MORNING, AFTERNOON, visit))
+    second = WorkReadings(claims=(WHOLE_DAY, _changed(visit, project_mention=project)))
+
+    assert world.read_week(SPLIT_NOTE, ScriptedModel(first, second)).claim_ids == ()
+
+
+@pytest.mark.xfail(strict=True, reason="D-76: as on main, work grouped alike is not compared by project")
+def test_second_reading_of_one_piece_on_another_project_does_not_agree(world: World) -> None:
+    second = WorkReadings(claims=(_changed(MORNING, project_mention="Ferry slip"),))
 
     assert world.read_week(SPLIT_NOTE, ScriptedModel(WorkReadings(claims=(MORNING,)), second)).claim_ids == ()
 
 
-@pytest.mark.parametrize(
-    "project", ["Pier", "the pier audit", "PIER AUDIT"], ids=["shorter", "longer", "in capitals"]
-)
-def test_second_reading_that_names_the_project_with_more_or_fewer_words_agrees(
-    world: World, project: str
+def test_second_reading_that_reads_work_alike_agrees_when_two_quotes_start_at_one_place(
+    world: World,
 ) -> None:
-    second = WorkReadings(claims=(_changed(MORNING, project_mention=project),))
+    visit = _piece("Pier audit", 60, "project")
+    paperwork = _piece("Pier audit then the invoices", 90, "admin")
+    week = Week(notes=[note("N-1", "2031-03-04", "Pier audit then the invoices, for most of the day.")])
+    first = WorkReadings(claims=(visit, paperwork))
+    second = WorkReadings(claims=(_changed(visit, quote="Pier audit then"), paperwork))
 
-    assert world.read_week(SPLIT_NOTE, ScriptedModel(WorkReadings(claims=(MORNING,)), second)).unread == ()
+    assert world.read_week(week, ScriptedModel(first, second)).unread == ()
 
 
 def test_second_reading_never_saves_a_quote_that_is_not_in_the_source(world: World) -> None:

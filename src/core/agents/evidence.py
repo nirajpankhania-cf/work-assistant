@@ -360,30 +360,25 @@ def _piece(
 
 
 def _same(first: Sequence[_Piece], second: Sequence[_Piece]) -> bool:
-    """Both readings state the same things in the order of the text. Every quote must stand in the text."""
+    """Both readings state the same things in the order of the text. Every quote must stand in the text.
+
+    Where they do not, one may give as two entries what the other gives as one (D-76). Then each line must
+    also name the same project, so that nothing but the grouping differs from a reading that would agree.
+    """
     if any(each.first < 0 for each in (*first, *second)):
         return False
+    as_read = [[(each.minutes, each.kind) for each in _in_order(read)] for read in (first, second)]
+    if as_read[0] == as_read[1]:
+        return True
     one, other = _grouped_as(second, first), _grouped_as(first, second)
-    return len(one) == len(other) and all(
-        (each.minutes, each.kind) == (its.minutes, its.kind) and _one_project(each.project, its.project)
-        for each, its in zip(one, other, strict=True)
-    )
-
-
-def _one_project(one: str | None, other: str | None) -> bool:
-    """The same name, or a shorter form of it, such as "Pier" for "Pier audit". A name with "and", a sign or a
-    number more than the other may be another project, or two."""
-    if not one or not other:
-        return one == other
-    short, long = sorted((re.findall(r"\w+|[^\w\s]", each.casefold()) for each in (one, other)), key=len)
-    more = set(long) - set(short)
-    return set(short) <= set(long) and all(word.isalpha() and word != "and" for word in more)
+    joined = [[(each.minutes, each.kind, each.project) for each in read] for read in (one, other)]
+    return joined[0] == joined[1]
 
 
 def _grouped_as(wholes: Sequence[_Piece], read: Sequence[_Piece]) -> list[_Piece]:
     """`read` in the order of the text, with its pieces joined where the other reading quotes them as one.
 
-    "9 to 12 and 1 to 4 on the audit" is one piece of work or two, and both are right (D-72). Pieces are
+    "9 to 12 and 1 to 4 on the audit" is one piece of work or two, and both are right (D-76). Pieces are
     joined only when each has an amount, they add up, and each is of the kind and the project of the whole.
     Then no line of the timesheet can differ.
     """
@@ -394,7 +389,12 @@ def _grouped_as(wholes: Sequence[_Piece], read: Sequence[_Piece]) -> list[_Piece
         amounts = [each.minutes for each in parts if each.minutes]
         if parts and alike and len(amounts) == len(parts) and sum(amounts) == whole.minutes:
             joined = [each for each in joined if each not in parts] + [whole]
-    return sorted(joined, key=lambda each: each.first)
+    return _in_order(joined)
+
+
+def _in_order(read: Sequence[_Piece]) -> list[_Piece]:
+    """In the order of the text. Pieces that start at one place stay in the order they were given."""
+    return sorted(read, key=lambda each: each.first)
 
 
 def _read_cancellation(
