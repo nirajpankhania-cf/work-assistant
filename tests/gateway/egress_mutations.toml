@@ -77,9 +77,9 @@ new = '''
 name = "a question is not scanned"
 file = "../../src/core/agents/liaison.py"
 old = '''
-if scan(told, self._register):'''
+elif scan(told, self._register):'''
 new = '''
-if False:'''
+elif False:'''
 
 [[mutation]]
 name = "the kernel gives the Reporter no register"

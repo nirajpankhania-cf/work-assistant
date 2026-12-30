@@ -23,22 +23,20 @@ QUESTION_BUDGET = 6
 CONFIRMATION_BUDGET = 2
 
 # One question per reason, filled only from the need's template_vars: IDs, dates and times, never a title.
-# The design gives no wording, so the wording and the variable names are this module's.
+# The kernel may say a var in words (`words` of the Liaison). An empty `event_id` takes the ID out.
 _WORKED = "Did you work in that time? If so, on what and for how long?"
+_ENTRY_ID = " ({event_id})"
+_ENTRY = f"on {{day}} from {{start}} to {{end}}{_ENTRY_ID}"
 QUESTIONS: Mapping[str, str] = {
-    "hold": f"Calendar entry {{event_id}} on {{day}} from {{start}} to {{end}} is a hold. {_WORKED}",
-    "uncovered_event": (
-        f"Your notes do not cover calendar entry {{event_id}} on {{day}} from {{start}} to {{end}}. {_WORKED}"
-    ),
-    "unclear_work": (
-        "For calendar entry {event_id} on {day} from {start} to {end}, what did you work on and for how long?"
-    ),
+    "hold": f"Your calendar has a hold {_ENTRY}. {_WORKED}",
+    "uncovered_event": f"Your notes do not cover the calendar entry {_ENTRY}. {_WORKED}",
+    "unclear_work": f"What did you work on, and for how long, in the calendar entry {_ENTRY}?",
     "charge_code": "This request could be charged to any of these projects: {projects}. Which one is it?",
     "history_unknown": (
         "Have you used {resource_id} before? "
         "Please say if it worked before, if you never had access, or if you have not tried."
     ),
-    "which_record": "More than one record fits this request: {records}. Which one do you mean?",
+    "which_record": "More than one of your records fits this request: {records}. Which one do you mean?",
 }
 
 
@@ -94,6 +92,13 @@ def _why_not_again(first: SealedDraft, said_no: Declined | None, second: SealedD
     return None
 
 
+def _filled(reason: str, told: Mapping[str, str]) -> str:
+    template = QUESTIONS[reason]
+    if told.get("event_id") == "":
+        template = template.replace(_ENTRY_ID, "")
+    return template.format(**told)
+
+
 class Liaison:
     def __init__(
         self,
@@ -102,7 +107,10 @@ class Liaison:
         channel: EmployeeChannel,
         decline_map: Mapping[str, Callable[[str], Declined]],
         register: Register | None = None,
+        words: Callable[[QuestionNeed], Mapping[str, str]] | None = None,
     ) -> None:
+        """`words` says the vars of a need in words. Without it a question shows them as they are."""
+        self._words = words or (lambda _need: {})
         self._register = register or Register()
         self._task_id = task_id
         self._journal = journal
@@ -115,9 +123,15 @@ class Liaison:
         if self._journal.answer_count(self._task_id) >= QUESTION_BUDGET:
             return BudgetReached(budget="questions")
         told = dict(need.template_vars)
-        if scan(told, self._register):  # the rest of the question is this module's own wording
+        words = self._words(need)
+        in_words = {**told, **words}
+        # The rest of the question is this module's own wording. Words that may not leave give way to the IDs.
+        # They are read again without their slots, because the scan reads no `resource_id` for secrets.
+        if not scan(in_words, self._register) and not scan(tuple(words.values()), self._register):
+            told = in_words
+        elif scan(told, self._register):
             return Refused(check="scan", field=None)
-        question = QUESTIONS[need.reason].format(**told)
+        question = _filled(need.reason, told)
         try:
             answer = self._channel.ask(need.about, question)
         except ChannelClosed as closed:

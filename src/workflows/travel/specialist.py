@@ -97,7 +97,7 @@ def _trip(given: SpecialistInput, found: Found, event: CalendarEvent, city: City
 def _charge_code(
     graph: TaskGraph, models: ModelPort, found: Found, trip: Trip
 ) -> tuple[Id | None, tuple[str, ...], Id | None]:
-    """The code, or else the names of the projects to ask about. With them, the answer that was read."""
+    """The code, or else the IDs of the projects to ask about. With them, the answer that was read."""
     if trip.request_id:  # a change keeps the code of its request
         return _record(graph, trip.request_id, TravelRequest).charge_code, (), None
     dates = {"depart_date": trip.dates.depart_date, "return_date": trip.dates.return_date}
@@ -110,7 +110,7 @@ def _charge_code(
         chosen = named(answer.raw, names) or _picked(graph, models, answer.raw or "", projects)
     codes = graph.query(ChargeCode(project_id=chosen, day=trip.meeting)) if chosen else ()
     code = codes[0].code if len(codes) == 1 else None
-    asked = tuple(p.name for p in projects) if len(projects) > 1 and chosen is None else ()
+    asked = tuple(p.project_id for p in projects) if len(projects) > 1 and chosen is None else ()
     return code, asked, answer.id if answer else None
 
 

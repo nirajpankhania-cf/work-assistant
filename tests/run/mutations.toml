@@ -270,3 +270,10 @@ old = """        if pick is None:
             return
 """
 new = ""
+
+[[mutation]]
+name = "a question is asked with the IDs and never in words"
+file = "../../src/core/run/task.py"
+old = """            words=lambda need: wording.asked(need, self._proposal_of(state).needs, self._graph),
+"""
+new = ""

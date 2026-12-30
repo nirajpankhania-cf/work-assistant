@@ -3,6 +3,7 @@
 import ast
 import logging
 import traceback
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from string import Formatter
 from typing import Literal, get_args
@@ -93,6 +94,20 @@ def _liaison(journal: Journal, channel: EmployeeChannel) -> Liaison:
     return Liaison(TASK, journal.for_liaison(), channel, decline_map=DECLINE_MAP)
 
 
+Words = Callable[[QuestionNeed], Mapping[str, str]]
+IN_WORDS = {"day": "Monday 3 March", "event_id": ""}
+
+
+def _said(words: Words, journal: Journal, need: QuestionNeed = NEED, private: str = "") -> object:
+    """What the employee is asked, or else the result."""
+    channel, register = StandInChannel(), Register()
+    if private:
+        register.add(private)
+    liaison = Liaison(TASK, journal.for_liaison(), channel, DECLINE_MAP, register, words)
+    result = liaison.ask(need)
+    return channel.asked[0][1] if channel.asked else result
+
+
 def _answered(journal: Journal, count: int) -> None:
     """Journal answers to `count` other questions of the task."""
     for number in range(count):
@@ -168,10 +183,17 @@ def test_ask_sends_the_template_of_the_needs_reason_filled_from_its_vars(journal
     _liaison(journal, channel).ask(NEED)
 
     question = (
-        "Your notes do not cover calendar entry EV-1 on 2031-03-03 from 09:00 to 11:00. "
+        "Your notes do not cover the calendar entry on 2031-03-03 from 09:00 to 11:00 (EV-1). "
         "Did you work in that time? If so, on what and for how long?"
     )
     assert channel.asked == [(ABOUT, question)]
+
+
+def test_ask_says_the_slots_in_the_words_it_is_given_with_no_id(journal: Journal) -> None:
+    assert _said(lambda _need: IN_WORDS, journal) == (
+        "Your notes do not cover the calendar entry on Monday 3 March from 09:00 to 11:00. "
+        "Did you work in that time? If so, on what and for how long?"
+    )
 
 
 def test_questions_has_one_template_for_every_reason() -> None:
@@ -538,6 +560,24 @@ def test_ask_question_with_a_private_string_never_reaches_the_channel(journal: J
     result = _asked_about("Harbour Survey, Quillfern Lattice", journal, channel)
 
     assert (result, channel.asked) == (Refused(check="scan", field=None), [])
+
+
+def test_ask_with_a_private_word_in_a_slot_asks_with_the_ids(journal: Journal) -> None:
+    asked = _said(lambda _need: IN_WORDS, journal, private="Monday 3 March")
+
+    assert asked == (
+        "Your notes do not cover the calendar entry on 2031-03-03 from 09:00 to 11:00 (EV-1). "
+        "Did you work in that time? If so, on what and for how long?"
+    )
+
+
+def test_ask_with_a_secret_in_the_name_of_a_resource_asks_with_its_id(journal: Journal) -> None:
+    # A slot named after an ID is not read for secrets. A name that fills it is.
+    need = NEED.model_copy(update={"reason": "history_unknown", "template_vars": (("resource_id", "RES-L"),)})
+
+    asked = str(_said(lambda _need: {"resource_id": "password=Zephyr48quartz"}, journal, need))
+
+    assert asked.startswith("Have you used RES-L before?")
 
 
 def test_ask_question_with_nothing_private_is_asked(journal: Journal) -> None:

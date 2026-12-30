@@ -146,3 +146,34 @@ file = "../../src/core/agents/liaison.py"
 old = '''            return NotShown(sealed_id=sealed.sealed_id)'''
 new = '''            self._journal.record_decline(Declined(sealed_id=sealed.sealed_id, reading="unknown"))
             return NotShown(sealed_id=sealed.sealed_id)'''
+
+# ---------- the words of a question ----------
+[[mutation]]
+name = "a private word in a question is sent"
+file = "../../src/core/agents/liaison.py"
+old = "if not scan(in_words, self._register) and"
+new = "if True and"
+
+[[mutation]]
+name = "a secret in the name of a resource is sent"
+file = "../../src/core/agents/liaison.py"
+old = "and not scan(tuple(words.values()), self._register):"
+new = "and True:"
+
+[[mutation]]
+name = "the IDs are asked with though the scan refuses them too"
+file = "../../src/core/agents/liaison.py"
+old = "elif scan(told, self._register):"
+new = "elif False:"
+
+[[mutation]]
+name = "a refused word ends the question"
+file = "../../src/core/agents/liaison.py"
+old = "elif scan(told, self._register):"
+new = "else:"
+
+[[mutation]]
+name = "the ID is always beside the calendar entry"
+file = "../../src/core/agents/liaison.py"
+old = """if told.get("event_id") == "":"""
+new = "if False:"

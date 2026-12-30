@@ -470,6 +470,7 @@ class TaskRun:
             self._gateway.channel(),
             decline_map,
             register=self._gateway.register,
+            words=lambda need: wording.asked(need, self._proposal_of(state).needs, self._graph),
         )
 
     def _sealed(self, state: TaskState) -> SealedDraft:

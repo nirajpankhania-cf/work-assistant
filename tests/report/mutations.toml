@@ -189,3 +189,22 @@ name = "names leave the message too short"
 file = "../../src/core/report/message.py"
 old = '''len(named.strip()) >= MIN_MESSAGE and '''
 new = ''''''
+
+# ---------- the words of a question ----------
+[[mutation]]
+name = "two calendar entries at the same times are asked about with no ID"
+file = "../../src/core/report/wording.py"
+old = "if slots.count(_slot(need)) == 1:"
+new = "if True:"
+
+[[mutation]]
+name = "a record of any kind is said by its name"
+file = "../../src/core/report/wording.py"
+old = 'if node.type in ("Project", "Resource"):'
+new = 'if "name" in node.props:'
+
+[[mutation]]
+name = "two projects with one name look like one project"
+file = "../../src/core/report/wording.py"
+old = "names = _told_apart(found)"
+new = "names = found"
