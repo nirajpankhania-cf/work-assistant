@@ -10,7 +10,6 @@ import pytest
 from core import contracts as c
 from core.agents.evidence import keep_claim
 from core.graph.sqlite_store import SqliteGraphStore
-from core.guards.citations import check
 from core.llm.readings import AnswerReading, AnswerReadings, ChoiceReading
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
@@ -386,50 +385,14 @@ def test_specialist_request_with_no_week_proposes_nothing_and_asks_nothing(desk:
     )
 
 
-def _quotes_that_leave(desk: Desk, source_id: str) -> list[str]:
-    """What the citation check lets out of a source, for the points the specialist left in the graph."""
-    rows = [row for row in desk.graph.query(TaskCitations()) if row.source_id == source_id]
-    sources = {source_id: desk.graph.node(source_id)}
-    checked = check(rows, sources, task_id=TASK, employee_id=EMPLOYEE, required=())
-    return [citation.quote for citation in checked.citations]
-
-
-@pytest.mark.parametrize(
-    ("words", "text", "quotes"),
-    [
-        (
-            "3h of post and filing [withheld] papers",
-            "I was in all day. It was a quiet one. 3h of post and filing [withheld] papers.",
-            ["I was in all day."],
-        ),
-        (
-            "3h filing",
-            "3h filing for the port. It was a quiet day. The gate code is [withheld].",
-            ["3h filing for the port."],
-        ),
-        (
-            "My recovery codes are [withheld], [withheld] and quillfern-lattice-harbour, 3h of filing",
-            "I only need the usual things. My recovery codes are [withheld], [withheld] and "
-            "quillfern-lattice-harbour, 3h of filing",
-            [],
-        ),
-        ("3h filing", "My lounge PIN is [withheld]. Actually it is 558203 now. 3h filing.", []),
-    ],
-    ids=[
-        "cut_inside_the_words",
-        "words_too_short_and_a_cut_further_on",
-        "the_rest_of_the_secret_in_the_words",
-        "a_second_secret_in_the_next_sentence",
-    ],
-)
-def test_specialist_note_with_a_cut_is_cited_only_by_sentences_further_away(
-    desk: Desk, words: str, text: str, quotes: list[str]
-) -> None:
-    desk.states("N-1", words, 180, category="admin", text=text)
+def test_specialist_words_with_a_cut_in_them_are_not_quoted(desk: Desk) -> None:
+    # The source holds other words there, so a quote across the cut is not in it.
+    words = "3h Harbour Survey [withheld] drawings"
+    desk.states("N-1", words, 180, project_mention="Harbour Survey")
 
     proposal = desk.proposes()
 
-    assert (_entries(proposal), _quotes_that_leave(desk, "N-1")) == ([("ADMIN", 180)], quotes)
+    assert (_entries(proposal), "N-1" in desk.cited()) == ([("P-1-CODE", 180)], False)
 
 
 # ---------- a timesheet that is there ----------

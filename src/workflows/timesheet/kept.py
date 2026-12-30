@@ -6,6 +6,7 @@ import json
 from pydantic import JsonValue
 
 from core.contracts import Decision, Id, Shape
+from core.gateway.airlock import WITHHELD
 from core.guards.citations import MIN_QUOTE
 from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 
@@ -62,6 +63,8 @@ class Kept:
             quote = support.quote
             if quote is not None and len(quote.strip()) < MIN_QUOTE:
                 quote = self.text(support.source_id)  # the checker takes no quote of a few words
+            if quote is not None and WITHHELD in quote:
+                continue  # the source holds other words there
             cited: dict[str, JsonValue] = {} if quote is None else {"quote": quote}
             edge = Edge(src=decision.decision_id, type="SUPPORTED_BY", dst=support.source_id, props=cited)
             self.graph.put_edge(edge)

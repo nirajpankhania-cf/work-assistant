@@ -23,8 +23,16 @@ WINDOWS = 4
 _CALENDAR: GetRoute = "/v1/employees/{id}/calendar"
 _PREFERENCES: GetRoute = "/v1/employees/{id}/preferences"
 
+
+class Stated(Shape):
+    """What M5 read. The quote only serves a citation, so it never decides if a reading is valid (D-71)."""
+
+    preferences: Preferences
+    refundable_quote: str | None = None  # the words for or against a refundable fare
+
+
 # M5. None when no reading is valid. The preferences are then unread, and no option is chosen.
-PreferenceReader = Callable[[PreferenceNote], Preferences | None]
+PreferenceReader = Callable[[PreferenceNote], Stated | None]
 
 
 class Found(Shape):
@@ -36,6 +44,7 @@ class Found(Shape):
     request_id: Id | None = None  # the pending request a change is about
     preference_id: Id | None = None  # None: the employee has written none
     preferences: Preferences | None = None  # None with a preference_id: unread
+    refundable_quote: str | None = None  # words of the preferences
 
 
 def evidence(read_preferences: PreferenceReader) -> Evidence:
@@ -78,14 +87,15 @@ def _found(
         events = _events(reader, builder, frame.employee_id, first, last)
         if event := business_event(events, destination, fitting, cities, first):
             break
-    preference_id, preferences = _preferences(reader, frame.employee_id, read_preferences)
+    preference_id, stated = _preferences(reader, frame.employee_id, read_preferences)
     return Found(
         event_id=event.event_id if event else None,
         city_id=next((each.city_id for each in cities if each.city == destination), None),
         client_ids=tuple(each.client_id for each in fitting),
         request_id=request.request_id if request else None,
         preference_id=preference_id,
-        preferences=preferences,
+        preferences=stated.preferences if stated else None,
+        refundable_quote=stated.refundable_quote if stated else None,
     )
 
 
@@ -107,7 +117,7 @@ def _events(
 
 def _preferences(
     reader: ServiceReader, employee_id: Id, read: PreferenceReader
-) -> tuple[Id | None, Preferences | None]:
+) -> tuple[Id | None, Stated | None]:
     try:
         body = reader.read(ServiceRead(route=_PREFERENCES, id=employee_id))
     except ServiceFailure as failure:
@@ -118,13 +128,17 @@ def _preferences(
     return note.source_id, checked(read(note), note)
 
 
-def checked(read: Preferences | None, note: PreferenceNote) -> Preferences | None:
-    """The span rule (§2.2): a constraint stands only on words that are in the note."""
-    if read is None or read.source_id != note.source_id:
+def checked(read: Stated | None, note: PreferenceNote) -> Stated | None:
+    """The span rule (§2.2): a constraint stands only on words that are in the note. The refundable wish
+    stands without its quote, and only loses it."""
+    if read is None or read.preferences.source_id != note.source_id:
         return None
-    spans = [each.span for each in read.constraints]
-    quoted = all(s.source_id == note.source_id and is_quoted_from(s.quote, note.text) for s in spans)
-    return read if quoted else None
+    spans = [each.span for each in read.preferences.constraints]
+    if not all(s.source_id == note.source_id and is_quoted_from(s.quote, note.text) for s in spans):
+        return None
+    quote = read.refundable_quote
+    kept = quote if quote is not None and is_quoted_from(quote, note.text) else None
+    return Stated(preferences=read.preferences, refundable_quote=kept)
 
 
 def _rows[RecordT: Record](

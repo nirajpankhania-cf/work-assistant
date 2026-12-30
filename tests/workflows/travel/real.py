@@ -24,7 +24,7 @@ from core.run.task import Agents, Settings, run_task, task_run
 from tests.contracts.support import CHECKER, LABELS, WORLD
 from tests.joined.mock import Mock, serving
 from tests.run.standins import NoModel
-from workflows.travel.evidence import PreferenceReader, evidence
+from workflows.travel.evidence import PreferenceReader, Stated, evidence
 from workflows.travel.rules import estimate
 from workflows.travel.spec import travel_spec
 
@@ -48,7 +48,7 @@ def one(typology: str) -> str:
     return next(task_id for task_id, kind in KIND.items() if kind == typology)
 
 
-def read_preferences(note: r.PreferenceNote) -> c.Preferences:
+def read_preferences(note: r.PreferenceNote) -> Stated:
     """What M5 would say."""
     limits = tuple(
         c.PreferenceConstraint(
@@ -58,8 +58,12 @@ def read_preferences(note: r.PreferenceNote) -> c.Preferences:
         )
         for found in re.finditer(r"departing before (\d\d):(\d\d)", note.text)
     )
+    wish = re.search(r"[^\n]*refundab[^\n]*", note.text)
     refundable = "prefer refundable" in note.text
-    return c.Preferences(source_id=note.source_id, prefer_refundable=refundable, constraints=limits)
+    return Stated(
+        preferences=c.Preferences(source_id=note.source_id, prefer_refundable=refundable, constraints=limits),
+        refundable_quote=wish[0].removeprefix("- ") if wish else None,
+    )
 
 
 def unread(_note: r.PreferenceNote) -> None:

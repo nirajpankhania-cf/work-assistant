@@ -10,9 +10,10 @@ from core import contracts as c
 from core.graph.build import GraphBuilder
 from core.graph.sqlite_store import SqliteGraphStore
 from tests.workflows.travel.world import NOTE, Service, event, frame, request
-from workflows.travel.evidence import Found, evidence, found_for
+from workflows.travel.evidence import Found, Stated, evidence, found_for
 
 READ = c.Preferences(source_id="PREF-7", prefer_refundable=True)
+STATED = Stated(preferences=READ)
 
 
 @pytest.fixture
@@ -22,7 +23,7 @@ def store(tmp_path: Path) -> Iterator[SqliteGraphStore]:
     opened.close()
 
 
-def _gather(store: SqliteGraphStore, service: Service, read: Any = lambda _: READ, **intent: Any) -> Found:
+def _gather(store: SqliteGraphStore, service: Service, read: Any = lambda _: STATED, **intent: Any) -> Found:
     graph = store.task("T-7", "E-7")
     evidence(read)(service, GraphBuilder(service, store, "T-7", "E-7"), graph, frame(**intent))
     return found_for(graph, "T-7")
@@ -88,6 +89,25 @@ def test_evidence_reading_of_the_preferences_is_kept(store: SqliteGraphStore) ->
     assert (found.preference_id, found.preferences) == ("PREF-7", READ)
 
 
+def test_evidence_words_that_state_the_refundable_wish_are_kept(store: SqliteGraphStore) -> None:
+    stated = Stated(preferences=READ, refundable_quote="before nine, please")
+
+    found = _gather(store, Service(events=(event(),)), lambda _: stated)
+
+    assert found.refundable_quote == "before nine, please"
+
+
+@pytest.mark.parametrize("quote", ["never written", "", None])
+def test_evidence_unfit_words_for_the_refundable_wish_leave_the_reading_as_it_is(
+    store: SqliteGraphStore, quote: str | None
+) -> None:
+    stated = Stated(preferences=READ, refundable_quote=quote)
+
+    found = _gather(store, Service(events=(event(),)), lambda _: stated)
+
+    assert (found.preferences, found.refundable_quote) == (READ, None)
+
+
 def test_evidence_employee_with_no_preferences_has_none_to_read(store: SqliteGraphStore) -> None:
     found = _gather(store, Service(events=(event(),), note=None))
 
@@ -97,7 +117,7 @@ def test_evidence_employee_with_no_preferences_has_none_to_read(store: SqliteGra
 def test_evidence_constraint_with_words_not_in_the_note_leaves_it_unread(store: SqliteGraphStore) -> None:
     span = c.Span(source_id=str(NOTE["source_id"]), quote="never written")
     invented = c.PreferenceConstraint(kind="other", time=None, span=span)
-    reading = READ.model_copy(update={"constraints": (invented,)})
+    reading = Stated(preferences=READ.model_copy(update={"constraints": (invented,)}))
 
     found = _gather(store, Service(events=(event(),)), lambda _: reading)
 

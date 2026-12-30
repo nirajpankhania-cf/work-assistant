@@ -52,7 +52,12 @@ class Readings:
     def _preferences(self, asked: str) -> Json:
         found = re.findall(r"departing before \d\d:\d\d", asked)
         limits = [{"kind": "earliest_departure", "time": quote[-5:], "quote": quote} for quote in found]
-        return {"prefer_refundable": "prefer refundable" in asked, "limits": limits}
+        wish = re.search(r"- ([^\n]*refundab[^\n]*)", asked)
+        return {
+            "prefer_refundable": "prefer refundable" in asked,
+            "refundable_quote": wish[1] if wish else None,
+            "limits": limits,
+        }
 
     def _history(self, asked: str) -> Json:
         texts = re.findall(r'<text number="\d+">\n(.*?)\n</text>', asked, re.DOTALL)

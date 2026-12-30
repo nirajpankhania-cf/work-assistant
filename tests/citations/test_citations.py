@@ -1,6 +1,7 @@
 """The local citation rule (ARCHITECTURE.md §6.2) on hand-built nodes. Every ID and text here is invented."""
 
 import json
+from collections.abc import Callable
 
 import pytest
 
@@ -279,179 +280,76 @@ def test_check_policy_clause_about_passwords_is_still_cited() -> None:
 
 
 # ---------- a source with a cut in it ----------
+def _note(text: str) -> Node:
+    return Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
+
+
 def _preference(text: str) -> Node:
     record = {"source_id": "PREF-9", "employee_id": EMPLOYEE, "text": text}
     return Node(id="PREF-9", type="Preference", props=dict(record), raw=json.dumps(record, sort_keys=True))
 
 
-def _quotes(*rows: CitationRow, node: Node) -> list[str]:
-    return [citation.quote for citation in _check(list(rows), node).citations]
-
-
-def test_check_whole_record_with_a_cut_is_quoted_by_its_sentences_further_away() -> None:
-    wishes = _preference(
-        "I like:\n- a quiet harbour room.\n- an aisle seat.\n- rail for a short trip.\n"
-        "- My lounge PIN is [withheld]."
-    )
-
-    quotes = _quotes(_row("PREF-9", None), node=wishes)
-
-    assert quotes == [r"I like:\n- a quiet harbour room.\n- an aisle seat."]
-
-
-ANSWER_TEXT = 'It is for the "Marrow Lane" job.\nI am at the pier all day.\nMy password is [withheld].'
-ANSWER = Node(id="ANS-7", type="Answer", props={"text": ANSWER_TEXT}, raw=ANSWER_TEXT)
-
-
-def test_check_whole_answer_with_a_cut_is_quoted_by_its_sentences_further_away() -> None:
-    assert _quotes(_row("ANS-7", None), node=ANSWER) == ['It is for the "Marrow Lane" job.']
-
-
-def test_check_source_with_words_on_both_sides_of_a_cut_is_quoted_by_the_longer_side() -> None:
-    text = (
-        "Rail is fine by me. I am at the pier. My PIN is [withheld]. "
-        "I am away on Friday. Charge all of it to the harbour survey."
-    )
-    answer = Node(id="ANS-7", type="Answer", props={"text": text}, raw=text)
-
-    assert _quotes(_row("ANS-7", None), node=answer) == ["Charge all of it to the harbour survey."]
-
-
-def test_check_source_with_a_cut_in_its_only_sentence_is_dropped() -> None:
-    # The words beside a cut can be the rest of the secret.
-    text = "Charge the harbour job, my password is [withheld] by the way"
-    answer = Node(id="ANS-7", type="Answer", props={"text": text}, raw=text)
-
-    assert _quotes(_row("ANS-7", None), node=answer) == []
-
-
-def test_check_sentence_beside_a_cut_does_not_end_at_a_decimal_point() -> None:
-    # If it did, "I was at the pier for 4." would be the sentence beside the cut, and the first one quoted.
-    text = "I like a quiet harbour room. I was at the pier for 4.5 hours in all, code [withheld]."
-    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
-
-    assert _quotes(_row("NOTE-8", None), node=note) == []
-
-
-def test_check_event_with_a_cut_in_its_place_is_quoted_by_its_title_not_by_an_address() -> None:
-    record = {
-        "event_id": "EV-7",
-        "employee_id": EMPLOYEE,
-        "title": "Harbour survey review",
-        "location": "Pier, code [withheld]",
-        "attendees": ["a.very.long.name@harbour-survey.example"],
-    }
-    event = Node(
-        id="EV-7", type="CalendarEvent", props={"private": False}, raw=json.dumps(record, sort_keys=True)
-    )
-
-    assert _quotes(_row("EV-7", None), node=event) == ["Harbour survey review"]
-
-
-def _checked_beside_a_private_string(text: str) -> Checked:
-    register = Register()
-    register.add("Quillfern Lattice")
-    node = Node(id="ANS-7", type="Answer", props={"text": text}, raw=text)
-    rows = [_row("ANS-7", None)]
-    return check(rows, {"ANS-7": node}, task_id=TASK, employee_id=EMPLOYEE, required=(), register=register)
-
-
-def test_check_part_of_a_cut_source_with_a_private_string_gives_way_to_a_clean_part() -> None:
-    checked = _checked_beside_a_private_string(
-        "On Friday I am at Quillfern Lattice. I go by rail. It is a short trip. My PIN is [withheld]. "
-        "I am away on Monday. Use the harbour code."
-    )
-
-    assert [c.quote for c in checked.citations] == ["Use the harbour code."]
-
-
-def test_check_cut_source_with_no_clean_part_is_dropped() -> None:
-    checked = _checked_beside_a_private_string("Rail. My PIN: [withheld].")
+@pytest.mark.parametrize(
+    "node",
+    [_note("I like rail. PIN [withheld]."), _preference("I like rail. PIN [withheld].")],
+    ids=["note", "record"],
+)
+def test_check_source_with_a_cut_and_no_quote_that_a_reader_picked_is_dropped(node: Node) -> None:
+    checked = _check([_row(node.id, None)], node)
 
     assert (checked.citations, [d.reason for d in checked.dropped]) == ((), ["not_in_source"])
 
 
-def test_check_quote_with_no_clean_sentence_of_its_own_gives_way_to_the_rest_of_its_source() -> None:
-    text = (
-        "I filed the survey for six hours. I had lunch at noon. Tue: 3h survey, code [withheld] at the pier."
-    )
-    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "code [withheld]. I filed for six hours",
+        "I was at the pier, code [withheld",
+        "ithheld]. I filed for six hours",
+    ],
+    ids=["across_the_marker", "ends_in_the_marker", "starts_in_the_marker"],
+)
+def test_check_quote_with_any_part_of_a_marker_is_dropped(quote: str) -> None:
+    # The checker holds the text as it was written, so it finds no part of the marker in it.
+    note = _note("I was at the pier, code [withheld]. I filed for six hours.")
 
-    quotes = _quotes(_row("NOTE-8", "3h survey, code [withheld] at the pier"), node=note)
-
-    assert quotes == ["I filed the survey for six hours."]
-
-
-def test_check_quote_across_a_cut_is_quoted_by_its_own_sentence_before_a_longer_one() -> None:
-    text = (
-        "I filed the whole survey for the port on Tuesday. I was at the harbour. I went home by rail. "
-        "My PIN is [withheld]."
-    )
-    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
-
-    quotes = _quotes(
-        _row("NOTE-8", "I was at the harbour. I went home by rail. My PIN is [withheld]"), node=note
-    )
-
-    assert quotes == ["I was at the harbour."]
+    assert _check([_row("NOTE-8", quote)], note).citations == ()
 
 
 @pytest.mark.parametrize(
     ("text", "quote"),
     [
-        (
-            "I was at the harbour. I went home by rail. My PIN is [withheld].",
-            "I was at the harbour. I went home by rail. My PIN is [withheld",
-        ),
-        (
-            "My PIN is [withheld]. I went home by rail. I was at the harbour.",
-            "withheld]. I went home by rail. I was at the harbour.",
-        ),
+        ("My passphrase is [withheld] harbour lantern of the sea", "harbour lantern of the sea"),
+        ("Blue harbour lantern [withheld] is my password", "Blue harbour lantern"),
+        ("My passphrase is [withheld]\nharbour lantern of the sea", "harbour lantern of the sea"),
     ],
-    ids=["ends_in_the_marker", "starts_in_the_marker"],
+    ids=["after_a_cut", "before_a_cut", "on_the_line_after_a_cut"],
 )
-def test_check_quote_with_a_piece_of_the_marker_is_treated_as_one_with_a_cut(text: str, quote: str) -> None:
-    # The checker holds the text as it was written, so it finds no piece of the marker in it.
-    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
+@pytest.mark.parametrize("source", [_note, _preference], ids=["note", "record"])
+def test_check_quote_that_touches_a_cut_is_dropped(
+    text: str, quote: str, source: Callable[[str], Node]
+) -> None:
+    # What stands right beside a cut is most often the rest of the secret.
+    node = source(text)
 
-    assert _quotes(_row("NOTE-8", quote), node=note) == ["I was at the harbour."]
-
-
-def test_check_sentence_beside_a_cut_in_the_source_but_not_in_the_quote_is_left_out() -> None:
-    # The quote holds the second cut only. The words after the first one are still beside a cut.
-    text = "My PIN is [withheld]. It used to be 558203. I go by rail. It is late. My code is [withheld]."
-    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
-
-    quotes = _quotes(
-        _row("NOTE-8", "It used to be 558203. I go by rail. It is late. My code is [withheld]"), node=note
-    )
-
-    assert quotes == []
+    assert _check([_row(node.id, quote)], node).citations == ()
 
 
-def test_check_quote_with_a_clean_sentence_too_short_to_quote_gives_way_to_the_rest_of_its_source() -> None:
-    text = "I filed the survey for six hours. Rail is fine. I go home at noon. My PIN is [withheld]."
-    note = Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
+@pytest.mark.parametrize("source", [_note, _preference], ids=["note", "record"])
+def test_check_quote_that_a_reader_picked_away_from_a_cut_is_kept(source: Callable[[str], Node]) -> None:
+    node = source("No flights before 07:00.\nMy PIN is [withheld].")
 
-    quotes = _quotes(_row("NOTE-8", "Rail is fine. I go home at noon. My PIN is [withheld]"), node=note)
+    checked = _check([_row(node.id, "No flights before 07:00")], node)
 
-    assert quotes == ["I filed the survey for six hours. Rail is fine."]
-
-
-def test_check_numbered_list_with_a_cut_in_one_item_is_quoted_by_an_item_further_away() -> None:
-    text = "1) a quiet harbour room\n2) an aisle seat please\n3) My PIN is [withheld]"
-    answer = Node(id="ANS-7", type="Answer", props={"text": text}, raw=text)
-
-    assert _quotes(_row("ANS-7", None), node=answer) == ["1) a quiet harbour room"]
+    assert [c.quote for c in checked.citations] == ["No flights before 07:00"]
 
 
-def test_check_whole_message_with_a_cut_is_quoted_from_its_text_not_from_fields_we_added() -> None:
-    # The gateway adds `author_role` to the record, so the service's own record does not hold its JSON text.
-    text = "It fell over on Thursday. I need it for Friday. My PIN is [withheld]."
-    record = {"author_role": "employee", "employee_id": EMPLOYEE, "msg_id": "MSG-8", "text": text}
-    own = Node(id="MSG-8", type="Message", props=dict(record), raw=json.dumps(record, sort_keys=True))
+def test_check_quote_that_stands_once_beside_a_cut_and_once_away_from_it_is_kept() -> None:
+    note = _note("3h of filing today [withheld]. On Friday: 3h of filing today, and post.")
 
-    assert _quotes(_row("MSG-8", None), node=own) == ["It fell over on Thursday."]
+    checked = _check([_row("NOTE-8", "3h of filing today")], note)
+
+    assert [c.quote for c in checked.citations] == ["3h of filing today"]
 
 
 # ---------- required evidence ----------

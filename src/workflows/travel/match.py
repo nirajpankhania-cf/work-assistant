@@ -26,6 +26,12 @@ def holds(words: str, name: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", words.casefold()) is not None
 
 
+def words_that_name(text: str, names: Iterable[str]) -> str | None:
+    """The longest of the names that stands in the text whole, as the text writes it."""
+    found = (re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.IGNORECASE) for name in names)
+    return max((each[0] for each in found if each), key=len, default=None)
+
+
 def pending_request(
     intent: TravelIntent, requests: Iterable[TravelRequest], city: str | None
 ) -> TravelRequest | None:

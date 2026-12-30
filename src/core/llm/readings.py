@@ -70,6 +70,8 @@ class LimitReading(Shape):
 class PreferenceReading(Shape):
     prefer_refundable: bool
     limits: tuple[LimitReading, ...]
+    # The words for or against a refundable fare. Any text is taken, for a bad quote may only cost a citation.
+    refundable_quote: str | None
 
 
 class HistoryReading(Shape):

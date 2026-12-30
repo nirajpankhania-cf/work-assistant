@@ -7,13 +7,13 @@ from core.contracts import PreferenceConstraint, Preferences, Span
 from core.llm.readings import PreferenceReading
 from core.ports.model import ModelCall, ModelFailure, ModelPort
 from core.records import PreferenceNote
-from workflows.travel.evidence import PreferenceReader
+from workflows.travel.evidence import PreferenceReader, Stated
 
-PROMPT = "v1"
+PROMPT = "v2"
 
 
 def preference_reader(models: ModelPort) -> PreferenceReader:
-    def read(note: PreferenceNote) -> Preferences | None:
+    def read(note: PreferenceNote) -> Stated | None:
         text = f"<note>\n{note.text}\n</note>"
         call = ModelCall(call_id="M5", role="reader.mid", prompt_version=PROMPT, input=text)
         try:
@@ -26,8 +26,9 @@ def preference_reader(models: ModelPort) -> PreferenceReader:
             )
             for limit in reading.limits
         )
-        return Preferences(
+        preferences = Preferences(
             source_id=note.source_id, prefer_refundable=reading.prefer_refundable, constraints=limits
         )
+        return Stated(preferences=preferences, refundable_quote=reading.refundable_quote)
 
     return read

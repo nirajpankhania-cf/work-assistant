@@ -1,5 +1,6 @@
 """The Travel agent over a real graph store and an invented fare engine."""
 
+import json
 from datetime import time
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,7 @@ from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import Node, TaskCitations, TaskGraph
 from core.ports.service import ServiceFailure
 from core.router.decide import decide
-from tests.workflows.travel.world import POLICY, Service, frame, option, request, store_with
+from tests.workflows.travel.world import NOTE, POLICY, Service, frame, option, request, store_with
 from workflows.travel.evidence import Found, leave
 from workflows.travel.rows import ROWS
 from workflows.travel.specialist import specialist
@@ -37,8 +38,12 @@ class Desk:
         found: Found = FOUND,
         projects: tuple[str, ...] = ("Alder",),
         answer: str | None = None,
+        note: str | None = None,
     ) -> Any:
         with store_with(self._folder, projects=projects, requests=service.requests) as graph:
+            if note is not None:
+                raw = json.dumps({**NOTE, "text": note})
+                graph.put_node(Node(id="PREF-7", type="Preference", raw=raw))
             leave(graph, "T-7", found)
             if answer is not None:
                 graph.put_node(Node(id="ANS-1", type="Answer", raw=answer))
@@ -52,7 +57,8 @@ class Desk:
                 "models": None,
             }
             made = specialist(("POL-NOW", "POL-OLD"), self.waits.append)(SpecialistInput(**given))
-            self.cited = {row.source_id for row in graph.query(TaskCitations())}
+            self.quoted = {row.source_id: row.quote for row in graph.query(TaskCitations())}
+            self.cited = set(self.quoted)
         return made
 
 
@@ -133,6 +139,40 @@ def test_specialist_change_cites_its_request(desk: Desk) -> None:
     desk.propose(Service(requoted=(DEAR,), requests=(request("TR-1"),)))
 
     assert "TR-1" in desk.cited
+
+
+EIGHT = c.PreferenceConstraint(
+    kind="earliest_departure", time=time(8), span=c.Span(source_id="PREF-7", quote="No flights before eight")
+)
+DIRECT = c.PreferenceConstraint(
+    kind="other", time=None, span=c.Span(source_id="PREF-7", quote="Direct flights only, please")
+)
+WISH = "I like fares I can cancel"
+
+
+@pytest.mark.parametrize(
+    ("limits", "quote"),
+    [((DIRECT, EIGHT), EIGHT.span.quote), ((DIRECT,), WISH), ((), WISH)],
+    ids=["a_limit_that_was_applied", "a_limit_no_code_can_apply", "no_limit"],
+)
+def test_specialist_preferences_with_a_cut_are_cited_by_the_words_that_bear_most_on_the_choice(
+    desk: Desk, limits: tuple[c.PreferenceConstraint, ...], quote: str
+) -> None:
+    found = _prefers(constraints=limits).model_copy(update={"refundable_quote": WISH})
+    text = f"{DIRECT.span.quote}. {EIGHT.span.quote}. {WISH}. My PIN is [withheld]."
+
+    desk.propose(Service(options=(CHEAP,)), found, note=text)
+
+    assert desk.quoted["PREF-7"] == quote
+
+
+def test_specialist_answer_with_a_cut_is_cited_by_the_name_that_decided_the_code(desk: Desk) -> None:
+    projects = ("Alder Harbour Survey", "Birch")
+    answer = "Take the alder harbour survey one. My password is [withheld]."
+
+    desk.propose(Service(options=(CHEAP,)), projects=projects, answer=answer)
+
+    assert desk.quoted["ANS-1"] == "alder harbour survey"
 
 
 # ---------- the charge code ----------

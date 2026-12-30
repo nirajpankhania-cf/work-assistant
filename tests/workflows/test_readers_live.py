@@ -87,9 +87,10 @@ def _preferences(model: ModelPort, text: str) -> tuple[bool, Limits] | None:
     if read is None:
         return None
     limits: Limits = [
-        (each.kind, f"{each.time:%H:%M}" if each.time else "", each.span.quote) for each in read.constraints
+        (each.kind, f"{each.time:%H:%M}" if each.time else "", each.span.quote)
+        for each in read.preferences.constraints
     ]
-    return read.prefer_refundable, limits
+    return read.preferences.prefer_refundable, limits
 
 
 def _history(model: ModelPort, mention: str, texts: list[str]) -> tuple[str, str, str]:

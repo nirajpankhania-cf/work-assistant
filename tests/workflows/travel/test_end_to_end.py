@@ -23,6 +23,7 @@ from tests.workflows.travel.real import (
     renamed,
     unread,
 )
+from workflows.travel.evidence import Stated
 
 pytestmark = pytest.mark.slow
 IDS = [f"{task_id}-{kind}" for task_id, kind in KIND.items()]
@@ -89,10 +90,11 @@ def test_real_request_with_unread_preferences_shows_and_writes_nothing(tmp_path:
 
 
 def test_real_constraint_that_code_cannot_check_is_never_asked_about(tmp_path: Path) -> None:
-    def read(note: Any) -> c.Preferences:
+    def read(note: Any) -> Stated:
         span = c.Span(source_id=note.source_id, quote=note.text[:20])
         other = c.PreferenceConstraint(kind="other", time=None, span=span)
-        return c.Preferences(source_id=note.source_id, prefer_refundable=True, constraints=(other,))
+        wishes = c.Preferences(source_id=note.source_id, prefer_refundable=True, constraints=(other,))
+        return Stated(preferences=wishes)
 
     ran = Ran(tmp_path, NEW, read=read)
 
