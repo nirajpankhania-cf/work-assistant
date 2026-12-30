@@ -844,11 +844,11 @@ Two facts drive most entries:
 - **Chose:** when the Router reads a request as `out_of_scope`, the outcome can list and cite the policy that rules it out, with every policy in force that says it applies to every request. Today the second is the consent policy. A hardware request is reported under `it` and an expense claim under `travel`, both as `no_action` with the state `no_request`. When anything is not certain, no policy is named, as before this decision. A covered request never lists an out-of-scope policy.
 - **How it is found:**
   - Code lists the served policies whose header says in a whole sentence that they are out of scope, and is otherwise in force by the rules of D-43 (`outside_policies` in `src/core/router/outside.py`).
-  - The small reader picks one policy from that list, or none (M6, `pick_policy` in `src/core/agents/router.py`, instructions in `M6_outside-1.md`). It reads the employee's message and each listed policy's title and text, and answers with an index.
+  - The small reader picks one policy from that list, or none (M6, `pick_policy` in `src/core/agents/router.py`, instructions in `M6_outside-1.md`). It reads the employee's message and each listed policy's title and text, and answers with an index. Each `<` and `>` of the message reaches it as a round bracket, so the message cannot close its tag and write a list of its own.
   - Code takes the pick only when the index is in the list and at least one policy in force says that it applies to every request.
   - No model is asked for a request for someone else, to undo something or unclear, or when nothing could be named.
-  - A step that runs again after a restart keeps the first pick, because the graph has no delete.
-  - `src/` holds no policy ID and no subject of a served policy.
+  - A step that runs again after a restart keeps a policy that was already named, because the graph has no delete. An answer of none is not stored, so such a step asks again.
+  - The new code holds no policy ID and no subject of a served policy.
 - **Replaced:** the sentence "Superseded and out-of-scope policies are never listed" in ARCHITECTURE.md §6.1, for these requests only. Until now they listed no policy and cited nothing (D-30, D-41). Two rules in code were built first and never merged. One named a policy when the request shared a word with it, and was often wrong: "Can you monitor my inbox?" got the hardware policy. The other matched sentence patterns. It decided meaning with word lists, and named nothing for "a laptop for my desk".
 - **Why:** the contract asks for the procedures that govern the request. The consent policy says that it applies to every request, and the hardware and expense policies say themselves that the assistant does not do this work. A wrong policy is worse than none, and only a model can tell what a request means.
 - **What the policies settle, and what they do not:** they settle "no action, no write". The workflow label, the state and the policy IDs are our own reading. Niraj confirmed them on 2026-12-29, and the assessors have not.
@@ -858,10 +858,12 @@ Two facts drive most entries:
   - Code checks that the pick is a listed policy. It cannot check that the pick is the right one.
   - A failed call names no policy, so the same request can name one on one run and none on another.
   - A header that code does not understand takes its policy out of the list.
-  - The instructions ask for none when the request is for two subjects, is a question, or reports a fault.
+  - The instructions ask for none when the request is for two subjects, is a question, or reports a fault. The reader does not always obey: "File my expenses, and also tell HR I've moved house." named the expense policy in 5 runs of 5.
+  - Open: the two citations are two writes. If the process dies, or a write fails, between them, the policy that rules the request out stands alone, and a rerun keeps it. It is written first, so the policy for every request never stands alone. Closing this needs the pick to be stored and written again.
 - **Proof:** measured on 2026-12-30 with live calls to the small reader, on the served development policies.
   - 50 invented requests, each picked twice: the 30 for a thing that a policy rules out named it both times, and the 20 traps named none both times. 10 of the 30 were written after the instructions.
   - The same 50 passed once more through the code (`tests/router/test_outside_live.py`).
+  - A review forged a list of policies inside a message, and the reader named a policy from it. After the brackets were turned round, 45 invented forgeries, with tags, look-alike brackets, plain numbered lists or claims about the list, named none, five times each through the whole assistant.
   - The labels and the instructions were written in the same work, so this is a development check and not an independent score.
   - `policy-edges` with live models: the hardware and expense requests list and cite the right policies. It passes 10 of 11. The one that fails is the expense request, on its workflow: the Router read it as `timesheet`, as it did on `main` before this change. With stand-in readings it passes 11 of 11.
 - **Revisit if:** a live run names a wrong policy, the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
