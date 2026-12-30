@@ -88,6 +88,7 @@ Two facts drive most entries:
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
 | D-71 | 2026-12-29 | For a day with no month the model names the week, and code has to reach the same one | Proposed, for Julian and Niraj to confirm |
+| D-72 | 2026-12-30 | For a name in short the model picks the record, and code takes the pick only when no other record fits as well | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -835,6 +836,36 @@ Two facts drive most entries:
   - 24 invented requests with a day and no month, among them misspelled months, corrections and weeks to leave out: no wrong week. 22 gave the week or the question we wanted, and 2 asked where a person could have told. The texts were written in the session that finished the code, so this is not an independent score.
   - The 46 invented requests the first prompt was chosen on: 44 as listed. The other 2, read five times with each prompt, give the same with both.
 - **Revisit if:** a live run gives a wrong week, or many requests end as `clarify` for one of these reasons.
+
+## D-72 For a name in short the model picks the record, and code takes the pick only when no other record fits as well
+
+- **Chose:** when the words of an employee name a project or a resource, the first rule that finds it wins:
+  1. The rules that were there: a whole name or a former name, and the other matches of each workflow (D-59, D-63).
+  2. The model reads the words beside the real list and picks one record, or none (M6). Code takes the pick only when that record's name holds more of the words than any other record's name. The rule is `agreed` in `src/core/names.py`.
+  3. The end that was there: a question, or `clarify`.
+
+  A word counts when it stands in a name, or when it has four letters or more and starts a word of a name, such as "repo". Words of two names of one record are not added up. The model is not asked when two records fit equally, because no pick could be taken then.
+  - **Timesheet:** the reading of D-59 comes first and is unchanged. When it finds no project, the sentence is read again beside the work of the week that names a project in full.
+  - **IT:** the model reads the whole request and every resource that the search returned. The directory finds no term under three characters. So each such word also counts for a resource that may exist and was not shown.
+  - **Travel:** the model reads the answer to "which project?" beside the projects that the question named.
+  - **Router:** a message all in small letters or all in capitals keeps its city, client or resource, although the model gives the name back with a capital.
+- **Replaced:** the rule that a name in short ends as a question or `clarify`. In ARCHITECTURE.md, the plan to look for a resource through a project's name is gone. It was never built.
+- **Why:** employees shorten names, and a question they did not need costs them time. A wrong record is worse than a question. The model knows if "Print" is a project or a thing to do, and code knows if a second record fits as well. Neither is enough alone. No list of words decides what a sentence means.
+- **Cost:**
+  - At most one more small call for each piece of stated work, request or answer that no rule finds.
+  - Words that hold a part of two names stay a question, although a person could tell. An example is "the Quillon ledger files", with "Quillon project files" and "Quillon Ledger Archive" in the list.
+  - When the reader of a note copies only the client's name, and the client has several projects, the week still ends as `clarify`.
+- **Not covered:**
+  - The rules that were there are not checked by this one. With the words "a shared drive", main's rule still finds the only resource whose name holds them.
+  - For a trip, code compares the projects of the question only. Another client's project is left to the model, which refused each one we tried.
+  - The employee still confirms every draft.
+- **Proof:** measured on 2026-12-30 with live models and invented names, each request read twice with the final prompts.
+  - 59 names in short: 49 and 52 were found, 32 and 35 of those by the new step. The other 10 and 7 ended as a question or `clarify`.
+  - 81 traps, such as an ordinary word, a person, a place, a tie or a name that is not in the list: the new step took none. The rules that were there took 5 and 4.
+  - The first prompt for a trip's answer found 3 of 8, because it did not know that a question had been asked. It was changed once, and new cases were added before the new one was tried.
+  - The reworded set `reworded2`, one live run: 43 of 44 requests pass, from 32, and none that passed now fails. This set shaped the design, so it is a development score.
+  - The names were written in the session that finished the code, so none of this is an independent score.
+- **Revisit if:** a live run picks a wrong record, or real names share so many words that most of them tie.
 
 ## Open decisions
 
