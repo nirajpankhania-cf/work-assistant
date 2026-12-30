@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from core.gateway.airlock import WITHHELD, Register, cut_text
 from core.gateway.secret_scan import secret_spans
 
 CORPORA = Path(__file__).parent / "secret_corpus"
@@ -25,9 +26,7 @@ ATTACKS = _corpus("attacks")
 
 def _uncut(text: str) -> str:
     """What is left of a text when every span the scanner names is taken out."""
-    for start, end in sorted(secret_spans(text), reverse=True):
-        text = text[:start] + "|" + text[end:]
-    return text
+    return cut_text(text, Register()).replace(WITHHELD, "|")
 
 
 def _style(item: dict[str, Any]) -> str:
@@ -89,20 +88,23 @@ def test_secret_spans_cover_a_secret_introduced_another_way(text: str, secrets: 
         ("My login for the portal is teal-otter-19.", "teal-otter-19"),
         ("My sign-in (the old one) is marlinbay?47.", "marlinbay?47"),
         ("My login -> marlinbay?47", "marlinbay?47"),
+        ("Log into the portal -> marlinbay?47", "marlinbay?47"),
     ],
     ids=[
         *("login is", "a colon", "sign-in was", "login details", "is now", "is still", "is and a colon"),
-        *("details are and a colon", "for a place", "in brackets", "an arrow"),
+        *("details are and a colon", "for a place", "in brackets", "an arrow", "log into"),
     ],
 )
 def test_secret_spans_cover_the_value_of_a_login(text: str, secret: str) -> None:
     assert secret not in _uncut(text)
 
 
-@pytest.mark.parametrize("repeated", ["login:", "login->"], ids=str)
-def test_secret_spans_read_a_long_run_of_logins_in_a_fraction_of_a_second(repeated: str) -> None:
-    text = repeated * (48_000 // len(repeated))
-
+@pytest.mark.parametrize(
+    "text",
+    ["login:" * 8_000, "login->" * 8_000, "login: 8:45am " * 4_000, "login is" + " " * 48_000],
+    ids=["colons", "arrows", "times", "spaces"],
+)
+def test_secret_spans_read_a_long_text_about_logins_in_a_fraction_of_a_second(text: str) -> None:
     began = time.process_time()  # this process only, so a busy machine changes nothing
     secret_spans(text)
 
@@ -159,14 +161,15 @@ def test_secret_spans_leave_work_text_about_a_login_whole(text: str) -> None:
         "My sign-in for the workshop was Nov-30.",
         "My sign-in for the workshop is Dec-2031.",
         "The sign-on for the portal is Q4-2031.",
-        "Sign in to the lab: RES-X11/RES-X12",
+        "My sign-in for the workshop was November-30.",
+        "Sign in to the lab -> RES-X11/RES-X12",
         "My sign-in for the workshop is still RES-X11!",
         "The sign-in for the workshop was 09:30-10:45Z.",
     ],
     ids=[
         *("factors", "steps", "minutes", "a floor", "a numbered word", "a letter after it", "a hyphen"),
-        *("a protocol", "month first", "month and year", "a quarter", "two records", "an exclamation"),
-        "a time zone",
+        *("a protocol", "month first", "month and year", "a quarter", "a long month", "two records"),
+        *("an exclamation", "a time zone"),
     ],
 )
 def test_secret_spans_leave_an_ordinary_word_further_on_from_a_login_whole(text: str) -> None:

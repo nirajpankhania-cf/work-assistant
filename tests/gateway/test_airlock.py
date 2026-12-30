@@ -422,3 +422,54 @@ def test_cut_text_of_a_sign_in_time_leaves_that_time_whole_in_another_source() -
     cut_text("My sign-in was 8:45am.", register)
 
     assert cut_text("Harbour review 8:45am to 10:45am", register) == "Harbour review 8:45am to 10:45am"
+
+
+@pytest.mark.parametrize(
+    ("told", "secret"),
+    [
+        ("My login is now password:kestrel7x", "kestrel7x"),
+        ("The login for the portal is pin:493021", "493021"),
+        ("My sign-in is: pwd=rook-7781", "rook-7781"),
+        ("Sign in to Teams -> token=48213", "48213"),
+    ],
+    ids=["a password", "a PIN", "a hyphen", "a short token"],
+)
+def test_cut_text_of_a_login_that_names_its_secret_lets_the_register_find_the_secret_alone(
+    told: str, secret: str
+) -> None:
+    register = Register()
+
+    cut_text(told, register)
+
+    assert register.found_in(f"{secret} did not work")
+
+
+@pytest.mark.parametrize(
+    "told",
+    [
+        ["My login is now pin:493021"],
+        ["My PIN is 493021", "My login is now desk:493021"],
+        ["My login is now desk:493021", "My PIN is desk:493021"],
+    ],
+    ids=["inside a login", "before a login that holds it", "after a login that holds it"],
+)
+def test_cut_text_cuts_a_secret_told_beside_a_login_from_a_later_text(told: list[str]) -> None:
+    register = Register()
+    for text in told:
+        cut_text(text, register)
+
+    assert cut_text("Then 493021 expired.", register) == "Then [withheld] expired."
+
+
+def test_cut_text_of_a_login_that_holds_a_named_secret_cuts_all_of_it() -> None:
+    cleaned = cut_text("My login is now pin=4821/teal-otter today", Register())
+
+    assert cleaned == "My login is now [withheld] today"
+
+
+@pytest.mark.parametrize("time_of_day", ["8:45AM", "8:45AM-5:15PM"], ids=str)
+def test_cut_text_of_a_sign_in_time_that_a_code_word_also_cuts_registers_all_of_it(time_of_day: str) -> None:
+    register = Register()
+    cut_text(f"My PIN for login is {time_of_day}", register)
+
+    assert cut_text(f"Harbour review {time_of_day}", register) == "Harbour review [withheld]"

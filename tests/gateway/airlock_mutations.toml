@@ -98,8 +98,8 @@ new = '''        if text not in kept:
 [[mutation]]
 name = "a secret that is cut is not registered"
 file = "../../src/core/gateway/airlock.py"
-old = "            register.add_secret(text[start:end])"
-new = "            pass"
+old = "        register.add_secret(text[start:end])"
+new = "        pass"
 
 [[mutation]]
 name = "the register shows its values"
@@ -119,8 +119,8 @@ new = '''    def _unused(self) -> NoReturn:
 [[mutation]]
 name = "the scanner is turned off"
 file = "../../src/core/gateway/secret_scan.py"
-old = "for start, end in _spans(folded) if start < end)"
-new = "for start, end in _spans(folded) if False)"
+old = '''    return sorted(found.union(placed(_further_on_from_logins(folded))))'''
+new = "    return []"
 
 [[mutation]]
 name = "a look-alike letter hides a secret's word"
@@ -131,8 +131,8 @@ new = "(plain if len(plain) == 1 else char)"
 [[mutation]]
 name = "a secret seen in one source is not cut from another"
 file = "../../src/core/gateway/airlock.py"
-old = "sorted([*secret_spans(text), *register.secrets_in(text)])"
-new = "secret_spans(text)"
+old = "sorted([*secrets, *told_before])"
+new = "secrets"
 
 [[mutation]]
 name = "text in an ID field is not scanned"
@@ -212,8 +212,10 @@ new = '''        return text'''
 [[mutation]]
 name = "the value of a login is not a secret"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''    for found in _LOGIN.finditer(text):'''
-new = '''    for found in ():'''
+old = '''    for found in _LOGIN.finditer(text):
+        yield'''
+new = '''    for found in ():
+        yield'''
 
 [[mutation]]
 name = "the words between a login and its value are not read"
@@ -248,14 +250,14 @@ new = '''(?:\s+(?:now|still|currently)(?=[\s:=,]|$))?\b\s*[:=]?'''
 [[mutation]]
 name = "a time after a login word is taken for a secret"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''if found["details"] or not _ONLY_CLOCK_TIMES.fullmatch(found["value"]):'''
-new = '''if True:'''
+old = '''times = set(placed(_login_times(folded)))'''
+new = '''times: set[Span] = set()'''
 
 [[mutation]]
 name = "a time after login details is kept"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''if found["details"] or not'''
-new = '''if not'''
+old = '''if not found["details"] and _ONLY'''
+new = '''if _ONLY'''
 
 [[mutation]]
 name = "a login that starts with a time is kept"
@@ -334,3 +336,51 @@ name = "a day, a month and a year run together are a secret"
 file = "../../src/core/gateway/secret_scan.py"
 old = '''{_MONTH}(?:19|20)?[0-9]{{2}}'''
 new = '''{_MONTH}(?:19|20)[0-9]{{2}}'''
+
+[[mutation]]
+name = "a time after a login word is kept though another rule cuts part of it"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''if finds > 1 or (start, end) not in times}'''
+new = '''if (start, end) not in times}'''
+
+[[mutation]]
+name = "a named secret is hidden in the wider value that the added login words find"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''in placed(_spans(folded)):'''
+new = '''in placed(iter([*_spans(folded), *_further_on_from_logins(folded)])):'''
+
+[[mutation]]
+name = "a secret inside a wider value already told is not registered"
+file = "../../src/core/gateway/airlock.py"
+old = '''    for start, end in secrets:  #'''
+new = '''    for start, end in [s for s in secrets if not any(t[0] <= s[0] and s[1] <= t[1] for t in told_before)]:  #'''
+
+[[mutation]]
+name = "a secret inside a wider value of the same text is not registered"
+file = "../../src/core/gateway/airlock.py"
+old = '''    for start, end in secrets:  #'''
+new = '''    for start, end in [s for s in secrets if not any(t != s and t[0] <= s[0] and s[1] <= t[1] for t in secrets)]:  #'''
+
+[[mutation]]
+name = "two records with a slash after the added login words are cut"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''value.rstrip("!?").split("/")'''
+new = '''[value.rstrip("!?")]'''
+
+[[mutation]]
+name = "the long name of a month after the added login words is cut"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''{'|'.join(_LONG_MONTHS.split())}'''
+new = '''{'|'.join(_LONG_MONTHS.split()[:1])}'''
+
+[[mutation]]
+name = "a long run of spaces after a login is read many times"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''{_A_LOGIN}(?>'''
+new = '''{_A_LOGIN}(?:'''
+
+[[mutation]]
+name = "log into is not a login word"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''{_A_LOGIN}(?>'''
+new = '''{_A_LOGIN}\b(?>'''

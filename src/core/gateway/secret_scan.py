@@ -80,7 +80,8 @@ _LINK = re.compile(
 )
 _A_LOGIN = r"\b(?:log|sign)[\s-]?(?:in|on)(?P<details>\s+details?)?"
 _LOGIN = re.compile(rf"{_A_LOGIN}\s*(?:(?:is|was|are)\s+|[:=]\s*)(?P<value>\S+)", re.I)
-_LOGIN_FURTHER_ON = re.compile(rf"{_A_LOGIN}\b(?>{_LINK.pattern})(?P<value>\S+)", re.I)
+# (?>...) takes the link once, so a long run of spaces after it is read once.
+_LOGIN_FURTHER_ON = re.compile(rf"{_A_LOGIN}(?>{_LINK.pattern})(?P<value>\S+)", re.I)
 _LATER_COLON = re.compile(r"[^.!?\n:=]{0,40}[:=]\s*")
 _QUOTED_AFTER = re.compile(
     r"""[^\n"'`\u201c\u2018]{0,40}(?:"([^"\n]{3,80})"|`([^`\n]{3,80})`|\u201c([^\u201d\n]{3,80})\u201d"""
@@ -168,16 +169,27 @@ _JOINING = frozenset(
 
 
 def secret_spans(text: str) -> list[Span]:
-    """Sorted and apart. Each covers one value and none of the words around it."""
+    """Sorted. Each covers one value and none of the words around it.
+
+    They are apart, but a value further on from a login may hold another: `pin:493021` and `493021`. Merging
+    the two would hide the PIN from the register.
+    """
     folded, origin = _fold(text)
-    found = sorted((origin[start], origin[end - 1] + 1) for start, end in _spans(folded) if start < end)
-    apart: list[Span] = []
-    for start, end in found:
+
+    def placed(spans: Iterator[Span]) -> list[Span]:
+        return sorted((origin[start], origin[end - 1] + 1) for start, end in spans if start < end)
+
+    apart: list[tuple[int, int, int]] = []  # with how many finds each is merged from
+    for start, end in placed(_spans(folded)):
         if apart and start <= apart[-1][1]:
-            apart[-1] = (apart[-1][0], max(end, apart[-1][1]))
+            first, last, finds = apart[-1]
+            apart[-1] = (first, max(end, last), finds + 1)
         else:
-            apart.append((start, end))
-    return apart
+            apart.append((start, end, 1))
+    # The one exception (D-75): "My sign-in was 8:45am" tells when, if no other rule cuts any of it.
+    times = set(placed(_login_times(folded)))
+    found = {(start, end) for start, end, finds in apart if finds > 1 or (start, end) not in times}
+    return sorted(found.union(placed(_further_on_from_logins(folded))))
 
 
 def folded(text: str) -> str:
@@ -267,15 +279,22 @@ def _by_situation(text: str) -> Iterator[Span]:
     for pattern in (_AT_A_LOCK, _TEXTED):
         yield from (found.span(1) for found in pattern.finditer(text))
     for found in _LOGIN.finditer(text):
-        # The one exception (D-75): "My sign-in was 8:45am" tells when. Every other rule still cuts a time.
-        if found["details"] or not _ONLY_CLOCK_TIMES.fullmatch(found["value"]):
+        yield from _odd_values(text, *found.span("value"))
+    for found in _NETWORK.finditer(text):
+        yield from _odd_values(text, found.end(), _sentence_end(text, found.end()))
+
+
+def _login_times(text: str) -> Iterator[Span]:
+    for found in _LOGIN.finditer(text):
+        if not found["details"] and _ONLY_CLOCK_TIMES.fullmatch(found["value"]):
             yield from _odd_values(text, *found.span("value"))
+
+
+def _further_on_from_logins(text: str) -> Iterator[Span]:
     for found in _LOGIN_FURTHER_ON.finditer(text):
         for start, end in _odd_values(text, *found.span("value")):
             if not _is_work_text(text[start:end]):
                 yield start, end
-    for found in _NETWORK.finditer(text):
-        yield from _odd_values(text, found.end(), _sentence_end(text, found.end()))
 
 
 def _code_values(text: str, at: int, end: int, *, every: bool) -> Iterator[Span]:
