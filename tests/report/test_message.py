@@ -102,7 +102,7 @@ def test_told_what_no_template_fits_gives_none(
 def test_told_uncertain_write_never_says_that_nothing_was_sent() -> None:
     text = str(_told(_clarify("write_uncertain"), CLARIFIED))
 
-    assert ("no answer came back" in text, "othing was" in text) == (True, False)
+    assert ("I tried to send" in text, "othing was" in text) == (True, False)
 
 
 def test_told_reason_of_the_kernel_needs_no_proposal() -> None:

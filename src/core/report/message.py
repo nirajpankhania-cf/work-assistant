@@ -51,9 +51,8 @@ BY_REASON: Mapping[RouteReason, str] = {
         "Please send me the request again."
     ),
     "write_uncertain": (
-        "I sent the request you confirmed, but no answer came back, and I could not find it in the system. I "
-        "will not send it again, because that could make a second one. Please check the system before you "
-        "ask me again."
+        "I tried to send the request you confirmed, and I have no record that it arrived. I will not send it "
+        "again, because that could make a second one. Please check the system before you ask me again."
     ),
     "writes_disabled": (
         f"I prepared your request, but I am not allowed to send anything in this run. {_NOTHING_SENT} "
