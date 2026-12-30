@@ -102,6 +102,14 @@ def _model(call: str, **more: Any) -> Any:
     return line("1.3", "model", call, parent="1.2", **more)
 
 
+LEFT_OUT = ("citation_dropped", {"assistant.rule": "too_short"})
+
+
+def _check(guard: str, passed: bool, rule: str = "", *events: tuple[str, dict[str, str]]) -> Any:
+    said: dict[str, Any] = {"rule": rule} if rule else {}
+    return line("1.3", "guard", guard, parent="1.2", guard=guard, passed=passed, events=events, **said)
+
+
 CLAIM = node("claim:NT-1:0", "WorkClaim", minutes=60, span={"source_id": "NT-1", "quote": "an hour"})
 NOTE = node("NT-1", "Note", author_role="employee", day="2031-03-03", text="an hour")
 CANCELS = (Edge(src="MSG-1", type="CANCELS", dst="EV-1"),)
@@ -342,65 +350,89 @@ SENTENCES: dict[str, Case] = {
         "Changed the plan from sending a request to adding to the open ticket.",
     ),
     # ---------- the checks ----------
-    "a check that passed": _by_span(
-        line("1.3", "guard", "preflight", parent="1.2", guard="preflight", passed=True),
-        sentence="Checked the draft before showing it: passed.",
+    **{
+        f"{guard} passed": _by_span(_check(guard, passed=True), sentence=sentence)
+        for guard, sentence in {
+            "preflight": "Checked the draft before showing it: passed.",
+            "confirmation": "Checked that the yes is for this exact draft: passed.",
+            "write_boundary": "Checked that only the confirmed draft was sent: passed.",
+            "citations": "Checked that each quote is in its source: passed.",
+        }.items()
+    },
+    **{
+        f"{guard} stopped at {rule}": _by_span(_check(guard, passed=False, rule=rule), sentence=sentence)
+        for guard, rule, sentence in (
+            ("preflight", "schema", "The draft was stopped at the check of its form."),
+            ("preflight", "code_exists", "The draft was stopped at the check of its charge code."),
+            ("preflight", "option_quoted", "The draft was stopped at the check of its travel option."),
+            ("preflight", "estimate", "The draft was stopped at the check of its cost."),
+            ("preflight", "scan", "The draft was stopped at the check for private text."),
+            ("confirmation", "hash_mismatch", "Checked the yes: it was for another draft."),
+            ("confirmation", "no_response", "No answer came to the draft."),
+            ("confirmation", "cap_reached", "No more drafts can be shown for this request."),
+            ("confirmation", "budget", "No more drafts can be shown for this request."),
+            ("confirmation", "not_shown", "The draft was not shown to the employee."),
+            ("write_boundary", "uncertain", "Could not find out if the draft arrived."),
+            ("write_boundary", "writes_disabled", "Nothing was sent: sending is turned off for this run."),
+            ("citations", "coverage_gap", "Some of the evidence is missing."),
+            ("citations", "not_run", "The check of the quotes did not run."),
+        )
+    },
+    **{
+        f"{guard} with a new rule": _by_span(
+            _check(guard, passed=False, rule="a_new_rule"), sentence=sentence
+        )
+        for guard, sentence in {
+            "preflight": "The check of the draft did not pass.",
+            "confirmation": "The check of the yes did not pass.",
+            "write_boundary": "The check of what is sent did not pass.",
+            "citations": "The check of the quotes did not pass.",
+            "a_new_guard": "A safety check did not pass.",
+        }.items()
+    },
+    "the words of a new rule": Case(
+        kept(GATHER, _check("preflight", passed=False, rule="a_new_rule")),
+        kept(GATHER, _check("preflight", passed=False)),
+        "Recorded reason: a new rule.",
     ),
-    "a check that refused": _by_span(
-        line(
-            "1.3",
-            "guard",
-            "confirmation",
-            parent="1.2",
-            guard="confirmation",
-            passed=False,
-            rule="other_hash",
-        ),
-        sentence="Checked that the employee said yes to this exact draft: refused.",
-    ),
-    "the rule that refused": Case(
-        kept(GATHER, line("1.3", "guard", "preflight", parent="1.2", passed=False, rule="option_quoted")),
-        kept(GATHER, line("1.3", "guard", "preflight", parent="1.2", passed=False)),
-        "The rule: option quoted.",
-    ),
-    "the last check": _by_span(
-        line("1.3", "guard", "write_boundary", parent="1.2", passed=True),
-        sentence="Checked the draft again before sending it: passed.",
-    ),
-    "the check of the quotes": _by_span(
-        line("1.3", "guard", "citations", parent="1.2", passed=True),
-        sentence="Checked that each quote is in its source: passed.",
-    ),
-    "a quote that was dropped": Case(
+    "a quote that was left out": Case(
         kept(
             GATHER,
-            line(
-                "1.3",
-                "guard",
+            _check("citations", False, "too_short", LEFT_OUT),
+        ),
+        kept(GATHER, _check("citations", passed=True)),
+        "Left out a quote. Recorded reason: too short.",
+    ),
+    "quotes that were left out": Case(
+        kept(
+            GATHER,
+            _check("citations", False, "too_short", LEFT_OUT),
+        ),
+        kept(GATHER, _check("citations", False, "not_run")),
+        "Checked the quotes and did not use all of them.",
+    ),
+    "evidence that is missing beside a quote": Case(
+        kept(
+            GATHER,
+            _check(
                 "citations",
-                parent="1.2",
-                passed=True,
-                events=[("citation_dropped", {"assistant.rule": "not_in_the_source"})],
+                False,
+                "too_short",
+                LEFT_OUT,
+                ("coverage_gap", {}),
+                ("coverage_gap", {}),
             ),
         ),
-        kept(GATHER, line("1.3", "guard", "citations", parent="1.2", passed=True)),
-        "Left out a quote: not in the source.",
-    ),
-    "missing evidence": Case(
         kept(
             GATHER,
-            line("1.3", "guard", "citations", parent="1.2", passed=False, events=[("coverage_gap", {})]),
+            _check("citations", False, "too_short", LEFT_OUT),
         ),
-        kept(GATHER, line("1.3", "guard", "citations", parent="1.2", passed=False)),
-        "Some of the evidence it needs is missing.",
+        "Some of the evidence is missing.",
     ),
-    "a hash that differs": Case(
-        kept(
-            GATHER,
-            line("1.3", "guard", "confirmation", parent="1.2", passed=False, events=[("hash_mismatch", {})]),
-        ),
-        kept(GATHER, line("1.3", "guard", "confirmation", parent="1.2", passed=False)),
-        "The yes was for another draft.",
+    "a model that was asked again": Case(
+        kept(GATHER, _model("M2"), line("1.4", "fallback", "M2", parent="1.3", rung=1)),
+        kept(GATHER, _model("M2")),
+        "The AI model's answer did not fit, so it was asked again.",
     ),
     **{
         f"rung {rung}": _by_span(
@@ -455,7 +487,7 @@ SENTENCES: dict[str, Case] = {
             outcome=OUTCOME,
         ),
         kept(line("1.2", "node", "report"), got("1.3", "/v1/timesheets/{id}", client="reporter")),
-        "It now says: pending manager.",
+        "Its state now: pending manager.",
     ),
     "the last message": Case(
         kept(line("1.2", "node", "report"), outcome=OUTCOME),
@@ -514,6 +546,40 @@ def test_check_without_a_result_is_not_said_to_have_passed_or_refused() -> None:
     found = kept(GATHER, line("1.3", "guard", "preflight", parent="1.2", guard="preflight"))
 
     assert _says(found) == ["The request came in."]
+
+
+def test_yes_for_another_draft_is_told_once() -> None:
+    other = _check("confirmation", False, "hash_mismatch", ("hash_mismatch", {}))
+
+    assert _says(kept(GATHER, other))[1:] == ["Checked the yes: it was for another draft."]
+
+
+def test_event_of_a_yes_for_another_draft_is_told_when_no_rule_names_it() -> None:
+    other = _check("confirmation", False, "", ("hash_mismatch", {}))
+
+    assert _says(kept(GATHER, other))[-1] == "The yes was for another draft."
+
+
+def test_draft_that_the_employee_declined_is_not_told_as_a_failed_check() -> None:
+    declined = c.Declined(sealed_id="S-1", reading="withholds")
+    said_no = line("1.4", "guard", "confirmation", parent="1.2", passed=False, rule="declined")
+
+    found = kept(CONFIRM, SHOWN, said_no, drafts=(sealed(),), replies={"S-1": declined})
+
+    assert _says(found)[2:] == ["The employee said no, and does not want it sent."]
+
+
+@pytest.mark.parametrize("rule", ["coverage_gap", "declined", "not_run", "too_short", "a_new_rule"])
+def test_check_that_did_not_pass_is_never_said_to_have_passed(rule: str) -> None:
+    assert not [each for each in _says(kept(GATHER, _check("citations", False, rule))) if "passed" in each]
+
+
+def test_model_that_was_asked_again_is_one_moment_with_what_it_read() -> None:
+    again = line("1.4", "fallback", "M5", parent="1.3", rung=3, ms=0)
+
+    assert _the(kept(GATHER, _model("M5"), again), "Read the travel preferences.").more == (
+        "Another AI model took over.",
+    )
 
 
 # ---------- the time each took ----------
@@ -751,6 +817,12 @@ def test_reply_to_the_draft_is_told_as_the_journal_has_it(reply: Any, sentence: 
 
 def test_reply_that_was_not_recorded_is_not_told() -> None:
     assert _says(kept(CONFIRM, SHOWN, drafts=(sealed(),)))[1:] == ["Showed the employee the draft."]
+
+
+def test_draft_is_shown_with_no_words_that_nobody_said() -> None:
+    [said] = [each for each in _chat(kept(CONFIRM, SHOWN, drafts=(sealed(),))) if each.draft]
+
+    assert said.text == "The draft"
 
 
 def test_draft_that_got_no_answer_says_so() -> None:

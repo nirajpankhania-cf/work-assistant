@@ -6,7 +6,7 @@ thought, and never that a check passed when no span says so.
 """
 
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal
 
@@ -15,6 +15,7 @@ from core.contracts import (
     Declined,
     RouteReason,
 )
+from core.report.checks import said_by
 from core.report.draft_table import Draft, table
 from core.report.kept import Kept, Reply, count, day, long, place, words
 from core.report.ops import Line
@@ -98,12 +99,6 @@ _RUNGS = {  # §8.1
     3: "Another AI model took over.",
     4: "No AI model could answer, so a fixed rule took over.",
     5: "No AI model could answer, so it took the safe way.",
-}
-_GUARDS = {
-    "preflight": "Checked the draft before showing it",
-    "confirmation": "Checked that the employee said yes to this exact draft",
-    "write_boundary": "Checked the draft again before sending it",
-    "citations": "Checked that each quote is in its source",
 }
 _POLICY = "/v1/policies/{id}"
 _RECORDS = {
@@ -204,7 +199,12 @@ class _Telling:
     # ---------- the calls inside a step ----------
     def _calls(self, step: _Step) -> Iterator[Moment]:
         groups: dict[str, list[Line]] = {}
+        readers = {line.id: line for line in step.calls if line.kind == "model"}
+        again: dict[str, list[str]] = {}  # what was tried again, by the topic of the call it was for
         for line in step.calls:
+            if line.kind == "fallback" and line.parent in readers:
+                again.setdefault(_topic(readers[line.parent]), []).append(_rung(line))
+                continue
             topic = _topic(line)
             if topic and not (topic == "model M1" and self._frame):  # `frame` tells what it read
                 groups.setdefault(topic, []).append(line)
@@ -212,11 +212,13 @@ class _Telling:
             kind, _, rest = topic.partition(" ")
             match kind:
                 case "model":
-                    yield self._read(rest, lines)
+                    read = self._read(rest, lines)
+                    yield replace(read, more=(*read.more, *_once(again.get(topic, ()))))
                 case "unread":
                     late = rest == "timeout"
                     says = "did not answer in time." if late else "gave no answer that could be used."
-                    yield Moment(f"An AI model {says}", _time(lines), "model")
+                    more = _once(again.get(topic, ()))
+                    yield Moment(f"An AI model {says}", _time(lines), "model", more)
                 case "records":
                     yield Moment(_records(lines), _time(lines), "system")
                 case "looked":
@@ -240,13 +242,14 @@ class _Telling:
                     yield self._sent(lines[0])
                 case "again":
                     state = self._kept.outcome.workflow_state if self._kept.outcome else ""
-                    more = (f"It now says: {words(state)}.",) if state else ()
+                    more = (f"Its state now: {words(state)}.",) if state else ()
                     yield Moment("Read the record again.", _time(lines), "system", more)
                 case "guard":
-                    yield from _checked(lines[0])
+                    if told := said_by(lines[0]):
+                        yield Moment(told[0], lines[0].ms, "check", told[1:])
                 case "fallback":
-                    if says := _RUNGS.get(lines[0].number("assistant.rung"), ""):
-                        yield Moment(says, lines[0].ms, "model")
+                    if says := _rung(lines[0]):
+                        yield Moment(says, lines[0].ms or None, "model")
 
     def _read(self, call: str, lines: list[Line]) -> Moment:
         more: tuple[str, ...] = ()
@@ -315,7 +318,7 @@ class _Telling:
         if not self._unshown:
             return
         draft = self._unshown.pop(0)
-        shown = Said("assistant", "Please check this draft.", table(self._kept, draft))
+        shown = Said("assistant", "The draft", table(self._kept, draft))
         reply = self._kept.replies.get(draft.sealed_id)
         more = ("No answer came.",) if line and line.failed and not reply else ()
         yield Moment("Showed the employee the draft.", line.ms if line else None, more=more, said=(shown,))
@@ -340,7 +343,7 @@ class _Telling:
             says = f"Looked for the record in the company system and found it: {receipt.record_id}."
             yield Moment(says, ms, more=once)
         else:
-            state = (f"It says: {words(receipt.state)}.",) if receipt.state else ()
+            state = (f"Its state: {words(receipt.state)}.",) if receipt.state else ()
             yield Moment(f"The company system gave the receipt number {receipt.record_id}.", ms, more=state)
 
     # ---------- the step itself ----------
@@ -433,6 +436,14 @@ def _is_write(line: Line) -> bool:
     return line.text("assistant.x_client") == "submitter" and line.text("http.request.method") == "POST"
 
 
+def _rung(line: Line) -> str:
+    return _RUNGS.get(line.number("assistant.rung"), "")
+
+
+def _once(says: Iterable[str]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(each for each in says if each))
+
+
 def _topic(line: Line) -> str:
     """What the line is told as. Lines of one topic in one step are one moment. Empty: only in the details."""
     match line.kind:
@@ -472,25 +483,6 @@ def _records(lines: list[Line]) -> str:
     if any(_route(line) in _RECORDS for line in lines):
         read.append("the employee's records")
     return f"Read {_joined(read)}."
-
-
-def _checked(line: Line) -> Iterator[Moment]:
-    """The result of a check, only when the span holds one."""
-    passed, rule = line.attributes.get("assistant.passed"), line.text("assistant.rule")
-    more = [f"The rule: {words(rule)}."] if rule else []
-    for event in line.events:
-        match event.name:
-            case "citation_dropped":
-                more.append(
-                    f"Left out a quote: {words(str(event.attributes.get('assistant.rule', 'no reason')))}."
-                )
-            case "coverage_gap":
-                more.append("Some of the evidence it needs is missing.")
-            case "hash_mismatch":
-                more.append("The yes was for another draft.")
-    if isinstance(passed, bool):
-        what = _GUARDS.get(line.name, "Made a safety check")
-        yield Moment(f"{what}: {'passed' if passed else 'refused'}.", line.ms, "check", tuple(more))
 
 
 def _time(lines: Iterable[Line]) -> int:
