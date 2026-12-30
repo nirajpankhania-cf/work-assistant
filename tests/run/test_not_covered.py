@@ -66,10 +66,13 @@ def work(tmp_path: Path) -> Work:
         models: Picks | None = None,
         broken: httpx.Response | None = None,
         policies: Mapping[str, str] = POLICIES,
-        deadline: Deadline | None = None,
+        framing_takes: float = 0,  # seconds of the 60 that the task has
         framed_before: bool = False,  # by a process that died before the step was saved
     ) -> c.Outcome:
+        clock = [0.0]
+
         def framer(task: Mapping[str, Any]) -> c.RequestFrame:
+            clock[0] += framing_takes
             return c.RequestFrame.model_validate({**frame(task).model_dump(), "unsupported": why})
 
         service = partial(_service, policies=policies, broken=broken)
@@ -77,7 +80,7 @@ def work(tmp_path: Path) -> Work:
         settings = Settings(
             "http://service.test", tmp_path, ON, True, lambda: NOW, lambda _: None, connect=connect
         )
-        settings = replace(settings, deadline=deadline)
+        settings = replace(settings, deadline=Deadline(lambda: clock[0], seconds=60))
         given = replace(agents(framer=framer), served_policies=policies, models=models or Picks(PARKING))
         task = {**TASK, "utterance": ASKED}
         if framed_before:
@@ -163,10 +166,10 @@ def test_run_task_not_covered_with_a_list_that_cannot_be_read_still_takes_no_act
     assert (outcome.action, outcome.policy_ids) == ("no_action", ())
 
 
-def test_run_task_not_covered_past_its_deadline_asks_no_reader(work: Work) -> None:
+def test_run_task_not_covered_past_its_deadline_after_framing_asks_no_reader(work: Work) -> None:
     models = Picks(PARKING)
 
-    work(models=models, deadline=Deadline(lambda: 0.0, seconds=0))
+    work(models=models, framing_takes=61)
 
     assert models.calls == []
 
