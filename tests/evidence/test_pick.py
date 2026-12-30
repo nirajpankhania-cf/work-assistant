@@ -4,7 +4,7 @@ from datetime import date, time
 
 import pytest
 
-from core.agents.evidence import pick_project, pick_resource, pick_session, pick_shortened
+from core.agents.evidence import pick_asked, pick_project, pick_resource, pick_session, pick_shortened
 from core.llm.readings import ChoiceReading
 from core.ports.model import ModelFailure
 from tests.evidence.world import EMPLOYEE, TASK, ScriptedModel, World
@@ -79,6 +79,30 @@ def test_pick_shortened_reader_is_given_the_sentence_the_week_and_every_name(wor
             "reader.small",
             "<work>\nSurvey, soil tests: 7h\n</work>\n"
             '<week>\n0: "Harbour Survey, drawings: 6h"\n</week>\n'
+            '<projects>\n0: "Harbour Survey", "Pier audit"\n1: "Canal Works"\n</projects>',
+        )
+    ]
+
+
+# ---------- the answer to "which project?" ----------
+def _asked(world: World, model: ScriptedModel) -> int | None:
+    return pick_asked(world.store.task(TASK, EMPLOYEE), model, "The canal one, please.", PROJECTS)
+
+
+def test_pick_asked_gives_the_index_the_reader_chose(world: World) -> None:
+    assert _asked(world, ScriptedModel(ChoiceReading(index=1))) == 1
+
+
+def test_pick_asked_reader_is_given_the_answer_and_every_name(world: World) -> None:
+    model = ScriptedModel(ChoiceReading(index=None))
+
+    _asked(world, model)
+
+    assert [(call.call_id, call.role, call.input) for call in model.calls] == [
+        (
+            "M6",
+            "reader.small",
+            "<answer>\nThe canal one, please.\n</answer>\n"
             '<projects>\n0: "Harbour Survey", "Pier audit"\n1: "Canal Works"\n</projects>',
         )
     ]

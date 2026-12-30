@@ -22,6 +22,7 @@ from core.llm.prompts.evidence import (
     M2_VERSION,
     M3_VERSION,
     M4_VERSION,
+    M6_ASKED_VERSION,
     M6_PROJECT_VERSION,
     M6_RESOURCE_VERSION,
     M6_SESSION_VERSION,
@@ -29,6 +30,7 @@ from core.llm.prompts.evidence import (
     M11_ANSWER_VERSION,
     M11_WORK_VERSION,
     answer_input,
+    asked_input,
     cancel_input,
     project_input,
     resource_input,
@@ -228,6 +230,13 @@ def pick_shortened(
 ) -> int | None:
     """M6. The project a sentence names in short, read beside the work of the week that names one in full."""
     return _pick(graph, models, M6_SHORTENED_VERSION, shortened_input(work, week, projects), len(projects))
+
+
+def pick_asked(
+    graph: TaskGraph, models: ModelPort, answer: str, projects: Sequence[Sequence[str]]
+) -> int | None:
+    """M6. The project an answer chooses, of those the question named."""
+    return _pick(graph, models, M6_ASKED_VERSION, asked_input(answer, projects), len(projects))
 
 
 def pick_resource(
