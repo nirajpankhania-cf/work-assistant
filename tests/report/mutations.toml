@@ -177,3 +177,15 @@ name = "a message that broke ends the task without an outcome"
 file = "../../src/core/report/outcome.py"
 old = '''    except Exception:  # a plug-in's brief or template broke. The outcome is right all the same.'''
 new = '''    except KeyError:'''
+
+[[mutation]]
+name = "a name that is private text of the task is put in the message"
+file = "../../src/core/report/message.py"
+old = ''' and not scan(named, register or Register()):'''
+new = ''':'''
+
+[[mutation]]
+name = "names leave the message too short"
+file = "../../src/core/report/message.py"
+old = '''len(named.strip()) >= MIN_MESSAGE and '''
+new = ''''''

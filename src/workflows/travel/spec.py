@@ -13,35 +13,34 @@ from core.contracts import (
     TravelIntent,
 )
 from core.orchestration.registry import WorkflowSpec
+from core.report import wording
 from workflows.travel.declines import Declines
 from workflows.travel.proposal import TravelProposal
 from workflows.travel.quotes import Wait
 from workflows.travel.rows import ROWS
 from workflows.travel.specialist import specialist
 
-_MANAGER_NEXT = "Your manager decides next. Nothing is approved or booked yet."
+_MANAGER_NEXT = "It is with your manager now. Nothing is approved or booked yet."
 _EXCEPTION_NEXT = (
-    "It is over the limit for that city, so it waits for exception approval. Nothing is approved or "
-    "booked yet."
+    "The cost is over the limit for that city, so it now waits for exception approval. Nothing is approved "
+    "or booked yet."
 )
+_SENT = "I sent the travel request you confirmed for {trip}, with {estimate}. "
+_UPDATED = "I updated the travel request you already had for {trip}. It now has {estimate}. "
 _UNCHANGED = (
-    "You did not confirm the new terms for {trip}, so I left your existing request as it was. Nothing was "
-    "changed, approved or booked."
+    "You did not confirm the new terms for {trip}, so I left the request you already have as it was. Nothing "
+    "was changed, approved or booked."
 )
 TEMPLATES: Mapping[tuple[Action, str], str] = {
-    ("submit", "pending_manager"): "I sent the request you confirmed for {trip}, with {estimate}. "
-    + _MANAGER_NEXT,
-    ("submit", "pending_exception_approval"): "I sent the request you confirmed for {trip}, with {estimate}. "
-    + _EXCEPTION_NEXT,
-    ("amend", "pending_manager"): "I updated your existing request for {trip}. It now has {estimate}. "
-    + _MANAGER_NEXT,
-    ("amend", "pending_exception_approval"): "I updated your existing request for {trip}. It now has "
-    "{estimate}. " + _EXCEPTION_NEXT,
+    ("submit", "pending_manager"): _SENT + _MANAGER_NEXT,
+    ("submit", "pending_exception_approval"): _SENT + _EXCEPTION_NEXT,
+    ("amend", "pending_manager"): _UPDATED + _MANAGER_NEXT,
+    ("amend", "pending_exception_approval"): _UPDATED + _EXCEPTION_NEXT,
     ("no_action", "pending_manager"): _UNCHANGED,
     ("no_action", "pending_exception_approval"): _UNCHANGED,
     ("clarify", "draft"): (
         "I have not sent a travel request for {trip} yet, because I could not settle everything it needs. "
-        "Nothing was sent, changed or booked. Please check the details of the trip with me."
+        "Nothing was sent, changed or booked. Can you go through the details of the trip with me?"
     ),
 }
 
@@ -74,10 +73,14 @@ def _brief(route: RouteDecision, proposal: TravelProposal, state: str) -> Messag
     facts = proposal.facts
     trip = "your trip"
     if facts.depart_date and facts.return_date:
-        trip += f" leaving on {facts.depart_date} and returning on {facts.return_date}"
+        out, back = facts.depart_date, facts.return_date
+        if out == back:
+            trip = f"your day trip on {wording.day(out)}"
+        else:
+            trip += f" leaving on {wording.day(out, back)} and returning on {wording.day(back, out)}"
     slots = [FactPhrase(slot="trip", phrase=trip)]
     if facts.estimate_usd is not None:
-        slots.append(FactPhrase(slot="estimate", phrase=f"an estimate of USD {facts.estimate_usd}"))
+        slots.append(FactPhrase(slot="estimate", phrase=f"an estimate of USD {facts.estimate_usd:,}"))
     return MessageBrief(
         workflow="travel",
         action=route.action,
