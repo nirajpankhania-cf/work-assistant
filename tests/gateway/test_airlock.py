@@ -450,8 +450,13 @@ def test_cut_text_of_a_login_that_names_its_secret_lets_the_register_find_the_se
         ["My login is now pin:493021"],
         ["My PIN is 493021", "My login is now desk:493021"],
         ["My login is now desk:493021", "My PIN is desk:493021"],
+        ["My login is pin=493021"],
+        ["Portal sign-in: PIN:493021"],
     ],
-    ids=["inside a login", "before a login that holds it", "after a login that holds it"],
+    ids=[
+        *("inside a login", "before a login that holds it", "after a login that holds it"),
+        *("straight after a login", "straight after a login and a colon"),
+    ],
 )
 def test_cut_text_cuts_a_secret_told_beside_a_login_from_a_later_text(told: list[str]) -> None:
     register = Register()
@@ -459,6 +464,13 @@ def test_cut_text_cuts_a_secret_told_beside_a_login_from_a_later_text(told: list
         cut_text(text, register)
 
     assert cut_text("Then 493021 expired.", register) == "Then [withheld] expired."
+
+
+def test_cut_text_of_a_quoted_password_leaves_a_word_of_it_whole_in_a_later_text() -> None:
+    register = Register()
+    cut_text('The password is "harbour office"', register)
+
+    assert cut_text("The harbour review", register) == "The harbour review"
 
 
 def test_cut_text_of_a_login_that_holds_a_named_secret_cuts_all_of_it() -> None:
@@ -473,3 +485,89 @@ def test_cut_text_of_a_sign_in_time_that_a_code_word_also_cuts_registers_all_of_
     cut_text(f"My PIN for login is {time_of_day}", register)
 
     assert cut_text(f"Harbour review {time_of_day}", register) == "Harbour review [withheld]"
+
+
+# ---------- a secret in the employee's own words ----------
+NOTES: GetRoute = "/v1/employees/{id}/notes"
+THEIR_SECRET = {**MESSAGE, "text": TOLD}
+
+
+@pytest.mark.parametrize(
+    ("route", "body"),
+    [
+        ("/v1/tasks/{task_id}", {"task_id": "T-1", "utterance": TOLD}),
+        (NOTES, {"notes": [{"note_id": "N-1", "text": TOLD}]}),
+        (MESSAGES, {"messages": [{**OWN_MESSAGE, "text": TOLD}]}),
+        ("/v1/employees/{id}/preferences", {"preferences": TOLD}),
+    ],
+    ids=["the request", "a note", "a message", "the preferences"],
+)
+def test_register_after_a_secret_in_the_employees_own_words_says_one_was_cut(
+    route: GetRoute, body: Row
+) -> None:
+    register = Register()
+
+    admit(route, body, register, OWN_ADDRESS)
+
+    assert register.own_secret_was_cut is True
+
+
+@pytest.mark.parametrize(
+    ("route", "body"),
+    [
+        (CALENDAR, {"events": [PRIVATE_EVENT]}),
+        (CALENDAR, {"events": [{**PRIVATE_EVENT, "title": TOLD}]}),
+        (CALENDAR, {"events": [{**EVENT, "title": TOLD}]}),
+        (MESSAGES, {"messages": [THEIR_SECRET]}),
+        (MESSAGES, {"messages": [OWN_MESSAGE, THEIR_SECRET]}),
+        ("/v1/it/tickets", {"tickets": [{"ticket_id": "IT-1", "comments": [TOLD]}]}),
+        (NOTES, {"notes": [{"note_id": "N-1", "text": "At the pier."}]}),
+    ],
+    ids=[
+        "a private event",
+        "a secret in a private event",
+        "a secret in an open event",
+        "a secret in another person's message",
+        "a clean message beside another person's secret",
+        "a secret in a saved record",
+        "a clean note",
+    ],
+)
+def test_register_after_no_secret_in_the_employees_own_words_says_none_was_cut(
+    route: GetRoute, body: Row
+) -> None:
+    register = Register()
+
+    admit(route, body, register, OWN_ADDRESS)
+
+    assert register.own_secret_was_cut is False
+
+
+def test_register_after_a_secret_too_short_to_look_for_says_one_was_cut() -> None:
+    register = Register()
+
+    cut_text("My PIN is 4821.", register, by_employee=True)
+
+    assert register.own_secret_was_cut is True
+
+
+def test_register_after_the_employee_repeats_a_secret_of_another_person_says_one_was_cut() -> None:
+    register = Register()
+    cut_text("The password is marigold.", register)
+
+    cleaned = cut_text("Marked in marigold on the plan.", register, by_employee=True)
+
+    assert (cleaned, register.own_secret_was_cut) == ("Marked in [withheld] on the plan.", True)
+
+
+def test_register_that_was_lost_does_not_say_that_a_secret_was_cut() -> None:
+    register = Register()
+
+    register.lose()
+
+    assert register.own_secret_was_cut is False
+
+
+def test_register_answer_about_a_cut_secret_cannot_be_set() -> None:
+    with pytest.raises(AttributeError):
+        Register().own_secret_was_cut = True  # type: ignore[misc]

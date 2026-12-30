@@ -20,28 +20,26 @@ from workflows.it.specialist import specialist
 
 _OWNER_NEXT = "The owner of that resource decides next, and nothing has been granted yet."
 _DESK_NEXT = "The service desk works on it next, and it is not fixed yet."
+_ADDED = (
+    "You already had an open ticket for {resource}, so I added your request to it and raised no new one. "
+)
 TEMPLATES: Mapping[tuple[Action, str], str] = {
     ("submit", "pending_owner_approval"): (
-        "I raised the access request you confirmed for {resource}. It is waiting for approval. " + _OWNER_NEXT
+        "I raised the request you confirmed for access to {resource}. It is waiting for approval from the "
+        "owner of that resource, who decides next. Nothing has been granted yet."
     ),
     ("submit", "open_service_desk"): (
-        "I reported the access problem you confirmed for {resource}. The ticket is open. " + _DESK_NEXT
+        "As you confirmed, I reported your access problem with {resource}. The ticket is open. " + _DESK_NEXT
     ),
-    ("update_existing", "pending_owner_approval"): (
-        "You already have an open ticket for {resource}, so I added your request to it and raised no new "
-        "one. " + _OWNER_NEXT
-    ),
-    ("update_existing", "open_service_desk"): (
-        "You already have an open ticket for {resource}, so I added your request to it and raised no new "
-        "one. " + _DESK_NEXT
-    ),
+    ("update_existing", "pending_owner_approval"): _ADDED + _OWNER_NEXT,
+    ("update_existing", "open_service_desk"): _ADDED + _DESK_NEXT,
     ("no_action", "no_request"): (
-        "You already have the access you asked for on {resource}, so I raised no ticket. Please try to "
-        "open it. If it does not open, tell me and I will report the problem."
+        "You already have the access you asked for to {resource}, so I did not raise a ticket. Please try "
+        "opening it. If it will not open, tell me and I will report the problem."
     ),
     ("clarify", "draft"): (
-        "I have not raised a ticket yet, because I could not settle what you need from your request and the "
-        "records. Please tell me the exact name of the resource and if you need to read or to edit."
+        "I have not raised a ticket yet, because I could not work out what you need from your request and "
+        "the records. Can you tell me the exact name of the resource, and if you need to read it or edit it?"
     ),
 }
 

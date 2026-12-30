@@ -90,3 +90,56 @@ def test_clarify_message_with_no_week_asks_which_week() -> None:
 
 def test_submitted_message_never_says_the_week_is_approved() -> None:
     assert "Nothing is approved yet" in _told(SETTLED, "submit", "submitted_pending_manager")
+
+
+def test_submitted_message_writes_the_week_and_the_time_as_people_do() -> None:
+    text = _told(SETTLED, "submit", "submitted_pending_manager")
+
+    assert ("the week starting Monday 3 March." in text, "7 hours 30 minutes of work" in text) == (True, True)
+
+
+def _worked(*entries: tuple[str, int]) -> c.TimesheetFacts:
+    """A settled week with this time on each code, one day each."""
+    made = tuple(
+        c.Entry(day=date(2031, 3, 3 + place), code=code, minutes=minutes)
+        for place, (code, minutes) in enumerate(entries)
+    )
+    total = sum(minutes for _, minutes in entries)
+    return c.TimesheetFacts(week_start=MONDAY, entries=made, confirmed_minutes=total, open_items=())
+
+
+def test_submitted_message_gives_the_hours_of_each_code_most_first() -> None:
+    facts = _worked(("CODE-B", 90), ("CODE-A", 240), ("CODE-B", 60), ("CODE-C", 30))
+
+    text = _told(facts, "submit", "submitted_pending_manager")
+
+    wanted = "4 hours on CODE-A, 2 hours 30 minutes on CODE-B and 30 minutes on CODE-C."
+    assert f"7 hours of work: {wanted}" in text
+
+
+@pytest.mark.parametrize(
+    ("facts", "written"),
+    [
+        (_worked(("CODE-A", 480)), "8 hours of work, all on CODE-A."),
+        (_worked(*((f"CODE-{n}", 60) for n in range(5))), "5 hours of work."),
+    ],
+    ids=["one code", "too many codes to list"],
+)
+def test_submitted_message_stays_short(facts: c.TimesheetFacts, written: str) -> None:
+    assert written in _told(facts, "submit", "submitted_pending_manager")
+
+
+def test_clarify_message_lists_the_open_entries_after_a_colon() -> None:
+    two = SETTLED.model_copy(update={"open_items": ("EVENT-1", "EVENT-2")})
+
+    text = _told(two, "clarify", "draft")
+
+    assert "what you did in these calendar entries: EVENT-1; EVENT-2." in text
+
+
+def test_message_about_a_week_across_two_years_gives_the_year() -> None:
+    new_year = SETTLED.model_copy(update={"week_start": date(2031, 12, 29)})
+
+    text = _told(new_year, "submit", "submitted_pending_manager")
+
+    assert "the week starting Monday 29 December 2031." in text

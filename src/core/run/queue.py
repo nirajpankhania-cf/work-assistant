@@ -4,6 +4,8 @@ from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from core.gateway.airlock import WITHHELD
+
 Received = Mapping[str, Any]
 
 
@@ -17,6 +19,12 @@ def usable(reply: Received) -> tuple[tuple[Received, ...], int]:
         if isinstance(task_id, str) and task_id:
             found.setdefault(task_id, row)
     return tuple(found.values()), len(listed) - len(found)
+
+
+def has_a_cut(task: Received) -> bool:
+    """A secret was cut from the request's own text. The queue is read before any task has a register, so only
+    the marker shows it."""
+    return WITHHELD in str(task.get("utterance", ""))
 
 
 def by_time(tasks: Iterable[Received]) -> list[Received]:

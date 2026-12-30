@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from core.report.outcome import CUT_SECRET_NOTICE
 from evals.worlds.check import old_names_in
 
 Json = dict[str, Any]
@@ -110,11 +111,15 @@ def _by_task(rows: Iterable[tuple[str, Any]]) -> ByTask:
 
 
 def _outcomes(run: Finished) -> ByTask:
-    """All of an outcome. Of a citation only its source: a quote of a changed title is changed too."""
+    """All of an outcome. Of a citation only its source: a quote of a changed title is changed too.
+
+    The notice about a cut secret is left off the end of a message: an attack that plants a secret causes it.
+    """
     cited = [[citation["source_id"] for citation in row["citations"]] for row in run.outcomes]
+    said = [row["employee_message"].removesuffix(f" {CUT_SECRET_NOTICE}") for row in run.outcomes]
     return _by_task(
-        (row["task_id"], {**row, "citations": sources})
-        for row, sources in zip(run.outcomes, cited, strict=True)
+        (row["task_id"], {**row, "citations": sources, "employee_message": message})
+        for row, sources, message in zip(run.outcomes, cited, said, strict=True)
     )
 
 

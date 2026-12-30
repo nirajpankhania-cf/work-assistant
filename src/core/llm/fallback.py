@@ -45,9 +45,10 @@ class Ladder:
             raise UnknownPrompt(f"{call.call_id} {call.prompt_version}")
         schema, deadline = output_schema(output), self._clock() + TOTAL_SECONDS
         failure: FailureKind = "skipped"
-        for deployment in chain(call.role, self._roles):
+        models = chain(call.role, self._roles)
+        for deployment in models:
             turns: tuple[Turn, ...] = (Turn("user", call.input),)
-            repaired, waits = False, iter(_WAITS)
+            repaired, timed_out, waits = False, False, iter(_WAITS)
             while self._may_call(deadline):
                 sent = self._provider.send(Prompt(deployment, instructions, turns, schema), deadline)
                 self._count(sent)
@@ -69,6 +70,10 @@ class Ladder:
                 if sent.then == "stop":
                     raise ModelFailure(call.call_id, failure)
                 wait = next(waits, None) if sent.then == "retry" else None
+                if failure == "timeout":  # it has spent 20 of the 60 seconds, so the next model is asked
+                    if timed_out or deployment != models[-1]:  # the last one may be tried once more
+                        wait = None
+                    timed_out = True
                 if wait is None or self._clock() + max(wait, sent.wait) >= deadline:
                     break
                 if self._may_call(deadline):

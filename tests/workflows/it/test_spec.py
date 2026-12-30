@@ -41,3 +41,12 @@ def test_every_template_asks_only_for_what_its_brief_gives(key: tuple[c.Action, 
     brief = _spec().brief_builder(route, ITProposal(facts=facts), key[1])
 
     assert TEMPLATES[key].format(**{slot.slot: slot.phrase for slot in brief.slots})
+
+
+def test_submitted_request_message_says_who_decides_and_that_nothing_is_granted() -> None:
+    text = TEMPLATES["submit", "pending_owner_approval"].format(resource="the Atlas board")
+
+    assert text == (
+        "I raised the request you confirmed for access to the Atlas board. It is waiting for approval from "
+        "the owner of that resource, who decides next. Nothing has been granted yet."
+    )

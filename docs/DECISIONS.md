@@ -93,6 +93,13 @@ Two facts drive most entries:
 | D-74 | 2026-12-30 | A request outside the pilot names the policy that rules it out, and a model picks it | Chosen by Niraj. Julian to confirm |
 | D-75 | 2026-12-30 | Two readings may group the same work differently, and code does not confirm clock ranges | Proposed, for Julian and Niraj to confirm |
 | D-76 | 2026-12-30 | The secret scan keeps a clock time straight after a login word, and finds more logins | Chosen by Niraj. Julian to confirm |
+| D-77 | 2026-12-30 | After one timeout the next model is asked | Chosen by Niraj. Julian to confirm |
+| D-78 | 2026-12-30 | "Between 2 and 3 hours" states no amount, and overlapping quotes are not joined | Chosen by Niraj. Julian to confirm |
+| D-79 | 2026-12-30 | Part of a resource's name is taken only after the whole request is read | Chosen by Niraj. Julian to confirm |
+| D-80 | 2026-12-30 | The employee message says names, days and hours, and falls back to IDs | Chosen by Niraj. Julian to confirm |
+| D-81 | 2026-12-30 | The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name" | Chosen by Niraj. Julian to confirm |
+| D-82 | 2026-12-30 | The picked policy is saved before it is cited | Chosen by Niraj. Julian to confirm |
+| D-83 | 2026-12-30 | The employee is told to change a secret that the assistant cut | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -468,6 +475,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18 on the three reader deployments. In 60 structured calls the slowest took 5.8 seconds, so 20 is over three times that. On 13 replies that broke their shape, asking again unchanged fixed none. Sending the error back fixed 10, but 5 of those turned 0 minutes into 1, which is an invented fact. A wording that forbids changing the meaning fixed none. Changing the role, the deployment, the prompt version, the instructions, the schema or the input each misses the old recording, and the same call finds it.
 - **Cost:** a repair can still change a fact that is not a number. All 5 wrong dates came back as Mondays, so the span check in the reader must still run on a repaired reply. No 429, 5xx, 403, refusal or content-filter block was seen from a reader deployment. Those rows follow the provider's documents. A model that is down for longer than the 60 seconds makes the caller take rung 4 or 5. The recording check on the service's address does not help if the holdout service runs on our own machine. There, what protects the run is that `--replay` must be asked for, and that an unseen input has no recording. A recording holds the reply, which can quote the employee, so the files are git-ignored.
 - **Revisit if:** a live run shows a 429 or a filter block in another form, a reader needs more than 20 seconds, or agents ask in parallel, because the skip count is not locked.
+- **Changed by:** D-77 (2026-12-30), for a timeout: the next model is asked at once.
 
 ## D-45 The IT rules are one function over the rows of Q3, Q4 and Q5, and they guess nothing
 
@@ -760,6 +768,7 @@ Two facts drive most entries:
   - The texts name records and resources by ID. A timesheet's total is in minutes.
   - The checks C1 to C6 are not built. The scan runs on every message, and tests check the length.
 - **Revisit if:** the writer is built after the holdout, or a reviewer finds a text that is not true of its outcome.
+- **Changed by:** D-80 (2026-12-30). The texts name records by name, and give days and hours. An ID is used where there is no name.
 
 ## D-65 A larger reader gives a second opinion on an amount that code cannot find
 
@@ -877,6 +886,7 @@ Two facts drive most entries:
   - The reworded set `reworded2`, one live run of each version: 43 of 44 requests passed with the first version and 42 with the final one, from 32. None that passed before now fails. The one lost is "the claims project". The rule in code still takes it, and the question to the model did not change. Asked 20 more times, the model picked it 15 times. This set shaped the design, so it is a development score.
   - The names were written in the session that finished the code, so none of this is an independent score.
 - **Revisit if:** a live run picks a wrong record, or real names share so many words that most of them tie.
+- **Superseded in part by:** D-79 (2026-12-30), for a resource. The words "a shared drive" no longer take the only resource whose name holds them. The part about a trip stays.
 
 ## D-73 A source with a cut in it is cited only by words that a reader picked
 
@@ -931,6 +941,7 @@ Two facts drive most entries:
   - The labels and the instructions were written in the same work, so this is a development check and not an independent score.
   - `policy-edges` with live models: the hardware and expense requests list and cite the right policies. It passes 10 of 11. The one that fails is the expense request, on its workflow: the Router read it as `timesheet`, as it did on `main` before this change. With stand-in readings it passes 11 of 11.
 - **Revisit if:** a live run names a wrong policy, the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
+- **Added to by:** D-82 (2026-12-30). The pick is saved before it is cited, so a rerun finishes the same citation.
 
 ## D-75 Two readings may group the same work differently, and code does not confirm clock ranges
 
@@ -955,6 +966,7 @@ Two facts drive most entries:
   - The kept readings of 75 earlier live runs, with no new model call: M11 is asked as often as before. No claim is lost. Four notes where one reader gave two entries and the other their sum, unread before, are now read.
   - 18 invented notes with breaks, two ranges and amounts such as "2 to 3 hours", each read twice by the real readers: the same result as before on all 36 readings. No reading needed a join. Both builds kept one wrong amount: the two readers both gave a full day and left the lunch inside it.
 - **Revisit if:** an agreed amount or project turns out wrong, or the time that M11 takes comes near the time limit.
+- **Changed by:** D-78 (2026-12-30). "Between 2 and 3 hours" now states no amount, and entries whose quotes overlap are not joined.
 
 ## D-76 The secret scan keeps a clock time straight after a login word, and finds more logins
 
@@ -985,6 +997,112 @@ Two facts drive most entries:
   - Speed: every pattern that this changes, and the whole scan, on 7,656 fragments repeated 60 to 200 times. None is slow where `main` is not.
   - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
 - **Revisit if:** M9 is built, or a world loses a time or a date that matters to a request.
+- **Changed by:** D-81 (2026-12-30). It closes three gaps listed under Cost: the inner secret after "My login is pwd=kestrel7x", "my login - X" and "my login name is X".
+
+## D-77 After one timeout the next model is asked
+
+- **Chose:** when a call to a model times out, the ladder goes to the next model of the role's chain at once. A 429 and a 5xx keep their two retries on the same model. When the model that timed out is the last of its chain, it is tried once more if time is left. The 20 seconds for one call and the 60 for one ask do not change.
+- **Replaced:** two retries on the same model after a timeout, as in rung 2 of D-44.
+- **Why:** one call has 20 of the 60 seconds. Two retries after a timeout used all 60, so the next model was never asked. 3 of 3,729 saved M1 calls failed after 60 seconds. When nothing hangs, the slowest M1 call in the 480 of the last full run took 3.2 seconds.
+- **Cost:** a model that was slow once is not asked again for that ask, so the answer may come from a larger model at a higher price. The largest reader and a role with one model get one more try and not two. If every model of a chain hangs, the last gets no second try.
+
+## D-78 "Between 2 and 3 hours" states no amount, and overlapping quotes are not joined
+
+- **Chose:** two changes to the check of an amount.
+  - **A range written with "between" or "up to".** "between 2 and 3 hours" and "from 2 up to 3 hours" state no amount, as "2 to 3 hours" does, so M11 is asked. The first number may carry "and a half".
+  - **Overlapping quotes.** Entries of one reading are joined only when no two of their quotes overlap. Otherwise the readings do not agree.
+- **Replaced:** the two limits in D-75 that left "between 2 and 3 hours" read as 3 hours, and that joined entries whatever words they quoted.
+- **Why:** a range was saved as its upper end. Overlapping words count one amount twice.
+- **Cost:**
+  - Words such as "between 9 and 2 hours", where 9 is a time of day, now go to M11 too.
+  - Two entries that quote the same words twice over are placed at the first of them, so they are not joined even when the text says it twice.
+  - "2, maybe 3 hours", "2 to about 3 hours" and "between 2 and maybe 3 hours" are still read as 3 hours.
+  - Two models can still make the same mistake (D-65). If both read a range as its upper end, it is kept.
+- **Measured:** 234 invented quotes, `main` against the branch: 69 differ, each from an amount to none. 1,000,000 random pairs of readings: none newly accepted, and 101 newly refused, each with overlapping quotes.
+- **Revisit if:** an agreed amount turns out wrong, or a note with one plain amount is left unread.
+
+## D-79 Part of a resource's name is taken only after the whole request is read
+
+- **Chose:** for an IT request, code alone takes a resource only when the words hold its whole name or a former name. Words that are only part of a name, such as "shared drive" for the "Quillon Shared Drive", go to the model, which reads the whole request (M6). Its pick is taken under the rule of D-72. No pick ends as `clarify`, as a resource that is not found does. The prompt did not change.
+- **Replaced:** the rule that took the only resource whose name holds the words. It closes the first case under "Not covered" in D-72 for resources. The trip part of that case stays.
+- **Why:** "I need edit access to a shared drive, but not the Quillon one" requested the Quillon drive. The words that the first reading copied were "shared drive", and nothing read the rest.
+- **Cost:**
+  - One small call more for each request that uses part of a name.
+  - The model sometimes gives no pick for a plain request. The employee is then asked for the exact name.
+  - Words that stand whole in one name, but whose single words all stand in a second name too, now tie and end as `clarify`.
+- **Not covered:** words that hold a whole name still count at once, with no reader. When the first reading copies a ruled-out full name with other words around it, that resource is taken. This happened in 1 of 100 readings of requests that ruled a resource out by its full name ("a space other than <full name>").
+- **Proof:** live models and invented names on 2026-12-30, each input read five times. 14 requests that rule a resource out: the rule before took it in 61 of 70 readings, this one in 0. 14 ordinary requests with part of a name: found in 70 of 70 before and 67 of 70 after. In 6 more full-name inputs both took it in 1 of 30. The names were written in the session that wrote the change, so this is not an independent score.
+- **Revisit if:** a live run often asks for a name that a person would know from the request.
+
+## D-80 The employee message says names, days and hours, and falls back to IDs
+
+- **Chose:**
+  - The templates write time as hours and minutes, days with their weekday ("Monday 13 July") and money as "USD 1,240". The year is added only when the days of one range are in two years.
+  - A timesheet gives the hours for each code when it has four codes or fewer.
+  - The kernel looks up names in the task's graph and puts them in the slots of the brief: a resource by its name, a project code by its project, an internal code by its own name, and an open calendar entry by its day and times. Two IDs with one name each keep their ID beside it. An ID with no node stays as it is.
+  - The outgoing scan reads the message with names first. When it refuses it, or it is under 120 characters, the message with IDs is sent.
+- **Replaced:** the cost noted in D-64 that the texts name records and resources by ID and give a total in minutes.
+- **Why:** a business audience reads these messages at the final presentation. "2310 minutes" and "RES-D04" do not tell them what happened.
+- **Cost:**
+  - The kernel reads the facts of each workflow to know which fields hold IDs, because `WorkflowSpec` is frozen and the facts hold IDs only.
+  - An internal code's name is read from the record as received, because the Code shape drops it.
+  - The year of a date far from today is not shown. The weekday is.
+  - Record references, such as TS-0102, are still IDs.
+- **Revisit if:** a name turns out to hold private text that the register does not know, or an employee needs the ID to find a calendar entry.
+
+## D-81 The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name"
+
+- **Chose:** three additions to `secret_scan.py`. They add to D-76 and take nothing back from it. There is no new exception.
+  - In "My login is pwd=kestrel7x" the register now holds both `pwd=kestrel7x` and `kestrel7x`. What any rule finds inside the value straight after a login word is registered as well as the whole. D-76 did this only for a value further on from a login.
+  - A login after a dash is found: "my login - X", also with a long dash or with no space before the dash. A space must follow the dash. The value must stand on the same line, because a dash on the next line starts a list.
+  - A login after "login name" is found: "my login name is X", "Login name: X", "login name - X". So are "sign-in name", "login names" and "login_name".
+  - The last two follow the rule of D-76 for a value further on from a login. The value counts only if it holds a digit or a symbol and is not work text such as `Phase2-B`, a record or a time.
+- **Replaced:** three gaps that D-76 lists as open.
+- **Why:** a person who writes "my login is pwd=X" and later "X is on the wall" has told the same secret twice. The second time it went on to the models and could stand in outgoing text.
+- **Cost:**
+  - Some ordinary text after "sign in -" or "login name" was whole before and is now cut. It is also registered, so it is cut from later texts and may not leave. Measured on 67 invented values, 16 are cut: a name with a number that is not a common work word (`Room12`, `Harbour2`, `Site3`), an error code (`AADSTS50011`, `ERR_TIMEOUT`), two words joined by a symbol (`John_Smith`, `health&safety`), a product or a standard (`iOS18`, `ISO27001`) and an unusual ID (`NW1-2AB`). `main` already cuts all 16 after "Sign in:". "Could not log in - AADSTS50011" is the likeliest in an IT request.
+  - A short find inside a login is registered too. After "My PIN for login is 8:45AM" the register holds `45AM`, and outgoing text with "9:45AM" is stopped.
+  - Still open: a login that is one plain word, only digits or work text ("my login - Dec-24"), "my login username is X", "my login has been X", a place before the dash ("my login for the portal - X"), and a dash with no space after it ("my login -X").
+- **Proof:** measured on 2026-12-30 against `main` at e32c1b0.
+  - 300,000 random sequences of one, two or three texts. Compared were the characters cut, the strings registered, and what `found_in` and the egress scan find. There is no case where `main` has something and this does not. This has more in about 19,000.
+  - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
+  - Speed: 3,000 fragments, each repeated 100 times in three texts. 84.1 seconds on `main` and 84.7 here. The largest difference for one text is 0.02 seconds.
+  - Julian has not reviewed it.
+- **Revisit if:** an IT request loses an error code that matters, or M9 is built.
+
+## D-82 The picked policy is saved before it is cited
+
+- **Adds to:** D-74. It replaces the line of D-74's cost list that begins "Open: the two citations are two writes".
+- **Chose:**
+  - The picked policy IDs, the ruling one first, are saved as a `Finding` node of the task (`<task>:frame:pick`) before the Decision and its edges. A step that runs again reads them, asks no reader and writes the same Decision and edges. An answer of none is not saved, so a step that runs again asks again.
+  - A saved pick is dropped when one of its policies is no longer served. No reader is asked then, so no second pick can stand beside citations already written.
+- **Tried and dropped:** naming no policy when M1 set `more_than_one`. M1 also sets it for one request that names two items. A request for a new laptop and a second monitor lost its correct policies 6 times of 6, and the policy-edges world fell from 10 to 9 of 11.
+- **Replaced:** a rerun returned as soon as it saw the Decision, so a citation that stopped part way stayed half done.
+- **Why:** the citation is a Decision and two edges, written one by one. With the pick saved first, a rerun can write the rest without a second reading, which might pick another policy.
+- **Cost:**
+  - A message with two requests can still be answered with the policy for one of them, as before.
+  - A write that is refused while the process goes on is swallowed and the outcome is final. Only a step that runs again finishes it.
+  - A dropped pick names nothing, even when another pick would now be right.
+- **Proof:** offline, `tests/run/test_not_covered.py` stops the write after the pick, after the Decision and after the first edge. Each rerun ends with both citations and one call to the reader.
+- **Revisit if:** the service's policies can change while a task is being worked.
+
+## D-83 The employee is told to change a secret that the assistant cut
+
+- **Review:** Julian has not reviewed the guard code.
+- **Chose:** when the airlock cut something that looks like a secret from the employee's own words, one fixed sentence follows the last message: "Something that looks like a password or a code was removed before I read what you wrote, so please change it if it was a real one."
+  - It is shown when the task's register says that such a secret was cut, or when the request holds the marker `[withheld]`. The queue is read before any task has a register, so only the marker shows a cut in the request.
+  - The register gives a yes or a no. It gives no value, no count and no length.
+  - The employee's own words are the request, notes, messages, preferences, answers and decline comments. An organizer's message, an open calendar entry and a saved record pass the same cut, but another person may have written them, so they do not count.
+  - The sentence is added after the message is chosen and scanned. It never decides which message is sent. It also follows the last resort, the text for a request the pilot does not cover, and the outcome of a request that no run finished. It stays when a record moved and its message is written again.
+- **Replaced:** cutting the secret and saying nothing.
+- **Why:** a secret in a request stays in the company's own systems, whatever the assistant cuts. Only the employee can change it, and nothing told them to.
+- **Cost:**
+  - The scan can be wrong, so an employee may be told about something that was no secret. The sentence says "looks like" and "if it was a real one" for this reason. In the development data 1 of 240 texts by employees gives the notice, and that one is a real password.
+  - The sentence does not say where the text stood. The employee has to look for it.
+  - After a restart the register knows only what was read again. A secret that stood only in an answer or a decline comment before the restart gives no notice. It is still cut.
+  - A secret in the title of a calendar entry that the employee made gives no notice.
+  - An employee who types `[withheld]` in a request gets the notice.
+- **Revisit if:** M9 is built, or the notice is seen for ordinary work text.
 
 ## Open decisions
 

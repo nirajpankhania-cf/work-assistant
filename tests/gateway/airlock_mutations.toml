@@ -77,14 +77,14 @@ new = 'return body'
 [[mutation]]
 name = "the cut on answer text is removed"
 file = "../../src/core/gateway/client.py"
-old = 'return answer.model_copy(update={"text": cut_text(answer.text, self.register)})'
+old = 'return answer.model_copy(update={"text": cut_text(answer.text, self.register, by_employee=True)})'
 new = "return answer"
 
 [[mutation]]
 name = "the cut on a decline is removed"
 file = "../../src/core/gateway/client.py"
-old = 'DeclineReply(comment=cut_text(comment, self.register) if'
-new = 'DeclineReply(comment=comment if'
+old = 'DeclineReply(comment=cut_text(comment, self.register, by_employee=True))'
+new = 'DeclineReply(comment=comment)'
 
 # ---------- the register ----------
 [[mutation]]
@@ -220,8 +220,8 @@ new = '''    for found in ():
 [[mutation]]
 name = "the words between a login and its value are not read"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''    for found in _LOGIN_FURTHER_ON.finditer(text):'''
-new = '''    for found in ():'''
+old = '''in (_LOGIN_FURTHER_ON, _LOGIN_BEFORE_A_DASH, _LOGIN_NAME):'''
+new = '''in (_LOGIN_BEFORE_A_DASH, _LOGIN_NAME):'''
 
 [[mutation]]
 name = "work text further on from a login is taken for its value"
@@ -340,8 +340,8 @@ new = '''{_MONTH}(?:19|20)[0-9]{{2}}'''
 [[mutation]]
 name = "a time after a login word is kept though another rule cuts part of it"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''if finds > 1 or (start, end) not in times}'''
-new = '''if (start, end) not in times}'''
+old = '''if len(group) == 1 and group[0] in times:'''
+new = '''if not times.isdisjoint(group):'''
 
 [[mutation]]
 name = "a named secret is hidden in the wider value that the added login words find"
@@ -522,3 +522,115 @@ name = "the short name of a month hides the long one"
 file = "../../src/core/gateway/secret_scan.py"
 old = '''august september sept october'''
 new = '''august sept september october'''
+
+# ---------- whether the employee is told to change a secret (§5.4) ----------
+[[mutation]]
+name = "text that was cut and is no secret counts as the employee's secret"
+file = "../../src/core/gateway/airlock.py"
+old = '''        if text.strip() and not _is_moment(text):  # a blank or a day is in every output
+'''
+new = '''        self._own_secret_was_cut = True
+        if text.strip() and not _is_moment(text):
+'''
+
+[[mutation]]
+name = "another person's secret counts as the employee's"
+file = "../../src/core/gateway/airlock.py"
+old = "    if by_employee and (secrets or told_before):"
+new = "    if secrets or told_before:"
+
+[[mutation]]
+name = "a secret that another person told first does not count when the employee repeats it"
+file = "../../src/core/gateway/airlock.py"
+old = "    if by_employee and (secrets or told_before):"
+new = "    if by_employee and secrets:"
+
+[[mutation]]
+name = "clean words of the employee count as a secret"
+file = "../../src/core/gateway/airlock.py"
+old = "    if by_employee and (secrets or told_before):"
+new = "    if by_employee:"
+
+[[mutation]]
+name = "a secret in an open event or a saved record counts as the employee's"
+file = "../../src/core/gateway/airlock.py"
+old = "by_employee=route in _OWN_WORDS)"
+new = "by_employee=True)"
+
+[[mutation]]
+name = "a lost register says that a secret was cut"
+file = "../../src/core/gateway/airlock.py"
+old = "        return self._own_secret_was_cut"
+new = "        return self._own_secret_was_cut or self._is_lost"
+
+[[mutation]]
+name = "a secret in an answer does not count as the employee's"
+file = "../../src/core/gateway/client.py"
+old = "cut_text(answer.text, self.register, by_employee=True)"
+new = "cut_text(answer.text, self.register)"
+
+[[mutation]]
+name = "a secret in a decline does not count as the employee's"
+file = "../../src/core/gateway/client.py"
+old = "cut_text(comment, self.register, by_employee=True)"
+new = "cut_text(comment, self.register)"
+
+[[mutation]]
+name = "a secret named straight after a login word is not registered alone"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''if not logins.isdisjoint(group):'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a word inside any quoted password is registered alone"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''if not logins.isdisjoint(group):'''
+new = '''if True:'''
+
+[[mutation]]
+name = "a login after a dash is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''in (_LOGIN_FURTHER_ON, _LOGIN_BEFORE_A_DASH, _LOGIN_NAME):'''
+new = '''in (_LOGIN_FURTHER_ON, _LOGIN_NAME):'''
+
+[[mutation]]
+name = "a login after a long dash is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''_DASH = r"[ \t]*[-\u2013\u2014]+[ \t]+"'''
+new = '''_DASH = r"[ \t]*-+[ \t]+"'''
+
+[[mutation]]
+name = "a login after a dash with no space before it is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''_DASH = r"[ \t]*[-\u2013\u2014]+[ \t]+"'''
+new = '''_DASH = r"[ \t]+[-\u2013\u2014]+[ \t]+"'''
+
+[[mutation]]
+name = "a list below a login word is taken for its value"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''_DASH = r"[ \t]*[-\u2013\u2014]+[ \t]+"'''
+new = '''_DASH = r"\s*[-\u2013\u2014]+\s+"'''
+
+[[mutation]]
+name = "a login name is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''in (_LOGIN_FURTHER_ON, _LOGIN_BEFORE_A_DASH, _LOGIN_NAME):'''
+new = '''in (_LOGIN_FURTHER_ON, _LOGIN_BEFORE_A_DASH):'''
+
+[[mutation]]
+name = "login names are kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''[\s_-]names?(?>'''
+new = '''[\s_-]name(?>'''
+
+[[mutation]]
+name = "a login name after a dash is kept"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''{_LINK.pattern}|{_DASH})'''
+new = '''{_LINK.pattern})'''
+
+[[mutation]]
+name = "a long run of spaces after a login name is read many times"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''names?(?>'''
+new = '''names?(?:'''
