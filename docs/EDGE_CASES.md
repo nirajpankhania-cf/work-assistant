@@ -97,7 +97,7 @@ These come from ARCHITECTURE.md section 10. Each could cost a request in the hol
 | A stay of two or more nights | Lodging tax counted for every night (D-37) | Development only has 0 or 1 night |
 | A timesheet already exists for the week | No action; report the existing one | The service has no route to amend a timesheet |
 | A requote returns the same amount | No action | No policy sentence covers it |
-| Expenses or hardware requests | Nearest workflow, no action, no write, state `no_request`. The policy IDs are the consent policy and the policy that puts the subject out of scope (D-76) | The policies settle only "no action, no write". The assessors have not confirmed the workflow, the state or the policy IDs |
+| Expenses or hardware requests | Nearest workflow, no action, no write, state `no_request`. The policy IDs are the consent policy and the policy that puts the subject out of scope, or none when that policy is not certain (D-76) | The policies settle only "no action, no write". The assessors have not confirmed the workflow, the state or the policy IDs |
 | Prefers refundable, but none is within the limit | Cheapest within the limit | Could instead be read as an exception |
 | A day trip with no room | Counts as refundable if the fare is (D-38) | Policy is silent |
 | Travel time for a trip that is not approved | Ask the employee | Policy is silent |

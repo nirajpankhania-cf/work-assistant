@@ -20,9 +20,9 @@ from tests.run.standins import ON, TASK, agents, frame
 
 POLICIES = {
     "ZP-1": "# ZP-1 Records\nEffective 2026-01-01. Applies to every request.\n\n1. Keep a record of each.",
-    "ZP-7": "# ZP-7 Holidays\nEffective 2026-01-01. Out of scope for now.\n\nHolidays are booked by post.",
+    "ZP-7": "# ZP-7 Holidays\nEffective 2026-01-01. Out of scope for this pilot.\n\nHolidays go by post.",
 }
-HOLIDAY = "Please book my holiday in May."
+HOLIDAY = "I want to book a holiday."
 Work = Callable[..., c.Outcome]
 
 
@@ -65,11 +65,13 @@ def test_run_task_not_covered_lists_the_policy_that_rules_it_out(work: Work) -> 
     assert work().policy_ids == ("ZP-1", "ZP-7")
 
 
-@pytest.mark.parametrize("why", ["for_someone_else", "undo", "unclear", "out_of_scope"])
-def test_run_task_not_covered_on_no_ruled_out_subject_lists_the_policy_for_every_request_alone(
-    work: Work, why: str
-) -> None:
-    assert work(why, "Please take back what I sent on Monday.").policy_ids == ("ZP-1",)
+@pytest.mark.parametrize("why", ["for_someone_else", "undo", "unclear"])
+def test_run_task_not_covered_for_another_reason_names_no_policy(work: Work, why: str) -> None:
+    assert work(why).policy_ids == ()
+
+
+def test_run_task_not_covered_with_no_policy_certain_names_none(work: Work) -> None:
+    assert work(said="Please book my parking space.").policy_ids == ()
 
 
 def test_run_task_covered_is_never_given_the_policies_of_a_request_that_is_not(work: Work) -> None:

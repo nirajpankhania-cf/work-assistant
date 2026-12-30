@@ -53,7 +53,7 @@ from core.records import Answer
 from core.report.message import told
 from core.report.outcome import Ended, Report, Reporter
 from core.router.decide import Event, NotCovered, WriteEnded, decide
-from core.router.policy import policies_for_every_request, policy_ruling_out
+from core.router.outside import policies_outside
 from core.run.deadline import Deadline, ModelsUntil
 from core.telemetry.tracing import Tracing
 from core.write_boundary import WriteBoundary, boundary_for
@@ -246,17 +246,18 @@ class TaskRun:
         if frame.unsupported is not None:
             self._stopped = NotCovered()
             update |= {"action": "no_action", "reason": "unsupported"}  # the edge to `route` reads this
-            with suppress(Exception):  # with no policy named, it is still a request to do nothing with
-                self._cite_policies()
+            if frame.unsupported == "out_of_scope":
+                with suppress(Exception):  # with no policy named, it is still a request to do nothing with
+                    self._cite_policies()
         return update
 
     def _cite_policies(self) -> None:
-        """No plug-in works on a request that is not covered, so the kernel cites its policies (D-76)."""
+        """No plug-in works on a request outside the pilot, so the kernel cites its policies (D-76)."""
+        request = str(self._record["utterance"])
+        policies = policies_outside(request, self._agents.served_policies, self._on)
+        if not policies:
+            return
         self._builder.load_reference(self._on)
-        texts, request = self._agents.served_policies, str(self._record["utterance"])
-        policies = policies_for_every_request(texts, self._on)
-        if ruling := policy_ruling_out(request, texts, self._on):
-            policies += (ruling,)
         decision = f"{self._task_id}:frame:policies"
         props: dict[str, JsonValue] = {"claim": "These policies govern the request."}
         self._graph.put_node(Node(id=decision, type="Decision", props=props))

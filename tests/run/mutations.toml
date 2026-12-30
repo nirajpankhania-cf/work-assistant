@@ -198,22 +198,22 @@ new = '''        stopped = self._stopped'''
 
 # ---------- a request that the pilot does not cover (D-76) ----------
 [[mutation]]
-name = "a request that is not covered cites no policy"
+name = "a request outside the pilot cites no policy"
 file = "../../src/core/run/task.py"
-old = "                self._cite_policies()"
-new = "                pass"
+old = "                    self._cite_policies()"
+new = "                    pass"
 
 [[mutation]]
 name = "the first request of a run cites policies that nobody has loaded"
 file = "../../src/core/run/task.py"
-old = "        self._builder.load_reference(self._on)\n        texts"
-new = "        texts"
+old = "        self._builder.load_reference(self._on)\n        decision"
+new = "        decision"
 
 [[mutation]]
-name = "a request that is not covered is not told which policy rules it out"
+name = "a request refused for another reason names the policies of one outside the pilot"
 file = "../../src/core/run/task.py"
-old = "            policies += (ruling,)"
-new = "            pass"
+old = """if frame.unsupported == "out_of_scope":"""
+new = "if True:"
 
 [[mutation]]
 name = "a policy that cannot be cited turns a request that is not covered into a clarify"

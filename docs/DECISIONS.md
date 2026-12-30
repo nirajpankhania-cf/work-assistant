@@ -817,18 +817,25 @@ Two facts drive most entries:
 
 ## D-76 A request the pilot does not cover names the policy that rules it out
 
-- **Chose:** a request the pilot does not cover lists in `policy_ids`, and cites, every policy in force that says it applies to every request. Today that is the consent policy. When exactly one served policy puts the subject of the request out of scope, that policy is listed and cited too. A hardware request is reported under `it` and an expense claim under `travel`, both as `no_action` with the state `no_request`. A covered request never lists an out-of-scope policy.
-- **How it is found:** by code, from the served policies, with no policy ID and no list of subjects in `src/`. `policy_ruling_out` in `src/core/router/policy.py` takes the policies whose header says that they are out of scope and that have started. The subject of such a policy is its title and what its sentences are about, without the words that another policy uses too. A request that shares a word with exactly one of them is ruled out by it. With none, or with two, no such policy is named.
-- **Replaced:** the sentence "Superseded and out-of-scope policies are never listed" in ARCHITECTURE.md §6.1, for these requests only. Until now they listed no policy and cited nothing (D-30, D-41).
+- **Chose:** when a plain request asks for something that one served policy puts out of scope, the outcome lists and cites that policy and every policy in force that says it applies to every request. Today the second is the consent policy. A hardware request is reported under `it` and an expense claim under `travel`, both as `no_action` with the state `no_request`. When any step is not certain, no policy is named, as before this decision. A covered request never lists an out-of-scope policy.
+- **How it is found:** by code, in `policies_outside` in `src/core/router/outside.py`. `src/` holds no policy ID and no subject from the served policies. All of this must hold:
+  - The Router read the request as `out_of_scope`. For someone else, to undo something, and unclear do not count.
+  - Exactly one policy has a subject that the request names. Its header says in a whole sentence that it is out of scope, and is otherwise in force by the rules of D-43. Its text makes no exception and never says that the assistant does the work.
+  - At least one policy in force says, in a whole sentence, that it applies to every request.
+  - The word is not used by any other policy that may hold.
+  - The whole request, from the first word to the last, has the form of one plain ask for that subject. A claim may say what it was for, such as a trip or a dinner. A thing may have a number or a word like "new", and no other detail.
+- **Replaced:** the sentence "Superseded and out-of-scope policies are never listed" in ARCHITECTURE.md §6.1, for these requests only. Until now they listed no policy and cited nothing (D-30, D-41). It also replaces the first rule built for this decision, which named a policy when the request shared one word with it.
 - **Why:** the contract asks for the procedures that govern the request. The consent policy says that it applies to every request, and the hardware and expense policies say themselves that the assistant does not do this work. Before this change the `policy-edges` world passed 9 of 11 with live models. Both failures were these two requests, on `policy_ids`, `citations_valid` and `required_evidence`.
+- **Why the rule is narrow:** a wrong policy is worse than none. The first rule was run beside `main` on 201 invented requests, and 154 results were faults, such as the hardware policy for "Can you monitor my inbox?".
 - **What the policies settle, and what they do not:** they settle "no action, no write". The workflow label, the state and the policy IDs are our own reading. Niraj confirmed them on 2026-12-29, and the assessors have not.
 - **Not built:** Niraj's idea of a separate outcome for a rejected request. OUTPUT_CONTRACT.md allows three workflows only, so a hardware request has to carry the label of one it does not belong to. Raise this with the client before a pilot.
-- **Proof:** on 2026-12-29 the `policy-edges` world passes 11 of 11 with stand-in readings. It has not been run again with live models.
-- **Cost:**
-  - Words are compared, not meanings. A request for a keyboard names no hardware policy, because no policy has that word. It then lists the consent policy alone.
-  - A request that names a laptop and an expense claim fits two policies, so neither is named.
-  - A request for someone else, to undo something, or too unclear to classify goes through the same step. It now lists the consent policy, where it listed nothing.
-  - Each such request reads the reference data, as every other request does. If a read fails, the outcome is still `no_action`, and it may list no policy.
+- **Proof:** on 2026-12-29 this branch and `main` ran the same 555 cases (474 different invented requests, some with a changed policy library), in four rounds, through the frame node, the Router's decision and the Reporter on the mock service. The model's reading of each request was scripted. 70 results differ, and each only adds the right policies and their citations. No action, state or write differs. The last round of 157 was labelled before it ran, and the rule was not changed after it. The `policy-edges` world passes 11 of 11 with stand-in readings. Neither has been run with live models.
+- **Cost:** these requests still name no policy, although one governs them:
+  - A thing with a detail: "a laptop for my desk". "A monitor for our website" has the same form and is another thing.
+  - A thing the policy does not name: a keyboard, a screen, an expense report.
+  - A question about the subject, a request in two sentences, and a request for two subjects.
+  - Any request, when the holdout words its scope or consent sentence in a way the code does not know.
+- **What it can still get wrong:** a word with two meanings and nothing beside it, such as "I need a monitor" for a person who monitors. It also depends on the model's `out_of_scope` reading. A claim's detail may hold up to two words that the code does not know before the occasion.
 - **Revisit if:** the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
 
 ## Open decisions

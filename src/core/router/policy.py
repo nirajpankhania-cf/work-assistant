@@ -404,59 +404,12 @@ def read_policies(texts: Mapping[Id, str], on: date, reviewed: Mapping[Id, str])
             continue
         own[workflow] = policy_id
         read |= values
-    general = policies_for_every_request(texts, on)
+    general = [i for i in in_force if any(_EVERY_REQUEST.match(each) for each in served[i].header)]
     governing = {workflow: tuple(sorted({*general, policy_id})) for workflow, policy_id in own.items()}
     return PolicyReading(_params(read), _internal(read), governing, unread)
 
 
 _EVERY_REQUEST = re.compile(r"applies to (?:every|all|any|each) requests?\b", re.IGNORECASE)
-
-
-# ---------- a request that the pilot does not cover ----------
-def policies_for_every_request(texts: Mapping[Id, str], on: date) -> tuple[Id, ...]:
-    """Those in force that say they apply to every request, covered or not."""
-    in_force = (i for i, header in policy_headers(texts, on).items() if header.status == "in_force")
-    return tuple(sorted(i for i in in_force if any(map(_EVERY_REQUEST.match, _parsed(texts[i]).header))))
-
-
-_A_WORD = re.compile(r"(?<![<\w])[^\W\d_]+")  # not the word in a mark such as `<date>`
-# Where a sentence stops naming its subject and starts to say what happens to it.
-_SUBJECT_ENDS = re.compile(
-    r"\b(?:am|is|are|was|were|be|has|have|had|do|does|did|can|cannot|could|may|might|must|should|shall|will"
-    r"|would|need|needs|go|goes|not|to|through|with|in|by|via|from|at|on|under|before|after)\b",
-    re.IGNORECASE,
-)
-# They stand beside a subject and name none. The first is the end of "the manager's".
-_SMALL = (
-    "s i me my we us our you your he she it its they their this that these those a an the all any each every"
-    " some no new other and or of for"
-)
-_SMALL_WORDS = frozenset(_SMALL.split())
-
-
-def _words(text: str) -> set[str]:
-    """In lower case, and a word that names one thing is the same as the word for many of them."""
-    said = {word.lower() for word in _A_WORD.findall(text)}
-    return {word.removesuffix("s") for word in said - _SMALL_WORDS}
-
-
-def _subject(policy: _Policy) -> set[str]:
-    """Its title and what its sentences are about: "Parking permits are given out by the front desk." """
-    return _words(" ".join((policy.header[0], *(_SUBJECT_ENDS.split(each)[0] for each in policy.sentences))))
-
-
-def policy_ruling_out(request: str, texts: Mapping[Id, str], on: date) -> Id | None:
-    """The policy that puts the subject of the request out of scope. None unless exactly one does.
-
-    A word that another policy uses too, such as "request", does not set a subject apart.
-    """
-    headers = policy_headers(texts, on)
-    outside = [policy_id for policy_id, header in headers.items() if header.status == "out_of_scope"]
-    elsewhere = _words("\n".join(text for policy_id, text in texts.items() if policy_id not in outside))
-    asked = _words(request) - elsewhere
-    begun = [policy_id for policy_id in outside if (headers[policy_id].effective or date.max) <= on]
-    found = [policy_id for policy_id in begun if asked & _subject(_parsed(texts[policy_id]))]
-    return found[0] if len(found) == 1 else None  # with two, it is not clear which one
 
 
 def _params(read: Read) -> PolicyParams:

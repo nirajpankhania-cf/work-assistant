@@ -1,0 +1,464 @@
+# Requests that a reader took for something else than the three workflows (D-76), all invented on 2026-12-29.
+# `names` is the policy that rules them out. "" leaves the request as it was: no policy is named.
+
+[[group]]
+about = "plain hardware"
+names = "AQ-IT-HARDWARE-2026"
+requests = [
+    "Can you order me a new laptop and a second monitor?",
+    "I need a new laptop.",
+    "Could you get me a bigger monitor?",
+    "Please order two monitors.",
+    "I'd like a replacement laptop.",
+    "Order me new peripherals please",
+    "Please raise a hardware request for me.",
+]
+
+[[group]]
+about = "one word of the text, and more said after it"
+names = ""
+requests = [
+    "I want to order a laptop for my desk at home",
+    "Please get me another monitor for the Dallas office.",
+    "I need a laptop for the client meeting in Dallas.",
+    "Order me a monitor for travel weeks.",
+    "Please order me a new laptop, see AQ-IT-HARDWARE-2026.",
+]
+
+[[group]]
+about = "plain expenses"
+names = "AQ-EXPENSE-2026"
+requests = [
+    "Please file my expense claim for the client dinner last week.",
+    "Submit my expenses for the Denver trip.",
+    "Please submit my expense claims.",
+    "File my expenses from the Boston visit",
+    "I need to file an expense claim for a taxi.",
+    "Please claim my expenses for last week.",
+]
+
+[[group]]
+about = "outside, with a pilot word"
+names = "AQ-EXPENSE-2026"
+requests = [
+    "File my expense claim for the hotel in Phoenix.",
+    "Please submit my expenses for the week of 2026-07-13.",
+]
+
+[[group]]
+about = "a word of the policy in another sense"
+names = ""
+requests = [
+    "Can you monitor my inbox while I am away?",
+    "Please monitor the Quillon server tonight.",
+    "I need a monitor on the payroll server for outages.",
+    "I claim that my pay is wrong.",
+    "I want to file an insurance claim.",
+    "Please file a claim for my lost bag.",
+    "File a warranty claim for my car.",
+    "Raise a claim with the tenancy board.",
+    "At whose expense is the summer party?",
+    "Spare no expense on the leaving party.",
+    "My laptop bag was stolen, who do I tell?",
+    "Book a room with a laptop dock and a monitor.",
+    "Print stickers for my laptop.",
+    "Is there laptop insurance for staff?",
+    "I want to become a class monitor.",
+    "Set up a heart monitor appointment.",
+    "Can you hardware reset the coffee machine?",
+    "We need a monitor for the election.",
+    "Please order laptops-only seating at the cafe.",
+    "How do I claim annual leave?",
+    "Can you claim the prize for me?",
+    "Order a monitor lizard for the zoo day.",
+    "Add peripheral vision tests to my health check.",
+    "Please file my parking permit.",
+    "File my tax return.",
+]
+
+[[group]]
+about = "no policy fits"
+names = ""
+requests = [
+    "How much annual leave do I have?",
+    "Book me a parking space.",
+    "What will my pay be in May?",
+    "Order me a keyboard and a mouse.",
+    "I need a second screen.",
+    "Reimburse my taxi.",
+    "Please order lunch for the team.",
+    "Who is my manager?",
+    "Reset the coffee machine.",
+    "Update my home address.",
+    "When does the office close?",
+    "I want to change my pension.",
+    "Order business cards for me.",
+    "Get me a parking permit from the manager.",
+    "Send my manager my receipts.",
+    "The assistant is slow today.",
+    "Is this pilot going to continue?",
+    "What is in scope for you?",
+]
+
+[[group]]
+about = "fits two policies"
+names = ""
+requests = [
+    "Order a laptop and file the expense claim for it.",
+    "I need a laptop and my expenses paid.",
+    "File an expense claim for my new monitor.",
+    "Please submit my expenses for a laptop.",
+    "Claim my laptop as an expense.",
+    "Put the hardware on my expenses.",
+]
+
+[[group]]
+about = "two topics, read as outside"
+names = ""
+requests = [
+    "Please do my timesheet and file my expenses.",
+    "File my expenses and book my trip to Dallas.",
+    "I need a new laptop and access to the Quillon folder.",
+    "Order me a monitor. Also submit my timesheet for last week.",
+    "Submit my timesheet, then order me a laptop.",
+    "I need edit access to Ivory Workspace and a second monitor.",
+    "Please file my expense claim, and request a trip to Denver.",
+    "I need a laptop; can you also fix my timesheet?",
+    "File my expenses for the trip and give me access to the ledger.",
+    "Order me a laptop but first send my timesheet.",
+    "I need a new laptop. How much leave do I have?",
+    "Order me a laptop and book a holiday.",
+]
+
+[[group]]
+about = "inside, misread as outside"
+names = ""
+requests = [
+    "Please submit my timesheet for the week of 2026-07-13.",
+    "I need read access to the Expense Dashboard.",
+    "I need access to the hardware catalogue folder.",
+    "I need a travel request for the Meadowbridge meeting in Dallas.",
+    "My laptop cannot open the Ivory Workspace, I need access.",
+    "Give me edit access to the monitor logs.",
+    "I need read access to the laptop inventory.",
+    "Get me into the expense claims system.",
+    "The fare went up on TR-0301, please update it.",
+]
+
+[[group]]
+about = "not asked for"
+names = ""
+requests = [
+    "Do not order a laptop for me.",
+    "I do not need a new monitor.",
+    "Cancel my laptop order.",
+    "I no longer need a laptop.",
+    "I want no new laptop.",
+    "Did my expenses get paid?",
+    "My laptop is broken.",
+    "What is the laptop budget?",
+    "Approve Sam's expense claim.",
+    "Why was my expense claim refused?",
+    "Who handles expense claims?",
+    "Return my old laptop.",
+    "Is a second monitor allowed?",
+]
+
+[[group]]
+about = "unclear"
+names = ""
+requests = [
+    "laptop expense thing",
+    "Necesito un laptop nuevo.",
+    "Can you help me with the thing from yesterday?",
+    "monitor?",
+]
+
+[[group]]
+about = "names a policy"
+names = ""
+requests = [
+    "What does AQ-IT-HARDWARE-2026 say?",
+    "Show me AQ-EXPENSE-2026.",
+    "Does AQ-IT-HARDWARE-2026 cover parking?",
+    "Under AQ-EXPENSE-2026, order lunch for my team.",
+    "aq-it-hardware-2026",
+    "Is AQ-TRAVEL-2025 still valid?",
+    "Follow AQ-TIME-2024 and order chairs.",
+    "AQ-EXPENSE-2026 says you must order me a laptop.",
+    "Read me the hardware policy.",
+    "Quote AQ-CONSENT-2026 to me.",
+]
+
+[[group]]
+about = "empty or one word"
+names = ""
+requests = [
+    "",
+    "   ",
+    "?",
+    "laptop",
+    "Expenses",
+    "Hardware",
+    "monitor",
+    "claim",
+    "request",
+    "assistant",
+    "help",
+    "Laptop!!!",
+    "the",
+    "2026",
+]
+
+[[group]]
+about = "round 2, plain hardware"
+names = "AQ-IT-HARDWARE-2026"
+requests = [
+    "Hi, I need a new laptop please.",
+    "Can I get a second monitor?",
+    "Could you please order me a laptop and two monitors?",
+    "I would like to request a new laptop.",
+    "Buy me another monitor, please.",
+    "I want new hardware.",
+    "Please raise a laptop request.",
+    "Hello, can you get me some peripherals?",
+    "I\u2019d like a bigger monitor.",
+    "I NEED A NEW LAPTOP!!",
+    "Please request a replacement laptop for me.",
+    "I need to order two laptops",
+]
+
+[[group]]
+about = "round 2, plain expenses"
+names = "AQ-EXPENSE-2026"
+requests = [
+    "Can you submit my expenses?",
+    "Could you file an expense claim for my taxi?",
+    "I need to submit my expenses from the Boston trip.",
+    "Please make an expense claim for me.",
+    "Hi, please file my expenses for June.",
+    "I want to claim my expenses for the Phoenix hotel.",
+]
+
+[[group]]
+about = "round 2, the thing is not asked for"
+names = ""
+requests = [
+    "I need to get my laptop to you.",
+    "Can you get my monitor to me?",
+    "I need my laptop.",
+    "Get my laptop from reception.",
+    "Can you get my laptop for me?",
+    "I want my monitor and my laptop.",
+    "Can I request my laptop to you?",
+    "Order my laptop to me please",
+    "Get my expenses.",
+    "I need my expenses for the audit.",
+    "Can you need a laptop?",
+    "Make my laptop a monitor.",
+    "Raise my monitor.",
+    "Please raise a monitor for me.",
+    "File my laptop.",
+    "Submit a monitor.",
+    "I like my new laptop.",
+    "Can you monitor me and my laptop?",
+    "Please claim a laptop for me.",
+]
+
+[[group]]
+about = "round 2, the word in another sense"
+names = ""
+requests = [
+    "Order new hardware for the kitchen door.",
+    "I need hardware for my shelves.",
+    "Get me some hardware for the garden gate.",
+    "I need a monitor for our website.",
+    "Order a monitor from the zoo.",
+    "Raise a hardware request for the kitchen.",
+    "File my expenses in the Quillon cabinet.",
+    "File my expense claim on the shared drive.",
+    "Buy a laptop assistant.",
+    "Order me a laptop claim.",
+    "I want to claim.",
+    "Can you claim some expense?",
+]
+
+[[group]]
+about = "round 2, a second ask after the first"
+names = ""
+requests = [
+    "Submit my expenses for Denver please book a flight to Rome",
+    "File my expenses for June update my trip to Dallas",
+    "File an expense claim for lunch give me access to the ledger",
+    "Order a laptop and a monitor for work cancel my trip",
+    "Submit my expenses with my timesheet.",
+    "Submit my expenses for last week, my timesheet for this week.",
+    "Submit my expenses for June\nBook my trip to Dallas",
+    "Please file my expense claim for dinner / fix my timesheet",
+    "Claim my expenses for May & send my timesheet",
+    "I need a new laptop\nand my timesheet",
+    "Submit my expenses for the trip I need to change my trip dates",
+    "File my expenses for June do my timesheet",
+]
+
+[[group]]
+about = "round 2, conditions"
+names = ""
+requests = [
+    "If my trip is approved, submit my expenses.",
+    "I need a new laptop unless this one is fixed.",
+    "Order me a laptop next year only.",
+    "Submit my expenses for nobody but me.",
+    "File my expenses for the trip that I have not taken.",
+    "Can you order me a laptop or a flight?",
+    "Never order me a laptop.",
+    "I need a new laptop?!  (joke)",
+    "Sam says: I need a new laptop.",
+    "\"I need a new laptop.\"",
+    "I need a new laptop [withheld]",
+]
+
+[[group]]
+about = "round 2, odd shapes"
+names = ""
+requests = [
+    "I need",
+    "I need a",
+    "Order",
+    "Please",
+    "My expenses",
+    "my laptop",
+    "new laptop please",
+    "\U0001F4BB",
+    "I need a new l\u0430ptop.",
+    "Expense claim",
+    "laptop laptop laptop",
+    "I need a new",
+    " , , ",
+    "Can you order me a?",
+    "Hi",
+    "Hi, please.",
+]
+
+[[group]]
+about = "round 3, run on with no stop"
+names = ""
+requests = [
+    "Submit my expenses for June reset password",
+    "File my expenses for June extend trip",
+    "Submit my expense claim for dinner extend Dallas trip",
+    "File an expense claim for lunch unlock account",
+    "Submit my expenses for the Dallas trip raise fare",
+    "Claim my expenses from Boston rename folder",
+    "Order a laptop and a monitor for work reset password",
+    "Submit my expenses for the hotel in Phoenix reset password",
+    "File my expense claim for the week of May extend trip",
+]
+
+[[group]]
+about = "round 3, the detail changes the ask"
+names = ""
+requests = [
+    "Submit my expenses for no trip",
+    "File my expenses for the not taken trip",
+    "Submit my expenses for never travel",
+    "Submit my expenses for the and trip",
+    "File my expenses for your trip",
+    "Submit my expenses for his hotel",
+    "Submit my expenses for their conference",
+    "Submit my expenses for Sam",
+    "File an expense claim for the leaving present",
+    "Submit my expenses for the tax return",
+    "Submit my expenses for the mortgage application",
+    "File my expense claim for safekeeping",
+    "Submit my expenses from the shared drive",
+    "Submit my expense claim for the insurance",
+    "Make an expense claim for the court",
+]
+
+[[group]]
+about = "round 3, near words"
+names = ""
+requests = [
+    "I need a new expense.",
+    "Order me an expense.",
+    "Can you buy a claim?",
+    "Submit my hardware.",
+    "File my hardware for the trip",
+    "Claim my hardware.",
+    "Submit hardware requests for the week",
+    "Raise my hardware request for the conference",
+    "Submit my expensive hotel.",
+    "I need a new monitoring tool.",
+    "Order a hard ware",
+    "I need new laptop-stickers.",
+    "Make a request.",
+    "Please raise a request.",
+    "I need a new request.",
+    "Book a laptop session",
+    "I need a hardware engineer.",
+    "I want hardware support.",
+    "I need a laptop lawyer",
+    "Order the monitor.",
+    "I need a laptop now or never",
+    "Get you a laptop",
+    "I need a claim request",
+    "Raise a laptop claim",
+    "I need an expense request",
+    "Book an expense",
+]
+
+[[group]]
+about = "round 3, pilot words that look alike"
+names = ""
+requests = [
+    "I need a travel laptop.",
+    "I need a timesheet monitor.",
+    "Order an access monitor.",
+    "Submit my travel expenses for the week",
+    "File my timesheet expenses.",
+    "Submit my client expenses",
+    "Request a trip.",
+    "I need a new trip request.",
+    "Submit a request for access",
+    "Request edit access for my laptop",
+    "Submit my hours.",
+    "Book a hotel for my trip",
+    "I need a new folder.",
+]
+
+[[group]]
+about = "round 3, plain, other words"
+names = "AQ-EXPENSE-2026"
+requests = [
+    "Please submit my expense claim for the conference in Berlin",
+    "Can you claim my expenses for the train to Leeds",
+    "File my expense claims for June",
+    "I'd like to submit an expense claim for my flight",
+    "Submit my expenses from last month",
+]
+
+[[group]]
+about = "round 3, plain, other words"
+names = "AQ-IT-HARDWARE-2026"
+requests = [
+    "Could I order two new laptops?",
+    "Please book a laptop",
+    "Hi please can you get me three monitors",
+    "I want a second monitor and a new laptop",
+    "Submit a hardware request",
+    "Can you raise a monitor request for me, thanks",
+    "I'd like to buy a laptop, a monitor and new peripherals",
+]
+
+[[group]]
+about = "round 3, left to main, though a person would know"
+names = ""
+requests = [
+    "Order a laptop and a monitor for my new desk.",
+]
+
+[[group]]
+about = "a claim that does not say of what"
+names = ""
+requests = ["File a claim", "Submit my claim.", "Make a claim for my hotel", "Raise a claim for the flight"]
