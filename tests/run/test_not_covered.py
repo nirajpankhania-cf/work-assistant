@@ -101,6 +101,7 @@ def work(tmp_path: Path) -> Work:
         framed_before: bool = False,  # by a process that died before the step was saved
         refused: str | None = None,  # the writes the graph file refuses, until the first process dies
         framed_by: Callable[..., Any] | None = None,  # in place of the scripted frame
+        served_later: Mapping[str, str] | None = None,  # the list the second process is handed
     ) -> c.Outcome:
         clock = [0.0]
 
@@ -124,6 +125,8 @@ def work(tmp_path: Path) -> Work:
             with task_run(task, given, settings) as died:
                 died.bodies().frame(TaskState(task_id="T", employee_id="E", run_attempt=1))
             _graph_file(tmp_path / GRAPH_FILE, "DROP TRIGGER IF EXISTS full")
+        if served_later:
+            given = replace(given, served_policies=served_later)
         return run_task(task, given, settings).outcome
 
     return work_it
@@ -258,3 +261,17 @@ def test_run_task_frame_run_again_after_a_stopped_write_finishes_both_citations_
 
     cited = sorted(each.source_id for each in outcome.citations)
     assert (cited, outcome.policy_ids, len(models.calls)) == (["ZP-1", "ZP-8"], ("ZP-1", "ZP-8"), 1)
+
+
+GONE = {"the one that rules it out": "ZP-8", "the one for every request": "ZP-1"}
+
+
+@pytest.mark.parametrize("gone", GONE.values(), ids=GONE)
+def test_run_task_frame_run_again_with_a_saved_policy_no_longer_served_names_none(
+    work: Work, gone: str
+) -> None:
+    served = {i: text for i, text in POLICIES.items() if i != gone}
+
+    outcome = work(refused=NO_DECISION, framed_before=True, served_later=served)
+
+    assert outcome.policy_ids == ()

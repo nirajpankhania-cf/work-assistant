@@ -268,11 +268,16 @@ class TaskRun:
             self._graph.put_edge(Edge(src=decision, type="SUPPORTED_BY", dst=policy_id))
 
     def _picked_policies(self) -> list[str]:
-        """The policies to cite, the ruling one first. A saved pick asks no reader again. Empty: none."""
+        """The policies to cite, the ruling one first. Empty: none.
+
+        A saved pick asks no reader again. It is dropped when one of its policies is no longer served.
+        """
         saved = f"{self._task_id}:frame:pick"
-        with suppress(UnknownNode):
-            return cast(list[str], self._graph.node(saved).props["policy_ids"])
         served = outside_policies(self._agents.served_policies, self._on)
+        with suppress(UnknownNode):
+            picked = cast(list[str], self._graph.node(saved).props["policy_ids"])
+            still = {*served.for_every_request, *(each.policy_id for each in served.ruling)}
+            return picked if still.issuperset(picked) else []
         if not (served.for_every_request and served.ruling):
             return []  # nothing could be named, so no reader is asked
         listed = [(each.title, each.text) for each in served.ruling]

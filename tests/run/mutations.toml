@@ -248,8 +248,8 @@ new = """[served.ruling[pick].policy_id]"""
 [[mutation]]
 name = "a step run again asks for a second pick beside the saved one"
 file = "../../src/core/run/task.py"
-old = """            return cast(list[str], self._graph.node(saved).props["policy_ids"])"""
-new = """            self._graph.node(saved)"""
+old = """            return picked if still.issuperset(picked) else []"""
+new = """            pass"""
 
 [[mutation]]
 name = "a reader is asked for a policy after the deadline"
@@ -280,3 +280,9 @@ file = "../../src/core/run/task.py"
 old = """        self._graph.put_node(Node(id=saved, type="Finding", props={"policy_ids": list(policy_ids)}))
 """
 new = ""
+
+[[mutation]]
+name = "a saved pick is cited after one of its policies left the served list"
+file = "../../src/core/run/task.py"
+old = """if still.issuperset(picked) else []"""
+new = """if picked else []"""
