@@ -20,7 +20,7 @@ from typing import Any, cast
 from pydantic import JsonValue
 
 from core.agents.liaison import Liaison
-from core.agents.router import Framed, nearest_workflow, pick_policy
+from core.agents.router import nearest_workflow, pick_policy
 from core.agents.submitter import list_records, still_quoted
 from core.contracts import (
     Agent,
@@ -82,7 +82,7 @@ _WORKFLOW_OF: Mapping[WriteKind, Workflow] = {
 class Agents:
     """What the kernel is handed and does not build."""
 
-    frame: Callable[[Received], Framed]  # the Router's reading of the request (M1)
+    frame: Callable[[Received], RequestFrame]  # the Router's reading of the request (M1)
     specs: Mapping[Workflow, WorkflowSpec[Any, Any]]  # as `load_specs` returned them
     policy: PolicyParams  # the Router's reading of the policies in force (M8)
     models: ModelPort
@@ -237,8 +237,7 @@ class TaskRun:
     # ---------- the nodes ----------
     def _frame(self, _state: TaskState) -> Update:
         self._framed_here = True
-        read = self._agents.frame(self._record)
-        frame = read.frame
+        frame = self._agents.frame(self._record)
         if (frame.task_id, frame.employee_id) != (self._task_id, self._employee_id):
             raise ContractError("a frame of another task")  # both come from the queue record, never a model
         frame_id = f"{self._task_id}:frame"
@@ -249,16 +248,16 @@ class TaskRun:
             update |= {"action": "no_action", "reason": "unsupported"}  # the edge to `route` reads this
             if frame.unsupported == "out_of_scope":
                 with suppress(Exception):  # with no policy named, it is still a request to do nothing with
-                    self._cite_policies(read.more_than_one)
+                    self._cite_policies()
         return update
 
-    def _cite_policies(self, more_than_one: bool) -> None:
+    def _cite_policies(self) -> None:
         """No plug-in works on a request outside the pilot, so the kernel cites its policies (D-74).
 
         The pick is saved before it is cited. A step that runs again writes the same Decision and edges, and
         each is stored once, so a citation that stopped part way is finished.
         """
-        if not (policy_ids := self._picked_policies(more_than_one)):
+        if not (policy_ids := self._picked_policies()):
             return
         self._builder.load_reference(self._on)
         decision = f"{self._task_id}:frame:policies"
@@ -268,13 +267,11 @@ class TaskRun:
         for policy_id in policy_ids:
             self._graph.put_edge(Edge(src=decision, type="SUPPORTED_BY", dst=policy_id))
 
-    def _picked_policies(self, more_than_one: bool) -> list[str]:
+    def _picked_policies(self) -> list[str]:
         """The policies to cite, the ruling one first. A saved pick asks no reader again. Empty: none."""
         saved = f"{self._task_id}:frame:pick"
         with suppress(UnknownNode):
             return cast(list[str], self._graph.node(saved).props["policy_ids"])
-        if more_than_one:
-            return []  # one policy would answer half of the message
         served = outside_policies(self._agents.served_policies, self._on)
         if not (served.for_every_request and served.ruling):
             return []  # nothing could be named, so no reader is asked

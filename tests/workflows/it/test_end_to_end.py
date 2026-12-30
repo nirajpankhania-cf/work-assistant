@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 
 from core import contracts as c
-from core.agents.router import Framed
 from core.report.outcome import Report
 from core.run.task import Agents, Settings, run_task
 from tests.contracts.support import CHECKER, LABELS, WORLD
@@ -92,20 +91,19 @@ def _nothing_read(*_: object) -> None:
     return None
 
 
-def _frame(world: Json, labels: Json) -> Callable[[Any], Framed]:
-    def frame(task: Any) -> Framed:
+def _frame(world: Json, labels: Json) -> Callable[[Any], c.RequestFrame]:
+    def frame(task: Any) -> c.RequestFrame:
         label = labels[task["task_id"]]
         resource = world["resources"][label["facts"]["resource_id"]]
         name = resource["aliases"][0] if label["typology"] == "it_alias" else resource["name"]
         level = label["facts"]["access_level"]
-        read = c.RequestFrame(
+        return c.RequestFrame(
             task_id=task["task_id"],
             employee_id=task["employee_id"],
             received_at=datetime.fromisoformat(task["received_at"]),
             as_of=date.fromisoformat(world["as_of"]),
             intent=c.ITIntent(resource_mention=f"the {name} folder", level=level, history="unknown"),
         )
-        return Framed(read)
 
     return frame
 

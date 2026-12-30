@@ -17,7 +17,6 @@ from typing import Any
 
 from core import contracts as c
 from core.agents.evidence import minutes_stated
-from core.agents.router import Framed
 from core.llm.readings import (
     AnswerReading,
     AnswerReadings,
@@ -168,15 +167,14 @@ def week_of(task: Json) -> date | None:
 
 
 def agents(models: Readers, internal: InternalCodes, as_of: str) -> Agents:
-    def frame(task: Any) -> Framed:
-        read = c.RequestFrame(
+    def frame(task: Any) -> c.RequestFrame:
+        return c.RequestFrame(
             task_id=task["task_id"],
             employee_id=task["employee_id"],
             received_at=datetime.fromisoformat(task["received_at"]),
             as_of=date.fromisoformat(as_of),
             intent=c.TimesheetIntent(week_start=week_of(task)),
         )
-        return Framed(read)
 
     return Agents(
         frame=frame,

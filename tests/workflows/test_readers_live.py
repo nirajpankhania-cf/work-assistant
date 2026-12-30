@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 
 from core.agents.router import Framed, Unframed, frame_request
-from core.contracts import Shape
+from core.contracts import RequestFrame, Shape
 from core.gateway.airlock import WITHHELD, Register, cut_text
 from core.gateway.client import read_queue
 from core.llm.fallback import Ladder
@@ -229,11 +229,11 @@ class Joined:
     def __init__(self, folder: Path, task_id: str, models: ModelPort) -> None:
         self.framed: Framed | Unframed | None = None
 
-        def frame(task: Any) -> Framed:
+        def frame(task: Any) -> RequestFrame:
             typed = Task.model_validate_json(json.dumps(task))
             self.framed = frame_request(typed, date.fromisoformat(WORLD["as_of"]), models)
             assert isinstance(self.framed, Framed)
-            return self.framed
+            return self.framed.frame
 
         read_history = history_reader(models)
         agents = Agents(

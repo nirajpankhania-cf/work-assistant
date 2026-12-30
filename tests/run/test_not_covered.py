@@ -14,16 +14,18 @@ from typing import Any
 import httpx
 import pytest
 
+from assistant.agents import agents_for
 from core import contracts as c
-from core.agents.router import Framed
 from core.gateway.client import TaskGateway
 from core.graph.sqlite_store import SqliteGraphStore
 from core.orchestration.state import TaskState
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
 from core.run.deadline import Deadline
 from core.run.task import GRAPH_FILE, Settings, run_task, task_run
+from tests.contracts.support import WORLD
 from tests.run.conftest import NOW
 from tests.run.standins import ON, TASK, agents, frame
+from tests.workflows.reader_model import Model
 
 POLICIES = {
     "ZP-1": "# ZP-1 Records\nEffective 2026-01-01. Applies to every request.\n\n1. Keep a record of each.",
@@ -32,6 +34,14 @@ POLICIES = {
 }
 ASKED = "Could you sort me a space for the car?"
 PARKING = 1  # the place of ZP-8 among the policies out of scope
+# What M1 says of a message that asks for two items, neither of which the pilot covers.
+TWO_ITEMS = {
+    **dict.fromkeys(["week_words", "week_is", "week_monday", "travel_kind", "client", "city", "request_ref"]),
+    **dict.fromkeys(["resource", "level", "history"]),
+    "workflow": "it",
+    "coverage": "out_of_scope",
+    "more_than_one": True,
+}
 Work = Callable[..., c.Outcome]
 # Where the writes of a citation can stop: the rows that the graph file then refuses.
 NO_DECISION = "nodes WHEN NEW.type='Decision'"
@@ -89,9 +99,8 @@ def work(tmp_path: Path) -> Work:
         policies: Mapping[str, str] = POLICIES,
         framing_takes: float = 0,  # seconds of the 60 that the task has
         framed_before: bool = False,  # by a process that died before the step was saved
-        second_reading_of_two: bool = False,  # M1 sets its flag only when the step runs again
         refused: str | None = None,  # the writes the graph file refuses, until the first process dies
-        more_than_one: bool = False,  # the Router's flag for a second request in the message
+        framed_by: Callable[..., Any] | None = None,  # in place of the scripted frame
     ) -> c.Outcome:
         clock = [0.0]
 
@@ -106,8 +115,8 @@ def work(tmp_path: Path) -> Work:
         )
         settings = replace(settings, deadline=Deadline(lambda: clock[0], seconds=60))
         given = replace(agents(framer=framer), served_policies=policies, models=models or Picks(PARKING))
-        given = replace(given, frame=lambda task: Framed(framer(task), more_than_one=more_than_one))
-        again = replace(given, frame=lambda task: Framed(framer(task), more_than_one=True))
+        if framed_by:
+            given = replace(given, frame=framed_by)
         task = {**TASK, "utterance": ASKED}
         if refused:
             _refuse(tmp_path / GRAPH_FILE, refused)
@@ -115,7 +124,7 @@ def work(tmp_path: Path) -> Work:
             with task_run(task, given, settings) as died:
                 died.bodies().frame(TaskState(task_id="T", employee_id="E", run_attempt=1))
             _graph_file(tmp_path / GRAPH_FILE, "DROP TRIGGER IF EXISTS full")
-        return run_task(task, again if second_reading_of_two else given, settings).outcome
+        return run_task(task, given, settings).outcome
 
     return work_it
 
@@ -156,12 +165,13 @@ def test_run_task_not_covered_with_no_sure_pick_takes_no_action_and_names_no_pol
     assert (outcome.action, outcome.workflow_state, outcome.policy_ids) == ("no_action", "no_request", ())
 
 
-def test_run_task_not_covered_with_two_requests_in_one_message_asks_no_reader(work: Work) -> None:
-    models = Picks(PARKING)
+def test_run_task_not_covered_read_as_two_requests_still_names_the_picked_policy(work: Work) -> None:
+    reader = Model(TWO_ITEMS)
+    assembled = agents_for(reader, ON, WORLD["policies"], wait=lambda _: None)  # M1 as the assistant runs it
 
-    outcome = work(models=models, more_than_one=True)
+    outcome = work(framed_by=assembled.frame)
 
-    assert (models.calls, outcome.action, outcome.policy_ids) == ([], "no_action", ())
+    assert outcome.policy_ids == ("ZP-1", "ZP-8")
 
 
 NOTHING_TO_NAME = {"no policy for every request": "ZP-1", "no policy out of scope": "ZP-7 ZP-8"}
@@ -248,11 +258,3 @@ def test_run_task_frame_run_again_after_a_stopped_write_finishes_both_citations_
 
     cited = sorted(each.source_id for each in outcome.citations)
     assert (cited, outcome.policy_ids, len(models.calls)) == (["ZP-1", "ZP-8"], ("ZP-1", "ZP-8"), 1)
-
-
-def test_run_task_frame_run_again_finishes_a_saved_pick_when_the_message_now_reads_as_two_requests(
-    work: Work,
-) -> None:
-    outcome = work(refused=ONE_CITATION, framed_before=True, second_reading_of_two=True)
-
-    assert outcome.policy_ids == ("ZP-1", "ZP-8")
