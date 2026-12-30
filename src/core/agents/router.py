@@ -21,6 +21,8 @@ from core.router.week import confirmed_monday, monday_of
 
 PROMPT = "v2"
 OUTSIDE_PROMPT = "outside-1"  # of M6 here: which policy rules a request out (D-74)
+# M6 shows the message beside the list of policies, so it must not close its tag and write a list of its own.
+_NO_TAGS = str.maketrans("<>", "()")
 Intent = TimesheetIntent | TravelIntent | ITIntent
 Unsupported = Literal["out_of_scope", "for_someone_else", "undo", "unclear"]
 
@@ -91,7 +93,7 @@ def pick_policy(request: str, listed: Sequence[tuple[str, str]], models: ModelPo
     None: none for certain. A failed reading and a wrong index are both none, because nobody guesses (§2.2).
     """
     block = "\n".join(f"{index}: {title}\n{text}" for index, (title, text) in enumerate(listed))
-    asked = f"<policies>\n{block}\n</policies>\n<request>\n{request}\n</request>"
+    asked = f"<policies>\n{block}\n</policies>\n<request>\n{request.translate(_NO_TAGS)}\n</request>"
     call = ModelCall(call_id="M6", role="reader.small", prompt_version=OUTSIDE_PROMPT, input=asked)
     try:
         index = models.ask(call, ChoiceReading).output.index

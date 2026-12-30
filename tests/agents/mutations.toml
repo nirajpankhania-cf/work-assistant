@@ -201,3 +201,9 @@ old = '''    except ModelFailure:
 new = '''    except KeyError:
         return None
     return index'''
+
+[[mutation]]
+name = "a message can close its tag and write a list of policies of its own"
+file = "../../src/core/agents/router.py"
+old = '''{request.translate(_NO_TAGS)}'''
+new = '''{request}'''
