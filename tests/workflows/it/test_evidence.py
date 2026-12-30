@@ -10,8 +10,10 @@ import pytest
 from core import contracts as c
 from core.graph.build import GraphBuilder
 from core.graph.sqlite_store import SqliteGraphStore
-from core.ports.graph_store import TaskGraph
+from core.llm.readings import ChoiceReading
+from core.ports.graph_store import Node, TaskGraph
 from core.ports.service import ServiceFailure, ServiceRead
+from tests.evidence.world import ScriptedModel
 from workflows.it.evidence import Said, evidence, found_for
 
 LEDGER = {
@@ -24,6 +26,8 @@ LEDGER = {
     "owner_history": [{"owner_id": "E-OWNER", "queue": "Owner queue", "effective": "2030-01-01"}],
 }
 
+LIBRARY = {**LEDGER, "resource_id": "RES-I", "name": "Quillon Image Library", "aliases": ["Quillon pictures"]}
+
 
 def _message(msg_id: str, text: str | None, role: str = "employee") -> dict[str, Any]:
     who = {"sender": "ann@firm.example", "author_role": role}
@@ -33,6 +37,8 @@ def _message(msg_id: str, text: str | None, role: str = "employee") -> dict[str,
 class Service:
     """Searches as the directory does: the whole term, inside a name. Keeps what it was asked."""
 
+    resources: tuple[dict[str, Any], ...] = (LEDGER,)
+
     def __init__(self, *messages: dict[str, Any]) -> None:
         self.messages, self.asked = messages, list[ServiceRead]()
 
@@ -40,7 +46,7 @@ class Service:
         self.asked.append(call)
         if call.route == "/v1/resources":
             term = dict(call.query)["q"].lower()
-            return {"resources": [LEDGER] if term in str(LEDGER["name"]).lower() else []}
+            return {"resources": [row for row in self.resources if term in str(row["name"]).lower()]}
         return {"messages": list(self.messages)}
 
 
@@ -50,6 +56,9 @@ def _frame(mention: str | None = "the Quillon Ledger folder") -> c.RequestFrame:
     return c.RequestFrame(
         task_id="T-7", employee_id="E-7", received_at=received, as_of=received.date(), intent=intent
     )
+
+
+ASKED = "Can I see the Quillon library?"
 
 
 def _no_history(*_: object) -> None:
@@ -63,9 +72,17 @@ def store(tmp_path: Path) -> Iterator[SqliteGraphStore]:
     opened.close()
 
 
-def _gather(store: SqliteGraphStore, service: Service, history: Any = _no_history, **frame: Any) -> TaskGraph:
+def _gather(
+    store: SqliteGraphStore,
+    service: Service,
+    history: Any = _no_history,
+    model: ScriptedModel | None = None,
+    **frame: Any,
+) -> TaskGraph:
     graph = store.task("T-7", "E-7")
-    evidence(history)(service, GraphBuilder(service, store, "T-7", "E-7"), graph, _frame(**frame))
+    graph.put_node(Node(id="T-7", type="Task", props={"utterance": ASKED}))
+    read = evidence(history, model or ScriptedModel())
+    read(service, GraphBuilder(service, store, "T-7", "E-7"), graph, _frame(**frame))
     return graph
 
 
@@ -75,6 +92,50 @@ def test_evidence_resource_the_request_names_is_found_and_stored(store: SqliteGr
 
     assert found_for(graph, "T-7").resource_id == "RES-L"
     assert graph.node("RES-L").type == "Resource"
+
+
+class TwoOfQuillon(Service):
+    resources = (LEDGER, LIBRARY)
+
+
+@pytest.mark.parametrize(
+    ("index", "expected"),
+    [(1, "RES-I"), (0, None), (None, None)],
+    ids=["the one that fits best", "another one", "no pick"],
+)
+def test_evidence_resource_named_in_short_is_the_pick_when_no_other_fits_as_well(
+    store: SqliteGraphStore, index: int | None, expected: str | None
+) -> None:
+    model = ScriptedModel(ChoiceReading(index=index))
+
+    graph = _gather(store, TwoOfQuillon(), model=model, mention="the Quillon library")
+
+    assert found_for(graph, "T-7").resource_id == expected
+
+
+def test_evidence_pick_is_made_from_the_whole_request_and_every_resource_found(
+    store: SqliteGraphStore,
+) -> None:
+    model = ScriptedModel(ChoiceReading(index=None))
+
+    _gather(store, TwoOfQuillon(), model=model, mention="the Quillon library")
+
+    assert model.calls[0].input == (
+        f"<request>\n{ASKED}\n</request>\n<words>the Quillon library</words>\n"
+        '<resources>\n0: "Quillon Ledger"\n1: "Quillon Image Library", "Quillon pictures"\n</resources>'
+    )
+
+
+@pytest.mark.parametrize(
+    "mention", ["the Quillon files", "HR ledger"], ids=["two fit", "a word too short to search for"]
+)
+def test_evidence_resource_with_a_possible_rival_is_not_put_to_the_model(
+    store: SqliteGraphStore, mention: str
+) -> None:
+    # The directory finds no term of two letters, so another resource may hold "HR" and stay unseen.
+    graph = _gather(store, TwoOfQuillon(), model=ScriptedModel(), mention=mention)
+
+    assert found_for(graph, "T-7").resource_id is None
 
 
 # ---------- the history ----------

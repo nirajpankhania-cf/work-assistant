@@ -121,7 +121,7 @@ class Ran:
             specs={"it": it_spec(GOVERNING, reader)},
             policy=POLICY,
             models=NoModel(),
-            evidence={"it": evidence(reader)},
+            evidence={"it": evidence(reader, NoModel())},
         )
         [task] = [each for each in world["tasks"] if each["task_id"] == task_id]
         with serving(folder / "mock.sqlite", folder / "world") as mock:

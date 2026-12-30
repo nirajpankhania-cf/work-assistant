@@ -301,3 +301,22 @@ name = "the level of access that broke is not filled in"
 file = "../../../src/workflows/it/rules.py"
 old = '''    if broke := _level_that_broke(case):'''
 new = '''    if False:'''
+
+# ---------- a resource named in short (D-72) ----------
+[[mutation]]
+name = "a resource that the model picks is used unchecked"
+file = "../../../src/workflows/it/evidence.py"
+old = '''return agreed(mention, (*known, unseen(mention)), read)'''
+new = '''return None if (index := read()) is None else known[index].record_id'''
+
+[[mutation]]
+name = "a resource that the search could not show is forgotten"
+file = "../../../src/workflows/it/evidence.py"
+old = '''(*known, unseen(mention))'''
+new = '''known'''
+
+[[mutation]]
+name = "the model reads the name without the request around it"
+file = "../../../src/workflows/it/evidence.py"
+old = '''request = str(graph.node(task_id).props["utterance"])'''
+new = '''request = mention'''

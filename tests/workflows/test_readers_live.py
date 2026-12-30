@@ -230,7 +230,7 @@ class Joined:
             policy=travel.POLICY.model_copy(update={"service_desk_queue": it.DESK}),
             models=models,
             evidence={
-                "it": it_evidence(read_history),
+                "it": it_evidence(read_history, models),
                 "travel": travel_evidence(preference_reader(models)),
             },
             estimate=estimate,
