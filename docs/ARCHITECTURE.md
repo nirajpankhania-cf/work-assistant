@@ -972,16 +972,17 @@ A model call that fails walks the same ladder. A rung that does not apply to a c
 | Rung | Trigger | Step |
 | --- | --- | --- |
 | 1 | The output fails its schema | One repair retry on the same model, with the validation error |
-| 2 | Timeout, 429 or 5xx | Two retries with backoff |
+| 2 | Timeout, 429 or 5xx | For a 429 or a 5xx, two retries with backoff. For a timeout, no retry here: go to rung 3 at once. The last model of the chain is tried once more. |
 | 3 | Still failing, or a failed span check | The next model in the role's chain. For readers that is the larger model (M11). For the writer it is the second writer. |
 | 4 | No model can answer | The deterministic fallback named for that call, where one exists: the secret patterns alone, the message template |
 | 5 | No fallback gives an answer | The safe end for that call: a question the policy requires anyway, or `clarify` with no write |
 
-A provider that fails five calls in a row is skipped for 60 seconds, so a dead provider costs each task one timeout and not ten.
+A provider that fails five calls in a row is skipped for 60 seconds, so a dead provider is not called again and again by the calls that follow.
 
 `src/core/llm/` runs rungs 1 to 3 and the skip rule (D-44). The caller gets one valid reading or one `ModelFailure`, and runs rungs 4 and 5. Four things the table does not say:
 
 - **One ask has 60 seconds**, with every retry, wait and model in it. One call has 20 seconds, or what is left of the 60. A wait that does not fit is not taken, and the ladder goes to the next model.
+- **A timeout is not retried on the same model.** It has used 20 of the 60 seconds, and two retries left no time for the next model. When the model that timed out is the last of its chain, it is tried once more if time is left. That is the largest reader, and a role with one model.
 - **A number outside its limit skips rung 1.** Told that 0 minutes is refused, a model answered 1. The next model reads the text again instead.
 - **A reply that was cut off or empty also skips rung 1**, and so does a refusal or a content-filter block. The same model would give the same result.
 - **Some failures stop the ladder.** A refused sign-in, and a request the provider calls invalid, would fail the same way on every model. A refused or missing sign-in, and a deployment that does not exist, are reported as `not_configured`, because a person has to fix them.
