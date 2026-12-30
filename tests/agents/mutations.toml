@@ -184,3 +184,20 @@ name = "a message with no words goes to the model"
 file = "../../src/core/agents/router.py"
 old = '''    if has_no_words(task):'''
 new = '''    if not task.utterance:'''
+
+# ---------- which listed policy rules a request out (M6, D-74) ----------
+[[mutation]]
+name = "an index past the list of policies is taken"
+file = "../../src/core/agents/router.py"
+old = '''if index is not None and index < len(listed) else None'''
+new = '''if index is not None else None'''
+
+[[mutation]]
+name = "a pick that failed stops the step instead of naming no policy"
+file = "../../src/core/agents/router.py"
+old = '''    except ModelFailure:
+        return None
+    return index'''
+new = '''    except KeyError:
+        return None
+    return index'''

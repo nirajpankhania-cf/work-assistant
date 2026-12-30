@@ -5,8 +5,9 @@ from typing import Any
 
 import pytest
 
-from core.agents.router import Framed, Unframed, frame_request
+from core.agents.router import Framed, Unframed, frame_request, pick_policy
 from core.contracts import ITIntent, NodeError, RequestFrame, Shape, TimesheetIntent, TravelIntent
+from core.llm.instructions import instructions
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
 from core.records import Task
 from tests.llm.test_request_reading import ACCESS, TIMESHEET, TRAVEL
@@ -290,3 +291,66 @@ def test_frame_of_a_message_with_no_words_is_unclear_without_asking_the_model(ut
 
     assert isinstance(found, Framed)
     assert (found.frame.unsupported, model.calls) == ("unclear", [])
+
+
+# ---------- which listed policy rules a request out (M6, D-74) ----------
+LISTED = (("Holidays", "Holidays are booked by post."), ("Parking", "Permits are given out at the desk."))
+ASKED = "Could you sort me a space for the car?"
+
+
+class Picks:
+    """Picks one listed policy, or fails."""
+
+    def __init__(self, reply: int | FailureKind | None) -> None:
+        self._reply, self.calls = reply, list[ModelCall]()
+
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        self.calls.append(call)
+        if isinstance(self._reply, str):
+            raise ModelFailure(call.call_id, self._reply)
+        return ModelReply[OutputT](
+            output=output.model_validate({"index": self._reply}),
+            model="fake",
+            input_tokens=1,
+            output_tokens=1,
+        )
+
+
+def test_pick_policy_gives_the_index_the_reader_chose() -> None:
+    assert pick_policy(ASKED, LISTED, Picks(1)) == 1
+
+
+NO_PICK: dict[str, int | FailureKind | None] = {
+    "none of them": None,
+    "an index past the list": 2,
+    "a failed call": "timeout",
+}
+
+
+@pytest.mark.parametrize("reply", NO_PICK.values(), ids=NO_PICK)
+def test_pick_policy_with_no_sure_index_is_none(reply: int | FailureKind | None) -> None:
+    assert pick_policy(ASKED, LISTED, Picks(reply)) is None
+
+
+def test_pick_policy_gives_the_small_reader_the_list_in_the_order_of_the_index_then_the_message() -> None:
+    model = Picks(0)
+
+    pick_policy(ASKED, LISTED, model)
+
+    [call] = model.calls
+    assert (call.call_id, call.role, call.input) == (
+        "M6",
+        "reader.small",
+        "<policies>\n0: Holidays\nHolidays are booked by post.\n"
+        "1: Parking\nPermits are given out at the desk.\n"
+        f"</policies>\n<request>\n{ASKED}\n</request>",
+    )
+
+
+def test_pick_policy_asks_with_instructions_of_its_own() -> None:
+    model = Picks(0)
+
+    pick_policy(ASKED, LISTED, model)
+
+    [call] = model.calls
+    assert (call.call_id, call.prompt_version) in instructions()

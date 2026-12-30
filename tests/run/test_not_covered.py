@@ -1,6 +1,6 @@
-"""What a request that the pilot does not cover ends with: the policies that say so, and nothing else (D-76).
+"""What a request that the pilot does not cover ends with: the policies that say so, and nothing else (D-74).
 
-Fast: the service is a function in this process. Every policy here is invented.
+Fast: the service is a function in this process, and the reader is scripted. Every policy here is invented.
 """
 
 from collections.abc import Callable, Mapping
@@ -14,70 +14,138 @@ import pytest
 
 from core import contracts as c
 from core.gateway.client import TaskGateway
-from core.run.task import Settings, run_task
+from core.orchestration.state import TaskState
+from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
+from core.run.deadline import Deadline
+from core.run.task import Settings, run_task, task_run
 from tests.run.conftest import NOW
 from tests.run.standins import ON, TASK, agents, frame
 
 POLICIES = {
     "ZP-1": "# ZP-1 Records\nEffective 2026-01-01. Applies to every request.\n\n1. Keep a record of each.",
     "ZP-7": "# ZP-7 Holidays\nEffective 2026-01-01. Out of scope for this pilot.\n\nHolidays go by post.",
+    "ZP-8": "# ZP-8 Parking\nEffective 2026-01-01. Out of scope for this pilot.\n\nPermits are at the desk.",
 }
-HOLIDAY = "I want to book a holiday."
+ASKED = "Could you sort me a space for the car?"
+PARKING = 1  # the place of ZP-8 among the policies out of scope
 Work = Callable[..., c.Outcome]
 
 
-def _service(request: httpx.Request, broken: httpx.Response | None = None) -> httpx.Response:
+class Picks:
+    """The reader of M6. It gives its picks in turn, and the last one from then on."""
+
+    def __init__(self, *replies: int | FailureKind | None) -> None:
+        self._replies, self.calls = list(replies), list[ModelCall]()
+
+    def ask[OutputT: c.Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        self.calls.append(call)
+        reply = self._replies.pop(0) if len(self._replies) > 1 else self._replies[0]
+        if isinstance(reply, str):
+            raise ModelFailure(call.call_id, reply)
+        read = output.model_validate({"index": reply})
+        return ModelReply[OutputT](output=read, model="fake", input_tokens=1, output_tokens=1)
+
+
+def _service(
+    request: httpx.Request, policies: Mapping[str, str], broken: httpx.Response | None
+) -> httpx.Response:
     """Serves the policies. Every other list is empty. `broken` is the reply for the cities."""
     [*_, last] = request.url.path.split("/")
-    if last in POLICIES:
-        return httpx.Response(200, json={"policy_id": last, "text": POLICIES[last]})
+    if last in policies:
+        return httpx.Response(200, json={"policy_id": last, "text": policies[last]})
     if last == "cities" and broken is not None:
         return broken
-    rows = [{"policy_id": each} for each in POLICIES] if last == "policies" else []
+    rows = [{"policy_id": each} for each in policies] if last == "policies" else []
     return httpx.Response(200, json={last: rows})
 
 
 @pytest.fixture
 def work(tmp_path: Path) -> Work:
     def work_it(
-        why: str | None = "out_of_scope", said: str = HOLIDAY, broken: httpx.Response | None = None
+        why: str | None = "out_of_scope",
+        models: Picks | None = None,
+        broken: httpx.Response | None = None,
+        policies: Mapping[str, str] = POLICIES,
+        deadline: Deadline | None = None,
+        framed_before: bool = False,  # by a process that died before the step was saved
     ) -> c.Outcome:
         def framer(task: Mapping[str, Any]) -> c.RequestFrame:
             return c.RequestFrame.model_validate({**frame(task).model_dump(), "unsupported": why})
 
-        connect = partial(TaskGateway, transport=httpx.MockTransport(partial(_service, broken=broken)))
+        service = partial(_service, policies=policies, broken=broken)
+        connect = partial(TaskGateway, transport=httpx.MockTransport(service))
         settings = Settings(
             "http://service.test", tmp_path, ON, True, lambda: NOW, lambda _: None, connect=connect
         )
-        given = replace(agents(framer=framer), served_policies=POLICIES)
-        return run_task({**TASK, "utterance": said}, given, settings).outcome
+        settings = replace(settings, deadline=deadline)
+        given = replace(agents(framer=framer), served_policies=policies, models=models or Picks(PARKING))
+        task = {**TASK, "utterance": ASKED}
+        if framed_before:
+            with task_run(task, given, settings) as died:
+                died.bodies().frame(TaskState(task_id="T", employee_id="E", run_attempt=1))
+        return run_task(task, given, settings).outcome
 
     return work_it
 
 
-def test_run_task_not_covered_cites_the_policy_that_rules_it_out_and_the_one_for_every_request(
-    work: Work,
+def test_run_task_not_covered_cites_the_picked_policy_and_the_one_for_every_request(work: Work) -> None:
+    assert [each.source_id for each in work().citations] == ["ZP-1", "ZP-8"]
+
+
+def test_run_task_not_covered_lists_the_picked_policy_and_the_one_for_every_request(work: Work) -> None:
+    assert work().policy_ids == ("ZP-1", "ZP-8")
+
+
+def test_run_task_not_covered_gives_the_reader_the_policies_out_of_scope_and_the_request(work: Work) -> None:
+    models = Picks(None)
+
+    work(models=models)
+
+    [call] = models.calls
+    assert call.input == (
+        "<policies>\n0: Holidays\nHolidays go by post.\n1: Parking\nPermits are at the desk.\n</policies>\n"
+        f"<request>\n{ASKED}\n</request>"
+    )
+
+
+NO_POLICY: dict[str, int | FailureKind | None] = {
+    "none of them": None,
+    "an index past the list": 2,
+    "a failed call": "timeout",
+}
+
+
+@pytest.mark.parametrize("reply", NO_POLICY.values(), ids=NO_POLICY)
+def test_run_task_not_covered_with_no_sure_pick_takes_no_action_and_names_no_policy(
+    work: Work, reply: int | FailureKind | None
 ) -> None:
-    assert [each.source_id for each in work().citations] == ["ZP-1", "ZP-7"]
+    outcome = work(models=Picks(reply))
+
+    assert (outcome.action, outcome.workflow_state, outcome.policy_ids) == ("no_action", "no_request", ())
 
 
-def test_run_task_not_covered_lists_the_policy_that_rules_it_out(work: Work) -> None:
-    assert work().policy_ids == ("ZP-1", "ZP-7")
+NOTHING_TO_NAME = {"no policy for every request": "ZP-1", "no policy out of scope": "ZP-7 ZP-8"}
 
 
-@pytest.mark.parametrize("why", ["for_someone_else", "undo", "unclear"])
-def test_run_task_not_covered_for_another_reason_names_no_policy(work: Work, why: str) -> None:
-    assert work(why).policy_ids == ()
+@pytest.mark.parametrize("gone", NOTHING_TO_NAME.values(), ids=NOTHING_TO_NAME)
+def test_run_task_not_covered_with_nothing_to_name_asks_no_reader(work: Work, gone: str) -> None:
+    served = {i: text for i, text in POLICIES.items() if i not in gone.split()}
+    models = Picks(0)
+
+    outcome = work(models=models, policies=served)
+
+    assert (models.calls, outcome.policy_ids) == ([], ())
 
 
-def test_run_task_not_covered_with_no_policy_certain_names_none(work: Work) -> None:
-    assert work(said="Please book my parking space.").policy_ids == ()
+@pytest.mark.parametrize("why", [None, "for_someone_else", "undo", "unclear"])
+def test_run_task_not_read_as_outside_the_pilot_asks_no_reader_for_its_policies(
+    work: Work, why: str | None
+) -> None:
+    models = Picks(PARKING)
 
+    outcome = work(why, models=models)
 
-def test_run_task_covered_is_never_given_the_policies_of_a_request_that_is_not(work: Work) -> None:
-    outcome = work(None, "Please do my timesheet for the week before my holiday.")
-
-    assert (outcome.policy_ids, outcome.citations) == ((), ())
+    assert (models.calls, outcome.policy_ids) == ([], ())
 
 
 BROKEN = {
@@ -93,3 +161,19 @@ def test_run_task_not_covered_with_a_list_that_cannot_be_read_still_takes_no_act
     outcome = work(broken=broken)
 
     assert (outcome.action, outcome.policy_ids) == ("no_action", ())
+
+
+def test_run_task_not_covered_past_its_deadline_asks_no_reader(work: Work) -> None:
+    models = Picks(PARKING)
+
+    work(models=models, deadline=Deadline(lambda: 0.0, seconds=0))
+
+    assert models.calls == []
+
+
+def test_run_task_frame_run_again_keeps_the_policies_of_the_first_reading(work: Work) -> None:
+    models = Picks(PARKING, 0)  # a second reading that would name another policy
+
+    outcome = work(models=models, framed_before=True)
+
+    assert outcome.policy_ids == ("ZP-1", "ZP-8")

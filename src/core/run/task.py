@@ -20,7 +20,7 @@ from typing import Any
 from pydantic import JsonValue
 
 from core.agents.liaison import Liaison
-from core.agents.router import nearest_workflow
+from core.agents.router import nearest_workflow, pick_policy
 from core.agents.submitter import list_records, still_quoted
 from core.contracts import (
     Agent,
@@ -46,14 +46,14 @@ from core.orchestration.graph import Bodies, TaskGraphBuilder, Update, run_to_en
 from core.orchestration.handover import Evidence, answer_pointer
 from core.orchestration.registry import EvidenceRead, SpecialistInput, WorkflowSpec
 from core.orchestration.state import TaskState
-from core.ports.graph_store import Edge, Node, TaskGraph
+from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import ModelPort
 from core.ports.service import GetRoute, ServiceFailure
 from core.records import Answer
 from core.report.message import told
 from core.report.outcome import Ended, Report, Reporter
 from core.router.decide import Event, NotCovered, WriteEnded, decide
-from core.router.outside import policies_outside
+from core.router.outside import outside_policies
 from core.run.deadline import Deadline, ModelsUntil
 from core.telemetry.tracing import Tracing
 from core.write_boundary import WriteBoundary, boundary_for
@@ -252,16 +252,22 @@ class TaskRun:
         return update
 
     def _cite_policies(self) -> None:
-        """No plug-in works on a request outside the pilot, so the kernel cites its policies (D-76)."""
-        request = str(self._record["utterance"])
-        policies = policies_outside(request, self._agents.served_policies, self._on)
-        if not policies:
+        """No plug-in works on a request outside the pilot, so the kernel cites its policies (D-74)."""
+        served = outside_policies(self._agents.served_policies, self._on)
+        if not (served.for_every_request and served.ruling):
+            return  # nothing could be named, so no reader is asked
+        decision = f"{self._task_id}:frame:policies"
+        with suppress(UnknownNode):
+            self._graph.node(decision)
+            return  # an earlier process picked. The store has no delete: a second pick would stand beside it
+        listed = [(each.title, each.text) for each in served.ruling]
+        pick = pick_policy(str(self._record["utterance"]), listed, self._models)
+        if pick is None:
             return
         self._builder.load_reference(self._on)
-        decision = f"{self._task_id}:frame:policies"
         props: dict[str, JsonValue] = {"claim": "These policies govern the request."}
         self._graph.put_node(Node(id=decision, type="Decision", props=props))
-        for policy_id in policies:
+        for policy_id in sorted((*served.for_every_request, served.ruling[pick].policy_id)):
             self._graph.put_edge(Edge(src=decision, type="SUPPORTED_BY", dst=policy_id))
 
     def _gather(self, state: TaskState) -> Update:

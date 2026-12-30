@@ -6,18 +6,21 @@ and listed in `unread`, and a model that gives no answer is an `Unframed` and no
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
 from core.contracts import ITIntent, NodeError, RequestFrame, TimesheetIntent, TravelIntent, Workflow
 from core.gateway.airlock import WITHHELD
+from core.llm.readings import ChoiceReading
 from core.llm.schemas import RequestReading
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
 from core.records import Task
 from core.router.week import confirmed_monday, monday_of
 
 PROMPT = "v2"
+OUTSIDE_PROMPT = "outside-1"  # of M6 here: which policy rules a request out (D-74)
 Intent = TimesheetIntent | TravelIntent | ITIntent
 Unsupported = Literal["out_of_scope", "for_someone_else", "undo", "unclear"]
 
@@ -80,6 +83,21 @@ def frame_request(task: Task, as_of: date, models: ModelPort) -> Framed | Unfram
     said = _Said(task.utterance)
     frame = _frame(task, as_of, _intent(reading, said, task.received_at.date()))
     return Framed(frame, tuple(said.unread), reading.more_than_one)
+
+
+def pick_policy(request: str, listed: Sequence[tuple[str, str]], models: ModelPort) -> int | None:
+    """M6. Which listed policy, by its title and text, rules out what the message asks for.
+
+    None: none for certain. A failed reading and a wrong index are both none, because nobody guesses (§2.2).
+    """
+    block = "\n".join(f"{index}: {title}\n{text}" for index, (title, text) in enumerate(listed))
+    asked = f"<policies>\n{block}\n</policies>\n<request>\n{request}\n</request>"
+    call = ModelCall(call_id="M6", role="reader.small", prompt_version=OUTSIDE_PROMPT, input=asked)
+    try:
+        index = models.ask(call, ChoiceReading).output.index
+    except ModelFailure:
+        return None
+    return index if index is not None and index < len(listed) else None
 
 
 def _frame(task: Task, as_of: date, intent: Intent, unsupported: Unsupported | None = None) -> RequestFrame:

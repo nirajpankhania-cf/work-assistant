@@ -1,98 +1,54 @@
-"""Which policies a request outside the pilot names, and that it names none when in doubt (D-76)."""
+"""What the served policies say about a request outside the pilot (D-74). Every policy here is invented."""
 
-import tomllib
 from datetime import date
-from pathlib import Path
 
 import pytest
 
-from core.router.outside import policies_outside
-from tests.contracts.support import WORLD
+from core.router.outside import OutsidePolicy, outside_policies
 
-SERVED: dict[str, str] = WORLD["policies"]
-ON = date.fromisoformat(WORLD["as_of"])
-CONSENT, HARDWARE, EXPENSE = "AQ-CONSENT-2026", "AQ-IT-HARDWARE-2026", "AQ-EXPENSE-2026"
-GROUPS = tomllib.loads(Path(__file__).with_name("outside_requests.toml").read_text(encoding="utf-8"))["group"]
-REQUESTS = [(said, group["names"], group["about"]) for group in GROUPS for said in group["requests"]]
-LAPTOP = "I need a new laptop."
-
-
-# ---------- the requests ----------
-@pytest.mark.parametrize(("said", "names", "about"), REQUESTS, ids=[f"{a}: {s}" for s, _, a in REQUESTS])
-def test_policies_outside_names_a_policy_only_when_the_whole_request_is_for_its_subject(
-    said: str, names: str, about: str
-) -> None:
-    assert policies_outside(said, SERVED, ON) == ((CONSENT, names) if names else ()), about
+ON = date(2031, 3, 14)
+HOLIDAYS = (
+    "# ZP-7 Holidays\nEffective 2031-01-01. Out of scope for the work assistant pilot.\n\n"
+    "Holidays are booked by post,\nwith a stamp."
+)
+EVERY = "# ZP-1 Records\nEffective 2031-01-01. Applies to every request.\n\n1. Keep a record of each."
+TEXTS = {"ZP-1": EVERY, "ZP-7": HOLIDAYS}
 
 
-# ---------- the library ----------
-def _hardware(old: str, new: str) -> dict[str, str]:
-    assert old in SERVED[HARDWARE]
-    return {**SERVED, HARDWARE: SERVED[HARDWARE].replace(old, new, 1)}
+def test_outside_policies_lists_a_policy_that_says_it_is_out_of_scope_with_what_it_says() -> None:
+    listed = outside_policies(TEXTS, ON).ruling
+
+    assert listed == (OutsidePolicy("ZP-7", "Holidays", "Holidays are booked by post, with a stamp."),)
 
 
-def _consent(old: str, new: str) -> dict[str, str]:
-    assert old in SERVED[CONSENT]
-    return {**SERVED, CONSENT: SERVED[CONSENT].replace(old, new, 1)}
-
-
-SCOPE = "Out of scope for the work assistant pilot."
-EVERY = "Applies to every request the work assistant handles for an employee."
-REPLACES = f"Replaces {HARDWARE}.\n\nAsk the front desk."
-NOT_CERTAIN = {
-    "superseded": _hardware(SCOPE, f"{SCOPE} Superseded on 2026-05-01."),
-    "replaced by a policy in force": {**SERVED, "NEW-1": f"# NEW-1 Desks\nEffective 2026-03-01. {REPLACES}"},
-    "replaced by an unreadable one": {**SERVED, "NEW-1": f"# NEW-1 Desks\nSince spring. {REPLACES}"},
-    "not yet in force": _hardware("2026-01-01", "2027-01-01"),
-    "no date": _hardware("Effective 2026-01-01. ", ""),
-    "a draft": _hardware("peripherals\n", "peripherals (draft)\n"),
-    "a header nobody can read": _hardware(SCOPE, f"{SCOPE} Valid in some offices only."),
-    "out of scope for some people": _hardware(SCOPE, "Out of scope for contractors."),
-    "not out of scope": _hardware(SCOPE, "This is not out of scope."),
-    "a part is out of scope": _hardware(SCOPE, "Repairs are out of scope."),
-    "out of scope until a day": _hardware(SCOPE, "Out of scope until 2026-03-01."),
-    "a policy in force has the word too": {
-        **SERVED,
-        "NEW-1": "# NEW-1 New staff\nEffective 2026-03-01.\n\nA laptop is given to each new employee.",
-    },
-    "the text leaves the thing out again": _hardware("in this pilot.", "in this pilot. Laptops are exempt."),
-    "the text says the assistant does it": _hardware("The assistant does not raise", "The assistant raises"),
-    "the text says that it has ended": _hardware("in this pilot.", "in this pilot. It was withdrawn in May."),
-    "the title leaves the thing out": _hardware("and peripherals", "other than laptops"),
-    "two policies on the subject": {**SERVED, "NEW-1": SERVED[HARDWARE].replace(HARDWARE, "NEW-1")},
-    "consent superseded": _consent(EVERY, f"{EVERY} Superseded on 2026-05-01."),
-    "consent for some requests only": _consent(EVERY, "Applies to every request for building access."),
-    "consent that nobody can read": _consent(EVERY, f"{EVERY} Not used in some offices."),
+NOT_LISTED = {
+    "says it of some people only": "Effective 2031-01-01. Out of scope for contractors.",
+    "superseded": "Superseded by ZP-8. Out of scope for this pilot.",
+    "not yet in force": "Effective 2032-01-01. Out of scope for this pilot.",
+    "no date": "Out of scope for this pilot.",
+    "a header not understood": "Effective 2031-01-01. Out of scope for this pilot. Perhaps.",
+    "in scope": "Effective 2031-01-01.",
 }
 
 
-@pytest.mark.parametrize("texts", NOT_CERTAIN.values(), ids=NOT_CERTAIN)
-def test_policies_outside_with_a_policy_not_known_to_govern_names_none(texts: dict[str, str]) -> None:
-    assert policies_outside(LAPTOP, texts, ON) == ()
+@pytest.mark.parametrize("header", NOT_LISTED.values(), ids=NOT_LISTED)
+def test_outside_policies_lists_no_policy_that_is_not_surely_out_of_scope_today(header: str) -> None:
+    text = f"# ZP-7 Holidays\n{header}\n\nHolidays are booked by post."
+
+    assert outside_policies({"ZP-1": EVERY, "ZP-7": text}, ON).ruling == ()
 
 
-def test_policies_outside_names_the_new_version_of_a_policy_alone() -> None:
-    new = SERVED[HARDWARE].replace(HARDWARE, "NEW-1").replace(SCOPE, f"Replaces {HARDWARE}. {SCOPE}")
-
-    assert policies_outside(LAPTOP, {**SERVED, "NEW-1": new}, ON) == (CONSENT, "NEW-1")
-
-
-def test_policies_outside_finds_a_policy_that_development_does_not_have() -> None:
-    text = "# ZP-7 Absence\nEffective 2026-03-01. Out of scope.\n\nHoliday requests go to staff care."
-
-    assert policies_outside("I want to book a holiday.", {**SERVED, "ZP-7": text}, ON) == (CONSENT, "ZP-7")
-
-
-def test_policies_outside_with_no_own_word_in_the_title_takes_no_other_word_for_it() -> None:
-    texts = {**SERVED, EXPENSE: SERVED[EXPENSE].replace("Expense claims\n", "Travel requests\n", 1)}
-
-    assert policies_outside("Submit my claim.", texts, ON) == ()
-
-
-def test_policies_outside_with_an_exception_in_the_title_names_none() -> None:
+def test_outside_policies_gives_the_policies_in_force_that_apply_to_every_request() -> None:
     texts = {
-        **SERVED,
-        EXPENSE: SERVED[EXPENSE].replace("Expense claims\n", "Expense claims except taxis\n", 1),
+        **TEXTS,
+        "ZP-2": EVERY.replace("ZP-1", "ZP-2").replace("2031-01-01", "2032-01-01"),
+        "ZP-3": EVERY.replace("ZP-1", "ZP-3").replace("every request", "every request for a room"),
     }
 
-    assert policies_outside("Submit my expense claim for the taxi.", texts, ON) == ()
+    assert outside_policies(texts, ON).for_every_request == ("ZP-1",)
+
+
+def test_outside_policies_does_not_take_a_policy_that_is_out_of_scope_for_one_for_every_request() -> None:
+    both = HOLIDAYS.replace("Out of scope", "Applies to every request. Out of scope")
+
+    assert outside_policies({"ZP-7": both}, ON).for_every_request == ()

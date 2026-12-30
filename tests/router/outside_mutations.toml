@@ -1,5 +1,5 @@
-# The policies of a request outside the pilot (D-76). Each entry breaks one guard on purpose. The fast tests
-# must fail for every one.
+# What the served policies say about a request outside the pilot (D-74). Each entry breaks one guard on
+# purpose. The fast tests must fail for every one.
 # Run: uv run python scripts/mutation_check.py tests/router/outside_mutations.toml
 test_command = [
     "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
@@ -8,40 +8,16 @@ test_command = [
 timeout_seconds = 120
 
 [[mutation]]
-name = "a request is outside the pilot when it only shares a word with a policy"
+name = "a policy that is not in force is listed or applies to every request"
 file = "../../src/core/router/outside.py"
-old = '''or not _asks_for(request, subjects[named[0]])'''
-new = '''or False'''
-
-[[mutation]]
-name = "a request on two subjects names the first"
-file = "../../src/core/router/outside.py"
-old = '''if len(named) != 1 or'''
-new = '''if not named or'''
-
-[[mutation]]
-name = "the policy that rules a request out is named with no policy for every request"
-file = "../../src/core/router/outside.py"
-old = '''or not general or'''
-new = '''or'''
-
-[[mutation]]
-name = "the policy for every request is left out"
-file = "../../src/core/router/outside.py"
-old = '''tuple(sorted((*general, *named)))'''
-new = '''tuple(named)'''
-
-[[mutation]]
-name = "a policy that is not in force rules a request out"
-file = "../../src/core/router/outside.py"
-old = '''if header.status == "in_force"}'''
+old = '''if headers[i].status == "in_force"}'''
 new = '''if True}'''
 
 [[mutation]]
-name = "a policy that says it covers a part is read as one for every request"
+name = "a policy that does not say it is out of scope is listed as out of scope"
 file = "../../src/core/router/outside.py"
-old = '''if any(map(_EVERY_REQUEST.fullmatch, policies[i].header))}'''
-new = '''if any(map(_EVERY_REQUEST.match, policies[i].header))}'''
+old = '''in_force.items() if any(map(_SCOPE.fullmatch, policy.header))}'''
+new = '''in_force.items()}'''
 
 [[mutation]]
 name = "a policy that is out of scope for some people is out of scope for all"
@@ -50,61 +26,13 @@ old = '''r"(?: (?:for|of) (?:the|this) (?:work )?(?:assistant(?: pilot)?|pilot))
 new = '''r"(?: .*)?",'''
 
 [[mutation]]
-name = "a text that takes its header back is not noticed"
+name = "a policy that says it covers a part is read as one for every request"
 file = "../../src/core/router/outside.py"
-old = '''outside = {i for i in scoped if _is_plain(policies[i])}'''
-new = '''outside = scoped'''
+old = '''any(map(_EVERY_REQUEST.fullmatch, p.header)))'''
+new = '''any(map(_EVERY_REQUEST.match, p.header)))'''
 
 [[mutation]]
-name = "a text that says the assistant does it is not noticed"
+name = "a policy out of scope is also named as one for every request"
 file = "../../src/core/router/outside.py"
-old = '''return refuses and not'''
-new = '''return not'''
-
-[[mutation]]
-name = "a text that makes an exception is not noticed"
-file = "../../src/core/router/outside.py"
-old = '''return refuses and not any(map(_DOUBT.search, said))'''
-new = '''return refuses'''
-
-[[mutation]]
-name = "a title that makes an exception is not noticed"
-file = "../../src/core/router/outside.py"
-old = '''said = (policy.title, *policy.sentences)'''
-new = '''said = policy.sentences'''
-
-[[mutation]]
-name = "a word of a policy in force names a subject outside the pilot"
-file = "../../src/core/router/outside.py"
-old = '''elsewhere = {word for i in others for word in _words(texts[i])}'''
-new = '''elsewhere = set[str]()'''
-
-[[mutation]]
-name = "a word that follows a name is taken for a name of its own"
-file = "../../src/core/router/outside.py"
-old = '''names.add(own[0])'''
-new = '''names |= set(own)'''
-
-[[mutation]]
-name = "a thing is read with words after it that nobody understood"
-file = "../../src/core/router/outside.py"
-old = '''return re.fullmatch(f"(?:{get}|{file}{name} requests?){_END}", said) is not None'''
-new = '''return re.match(f"(?:{get}|{file}{name} requests?){_END}", said) is not None'''
-
-[[mutation]]
-name = "a claim is read with words after it that nobody understood"
-file = "../../src/core/router/outside.py"
-old = '''return re.fullmatch(f"{claim}{_DETAIL}{_END}", said) is not None'''
-new = '''return re.match(f"{claim}{_DETAIL}{_END}", said) is not None'''
-
-[[mutation]]
-name = "a claim for something other than an occasion is read as one"
-file = "../../src/core/router/outside.py"
-old = '''rf"(?!(?:no|not|never|and|or|your|his|her|their|{_OCCASION})\b)[\w-]+ "'''
-new = '''r"[\w-]+ "'''
-
-[[mutation]]
-name = "a claim can be ordered like a thing"
-file = "../../src/core/router/outside.py"
-old = '''if subject.beside:  #'''
-new = '''if False:  #'''
+old = '''in_force.items() if i not in scoped}'''
+new = '''in_force.items()}'''
