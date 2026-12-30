@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from assistant.agents import agents_for
+from core.agents.router import OUTSIDE_PROMPT
 from core.contracts import Shape
 from core.gateway.client import read_queue
 from core.llm.instructions import instructions
@@ -26,6 +27,12 @@ from tests.workflows.timesheet.real import READINGS, week_of
 from tests.workflows.travel.real import intent_of, settings
 
 CUT = "[withheld]"
+# Requests of the `policy-edges` world for something else: the workflow nearest to each, and the title of the
+# policy that rules it out.
+SOMETHING_ELSE = {
+    "Can you order me a new laptop and a second monitor?": ("it", "Hardware and peripherals"),
+    "Please file my expense claim for the client dinner last week.": ("travel", "Expense claims"),
+}
 Json = dict[str, Any]
 
 
@@ -36,18 +43,27 @@ class Readings:
         self._now: Json = {}
 
     def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
-        if call.call_id in READINGS:
+        if call.call_id in READINGS and call.prompt_version != OUTSIDE_PROMPT:  # M6 also picks a policy
             read = READINGS[call.call_id](call.input)
             assert isinstance(read, output)
         else:
-            by_call = {"M1": self._request, "M5": self._preferences, "M14": self._history}
+            by_call = {"M1": self._request, "M5": self._preferences, "M6": self._policy, "M14": self._history}
             read = output.model_validate_json(json.dumps(by_call[call.call_id](call.input)))
         return ModelReply[OutputT](output=read, model="stand-in", input_tokens=1, output_tokens=1)
 
     def _request(self, asked: str) -> Json:
-        start = request_in(asked).partition(CUT)[0]
+        asked = request_in(asked)
+        if asked in SOMETHING_ELSE:
+            return {**_blank(SOMETHING_ELSE[asked][0]), "coverage": "out_of_scope"}
+        start = asked.partition(CUT)[0]
         self._now = next(task for task in WORLD["tasks"] if task["utterance"].startswith(start))
         return request_reading(self._now)
+
+    def _policy(self, asked: str) -> Json:
+        listed, _, said = asked.partition("\n</policies>\n")
+        _, title = SOMETHING_ELSE.get(request_in(said), ("", None))
+        found = title and re.search(rf"(?m)^(\d+): {re.escape(title)}$", listed)
+        return {"index": int(found[1]) if found else None}
 
     def _preferences(self, asked: str) -> Json:
         found = re.findall(r"departing before \d\d:\d\d", asked)
@@ -68,6 +84,12 @@ class Readings:
         return {"history": history, "text": len(texts) - 1, "quote": quote}
 
 
+def _blank(workflow: str) -> Json:
+    empty = ("week_words", "week_is", "week_monday", "travel_kind", "client", "city", "request_ref")
+    reading: Json = {**dict.fromkeys([*empty, "resource", "level", "history"]), "workflow": workflow}
+    return reading | {"coverage": "covered", "more_than_one": False}
+
+
 def request_in(asked: str) -> str:
     """The employee's words, without the day and the tags that the Router puts around them."""
     _, tag, rest = asked.partition("<request>\n")
@@ -76,9 +98,7 @@ def request_in(asked: str) -> str:
 
 def request_reading(task: Json) -> Json:
     label = LABELS[task["task_id"]]
-    empty = ("week_words", "week_is", "week_monday", "travel_kind", "client", "city", "request_ref")
-    reading: Json = {**dict.fromkeys([*empty, "resource", "level", "history"]), "workflow": label["workflow"]}
-    reading |= {"coverage": "covered", "more_than_one": False}
+    reading = _blank(label["workflow"])
     if label["workflow"] == "timesheet" and (monday := week_of(task)):
         reading |= {"week_words": monday.isoformat(), "week_is": "dated"}
     if label["workflow"] == "travel":

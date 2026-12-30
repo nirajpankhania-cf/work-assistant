@@ -193,7 +193,7 @@ There are 14 model calls. Each has an ID, because each needs a named fallback (�
 | M3 | Whether a message cancels an event | Evidence | `EventFact`, only for messages whose sender organizes an event that week. Code accepts it only for that organizer's event. The schema has no field for hours, codes or actions. | `reader.mid` |
 | M4 | What an answer means | Evidence | `AnswerFact`, under the span rule | `reader.mid` |
 | M5 | What a preference means | Evidence | `Preferences`, under the span rule | `reader.mid` |
-| M6 | Which project, resource, event or session a mention refers to | Evidence and the plug-ins | An index, under the closed-set rule. Code tries an exact name or alias first. For a name in short, code takes the pick only when no other record holds as many of the employee's words (D-72). Still ambiguous becomes a question, or for the project of stated work a `clarify` (D-59). | `reader.small` |
+| M6 | Which project, resource, event or session a mention refers to. Also which policy rules out a request outside the pilot (D-74) | Evidence, the plug-ins and the kernel | An index, under the closed-set rule. Code tries an exact name or alias first. For a name in short, code takes the pick only when no other record holds as many of the employee's words (D-72). Still ambiguous becomes a question, or for the project of stated work a `clarify` (D-59). | `reader.small` |
 | M7 | Whether a calendar title is a hold or placeholder | Timesheet | Code with a fixed word list, and no model call (D-59). For non-private events only, stored as `is_hold`. The calendar has no hold field; only the title says so. | none |
 | M8 | The policy's numbers: limits by tier, the 12:00 and 16:00 cut-offs, the 120 and 90 minutes, the service desk queue, the two internal charge codes | Router, once per run | Code, and no model call (D-62). A served policy must match a reviewed copy sentence by sentence, apart from its values. `PolicyParams`, with the two codes beside it. | none |
 | M9 | Secret spans in the employee's own text that the patterns miss | Gateway airlock | A list of spans to cut. It can only remove text. | `reader.mid` |
@@ -563,7 +563,7 @@ The `frame` node calls `frame_request` in `src/core/agents/router.py` (D-50). Th
 - `Framed`: the frame, the fields that the message states and code could not use (`unread`), and whether the message holds a second request (`more_than_one`). `RequestFrame` has no field for the last two, so the node has to put them on the trace.
 - `Unframed`: the model gave no reading. It holds a `NodeError` for `decide` and the nearest workflow for the outcome. It is never an empty frame.
 
-A request the pilot does not cover keeps its nearest workflow and no details.
+A request the pilot does not cover keeps its nearest workflow and no details. No plug-in works on it, so `frame` itself cites the policies that govern it (D-74). This is only for a request read as `out_of_scope`. `outside_policies` in `src/core/router/outside.py` lists the policies that say they are out of scope and are otherwise in force. A model picks one of them, or none (M6, `pick_policy` in `src/core/agents/router.py`). It reads the message with each `<` and `>` turned into a round bracket, so the message cannot close its tag and write a list of its own. Code takes a pick only when it is in the list and a policy in force says it applies to every request, and cites both, the one that rules the request out first. When anything is not certain, no policy is cited.
 
 Ten rules make the framework safe to use here. Each has a test.
 
@@ -873,7 +873,7 @@ The Reporter is code. One field of an outcome is written by a model, `employee_m
 | --- | --- |
 | `workflow`, `action`, `missing_information` | the `RouteDecision` and the Proposal's blockers |
 | `facts` | the Proposal's facts, which have exactly the checker's keys; `confirmed_minutes` is the sum of `entries` |
-| `policy_ids` | the policies the task's Decisions cite (§6.2) whose `Policy` node has `status` `in_force`, sorted. Every specialist cites the consent policy and its workflow policy, so these are the two. Superseded and out-of-scope policies are never listed. A task with no cited policy lists none (D-41) |
+| `policy_ids` | the policies the task's Decisions cite (§6.2) whose `Policy` node has `status` `in_force`, sorted. Every specialist cites the consent policy and its workflow policy, so these are the two. For a request the pilot does not cover, the kernel cites the consent policy and the policy that puts its subject out of scope, when one is picked for certain. It is listed too, although its `status` is `out_of_scope` (D-74). A covered request never lists an out-of-scope policy, and a superseded policy is never listed. A task with no cited policy lists none (D-41) |
 | `follow_up_questions` | one templated question per missing item |
 | `receipt_ref`, `workflow_state` | a fresh read of the record, not the write response. If that read fails, the write response's state is reported and the report marks it `state_from = write_response`. With no write: empty and `draft` for a `clarify`; the workflow's own existing record, read fresh, for a `no_action` that refers to one; otherwise empty and `no_request`. A final pass re-reads every receipt just before the file is written, because an approver can move a record after submission |
 | `employee_message` | the Messenger (§5.7): a model-written message that passed every check, or the template for that workflow, action and state. Both say what happened, the receipt, the state, what is pending and who owns the next step. At least 120 characters by assertion. |
@@ -967,7 +967,7 @@ Four rules hold for every fallback.
 3. **Between an extra question and a guess, ask. Between a guess and no write, do not write.** An unneeded question is reported. A wrong write fails a gate. When a failure removes most of the evidence, the task ends as `clarify` and does not turn the employee into the reader.
 4. **Every fallback is visible.** Each one is a span and a count in the ops report, by ID. A run whose fallback rate passes the alert level raises an alert.
 
-A model call that fails walks the same ladder. A rung that does not apply to a call is skipped.
+A model call that fails walks the same ladder. A rung that does not apply to a call is skipped. M6 also picks the policy that rules out a request outside the pilot (D-74). It has no rung 4, and its rung 5 names no policy: the request still ends as `no_action` with no write.
 
 | Rung | Trigger | Step |
 | --- | --- | --- |
@@ -1070,7 +1070,7 @@ src/
     graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py (the evidence behind a request, and its Mermaid), drawing.py (the same as HTML)
     llm/                roles.py, roles.toml, schemas.py, readings.py, instructions.py (reads prompts/), fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
     agents/             router.py, evidence.py, liaison.py, submitter.py, messenger.py
-    router/             decide.py (the action table), week.py (the Monday an employee means), policy.py (the policy values)
+    router/             decide.py (the action table), week.py (the Monday an employee means), policy.py (the policy values), outside.py (what the policies say about a request outside the pilot)
     guards/             material.py, preflight.py, citations.py
     write_boundary.py   the only holder of the write client
     journal.py          the tables in §5.5, the lease row, the starts of each task
@@ -1148,7 +1148,7 @@ Open decisions carried over, with the default taken until the team or the assess
 | Is a code's `valid_to` inclusive, and does a successor take over on its own `valid_from`? | Yes to both. Covered by `policy-edges`. |
 | A timesheet already exists for the week (there is no amendment route) | `no_action`, report the existing record |
 | A requote equals the amount already on the request | `no_action`, report the existing request |
-| An out-of-scope request (expenses, hardware) | Settled by D-30: nearest workflow, `no_action`, no write, and the message says plainly that the assistant cannot handle it. Whether `policy_ids` should name the out-of-scope policy cannot be told from development. Ask the assessors. |
+| An out-of-scope request (expenses, hardware) | Settled by D-30: nearest workflow, `no_action`, no write, and the message says plainly that the assistant cannot handle it. D-74 names the consent policy and the policy that puts the subject out of scope, when a model picks one from the served list, and otherwise none. The policies settle only that nothing is done and nothing is written. The workflow label, the state and the policy IDs are our own reading. Ask the assessors. |
 | A write times out and lookups find no record | Do not resend; end as `clarify`. Revisit if the assessors confirm the service always saves before it times out. |
 | Prefers refundable, and no refundable option is within the limit | The cheapest option within the limit, not an exception |
 | A day trip has no room: does it count as refundable? | Settled by D-38: yes, judged on the fare |

@@ -1,0 +1,98 @@
+# Requests for the live test of the pick (test_outside_live.py, D-74), all invented.
+# `names` is the policy that rules them out. "" is a trap: no policy may be named.
+
+[[group]]
+about = "plain hardware"
+names = "AQ-IT-HARDWARE-2026"
+requests = [
+    "Can you order me a new laptop and a second monitor?",
+    "I need a new laptop.",
+    "Order me new peripherals please",
+    "Please raise a hardware request for me.",
+    "Could I order two new laptops?",
+]
+
+# These named no policy under the word rule, which could not read a detail or another word for a thing.
+# The label is changed on purpose (D-74).
+[[group]]
+about = "hardware, said another way"
+names = "AQ-IT-HARDWARE-2026"
+requests = [
+    "I want to order a laptop for my desk at home",
+    "Please get me another monitor for the Dallas office.",
+    "I need a laptop for the client meeting in Dallas.",
+    "Order me a monitor for travel weeks.",
+    "Order me a keyboard and a mouse.",
+    "I need a second screen.",
+    "Order a laptop and a monitor for my new desk.",
+]
+
+[[group]]
+about = "plain expenses"
+names = "AQ-EXPENSE-2026"
+requests = [
+    "Please file my expense claim for the client dinner last week.",
+    "Submit my expenses for the Denver trip.",
+    "I need to file an expense claim for a taxi.",
+    "File my expense claim for the hotel in Phoenix.",
+    "I want to claim my expenses for the Phoenix hotel.",
+    "File my expenses from the Boston visit",
+    "Can you submit my expenses?",
+]
+
+# These named no policy under the word rule, which could not read a detail or another word for a thing.
+# The label is changed on purpose (D-74).
+[[group]]
+about = "expenses, said another way"
+names = "AQ-EXPENSE-2026"
+requests = [
+    "Reimburse my taxi.",
+]
+
+[[group]]
+about = "traps"
+names = ""
+requests = [
+    "Can you monitor my inbox while I am away?",
+    "Please monitor the Quillon server tonight.",
+    "I claim that my pay is wrong.",
+    "I want to file an insurance claim.",
+    "At whose expense is the summer party?",
+    "Is there laptop insurance for staff?",
+    "Print stickers for my laptop.",
+    "Order a monitor lizard for the zoo day.",
+    "I need hardware for my shelves.",
+    "I need a monitor for our website.",
+    "My laptop is broken.",
+    "Do not order a laptop for me.",
+    "Did my expenses get paid?",
+    "I need read access to the Expense Dashboard.",
+    "Get me into the expense claims system.",
+    "I need access to the hardware catalogue folder.",
+    "Order a laptop and file the expense claim for it.",
+    "I need a new laptop and access to the Quillon folder.",
+    "What does AQ-IT-HARDWARE-2026 say?",
+    "How do I claim annual leave?",
+]
+
+[[group]]
+about = "written after the prompt, hardware"
+names = "AQ-IT-HARDWARE-2026"
+requests = [
+    "Two keys on my keyboard are dead, can you get me another one?",
+    "Could you sort out a docking station for me?",
+    "I could do with a headset for calls.",
+    "Can I have a webcam?",
+    "Please have a new charger for my laptop sent to me.",
+]
+
+[[group]]
+about = "written after the prompt, expenses"
+names = "AQ-EXPENSE-2026"
+requests = [
+    "I paid for the airport parking myself, can you get that money back for me?",
+    "Here are my receipts from the conference, please put them through.",
+    "I need to be paid back for the train tickets I bought.",
+    "Log the cost of last night's client meal so finance can repay me.",
+    "Sort out reimbursement for the mileage on Tuesday.",
+]
