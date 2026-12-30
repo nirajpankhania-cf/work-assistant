@@ -171,6 +171,30 @@ def test_second_reading_that_joins_two_projects_under_both_names_does_not_agree(
     assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
 
 
+OVERLAPPING = _changed(AFTERNOON, quote="a morning and for an afternoon")
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [((MORNING, OVERLAPPING), (WHOLE_DAY,)), ((WHOLE_DAY,), (MORNING, OVERLAPPING))],
+    ids=["the second reader joins them", "the first reader joins them"],
+)
+def test_second_reading_that_joins_two_pieces_whose_quotes_overlap_does_not_agree(
+    world: World, first: tuple[WorkReading, ...], second: tuple[WorkReading, ...]
+) -> None:
+    model = ScriptedModel(WorkReadings(claims=first), WorkReadings(claims=second))
+
+    assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
+
+
+def test_second_reading_that_joins_a_piece_quoted_from_before_the_whole_does_not_agree(world: World) -> None:
+    before = _changed(MORNING, quote="Pier audit at the yard")
+    whole = _changed(WHOLE_DAY, quote="for a morning and for an afternoon")
+    model = ScriptedModel(WorkReadings(claims=(before, AFTERNOON)), WorkReadings(claims=(whole,)))
+
+    assert world.read_week(SPLIT_NOTE, model).claim_ids == ()
+
+
 def test_second_reading_that_joins_a_piece_with_no_amount_does_not_agree(world: World) -> None:
     morning, nothing = _changed(MORNING, minutes=360), _changed(AFTERNOON, minutes=0)
     model = ScriptedModel(WorkReadings(claims=(morning, nothing)), WorkReadings(claims=(WHOLE_DAY,)))
@@ -230,6 +254,19 @@ def test_second_reading_that_reads_work_alike_agrees_when_two_quotes_start_at_on
     second = WorkReadings(claims=(_changed(visit, quote="Pier audit then"), paperwork))
 
     assert world.read_week(week, ScriptedModel(first, second)).unread == ()
+
+
+def test_second_reading_that_swaps_the_amounts_of_two_quotes_starting_at_one_place_does_not_agree(
+    world: World,
+) -> None:
+    visit = _piece("Pier audit", 60, "project")
+    longer = _piece("Pier audit then the drawings", 90, "project")
+    week = Week(notes=[note("N-1", "2031-03-04", "Pier audit then the drawings, for most of the day.")])
+    swapped = WorkReadings(claims=(_changed(visit, minutes=90), _changed(longer, minutes=60)))
+
+    result = world.read_week(week, ScriptedModel(WorkReadings(claims=(visit, longer)), swapped))
+
+    assert result.claim_ids == ()
 
 
 def test_second_reading_never_saves_a_quote_that_is_not_in_the_source(world: World) -> None:

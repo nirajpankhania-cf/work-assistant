@@ -20,6 +20,25 @@ old = '''_WAITS = (1.0, 2.0)'''
 new = '''_WAITS = (1.0,)'''
 
 [[mutation]]
+name = "a model that timed out is asked again before the next one"
+file = "../../src/core/llm/fallback.py"
+old = '''if timed_out or deployment != models[-1]:'''
+new = '''if timed_out:'''
+
+[[mutation]]
+name = "the last model gets no second try after a timeout"
+file = "../../src/core/llm/fallback.py"
+old = '''if timed_out or deployment != models[-1]:'''
+new = '''if True:'''
+
+[[mutation]]
+name = "the last model is tried again after every timeout"
+file = "../../src/core/llm/fallback.py"
+old = '''                    timed_out = True
+'''
+new = ''''''
+
+[[mutation]]
 name = "one ask has no total time limit"
 file = "../../src/core/llm/fallback.py"
 old = '''self._clock() + TOTAL_SECONDS
