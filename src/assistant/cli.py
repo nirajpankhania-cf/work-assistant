@@ -35,6 +35,11 @@ from core.run.worker import RunStopped, Worker
 from core.telemetry.tracing import trace_file
 
 A_DAY = 86_400
+# A new folder knows nothing of a write sent from the old one, so it would report that nothing was sent.
+NEW_FOLDER = (
+    "With --task, use a new folder only if nothing was sent. "
+    "To look up a write, give the same --out without --task"
+)
 
 
 def _seconds(given: str) -> float:
@@ -47,12 +52,30 @@ def _seconds(given: str) -> float:
     return seconds
 
 
+class _Once(argparse.Action):
+    """argparse keeps the last value of a repeated option, so the others would be dropped without a word."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"give {option_string} only once")
+        setattr(namespace, self.dest, values)
+
+
 def parser() -> argparse.ArgumentParser:
     commands = argparse.ArgumentParser(prog="assistant")
     named = commands.add_subparsers(dest="command", required=True)
     run = named.add_parser("run", help="work through the whole queue and write submissions.json")
     run.add_argument(
         "--out", type=Path, required=True, help="the output folder. The same folder again resumes"
+    )
+    run.add_argument(
+        "--task", action=_Once, help="work only the request with this ID. Needs a new --out folder"
     )
     run.add_argument("--service-url", help="the company service. Default: ASSISTANT_SERVICE_URL")
     run.add_argument("--replay", type=Path, help="play back recorded model replies. Local service only")
@@ -75,6 +98,8 @@ def parser() -> argparse.ArgumentParser:
     graph = named.add_parser("graph", help="draw the evidence behind one request of a finished run")
     graph.add_argument("--out", type=Path, required=True, help="the output folder of that run")
     graph.add_argument("--task", required=True, help="the ID of the request")
+    show = named.add_parser("show", help="write show.html, to watch one request of a finished run")
+    show.add_argument("--out", type=Path, required=True, help="the output folder of that run")
     return commands
 
 
@@ -86,11 +111,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _report(options, os.environ)
         if options.command == "graph":
             return _graph(options, os.environ)
+        if options.command == "show":
+            return _show(options, os.environ)
         return run(options, os.environ)
     except RunStopped as stopped:
         return _failed(2, str(stopped))
     except KeyboardInterrupt:
-        return _failed(130, "stopped by hand. The same command goes on")
+        one = options.command == "run" and options.task is not None
+        next_step = NEW_FOLDER if one else "The same command goes on"
+        return _failed(130, f"stopped by hand. {next_step}")
     except OSError as failed:  # the outcomes are in the journal, so the same command again writes the file
         return _failed(1, f"the output file cannot be written: {type(failed).__name__}")
     except Exception as failed:  # its text may hold anything
@@ -108,6 +137,14 @@ def _graph(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     from assistant.evidence_graph import draw
 
     _say(draw(options.out, _state_folder(options, settings) / "graph.sqlite", options.task))
+    return 0
+
+
+def _show(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    from assistant.show_request import show
+
+    state_folder = _state_folder(options, settings)
+    _say(show(options.out, state_folder, state_folder / "graph.sqlite"))
     return 0
 
 
@@ -141,6 +178,10 @@ def _work_the_queue(
     *,
     writes_enabled: bool,
 ) -> int:
+    # One request is shown as new work. An outcome from before would pass for one, so the folder must be new.
+    # A request is started only when it is worked, so a run that stopped before that left the folder usable.
+    if options.task is not None and journal.started_tasks():
+        raise RunStopped(f"the state folder has already been used. {NEW_FOLDER}")
     try:
         with no_longer_than(options.request_seconds):
             prepared = _prepared(url, options, settings, state_folder, writes_enabled=writes_enabled)
@@ -189,7 +230,13 @@ def _work_the_queue(
     finally:
         worker.stop()
     if left := len(_open(tasks, state_folder)):
-        _say(f"warning: {left} requests are not finished. The same command goes on with them")
+        if options.task is None:
+            _say(f"warning: {left} requests are not finished. The same command goes on with them")
+        else:  # the same command is refused now, and a new folder starts from nothing
+            _say(
+                "warning: the request is not finished. "
+                "Run it in a new folder, but only if nothing was sent from this one"
+            )
     if untraced := sum(not trace_file(state_folder, task["task_id"]).is_file() for task in tasks):
         _say(f"warning: {untraced} requests have no trace file")
     _say(f"{len(outcomes)} outcomes written to {options.out / SUBMISSION}")
@@ -214,10 +261,15 @@ def _prepared(
         _say(f"warning: {unusable} queue rows cannot be used and are not in the file")
     if unusable and not tasks:
         raise RunStopped("no row of the queue can be used")
+    queued = tasks
+    if options.task is not None:
+        tasks = tuple(task for task in queued if task["task_id"] == options.task)
+        if not tasks:
+            raise RunStopped(f"no request in the queue has the ID {options.task}")
     if not tasks:
         _say("warning: the queue is empty")
         return None
-    router = _router(url, tasks)
+    router = _router(url, (*tasks, *queued))  # the chosen one first
     on = day_of_the_run(router)
     check_readers(_open(tasks, state_folder), on, models)
     if not writes_enabled:

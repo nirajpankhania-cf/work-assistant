@@ -275,3 +275,122 @@ def test_run_with_an_unexpected_error_shows_only_its_type(
 
     said = capsys.readouterr().err
     assert (exit_code, "InvalidURL" in said, "planted" in said) == (1, True, False)
+
+
+# ---------- one chosen request ----------
+def _run_one(url: str, out: Path, recording: Path, task_id: str, *more: str) -> int:
+    given = ["run", "--service-url", url, "--out", str(out), "--replay", str(recording)]
+    return main([*given, "--task", task_id, *more])
+
+
+def test_run_with_a_task_writes_only_that_outcome(tmp_path: Path, recording: Path) -> None:
+    tasks = [_request("T-1"), _request("T-2"), _request("T-3")]
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=tasks)) as mock:
+        exit_code = _run_one(mock.url, tmp_path / "out", recording, "T-2")
+
+    assert (exit_code, _actions(tmp_path / "out")) == (0, {"T-2": "clarify"})
+
+
+def test_run_with_a_task_the_queue_does_not_hold_stops_and_writes_no_file(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+        exit_code = _run_one(mock.url, tmp_path / "out", recording, "T-9")
+
+    said = capsys.readouterr().err
+    assert (exit_code, said, (tmp_path / "out" / "submissions.json").exists()) == (
+        2,
+        "assistant: no request in the queue has the ID T-9\n",
+        False,
+    )
+
+
+def test_run_with_a_task_in_a_folder_where_a_request_was_started_is_refused(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tasks = [_request("T-1"), _request("T-2")]
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=tasks)) as mock:
+        _run_one(mock.url, tmp_path / "out", recording, "T-1")
+        exit_code = _run_one(mock.url, tmp_path / "out", recording, "T-2")
+
+    said = capsys.readouterr().err
+    assert (exit_code, "use a new folder" in said, _actions(tmp_path / "out")) == (
+        2,
+        True,
+        {"T-1": "clarify"},
+    )
+
+
+def test_run_with_a_task_in_a_used_folder_says_how_to_look_up_a_write(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+        _run_one(mock.url, tmp_path / "out", recording, "T-1")
+        _run_one(mock.url, tmp_path / "out", recording, "T-1")
+
+    said = capsys.readouterr().err
+    assert ("only if nothing was sent" in said, "same --out without --task" in said) == (True, True)
+
+
+def test_run_with_a_task_takes_a_folder_that_an_unknown_id_was_tried_in(
+    tmp_path: Path, recording: Path
+) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+        _run_one(mock.url, tmp_path / "out", recording, "T-9")
+        exit_code = _run_one(mock.url, tmp_path / "out", recording, "T-1")
+
+    assert (exit_code, _actions(tmp_path / "out")) == (0, {"T-1": "clarify"})
+
+
+def test_run_with_a_task_that_is_not_finished_does_not_say_the_same_command_goes_on(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+        _run_one(mock.url, tmp_path / "out", recording, "T-1", "--run-seconds", "0.000001")
+
+    warned = [line for line in capsys.readouterr().out.splitlines() if "not finished" in line]
+    assert warned[-1] == (
+        "warning: the request is not finished. "
+        "Run it in a new folder, but only if nothing was sent from this one"
+    )
+
+
+def test_run_with_a_task_stopped_by_hand_says_to_use_a_new_folder(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupted(*_: object) -> int:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("assistant.cli.run", interrupted)  # no signal can be sent to this process safely
+
+    exit_code = main(["run", "--out", str(tmp_path), "--task", "T-1"])
+
+    said = capsys.readouterr().err
+    assert (exit_code, "only if nothing was sent" in said, "same --out without --task" in said) == (
+        130,
+        True,
+        True,
+    )
+
+
+def test_run_with_two_tasks_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    given = ["run", "--service-url", NOWHERE, "--out", str(tmp_path), "--task", "T-1", "--task", "T-2"]
+
+    with pytest.raises(SystemExit) as stopped:
+        main(given)
+
+    assert (stopped.value.code, "give --task only once" in capsys.readouterr().err) == (2, True)
+
+
+def test_run_with_a_task_that_names_no_employee_still_ends_as_clarify(
+    tmp_path: Path, recording: Path
+) -> None:
+    # The start checks read under the ID of a request. The chosen one has none that can be used.
+    tasks = [_request("T-1", ""), _request("T-2")]
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=tasks)) as mock:
+        exit_code = _run_one(mock.url, tmp_path / "out", recording, "T-1")
+
+    assert (exit_code, _actions(tmp_path / "out")) == (0, {"T-1": "clarify"})
