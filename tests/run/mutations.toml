@@ -313,6 +313,13 @@ old = """        self._graph.put_node(Node(id=saved, type="Finding", props={"pol
 new = ""
 
 [[mutation]]
+name = "a question is asked with the IDs and never in words"
+file = "../../src/core/run/task.py"
+old = """            words=lambda need: wording.asked(need, self._proposal_of(state).needs, self._graph),
+"""
+new = ""
+
+[[mutation]]
 name = "a saved pick is cited after one of its policies left the served list"
 file = "../../src/core/run/task.py"
 old = """if still.issuperset(picked) else []"""
