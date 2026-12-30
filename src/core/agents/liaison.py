@@ -123,13 +123,11 @@ class Liaison:
         if self._journal.answer_count(self._task_id) >= QUESTION_BUDGET:
             return BudgetReached(budget="questions")
         told = dict(need.template_vars)
-        words = self._words(need)
-        in_words = {**told, **words}
+        in_words = {**told, **self._words(need)}
         question = _filled(need.reason, in_words)
-        # Words that may not leave give way to the IDs. They are read again without their slots, because the
-        # scan reads no `resource_id` for secrets, and in the whole question, which can make a private title
-        # out of a name and the wording around it.
-        if scan([in_words, list(words.values()), question], self._register):
+        # Words that may not leave give way to the IDs. The whole question is read too: a name and the wording
+        # around it can make a private title, and the scan reads no `resource_id` for secrets.
+        if scan([in_words, question], self._register):
             if scan(told, self._register):
                 return Refused(check="scan", field=None)
             question = _filled(need.reason, told)

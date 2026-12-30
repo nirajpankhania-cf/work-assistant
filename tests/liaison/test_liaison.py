@@ -617,7 +617,7 @@ def test_ask_with_a_private_word_in_a_slot_asks_with_the_ids(journal: Journal) -
 @pytest.mark.parametrize(
     "name",
     ["password=Zephyr48quartz", "Tulip is my password"],
-    ids=["anywhere", "read as a secret only alone"],
+    ids=["in one word", "read as a secret only alone"],
 )
 def test_ask_with_a_secret_in_the_name_of_a_resource_asks_with_its_id(journal: Journal, name: str) -> None:
     # A slot named after an ID is not read for secrets. A name that fills it is.
