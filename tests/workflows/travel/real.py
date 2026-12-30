@@ -17,6 +17,7 @@ from typing import Any
 
 from core import contracts as c
 from core import records as r
+from core.agents.router import Framed
 from core.orchestration.graph import Update
 from core.orchestration.state import TaskState
 from core.report.outcome import Report
@@ -85,14 +86,15 @@ def intent_of(task: Json, world: Json, labels: Json) -> c.TravelIntent:
 def agents(
     world: Json, intent: c.TravelIntent, read: PreferenceReader, wait: Callable[[int], None]
 ) -> Agents:
-    def frame(task: Any) -> c.RequestFrame:
-        return c.RequestFrame(
+    def frame(task: Any) -> Framed:
+        read = c.RequestFrame(
             task_id=task["task_id"],
             employee_id=task["employee_id"],
             received_at=datetime.fromisoformat(task["received_at"]),
             as_of=date.fromisoformat(world["as_of"]),
             intent=intent,
         )
+        return Framed(read)
 
     return Agents(
         frame=frame,

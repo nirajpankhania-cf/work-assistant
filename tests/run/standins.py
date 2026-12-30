@@ -12,6 +12,7 @@ from datetime import date, datetime, time
 from typing import Any
 
 from core import contracts as c
+from core.agents.router import Framed
 from core.orchestration.registry import ActionRow, EvidenceRead, SpecialistInput, WorkflowSpec
 from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import ModelCall, ModelFailure, ModelReply
@@ -129,4 +130,9 @@ POLICY = c.PolicyParams(
 
 
 def agents(specialist: Any = worked_proposal, framer: Any = frame) -> Agents:
-    return Agents(frame=framer, specs={"timesheet": spec(specialist)}, policy=POLICY, models=NoModel())
+    return Agents(
+        frame=lambda task: Framed(framer(task)),
+        specs={"timesheet": spec(specialist)},
+        policy=POLICY,
+        models=NoModel(),
+    )

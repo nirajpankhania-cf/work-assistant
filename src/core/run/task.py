@@ -20,7 +20,7 @@ from typing import Any
 from pydantic import JsonValue
 
 from core.agents.liaison import Liaison
-from core.agents.router import nearest_workflow, pick_policy
+from core.agents.router import Framed, nearest_workflow, pick_policy
 from core.agents.submitter import list_records, still_quoted
 from core.contracts import (
     Agent,
@@ -82,7 +82,7 @@ _WORKFLOW_OF: Mapping[WriteKind, Workflow] = {
 class Agents:
     """What the kernel is handed and does not build."""
 
-    frame: Callable[[Received], RequestFrame]  # the Router's reading of the request (M1)
+    frame: Callable[[Received], Framed]  # the Router's reading of the request (M1)
     specs: Mapping[Workflow, WorkflowSpec[Any, Any]]  # as `load_specs` returned them
     policy: PolicyParams  # the Router's reading of the policies in force (M8)
     models: ModelPort
@@ -237,7 +237,7 @@ class TaskRun:
     # ---------- the nodes ----------
     def _frame(self, _state: TaskState) -> Update:
         self._framed_here = True
-        frame = self._agents.frame(self._record)
+        frame = self._agents.frame(self._record).frame
         if (frame.task_id, frame.employee_id) != (self._task_id, self._employee_id):
             raise ContractError("a frame of another task")  # both come from the queue record, never a model
         frame_id = f"{self._task_id}:frame"

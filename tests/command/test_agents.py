@@ -82,7 +82,7 @@ READING = {
 
 
 def _frame(model: Model) -> RequestFrame:
-    return agents_for(model, ON, WORLD["policies"], wait=lambda _: None).frame(TASK)
+    return agents_for(model, ON, WORLD["policies"], wait=lambda _: None).frame(TASK).frame
 
 
 def test_frame_of_a_covered_request_is_the_routers_frame() -> None:

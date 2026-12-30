@@ -13,8 +13,8 @@ from time import monotonic, sleep
 from typing import Any, Literal
 
 from assistant.reviewed import reviewed_policies
-from core.agents.router import Unframed, frame_request
-from core.contracts import Outcome, RequestFrame, Shape, Workflow
+from core.agents.router import Framed, Unframed, frame_request
+from core.contracts import Outcome, Shape, Workflow
 from core.guards.preflight import Estimate
 from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
@@ -88,11 +88,11 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
     read = policies_read(policies, on)
     made = {name: build(read, models, wait) for name, build in PLUG_INS.items() if name not in read.unread}
 
-    def frame(task: Received) -> RequestFrame:
+    def frame(task: Received) -> Framed:
         framed = frame_request(Task.model_validate_json(json.dumps(task)), on, models)
         if isinstance(framed, Unframed):
             raise ServiceFailure(_UNREAD.get(framed.error.kind, "unavailable"))
-        return framed.frame
+        return Framed(framed.frame)
 
     return Agents(
         frame=frame,
