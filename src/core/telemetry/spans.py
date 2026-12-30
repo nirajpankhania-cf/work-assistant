@@ -1,6 +1,9 @@
 """The kinds of span and the attributes each may hold (ARCHITECTURE.md §7.2). Anything else is dropped.
 
 Names without the `assistant.` prefix are OpenInference names, which Phoenix understands.
+
+Two kinds are never written. A `decision` span would repeat the evidence graph. A `message` span belongs to
+the writing model, which is not built.
 """
 
 from collections.abc import Mapping
