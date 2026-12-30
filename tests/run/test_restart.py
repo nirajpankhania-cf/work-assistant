@@ -146,6 +146,19 @@ def test_ask_in_a_second_process_does_not_send_a_private_title(
     assert service.posted == []
 
 
+def test_ask_puts_the_words_for_the_day_in_the_question(second_process: TaskRun, service: Service) -> None:
+    times = (("event_id", "EV-9"), ("day", "2031-03-03"), ("start", "09:00"), ("end", "10:00"))
+    about = c.About(type="event", id="EV-9")
+    need = c.QuestionNeed(about=about, reason="hold", field="unallocated_time", template_vars=times)
+    asking = Proposal(facts=_facts("EV-9"), needs=(need,)).model_dump(mode="json")
+    second_process._graph.put_node(Node(id="T-9:hold", type="Proposal", props=asking))
+
+    second_process.bodies().ask(_state(proposal_id="T-9:hold", need_ids=(about.key,)))
+
+    [posted] = service.posted
+    assert "Your calendar has a hold on Monday 3 March from 09:00 to 10:00. Did" in posted
+
+
 def test_preflight_in_a_second_process_seals_no_draft_with_a_private_title(second_process: TaskRun) -> None:
     with closing(SqliteGraphStore(second_process._checkpoints.parent / GRAPH_FILE)) as store:
         store.put_reference(Node(id=PRIVATE, type="Code"))  # so that only the scan can refuse the draft

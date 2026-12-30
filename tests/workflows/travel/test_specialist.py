@@ -169,10 +169,10 @@ def test_specialist_answer_with_a_cut_is_not_cited_by_the_name_in_it(desk: Desk)
 
 
 # ---------- the charge code ----------
-def test_specialist_several_projects_become_one_question_that_names_them(desk: Desk) -> None:
+def test_specialist_several_projects_become_one_question_about_their_ids(desk: Desk) -> None:
     proposal = desk.propose(Service(options=(CHEAP,)), projects=("Alder", "Birch"))
 
-    assert [need.template_vars for need in proposal.needs] == [(("projects", "Alder, Birch"),)]
+    assert [need.template_vars for need in proposal.needs] == [(("projects", "PRJ-Alder, PRJ-Birch"),)]
     assert (proposal.facts.option_id, proposal.facts.charge_code) == ("OPT-CHEAP", "")
 
 

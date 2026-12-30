@@ -89,3 +89,81 @@ def test_names_of_a_record_that_cannot_be_read_leave_its_id_as_it_is(tmp_path: P
     graph = _graph(tmp_path, _node("RES-L", "Resource"))
 
     assert wording.names(_access("RES-L"), graph) == {}
+
+
+# ---------- the slots of a question ----------
+def _open(event_id: str, start: str = "14:00", reason: str = "hold") -> c.QuestionNeed:
+    return c.QuestionNeed(
+        about=c.About(type="event", id=event_id),
+        reason=reason,  # type: ignore[arg-type]
+        field="unallocated_time",
+        template_vars=(("event_id", event_id), ("day", "2031-03-05"), ("start", start), ("end", "15:30")),
+    )
+
+
+def test_asked_about_the_only_entry_at_its_times_is_its_day_in_words_and_no_id(tmp_path: Path) -> None:
+    need = _open("EV-1")
+
+    said = wording.asked(need, (need, _open("EV-2", "09:00")), _graph(tmp_path))
+
+    assert said == {"day": "Wednesday 5 March", "event_id": ""}
+
+
+def test_asked_about_one_of_two_entries_at_the_same_times_keeps_the_id(tmp_path: Path) -> None:
+    need = _open("EV-1")
+
+    said = wording.asked(need, (need, _open("EV-2", reason="uncovered_event")), _graph(tmp_path))
+
+    assert said == {"day": "Wednesday 5 March"}
+
+
+def _listing(slot: str, ids: str) -> c.QuestionNeed:
+    return c.QuestionNeed(
+        about=c.About(type="task", id="T-1"),
+        reason="charge_code",
+        field=None,
+        template_vars=((slot, ids),),
+    )
+
+
+def test_asked_about_projects_names_each_and_keeps_an_id_with_no_node(tmp_path: Path) -> None:
+    need = _listing("projects", "PRJ-A, PRJ-Z")
+
+    assert wording.asked(need, (need,), _graph(tmp_path, ATLAS)) == {"projects": "Atlas rollout, PRJ-Z"}
+
+
+def test_asked_about_two_projects_with_one_name_keeps_each_id_beside_it(tmp_path: Path) -> None:
+    need = _listing("projects", "PRJ-A, PRJ-B")
+    twin = _node("PRJ-B", "Project", name="Atlas rollout")
+
+    said = wording.asked(need, (need,), _graph(tmp_path, ATLAS, twin))
+
+    assert said == {"projects": "Atlas rollout (PRJ-A), Atlas rollout (PRJ-B)"}
+
+
+def test_asked_about_a_resource_is_its_name(tmp_path: Path) -> None:
+    need = _listing("resource_id", "RES-L")
+    graph = _graph(tmp_path, _node("RES-L", "Resource", name="Atlas board"))
+
+    assert wording.asked(need, (need,), graph) == {"resource_id": "Atlas board"}
+
+
+def _ticket(ticket_id: str, kind: str, level: str) -> Node:
+    return _node(ticket_id, "Ticket", ticket_type=kind, access_level=level, summary="Secret sync")
+
+
+def test_asked_about_tickets_says_what_each_is_and_never_its_summary(tmp_path: Path) -> None:
+    need = _listing("records", "TK-1, TK-2")
+    tickets = _ticket("TK-1", "access_request", "edit"), _ticket("TK-2", "incident", "read")
+
+    said = wording.asked(need, (need,), _graph(tmp_path, *tickets))
+
+    assert said == {"records": "an access request for edit access, an incident with read access"}
+
+
+def test_asked_about_a_calendar_entry_in_a_list_keeps_its_id(tmp_path: Path) -> None:
+    # Only a project, a resource and a ticket have words. Any other record keeps its ID, whatever it holds.
+    need = _listing("records", "EV-1")
+    event = _node("EV-1", "CalendarEvent", title="Secret sync", name="Secret sync")
+
+    assert wording.asked(need, (need,), _graph(tmp_path, event)) == {"records": "EV-1"}

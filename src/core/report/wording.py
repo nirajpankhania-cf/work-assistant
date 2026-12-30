@@ -8,8 +8,8 @@ from datetime import date, time
 
 from pydantic import JsonValue
 
-from core.contracts import ITFacts, Shape, TimesheetFacts
-from core.ports.graph_store import TaskGraph, UnknownNode
+from core.contracts import ITFacts, QuestionNeed, Shape, TimesheetFacts
+from core.ports.graph_store import Node, TaskGraph, UnknownNode
 
 
 def duration(minutes: int) -> str:
@@ -54,6 +54,55 @@ def names(facts: Shape, graph: TaskGraph) -> dict[str, str]:
             with suppress(*_UNNAMED):
                 found[event_id] = _when(graph.node(event_id).props)
     return _told_apart(found)
+
+
+# The slots of a question that hold the IDs of records, with a comma between two.
+_LISTS = frozenset({"projects", "records", "resource_id"})
+
+_TICKETS = {
+    "access_request": "an access request for {level} access",
+    "incident": "an incident with {level} access",
+}
+
+
+def asked(need: QuestionNeed, needs: Sequence[QuestionNeed], graph: TaskGraph) -> dict[str, str]:
+    """The words for the slots of one question, out of all the questions of the task. A slot that is not
+    here stays as the need has it. An empty `event_id` says that the day and times name the entry."""
+    told, said = dict(need.template_vars), dict[str, str]()
+    if "day" in told:
+        with suppress(ValueError):
+            said["day"] = day(date.fromisoformat(told["day"]))
+        slots = [_slot(each) for each in needs]
+        if slots.count(_slot(need)) == 1:
+            said["event_id"] = ""
+    for slot in _LISTS & told.keys():
+        said[slot] = _in_words(told[slot].split(", "), graph)
+    return said
+
+
+def _in_words(ids: Sequence[str], graph: TaskGraph) -> str:
+    found: dict[str, str] = {}
+    for each in ids:
+        with suppress(*_UNNAMED):
+            if words := _record_words(graph.node(each)):
+                found[each] = words
+    names = _told_apart(found)
+    return ", ".join(names.get(each, each) for each in ids)
+
+
+def _record_words(node: Node) -> str | None:
+    """A project or a resource by its name, and a ticket by its type and level. Nothing else has words here:
+    a calendar entry has a title, and a ticket has a summary."""
+    if node.type in ("Project", "Resource"):
+        return str(node.props["name"])
+    if node.type == "Ticket":
+        return _TICKETS[str(node.props["ticket_type"])].format(level=node.props["access_level"])
+    return None
+
+
+def _slot(need: QuestionNeed) -> tuple[str | None, ...]:
+    told = dict(need.template_vars)
+    return tuple(told.get(part) for part in ("day", "start", "end"))
 
 
 def _when(event: Mapping[str, JsonValue]) -> str:
