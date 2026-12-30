@@ -53,6 +53,12 @@ LAST_RESORT_MESSAGE = (
     "I worked on your request, but I could not prepare the full message about it. Please look at the request "
     "in the system it belongs to, and ask the service desk if anything there looks wrong."
 )
+# Added after any finished message (§5.7). Fixed text: not the secret, its length or where it stood. The scan
+# can be wrong, so it does not say that there was one.
+CUT_SECRET_NOTICE = (
+    "Something that looks like a password or a code was removed before I read what you wrote, so please "
+    "change it if it was a real one."
+)
 # The one record a Reporter may read (§2.3): by ID, on its own workflow's route.
 _RECORD_ROUTES: dict[Workflow, GetRoute] = {
     "timesheet": "/v1/timesheets/{id}",
@@ -155,7 +161,10 @@ class Reporter:
         journal: DraftJournal,
         service: ServiceReader,
         register: Register | None = None,
+        *,
+        request_was_cut: bool = False,
     ) -> None:
+        self._request_was_cut = request_was_cut
         self._register = register or Register()
         self._graph = graph
         self._journal = journal
@@ -176,6 +185,8 @@ class Reporter:
             built = _Built(outcome, state_from, built.checked, built.unexpected_failure)
         # Last, because it says what the outcome says: the action taken and the state of the record.
         message, last_resort = _message(_words_for(ended, built.outcome), self._register)
+        is_secret_cut = self._request_was_cut or self._register.own_secret_was_cut
+        message = with_notice(message, is_secret_cut=is_secret_cut)
         built = built._replace(outcome=built.outcome.model_copy(update={"employee_message": message}))
         return self._finish(ended, built, last_resort)
 
@@ -364,9 +375,10 @@ def _unread(ended: Ended, message: str) -> tuple[Outcome, StateFrom]:
     return outcome, receipt.came_from
 
 
-def nothing_done(task_id: str, workflow: Workflow) -> Outcome:
+def nothing_done(task_id: str, workflow: Workflow, *, is_secret_cut: bool = False) -> Outcome:
     """The outcome of a request that no run finished. Fixed words only: it claims nothing."""
-    return _unread(Ended(task_id, "", workflow, ()), LAST_RESORT_MESSAGE)[0]
+    message = with_notice(LAST_RESORT_MESSAGE, is_secret_cut=is_secret_cut)
+    return _unread(Ended(task_id, "", workflow, ()), message)[0]
 
 
 def _governing(sources: dict[str, Node], route: RouteDecision | None) -> tuple[str, ...]:
@@ -394,6 +406,12 @@ def _message(given: str | None, register: Register) -> tuple[str, bool]:
     if given is not None and len(given.strip()) >= MIN_MESSAGE:
         return given, False
     return LAST_RESORT_MESSAGE, True
+
+
+def with_notice(message: str, *, is_secret_cut: bool) -> str:
+    """The finished message, and the notice after it when a secret was cut from the employee's own words. It
+    comes last, so it never decides which message is sent."""
+    return f"{message} {CUT_SECRET_NOTICE}" if is_secret_cut else message
 
 
 def _existing_record(ended: Ended) -> str | None:

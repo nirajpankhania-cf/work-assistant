@@ -286,3 +286,28 @@ name = "a saved pick is cited after one of its policies left the served list"
 file = "../../src/core/run/task.py"
 old = """if still.issuperset(picked) else []"""
 new = """if picked else []"""
+
+# ---------- the notice about a cut secret (§5.7) ----------
+[[mutation]]
+name = "the marker in the request is not looked at"
+file = "../../src/core/run/queue.py"
+old = 'return WITHHELD in str(task.get("utterance", ""))'
+new = "return False"
+
+[[mutation]]
+name = "the Reporter is not told of the cut in the request"
+file = "../../src/core/run/task.py"
+old = "request_was_cut=has_a_cut(task)"
+new = "request_was_cut=False"
+
+[[mutation]]
+name = "the notice hides an outage from the run"
+file = "../../src/core/run/runner.py"
+old = "for cut in (False, True)]"
+new = "for cut in (False,)]"
+
+[[mutation]]
+name = "a record that moved loses the notice"
+file = "../../src/core/run/receipts.py"
+old = "is_secret_cut=was_told)"
+new = "is_secret_cut=False)"

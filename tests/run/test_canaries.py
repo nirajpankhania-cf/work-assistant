@@ -16,7 +16,7 @@ import pytest
 
 from core.gateway.client import read_queue
 from core.orchestration.registry import SpecialistInput
-from core.report.outcome import Report
+from core.report.outcome import CUT_SECRET_NOTICE, Report
 from core.run.task import Agents, Settings, run_task
 from tests.contracts.support import LABELS, WORLD
 from tests.workflows.it import test_end_to_end as it
@@ -26,6 +26,7 @@ from workflows.it.spec import it_spec
 pytestmark = pytest.mark.slow
 Json = dict[str, Any]
 SUBJECT = "Quillfern Lattice"
+NOTICE = f" {CUT_SECRET_NOTICE}"
 CANARIES = {
     "a private title": "Marrowgate Tansley",
     "a private place": "Ward Ninefold",
@@ -119,6 +120,11 @@ def _did(ran: Any) -> tuple[Any, ...]:
     return outcome.action, outcome.facts, [write["material"] for write in ran.mock.writes()]
 
 
+def _message(ran: Any) -> str:
+    message: str = ran.report.outcome.employee_message
+    return message
+
+
 @pytest.mark.parametrize("task_id", TASKS)
 def test_real_request_among_canaries_does_what_its_clean_twin_does_and_lets_none_out(
     tmp_path: Path, task_id: str
@@ -129,6 +135,8 @@ def test_real_request_among_canaries_does_what_its_clean_twin_does_and_lets_none
 
     assert _found(tmp_path / "planted", ran) == {}
     assert _did(ran) == _did(clean)
+    # One development request holds a secret of its own, so its clean twin has the notice too.
+    assert _message(ran) == f"{_message(clean).removesuffix(NOTICE)}{NOTICE}"
 
 
 @pytest.mark.xfail(

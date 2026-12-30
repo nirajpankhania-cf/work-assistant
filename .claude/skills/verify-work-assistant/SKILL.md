@@ -10,8 +10,8 @@ The product is a three-workflow assistant (timesheet, travel, IT access). It tal
 **Status of the surfaces (check before you start):**
 
 - `tools/runtime.py` (service) and `tools/evaluate.py` (checker): built. This skill drives them.
-- `uv run assistant run` / `assistant run --task <id>` / `assistant doctor`: **not built yet** (PLAN.md section 6, Day 3 to Day 6). Check `grep -n "scripts" pyproject.toml` or `uv run assistant --help`. Until it exists, drive the service by hand as below. Once it exists, launch the service with this skill, run `uv run assistant run --task <id> --service-url <URL> --out <DIR>/assistant`, then use `ops` and `score` here for the proof. Update this file and `features/` when it lands.
-- `python -m evals.run`: only parses arguments, then exits with "not built yet".
+- `uv run assistant run` and `assistant run --task <id>`: built. `--task` needs a new `--out` folder. `assistant doctor`: **not built**. To use them, launch the service with this skill, run `uv run assistant run --task <id> --service-url <URL> --out <DIR>/assistant`, then use `ops` and `score` here for the proof.
+- `python -m evals.run --world dev --task <id>`: built. It starts its own fresh mock, works that request and scores it.
 
 All commands run from the repository root. The helper is `.claude/skills/verify-work-assistant/verify.sh` (below: `V`).
 

@@ -85,9 +85,10 @@ if False:'''
 name = "the kernel gives the Reporter no register"
 file = "../../src/core/run/task.py"
 old = '''
-gateway.client("reporter"), register=gateway.register'''
+            gateway.client("reporter"),
+            register=gateway.register,'''
 new = '''
-gateway.client("reporter")'''
+            gateway.client("reporter"),'''
 
 [[mutation]]
 name = "the kernel gives preflight no register"
