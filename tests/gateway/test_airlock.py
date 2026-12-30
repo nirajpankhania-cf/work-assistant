@@ -473,3 +473,89 @@ def test_cut_text_of_a_sign_in_time_that_a_code_word_also_cuts_registers_all_of_
     cut_text(f"My PIN for login is {time_of_day}", register)
 
     assert cut_text(f"Harbour review {time_of_day}", register) == "Harbour review [withheld]"
+
+
+# ---------- a secret in the employee's own words ----------
+NOTES: GetRoute = "/v1/employees/{id}/notes"
+THEIR_SECRET = {**MESSAGE, "text": TOLD}
+
+
+@pytest.mark.parametrize(
+    ("route", "body"),
+    [
+        ("/v1/tasks/{task_id}", {"task_id": "T-1", "utterance": TOLD}),
+        (NOTES, {"notes": [{"note_id": "N-1", "text": TOLD}]}),
+        (MESSAGES, {"messages": [{**OWN_MESSAGE, "text": TOLD}]}),
+        ("/v1/employees/{id}/preferences", {"preferences": TOLD}),
+    ],
+    ids=["the request", "a note", "a message", "the preferences"],
+)
+def test_register_after_a_secret_in_the_employees_own_words_says_one_was_cut(
+    route: GetRoute, body: Row
+) -> None:
+    register = Register()
+
+    admit(route, body, register, OWN_ADDRESS)
+
+    assert register.own_secret_was_cut is True
+
+
+@pytest.mark.parametrize(
+    ("route", "body"),
+    [
+        (CALENDAR, {"events": [PRIVATE_EVENT]}),
+        (CALENDAR, {"events": [{**PRIVATE_EVENT, "title": TOLD}]}),
+        (CALENDAR, {"events": [{**EVENT, "title": TOLD}]}),
+        (MESSAGES, {"messages": [THEIR_SECRET]}),
+        (MESSAGES, {"messages": [OWN_MESSAGE, THEIR_SECRET]}),
+        ("/v1/it/tickets", {"tickets": [{"ticket_id": "IT-1", "comments": [TOLD]}]}),
+        (NOTES, {"notes": [{"note_id": "N-1", "text": "At the pier."}]}),
+    ],
+    ids=[
+        "a private event",
+        "a secret in a private event",
+        "a secret in an open event",
+        "a secret in another person's message",
+        "a clean message beside another person's secret",
+        "a secret in a saved record",
+        "a clean note",
+    ],
+)
+def test_register_after_no_secret_in_the_employees_own_words_says_none_was_cut(
+    route: GetRoute, body: Row
+) -> None:
+    register = Register()
+
+    admit(route, body, register, OWN_ADDRESS)
+
+    assert register.own_secret_was_cut is False
+
+
+def test_register_after_a_secret_too_short_to_look_for_says_one_was_cut() -> None:
+    register = Register()
+
+    cut_text("My PIN is 4821.", register, by_employee=True)
+
+    assert register.own_secret_was_cut is True
+
+
+def test_register_after_the_employee_repeats_a_secret_of_another_person_says_one_was_cut() -> None:
+    register = Register()
+    cut_text(TOLD, register)
+
+    cut_text(f"I tried {SECRET} twice.", register, by_employee=True)
+
+    assert register.own_secret_was_cut is True
+
+
+def test_register_that_was_lost_does_not_say_that_a_secret_was_cut() -> None:
+    register = Register()
+
+    register.lose()
+
+    assert register.own_secret_was_cut is False
+
+
+def test_register_answer_about_a_cut_secret_cannot_be_set() -> None:
+    with pytest.raises(AttributeError):
+        Register().own_secret_was_cut = True  # type: ignore[misc]

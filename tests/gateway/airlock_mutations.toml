@@ -77,14 +77,14 @@ new = 'return body'
 [[mutation]]
 name = "the cut on answer text is removed"
 file = "../../src/core/gateway/client.py"
-old = 'return answer.model_copy(update={"text": cut_text(answer.text, self.register)})'
+old = 'return answer.model_copy(update={"text": cut_text(answer.text, self.register, by_employee=True)})'
 new = "return answer"
 
 [[mutation]]
 name = "the cut on a decline is removed"
 file = "../../src/core/gateway/client.py"
-old = 'DeclineReply(comment=cut_text(comment, self.register) if'
-new = 'DeclineReply(comment=comment if'
+old = 'DeclineReply(comment=cut_text(comment, self.register, by_employee=True))'
+new = 'DeclineReply(comment=comment)'
 
 # ---------- the register ----------
 [[mutation]]
@@ -522,3 +522,55 @@ name = "the short name of a month hides the long one"
 file = "../../src/core/gateway/secret_scan.py"
 old = '''august september sept october'''
 new = '''august sept september october'''
+
+# ---------- whether the employee is told to change a secret (§5.4) ----------
+[[mutation]]
+name = "text that was cut and is no secret counts as the employee's secret"
+file = "../../src/core/gateway/airlock.py"
+old = '''        if text.strip() and not _is_moment(text):  # a blank or a day is in every output
+'''
+new = '''        self._own_secret_was_cut = True
+        if text.strip() and not _is_moment(text):
+'''
+
+[[mutation]]
+name = "another person's secret counts as the employee's"
+file = "../../src/core/gateway/airlock.py"
+old = "    if by_employee and (secrets or told_before):"
+new = "    if secrets or told_before:"
+
+[[mutation]]
+name = "a secret that another person told first does not count when the employee repeats it"
+file = "../../src/core/gateway/airlock.py"
+old = "    if by_employee and (secrets or told_before):"
+new = "    if by_employee and secrets:"
+
+[[mutation]]
+name = "clean words of the employee count as a secret"
+file = "../../src/core/gateway/airlock.py"
+old = "    if by_employee and (secrets or told_before):"
+new = "    if by_employee:"
+
+[[mutation]]
+name = "a secret in an open event or a saved record counts as the employee's"
+file = "../../src/core/gateway/airlock.py"
+old = "by_employee=route in _OWN_WORDS)"
+new = "by_employee=True)"
+
+[[mutation]]
+name = "a lost register says that a secret was cut"
+file = "../../src/core/gateway/airlock.py"
+old = "        return self._own_secret_was_cut"
+new = "        return self._own_secret_was_cut or self._is_lost"
+
+[[mutation]]
+name = "a secret in an answer does not count as the employee's"
+file = "../../src/core/gateway/client.py"
+old = "cut_text(answer.text, self.register, by_employee=True)"
+new = "cut_text(answer.text, self.register)"
+
+[[mutation]]
+name = "a secret in a decline does not count as the employee's"
+file = "../../src/core/gateway/client.py"
+old = "cut_text(comment, self.register, by_employee=True)"
+new = "cut_text(comment, self.register)"
