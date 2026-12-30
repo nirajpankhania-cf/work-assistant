@@ -14,7 +14,7 @@ import json, sys
 from pathlib import Path
 from core.llm.recording import Replay
 from tests.llm.fakes import CALL, PROMPTS, ROLES, Reading
-url, folder, recording = sys.argv[1:]
+url, folder, recording, *_ = sys.argv[1:]
 reply = Replay(Path(recording), url, ROLES, PROMPTS).ask(CALL, Reading)
 Path(folder, "replayed.json").write_text(reply.model_dump_json())
 Path(folder, "submissions.json").write_text("[]")

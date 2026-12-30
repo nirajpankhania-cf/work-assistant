@@ -100,6 +100,9 @@ Two facts drive most entries:
 | D-81 | 2026-12-30 | The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name" | Chosen by Niraj. Julian to confirm |
 | D-82 | 2026-12-30 | The picked policy is saved before it is cited | Chosen by Niraj. Julian to confirm |
 | D-83 | 2026-12-30 | The employee is told to change a secret that the assistant cut | Chosen by Niraj. Julian to confirm |
+| D-84 | 2026-12-30 | `assistant run --task` works one request, in a folder where none was started | Chosen by Niraj. Julian to confirm |
+| D-85 | 2026-12-30 | One page shows a finished request step by step, and it says only what was recorded (2026-12-30) | Chosen by Niraj. Julian to confirm |
+| D-86 | 2026-12-30 | The trace says which checks ran and which fallbacks were used | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -799,6 +802,7 @@ Two facts drive most entries:
   - The reads of the run itself, before the first request, are in no trace.
   - A model span names the deployment. The files stay out of the repository until someone has looked at that.
 - **Revisit if:** the assessors want OpenTelemetry format.
+- **Added to by:** D-86 (2026-12-30). The trace also holds the guard decisions and the fallbacks.
 
 ## D-68 The `policy-edges` answers come from two sheets, and an unanswered situation is not run
 
@@ -1103,6 +1107,43 @@ Two facts drive most entries:
   - A secret in the title of a calendar entry that the employee made gives no notice.
   - An employee who types `[withheld]` in a request gets the notice.
 - **Revisit if:** M9 is built, or the notice is seen for ordinary work text.
+
+## D-84 `assistant run --task` works one request, in a folder where none was started
+
+- **Chose:** `assistant run --task <ID>` works only that request and writes one outcome. An ID that is not in the queue stops the run with exit code 2. A state folder where any request was started is refused. `evals.run --task` given several times makes one run for each, on its own fresh service and state.
+- **Replaced:** `evals.run --task` working the whole queue and cutting only the scoring.
+- **Why:** the live demo shows one request. An old outcome in a used folder would pass for a new one. One run for each task keeps `--task` of the assistant to a single ID.
+- **Cost:** a `--task` run that was stopped cannot go on with the same command. A request that builds on an earlier one in the queue is worked without it.
+- **State:** the code and its tests are in.
+
+## D-85 One page shows a finished request step by step, and it says only what was recorded (2026-12-30)
+
+- **Chose:** `assistant show --out <run folder>` writes `show.html` into the folder of a finished run. It has the requests on the left, the conversation in the middle and the steps on the right. Play and Next reveal the conversation and the steps together, in the recorded order.
+  - Every sentence comes from the trace, the journal or the graph. A step with no record is not shown. A guard is named only when a guard line says it ran, and a rule that the code does not know gets a neutral sentence.
+  - A private calendar entry is "a private entry". The words of other people are not on the page, and neither is the title of an entry that somebody else organized.
+  - The exact question is saved beside its answer, in the props of the graph record that already points at the answer. A small wrapper round the employee channel in `run/task.py` remembers it, so the Liaison did not change.
+  - Only a request that was started once is replayed. The journal counts every start before its first piece of work, so it also counts a process that was killed or left no trace. With any other count, or with a second start in the trace, the page shows what was asked, the last saved message and one line that says why there are no steps. The details and the evidence stay.
+- **Replaced:** nothing on `main`. The evidence picture (`assistant graph`) and the numbers of a run (`assistant report`) stay as they are. Julian's viewer on his own branch is a separate piece of work.
+- **Why:** a business audience has to follow one request on a projector. A page that fills a gap with a likely sentence would be a claim that nobody can check.
+- **Why not replay a restart:** two versions told several starts as one story, and both got the time or the order wrong. The records say what each start did, but not what a person saw as one conversation.
+- **Cost:**
+  - A request that was stopped and resumed, or ended unfinished and run again, has no steps to watch.
+  - A run made before this shows that a question was asked, but not its words.
+  - The employee's yes or no is a note and not a quote, because the journal keeps no words for it. A yes has no line of its own time.
+  - A request outside the pilot has no saved Task record, so the page cannot show its words or its evidence.
+  - After a restart between the question and the save, the question is lost and only the answer is kept.
+  - The page holds employee names and their own words. It is a file of the run: git-ignored, and not for sending outside.
+- **Revisit if:** the two viewers are joined into one, or the journal gets a column for the question.
+
+## D-86 The trace says which checks ran and which fallbacks were used
+
+- **Chose:** A guard span for preflight, the confirmation, the write boundary and the citation check, written from each guard's result after `run/task.py` has it. A fallback span for each rung 1 to 3 that the model ladder takes. No `decision` or `message` span.
+
+- **Replaced:** §7.2 as built by D-67, which wrote none of these. The full design's decision spans.
+
+- **Why:** A viewer must be able to say what was checked and what was not, without reading guard code. A guard that did not run has no line, so the page cannot claim it ran. A decision span would repeat the evidence graph. A message span belongs to the writing model, which is not built.
+
+- **Cost:** A guard line has no length. Rungs 4 and 5 are not traced. Evidence counts as missing only when a draft was proposed. A request with no quote and nothing missing has no citation line. A request that ends with nothing to write can pass with fewer kinds of evidence than a draft needs. The ops report does not count guards or fallbacks yet.
 
 ## Open decisions
 

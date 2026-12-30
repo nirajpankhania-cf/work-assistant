@@ -16,6 +16,7 @@ metrics.json
 report.html
 graph-*.html
 graph-*.mmd
+show.html
 
 # Python
 __pycache__/

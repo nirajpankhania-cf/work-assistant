@@ -3,6 +3,7 @@
 Fast: the service is a function in this process, and the reader is scripted. Every policy here is invented.
 """
 
+import json
 import sqlite3
 from collections.abc import Callable, Mapping
 from contextlib import closing
@@ -275,3 +276,38 @@ def test_run_task_frame_run_again_with_a_saved_policy_no_longer_served_names_non
     outcome = work(refused=NO_DECISION, framed_before=True, served_later=served)
 
     assert outcome.policy_ids == ()
+
+
+# ---------- the line of the citation check (§7.2) ----------
+def _quote_checks(folder: Path) -> list[tuple[bool, str | None, list[str]]]:
+    """Each line of the check: whether it passed, what refused, and its events."""
+    lines = [
+        json.loads(line)
+        for line in (folder / "traces" / f"{TASK['task_id']}.jsonl").read_text("utf-8").splitlines()
+    ]
+    return [
+        (
+            line["attributes"]["assistant.passed"],
+            line["attributes"].get("assistant.rule"),
+            [event["name"] for event in line["events"]],
+        )
+        for line in lines
+        if line["name"] == "citations"
+    ]
+
+
+def test_run_task_not_covered_that_cites_its_policies_leaves_a_passed_check(
+    work: Work, tmp_path: Path
+) -> None:
+    work()
+
+    assert _quote_checks(tmp_path) == [(True, None, [])]
+
+
+@pytest.mark.parametrize("why", ["out_of_scope", "unclear"])
+def test_run_task_not_covered_that_cites_nothing_leaves_no_line_of_the_check(
+    work: Work, tmp_path: Path, why: str
+) -> None:
+    work(why, models=Picks(None))
+
+    assert _quote_checks(tmp_path) == []
