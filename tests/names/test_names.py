@@ -34,6 +34,13 @@ def test_best_fit_with_a_tie_or_no_word_in_a_name_is_none(words: str) -> None:
     assert best_fit(words, RECORDS) is None
 
 
+@pytest.mark.parametrize(
+    "words", ["the furnace", "Tallow's drawings"], ids=["no word", "a person's own thing"]
+)
+def test_best_fit_does_not_give_the_only_record_there_is_for_words_it_does_not_hold(words: str) -> None:
+    assert best_fit(words, (KILN,)) is None
+
+
 def test_best_fit_a_word_said_twice_counts_once() -> None:
     assert best_fit("kiln, kiln and glaze", RECORDS) is None
 

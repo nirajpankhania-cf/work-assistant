@@ -1,8 +1,8 @@
 """Which record's name holds the most of an employee's words (D-74). Pure.
 
-This says how well words and a name match, and never what the words mean: "Tallow review" can be the project of
-that name or a review for Tallow. A model reads that (M6), and its pick counts only when no other record fits as
-well. A whole name is found before this, by each workflow.
+This says how well words and a name match, and never what the words mean: "Tallow review" can be the project
+of that name or a review for Tallow. A model reads that (M6), and its pick counts only when no other record
+fits as well. A whole name is found before this, by each workflow.
 """
 
 import re
