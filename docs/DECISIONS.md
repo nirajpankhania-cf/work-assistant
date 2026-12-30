@@ -88,7 +88,7 @@ Two facts drive most entries:
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
 | D-71 | 2026-12-29 | For a day with no month the model names the week, and code has to reach the same one | Proposed, for Julian and Niraj to confirm |
-| D-75 | 2026-12-29 | The secret scan keeps a time or a date beside a password word, and reads a login as it reads a password | Proposed, for Julian and Niraj to confirm |
+| D-75 | 2026-12-30 | The secret scan keeps a clock time straight after a login word, and finds more logins | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -837,22 +837,23 @@ Two facts drive most entries:
   - The 46 invented requests the first prompt was chosen on: 44 as listed. The other 2, read five times with each prompt, give the same with both.
 - **Revisit if:** a live run gives a wrong week, or many requests end as `clarify` for one of these reasons.
 
-## D-75 The secret scan keeps a time or a date beside a password word, and reads a login as it reads a password
+## D-75 The secret scan keeps a clock time straight after a login word, and finds more logins
 
 - **Chose:** three changes to `secret_scan.py` (D-42).
-  - A value that is only a time with am or pm, or only a day with its month's name, is ordinary text: `8:45am`, `9am-5pm`, `12-Dec`, `30-Nov-2031`. It must be a real one: an hour from 1 to 12, minutes to 59, a day to 31, and a year with two digits or one that starts with 19 or 20. A longer value that contains one is still cut.
-  - The colon inside a time no longer counts as the colon before a password. The whole word around it must be a time or run from one time to another: `8:45`, `8:45am`, `10:30:15`, `8:45-10:45am`. "Password for site 2:47-1983" is still cut.
-  - Between "login" and its value the words of the password rule may stand too: "is now", "is still", "is:", "for the portal is", "->". This adds to the older login rule and takes nothing from it. Behind these words a value made only of numbers, months, single capitals and common work words is left alone: `2-factor`, `Phase2-B`, `Nov-30`, `Q4-2031`.
-- **Replaced:** a date rule that took any three letters between digits for a month, so that `12fox19` was kept, and a shorter list of joining words for a login.
-- **Why:** "My sign-in was 8:45am" lost the time. The time was then registered and cut from the employee's other notes, so a note such as "Harbour review 8:45am to 10:45am" lost its start. On the attack list, Niraj's list and the four held-out lists nothing changed: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
+  - One exception. A value that is only a real time with am or pm, or two of them with a dash between, stays whole straight after a login word: "My sign-in was 8:45am", "Sign-in: 9am-5:15pm". The hour is 1 to 12 and the minutes go to 59. Every other rule still cuts a time, so it is cut after "password", "VPN", "wifi", "hotspot", "login details", "I type" and "the padlock opens on", and in quotes or brackets after a login.
+  - Between a login word and its value more words may stand: "is now", "is still", "is:", "for the portal is", "->". Behind these words a value made only of numbers, months, times, single capitals and common work words is left alone: `2-factor`, `Phase2-B`, `Nov-30`.
+  - Three letters between digits are a date only if they name a month, with a real day and a year. `12fox19` was taken for a date and kept. It is now cut beside a word for a secret.
+- **Replaced:** a wider version that was never merged. It took every time with am or pm, and every day with the name of its month, for ordinary text beside any word for a secret. A password such as `8:45am` or `12-Dec` then got through in many wordings.
+- **Why:** "My sign-in was 8:45am" lost the time. The time was then registered and cut from the employee's other notes, so "Harbour review 8:45am to 10:45am" lost its start. After a login word a time nearly always says when. After the other words it may be the secret, and a missed secret is worse than a lost time.
 - **Cost:**
-  - A password that is only such a date or such a time was cut before and is now kept, unless the words say outright that it is the password. With `12-Dec-2031` or `8:45am` as X, it is kept in: "my login is X", "login: X", "my login details are X", "I log in with X", "I type X", "I entered X", "I unlock the van with X", "the padlock opens on X", "password X", "password for the van X", and anywhere after "VPN", "wifi" or "hotspot" in the same sentence. A date in digits, such as `12-12-2031`, was already kept there.
-  - A password that is only the minutes of a time is kept after a number and a colon: "Password for site 2:47am", "2:47:15", "2:47-3:15".
-  - A date or a time is still cut in "the password is X", "the password is now X", "password: X", "X is my password", "changed the password to X" and in quotes after a password word.
-  - These dates and times are still cut although they are ordinary: a month with a number after it, such as `Dec-24` or `Dec-2031`, because it can be a month and a year, which is a common password; `09:30Z`, `Q4-2031`, `17:30pm`, `9am-12`, and two dates joined by a slash.
-  - The longer login rule cuts some ordinary text that was whole before: "The sign-in for the talk is Room12", "Sign in to Teams -> SSO/SAML2". A login can look the same, so it is cut.
-  - These logins still get through, as before: "my login - X", "my login has been X", "my login name is X", "my logins are X", "my login is mlowe / X", a login that is one plain word or only digits, and one such as `Windows11` or `Dec-24` behind the longer words ("my login is now Dec-24").
-- **Revisit if:** M9 is built, or a new world loses a time or a date that is not on this list.
+  - A login that is itself such a time gets through: "My login is 8:45am". Before, it was cut.
+  - Ordinary times and dates are still lost beside the other words: "The VPN dropped at 8:45am", "After the password reset my sign-in was 8:45am", "My last login was 12-Dec". So is a range with am or pm on one side only, `8:45-10:45am`.
+  - The added words cut some ordinary text that was whole before: "The sign-in for the talk is Room12", "Sign in to Teams -> Harbour2 workspace", "The login is now PDF/A-2b". A login can look the same.
+  - These logins still get through, as before: "my login - X", "my login name is X", "my login has been X", a login of one plain word or only digits, and one that looks like work text behind the added words ("my login is now Dec-24").
+- **Proof:** measured on 2026-12-30 against the scan before this decision.
+  - Random values in 133 wordings, 2 million texts, and every hour and minute with and without am or pm in 17 wordings, 4.3 million texts. All that the old scan cuts and this one keeps is a real time, or two, straight after a login word. A time written with an invisible or look-alike letter counts as that time, because the scan reads it so.
+  - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
+- **Revisit if:** M9 is built, or a world loses a time or a date that matters to a request.
 
 ## Open decisions
 
