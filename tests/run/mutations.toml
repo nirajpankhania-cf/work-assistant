@@ -116,6 +116,24 @@ file = "../../src/core/run/guard_spans.py"
 old = 'if report.unexpected_failure:'
 new = 'if False:'
 
+[[mutation]]
+name = "evidence is written as missing on a request with no draft"
+file = "../../src/core/run/guard_spans.py"
+old = 'gaps = report.gaps if drafted else ()'
+new = 'gaps = report.gaps'
+
+[[mutation]]
+name = "evidence that a draft lacks is not written"
+file = "../../src/core/run/task.py"
+old = 'citations(self._tracing, report, drafted=drafted)'
+new = 'citations(self._tracing, report, drafted=False)'
+
+[[mutation]]
+name = "a request with no quote to check is written as a pass"
+file = "../../src/core/run/guard_spans.py"
+old = 'if not (report.outcome.citations or report.dropped or gaps):'
+new = 'if False:'
+
 # ---------- the one place a write boundary is built ----------
 [[mutation]]
 name = "a boundary is built with writes on, whatever the setting says"

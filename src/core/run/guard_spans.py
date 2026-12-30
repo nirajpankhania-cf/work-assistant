@@ -49,14 +49,21 @@ def write_boundary(telemetry: Telemetry, result: WriteResult) -> None:
     _note(telemetry, "write_boundary", None if result.status in ("written", "recovered") else refused_by)
 
 
-def citations(telemetry: Telemetry, report: Report) -> None:
-    """The Reporter runs the check. A report it could not build holds nothing the check found."""
+def citations(telemetry: Telemetry, report: Report, *, drafted: bool) -> None:
+    """The Reporter runs the check. A report it could not build holds nothing the check found.
+
+    `drafted`: a draft was proposed. The evidence that a workflow requires is what its draft must rest on, so
+    with no draft none is missing. With no quote and nothing missing there was nothing to check, so no line.
+    """
     if report.unexpected_failure:
         _note(telemetry, "citations", "not_run")
         return
+    gaps = report.gaps if drafted else ()
+    if not (report.outcome.citations or report.dropped or gaps):
+        return
     events: list[Event] = [("citation_dropped", {"assistant.rule": each.reason}) for each in report.dropped]
-    events += [("coverage_gap", {})] * len(report.gaps)
-    rule = report.dropped[0].reason if report.dropped else "coverage_gap" if report.gaps else None
+    events += [("coverage_gap", {})] * len(gaps)
+    rule = report.dropped[0].reason if report.dropped else "coverage_gap" if gaps else None
     _note(telemetry, "citations", rule, events)
 
 

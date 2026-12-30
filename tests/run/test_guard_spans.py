@@ -165,7 +165,10 @@ def _dropped(reason: Any) -> Dropped:
 
 
 def test_citations_that_all_held_leave_a_pass(tmp_path: Path) -> None:
-    left = _left_by(tmp_path, lambda t: guard_spans.citations(t, _report()))
+    held = c.Citation(claim="A claim.", source_id="NOTE-1", quote="A quote that is long enough.")
+    report = _report(outcome=nothing_done("T-1", "timesheet").model_copy(update={"citations": (held,)}))
+
+    left = _left_by(tmp_path, lambda t: guard_spans.citations(t, report, drafted=True))
 
     assert left == [_passed("citations")]
 
@@ -173,16 +176,26 @@ def test_citations_that_all_held_leave_a_pass(tmp_path: Path) -> None:
 def test_dropped_citations_leave_one_event_each_with_its_reason_alone(tmp_path: Path) -> None:
     report = _report(dropped=(_dropped("short_quote"), _dropped("not_in_source")))
 
-    left = _left_by(tmp_path, lambda t: guard_spans.citations(t, report))
+    left = _left_by(tmp_path, lambda t: guard_spans.citations(t, report, drafted=True))
 
     events = [("citation_dropped", {"assistant.rule": why}) for why in ("short_quote", "not_in_source")]
     assert left == [_refused("citations", "short_quote", events)]
 
 
-def test_uncovered_evidence_leaves_a_coverage_gap(tmp_path: Path) -> None:
+def test_dropped_citation_with_no_draft_leaves_no_coverage_gap(tmp_path: Path) -> None:
+    report = _report(dropped=(_dropped("short_quote"),), gaps=(("Policy",),))
+
+    left = _left_by(tmp_path, lambda t: guard_spans.citations(t, report, drafted=False))
+
+    assert left == [
+        _refused("citations", "short_quote", [("citation_dropped", {"assistant.rule": "short_quote"})])
+    ]
+
+
+def test_uncovered_evidence_of_a_draft_leaves_a_coverage_gap(tmp_path: Path) -> None:
     report = _report(gaps=(("Policy",),))
 
-    left = _left_by(tmp_path, lambda t: guard_spans.citations(t, report))
+    left = _left_by(tmp_path, lambda t: guard_spans.citations(t, report, drafted=True))
 
     assert left == [_refused("citations", "coverage_gap", [("coverage_gap", {})])]
 
@@ -190,6 +203,6 @@ def test_uncovered_evidence_leaves_a_coverage_gap(tmp_path: Path) -> None:
 def test_citation_check_that_did_not_finish_is_not_a_pass(tmp_path: Path) -> None:
     report = _report(unexpected_failure=True)
 
-    left = _left_by(tmp_path, lambda t: guard_spans.citations(t, report))
+    left = _left_by(tmp_path, lambda t: guard_spans.citations(t, report, drafted=True))
 
     assert left == [_refused("citations", "not_run")]

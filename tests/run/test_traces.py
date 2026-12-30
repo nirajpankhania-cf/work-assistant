@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from core.contracts import TimesheetExtras
 from core.journal import open_journal
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import Edge, Node
@@ -15,7 +16,7 @@ from core.run.task import run_task
 from tests.joined.cases import changed
 from tests.joined.mock import Mock, dev_data_losing_acknowledgments, serving
 from tests.run.conftest import Run, settings
-from tests.run.standins import ANSWER_ID, DRAFT, TASK, WORKED, Timesheet, agents, worked_proposal
+from tests.run.standins import ANSWER_ID, DRAFT, FACTS, TASK, WORKED, Timesheet, agents, worked_proposal
 from tests.run.test_stops import _another_draft, _on, _unknown_code
 
 pytestmark = pytest.mark.slow
@@ -102,6 +103,11 @@ def _cites_too_little(given: SpecialistInput) -> Timesheet:
     return proposal.model_copy(update={"decisions": (*proposal.decisions, "DEC-SHORT")})
 
 
+def _cites_nothing(_given: SpecialistInput) -> Timesheet:
+    """The worked draft, with no question asked and no quote to prove it."""
+    return Timesheet(facts=FACTS, draft=DRAFT, write_extras=TimesheetExtras())
+
+
 DECLINED = agents(_another_draft(**changed(DRAFT).model_dump()))
 NOT_CLEAN: dict[str, tuple[dict[str, Any], list[tuple[str, str | None]]]] = {
     "a refused draft": (
@@ -119,6 +125,10 @@ NOT_CLEAN: dict[str, tuple[dict[str, Any], list[tuple[str, str | None]]]] = {
     "a dropped citation": (
         {"given": agents(_cites_too_little)},
         [*CLEAN[:3], ("citations", "short_quote")],
+    ),
+    "a draft with no quote": (
+        {"given": agents(_cites_nothing)},
+        [*CLEAN[:3], ("citations", "coverage_gap")],
     ),
 }
 
@@ -149,10 +159,31 @@ def test_write_recovered_after_a_lost_acknowledgment_leaves_only_passes(
     assert _guards(state_folder) == CLEAN
 
 
-def test_task_whose_graph_broke_still_leaves_the_citation_line(run: Run, state_folder: Path) -> None:
+def _raises(_given: object) -> Any:
+    raise RuntimeError("broken")
+
+
+ENDS_EARLY: dict[str, dict[str, Any]] = {
+    "the framer raised": {"given": agents(framer=_raises)},
+    "the specialist raised": {"given": agents(_raises)},
+    "the service was down": _on(("GET", "/calendar")),
+    "no answer came to the question": _on(("POST", "/questions")),
+}
+
+
+@pytest.mark.parametrize("case", ENDS_EARLY, ids=str)
+def test_request_that_ends_with_no_draft_and_no_quote_leaves_no_guard_line(
+    case: str, run: Run, state_folder: Path
+) -> None:
+    run(**ENDS_EARLY[case])
+
+    assert _guards(state_folder) == []
+
+
+def test_task_whose_graph_broke_leaves_no_guard_line(run: Run, state_folder: Path) -> None:
     open_journal(state_folder).close()  # first, or the folder below would look like a lost journal
     (state_folder / "checkpoints.sqlite").mkdir()  # the framework cannot open a folder as its file
 
     run()
 
-    assert [name for name, _ in _guards(state_folder)] == ["citations"]
+    assert _guards(state_folder) == []

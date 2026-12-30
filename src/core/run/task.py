@@ -417,7 +417,8 @@ class TaskRun:
     # ---------- what the nodes share ----------
     def _reported(self, ended: Ended) -> Report:
         report = self._reporter.report(ended)
-        guard_spans.citations(self._tracing, report)
+        drafted = ended.proposal is not None and ended.proposal.draft is not None
+        guard_spans.citations(self._tracing, report, drafted=drafted)
         return report
 
     def _is_confirmed(self) -> bool:
