@@ -175,6 +175,19 @@ def saved_graph(path: Path, task_id: str) -> tuple[tuple[Node, ...], tuple[Edge,
     return tuple(nodes.values()), tuple(edges)
 
 
+def saved_order(path: Path, task_id: str) -> tuple[str, ...]:
+    """The IDs of a request's own records, in the order in which each was first saved. Read-only."""
+    try:
+        reads = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            found = reads.execute("SELECT id FROM nodes WHERE scope=? ORDER BY rowid", (task_id,)).fetchall()
+        finally:
+            reads.close()
+    except sqlite3.DatabaseError:  # its message can quote a path
+        raise UnknownTask from None
+    return tuple(each for (each,) in found)
+
+
 class SqliteTaskGraph:
     """One task's view. It reads through the confined connection and writes its own scope only."""
 

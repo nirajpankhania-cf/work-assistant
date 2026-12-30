@@ -9,7 +9,7 @@ import pytest
 
 from core.graph.drawing import DOWN, _places, drawing
 from core.graph.export import Picture, UnknownTask, picture
-from core.graph.sqlite_store import SqliteGraphStore, saved_graph
+from core.graph.sqlite_store import SqliteGraphStore, saved_graph, saved_order
 from core.ports.graph_store import Edge, Node
 
 TASK, EMPLOYEE = "T-1", "E-9"
@@ -60,6 +60,19 @@ def _picture(path: Path) -> Picture:
 
 def _links(found: Picture) -> set[tuple[str, str]]:
     return {(link.src, link.dst) for link in found.links}
+
+
+# ---------- the order it was saved in ----------
+def test_saved_order_gives_the_records_as_they_were_first_saved(tmp_path: Path) -> None:
+    path = _timesheet(tmp_path)
+
+    order = saved_order(path, TASK)
+
+    assert order[:4] == (TASK, f"{TASK}:frame", "NT-1", "AN-1")
+
+
+def test_saved_order_leaves_out_the_shared_records(tmp_path: Path) -> None:
+    assert "POL-1" not in saved_order(_timesheet(tmp_path), TASK)
 
 
 # ---------- what is drawn ----------
