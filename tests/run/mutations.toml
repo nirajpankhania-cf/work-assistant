@@ -169,7 +169,7 @@ new = '''        if shown:'''
 [[mutation]]
 name = "a request that is not covered is forgotten after a restart"
 file = "../../src/core/run/task.py"
-old = '''        if stopped is None and state.reason == "unsupported":'''
+old = '''        if stopped is None:  # said by `frame` in an earlier process'''
 new = '''        if False:'''
 
 [[mutation]]
@@ -270,3 +270,22 @@ old = """        if pick is None:
             return
 """
 new = ""
+
+# ---------- a request that cannot be told (D-30) ----------
+[[mutation]]
+name = "a request that cannot be told is answered with a refusal"
+file = "../../src/core/run/task.py"
+old = '''NotCovered(unclear=frame.unsupported == "unclear")'''
+new = '''NotCovered()'''
+
+[[mutation]]
+name = "a request that cannot be told is gathered for after a restart"
+file = "../../src/core/run/task.py"
+old = '''if state.reason == "record_unresolved" and state.proposal_id is None:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a request that cannot be told gets no words with no plug-in"
+file = "../../src/core/run/task.py"
+old = '''if spec is not None or unclear else None,'''
+new = '''if spec is not None else None,'''

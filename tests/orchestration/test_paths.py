@@ -60,6 +60,14 @@ def test_request_the_pilot_does_not_cover_goes_from_frame_to_route(tmp_path: Pat
     assert ran == ["frame", "route", *ENDING]
 
 
+def test_request_that_cannot_be_told_goes_from_frame_to_route(tmp_path: Path) -> None:
+    unclear: Update = {"workflow": "it", "action": "clarify", "reason": "record_unresolved"}
+
+    ran = _path(tmp_path, frame=[unclear], route=[unclear])
+
+    assert ran == ["frame", "route", *ENDING]
+
+
 def test_need_left_open_by_ask_goes_to_route(tmp_path: Path) -> None:
     ran = _path(tmp_path, specialist=[NEED], ask=[{}], route=[STOPPED])
 

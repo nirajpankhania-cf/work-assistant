@@ -17,8 +17,10 @@ import pytest
 from core import contracts as c
 from core.gateway.client import TaskGateway
 from core.graph.sqlite_store import SqliteGraphStore
+from core.journal import JOURNAL_FILE
 from core.orchestration.state import TaskState
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
+from core.report.message import UNCLEAR_REQUEST
 from core.run.deadline import Deadline
 from core.run.task import GRAPH_FILE, Settings, run_task, task_run
 from tests.run.conftest import NOW
@@ -62,9 +64,14 @@ class Picks:
 
 
 def _service(
-    request: httpx.Request, policies: Mapping[str, str], broken: httpx.Response | None
+    request: httpx.Request,
+    policies: Mapping[str, str],
+    broken: httpx.Response | None,
+    posted: list[str],
 ) -> httpx.Response:
     """Serves the policies. Every other list is empty. `broken` is the reply for the cities."""
+    if request.method != "GET":
+        posted.append(request.url.path)
     [*_, last] = request.url.path.split("/")
     if last in policies:
         return httpx.Response(200, json={"policy_id": last, "text": policies[last]})
@@ -75,7 +82,13 @@ def _service(
 
 
 @pytest.fixture
-def work(tmp_path: Path) -> Work:
+def posted() -> list[str]:
+    """The paths of the requests that would change something or ask the employee."""
+    return []
+
+
+@pytest.fixture
+def work(tmp_path: Path, posted: list[str]) -> Work:
     def work_it(
         why: str | None = "out_of_scope",
         models: Picks | None = None,
@@ -84,6 +97,7 @@ def work(tmp_path: Path) -> Work:
         framing_takes: float = 0,  # seconds of the 60 that the task has
         framed_before: bool = False,  # by a process that died before the step was saved
         second_citation_fails: bool = False,
+        plug_ins: bool = True,  # False: the policy of every workflow could not be read (D-62)
     ) -> c.Outcome:
         clock = [0.0]
 
@@ -91,13 +105,15 @@ def work(tmp_path: Path) -> Work:
             clock[0] += framing_takes
             return c.RequestFrame.model_validate({**frame(task).model_dump(), "unsupported": why})
 
-        service = partial(_service, policies=policies, broken=broken)
+        service = partial(_service, policies=policies, broken=broken, posted=posted)
         connect = partial(TaskGateway, transport=httpx.MockTransport(service))
         settings = Settings(
             "http://service.test", tmp_path, ON, True, lambda: NOW, lambda _: None, connect=connect
         )
         settings = replace(settings, deadline=Deadline(lambda: clock[0], seconds=60))
         given = replace(agents(framer=framer), served_policies=policies, models=models or Picks(PARKING))
+        if not plug_ins:
+            given = replace(given, specs={})
         task = {**TASK, "utterance": ASKED}
         if second_citation_fails:
             _refuse_a_second_citation(tmp_path / GRAPH_FILE)
@@ -127,6 +143,39 @@ def test_run_task_not_covered_gives_the_reader_the_policies_out_of_scope_and_the
         "<policies>\n0: Holidays\nHolidays go by post.\n1: Parking\nPermits are at the desk.\n</policies>\n"
         f"<request>\n{ASKED}\n</request>"
     )
+
+
+def test_run_task_that_cannot_be_told_what_it_asks_ends_as_a_clarify(work: Work) -> None:
+    outcome = work("unclear")
+
+    assert (outcome.action, outcome.workflow_state, outcome.missing_information) == ("clarify", "draft", ())
+
+
+def test_run_task_that_cannot_be_told_what_it_asks_tells_the_employee_to_say_it_again(work: Work) -> None:
+    assert work("unclear").employee_message == UNCLEAR_REQUEST
+
+
+def test_run_task_that_cannot_be_told_with_no_plug_in_still_asks_the_employee_to_say_it_again(
+    work: Work,
+) -> None:
+    outcome = work("unclear", plug_ins=False)
+
+    assert (outcome.action, outcome.employee_message) == ("clarify", UNCLEAR_REQUEST)
+
+
+def test_run_task_that_cannot_be_told_what_it_asks_is_final_and_puts_no_question(
+    work: Work, posted: list[str], tmp_path: Path
+) -> None:
+    work("unclear")
+
+    with closing(sqlite3.connect(tmp_path / JOURNAL_FILE)) as journal:
+        stored = journal.execute("SELECT final, retryable FROM outcomes").fetchone()
+    assert (stored, posted) == ((1, 0), [])
+
+
+@pytest.mark.parametrize("why", ["out_of_scope", "for_someone_else", "undo"])
+def test_run_task_the_pilot_does_not_cover_still_takes_no_action(work: Work, why: str) -> None:
+    assert work(why, models=Picks(None)).action == "no_action"
 
 
 NO_POLICY: dict[str, int | FailureKind | None] = {

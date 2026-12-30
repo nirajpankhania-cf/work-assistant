@@ -211,6 +211,11 @@ def test_decide_on_a_request_the_pilot_does_not_cover_is_no_action(proposal: Any
     assert decide(IT_ROWS, proposal, NotCovered()) == _route("no_action", "unsupported")
 
 
+@pytest.mark.parametrize("proposal", [None, ticket(), nothing_drafted(blockers=("charge_code",))], ids=repr)
+def test_decide_on_a_request_that_cannot_be_told_is_a_clarify(proposal: AnyProposal | None) -> None:
+    assert decide(IT_ROWS, proposal, NotCovered(unclear=True)) == _route("clarify", "record_unresolved")
+
+
 # ---------- asked, and still not settled ----------
 @pytest.mark.parametrize(
     ("reason", "expected"),

@@ -83,7 +83,7 @@ new = '''return "route" if state.error_kind is not None else "gather"'''
 [[mutation]]
 name = "a request the pilot does not cover is gathered for"
 file = "../../src/core/orchestration/graph.py"
-old = '''return "route" if state.error_kind is not None or state.reason == "unsupported" else "gather"'''
+old = '''return "route" if state.error_kind is not None or state.reason is not None else "gather"'''
 new = '''return "route" if state.error_kind is not None else "gather"'''
 
 [[mutation]]

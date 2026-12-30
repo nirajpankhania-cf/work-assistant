@@ -70,10 +70,12 @@ class Service:
 
     def __init__(self) -> None:
         self.posted: list[str] = []
+        self.asked: list[str] = []
         self.is_down = False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
+        self.asked.append(path)
         if request.method == "POST":
             self.posted.append(request.read().decode())
             return httpx.Response(200, json={"answer_id": "ANS-9", "text": "Two hours on the audit."})
@@ -161,6 +163,26 @@ def test_route_in_a_second_process_still_says_that_the_request_is_not_covered(
     update = second_process.bodies().route(framed)
 
     assert (update["action"], update["reason"]) == ("no_action", "unsupported")
+
+
+def test_route_in_a_second_process_still_asks_about_a_request_that_cannot_be_told(
+    second_process: TaskRun,
+) -> None:
+    framed = _state(proposal_id=None, action="clarify", reason="record_unresolved")  # as `frame` left it
+
+    update = second_process.bodies().route(framed)
+
+    assert (update["action"], update["reason"]) == ("clarify", "record_unresolved")
+
+
+def test_report_in_a_second_process_reads_nothing_for_a_request_that_cannot_be_told(
+    second_process: TaskRun, service: Service
+) -> None:
+    ended = _state(proposal_id=None, action="clarify", reason="record_unresolved")
+
+    second_process.bodies().report(ended)
+
+    assert service.asked == []
 
 
 # ---------- the outcome ----------

@@ -41,7 +41,13 @@ _CAUSES: Mapping[Action, frozenset[str]] = {
 
 @dataclass(frozen=True, slots=True)
 class NotCovered:
-    """The frame says the pilot does not cover the request (RequestFrame.unsupported, D-30)."""
+    """The frame says no plug-in works on the request (RequestFrame.unsupported, D-30).
+
+    `unclear`: what is asked could not be told, so the employee is asked to say it again. Any other case is
+    a request the pilot does not cover.
+    """
+
+    unclear: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +96,8 @@ def _decide(rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None, even
     if told := _already_told(event):
         return told
     if isinstance(event, NotCovered):
+        if event.unclear:
+            return _clarify("record_unresolved")
         return RouteDecision(action="no_action", reason="unsupported")
     if missing := _missing(proposal, event):
         return RouteDecision(action="clarify", reason="blocked", missing=missing)

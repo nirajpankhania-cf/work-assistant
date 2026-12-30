@@ -56,9 +56,17 @@ BY_REASON: Mapping[RouteReason, str] = {
     ),
 }
 
+# Not in BY_REASON: with a proposal, `record_unresolved` follows a question, and the workflow speaks. With
+# none, the request could not be told at all (D-30). This also answers an empty or a non-English message.
+UNCLEAR_REQUEST = (
+    f"I could not tell what you want me to do, so I did nothing with this message. {_NOTHING_SENT} Please "
+    "write it to me again in English and say which one you mean, for example: 'Send in my hours for last "
+    "week', 'Move my trip back by a day' or 'I need to open a shared folder'."
+)
+
 
 def told(
-    spec: WorkflowSpec[Any, Any],
+    spec: WorkflowSpec[Any, Any] | None,
     route: RouteDecision | None,
     proposal: Proposal[Any, Any] | None,
     error: NodeError | None,
@@ -67,8 +75,12 @@ def told(
     """What this outcome tells the employee. None when no text is known to be true of it."""
     if route is None or outcome.action != route.action or _may_have_been_sent(route, error):
         return None
+    if route.reason == "record_unresolved" and proposal is None:
+        return UNCLEAR_REQUEST
     if text := BY_REASON.get(route.reason):
         return text
+    if spec is None:
+        return None
     template = spec.message_templates.get((outcome.action, outcome.workflow_state))
     if template is None or proposal is None or route.reason == "internal_failure":
         return None

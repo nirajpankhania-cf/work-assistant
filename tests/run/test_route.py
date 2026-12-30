@@ -26,6 +26,7 @@ def _write(status: str) -> WriteEnded:
 
 EVENTS: dict[str, Event] = {
     "not covered": NotCovered(),
+    "cannot be told": NotCovered(unclear=True),
     "a node failed": c.NodeError(node="confirm", kind="bug"),
     "preflight refused": Refused(check="code_exists", field=None),
     "declined": c.Declined(sealed_id=SEALED, reading="unknown"),

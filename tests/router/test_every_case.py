@@ -42,6 +42,7 @@ ROWS: dict[str, tuple[ActionRow, ...]] = {
 ALL_EVENTS: list[Any] = [
     None,
     NotCovered(),
+    NotCovered(unclear=True),
     MISMATCH,
     WITHHOLDS,
     *(event for event, _ in EVENTS.values()),
@@ -90,8 +91,8 @@ def _broken(event: Any, proposal: Proposal[Any, Any] | None, decided: RouteDecis
         yield "a write that landed is not reported as it was written"
     if decided.action == "no_action" and event not in (None, NotCovered(), WITHHOLDS):
         yield "a failure is reported as nothing to do"
-    if isinstance(event, NotCovered) and decided.action != "no_action":
-        yield "an unsupported request is acted on"
+    if isinstance(event, NotCovered) and decided.action != ("clarify" if event.unclear else "no_action"):
+        yield "an unsupported request is acted on, or an unclear one is not asked about"
     blockers = proposal.blockers if proposal is not None else ()
     if not (landed or journaled or isinstance(event, NotCovered)) and not set(blockers) <= set(
         decided.missing

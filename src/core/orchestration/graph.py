@@ -106,8 +106,8 @@ def task_graph(
 
 
 def _after_frame(state: TaskState) -> Literal["gather", "route"]:
-    # The frame says so itself when the pilot does not cover the request (D-30).
-    return "route" if state.error_kind is not None or state.reason == "unsupported" else "gather"
+    # Only `frame` has run, so a reason is its own: it says no plug-in works on this request (D-30).
+    return "route" if state.error_kind is not None or state.reason is not None else "gather"
 
 
 def _after_gather(state: TaskState) -> Literal["specialist", "route"]:
