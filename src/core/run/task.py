@@ -57,6 +57,7 @@ from core.router.decide import Event, NotCovered, WriteEnded, decide
 from core.router.outside import outside_policies
 from core.run import guard_spans
 from core.run.deadline import Deadline, ModelsUntil
+from core.run.queue import has_a_cut
 from core.telemetry.tracing import Tracing
 from core.write_boundary import WriteBoundary, boundary_for
 
@@ -185,7 +186,11 @@ class TaskRun:
             gateway, journal, writes_enabled=settings.writes_enabled, now=settings.now, wait=settings.wait
         )
         self._reporter = Reporter(
-            self._graph, journal.for_drafts(), gateway.client("reporter"), register=gateway.register
+            self._graph,
+            journal.for_drafts(),
+            gateway.client("reporter"),
+            register=gateway.register,
+            request_was_cut=has_a_cut(task),
         )
         # The outcome of a request that was never framed needs a workflow, and only its words name one.
         self._nearest = nearest_workflow(str(task.get("utterance", "")))

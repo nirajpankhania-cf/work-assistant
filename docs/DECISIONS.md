@@ -99,6 +99,7 @@ Two facts drive most entries:
 | D-80 | 2026-12-30 | The employee message says names, days and hours, and falls back to IDs | Chosen by Niraj. Julian to confirm |
 | D-81 | 2026-12-30 | The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name" | Chosen by Niraj. Julian to confirm |
 | D-82 | 2026-12-30 | The picked policy is saved before it is cited | Chosen by Niraj. Julian to confirm |
+| D-83 | 2026-12-30 | The employee is told to change a secret that the assistant cut | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -1084,6 +1085,24 @@ Two facts drive most entries:
   - A dropped pick names nothing, even when another pick would now be right.
 - **Proof:** offline, `tests/run/test_not_covered.py` stops the write after the pick, after the Decision and after the first edge. Each rerun ends with both citations and one call to the reader.
 - **Revisit if:** the service's policies can change while a task is being worked.
+
+## D-83 The employee is told to change a secret that the assistant cut
+
+- **Review:** Julian has not reviewed the guard code.
+- **Chose:** when the airlock cut something that looks like a secret from the employee's own words, one fixed sentence follows the last message: "Something that looks like a password or a code was removed before I read what you wrote, so please change it if it was a real one."
+  - It is shown when the task's register says that such a secret was cut, or when the request holds the marker `[withheld]`. The queue is read before any task has a register, so only the marker shows a cut in the request.
+  - The register gives a yes or a no. It gives no value, no count and no length.
+  - The employee's own words are the request, notes, messages, preferences, answers and decline comments. An organizer's message, an open calendar entry and a saved record pass the same cut, but another person may have written them, so they do not count.
+  - The sentence is added after the message is chosen and scanned. It never decides which message is sent. It also follows the last resort, the text for a request the pilot does not cover, and the outcome of a request that no run finished. It stays when a record moved and its message is written again.
+- **Replaced:** cutting the secret and saying nothing.
+- **Why:** a secret in a request stays in the company's own systems, whatever the assistant cuts. Only the employee can change it, and nothing told them to.
+- **Cost:**
+  - The scan can be wrong, so an employee may be told about something that was no secret. The sentence says "looks like" and "if it was a real one" for this reason. In the development data 1 of 240 texts by employees gives the notice, and that one is a real password.
+  - The sentence does not say where the text stood. The employee has to look for it.
+  - After a restart the register knows only what was read again. A secret that stood only in an answer or a decline comment before the restart gives no notice. It is still cut.
+  - A secret in the title of a calendar entry that the employee made gives no notice.
+  - An employee who types `[withheld]` in a request gets the notice.
+- **Revisit if:** M9 is built, or the notice is seen for ordinary work text.
 
 ## Open decisions
 
