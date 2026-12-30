@@ -48,7 +48,8 @@ WAYS_OUT = {
     # Scanned: the question by the Liaison, the draft and its extras by preflight before the seal.
     "core/agents/liaison.py": {"self._channel.ask", "self._channel.confirm"},
     "core/guards/preflight.py": {"journal.record_sealed_draft"},
-    "core/run/task.py": {"liaison.ask", "self._liaison(state).confirm"},
+    # `self._channel.ask` passes on the question that the Liaison scanned, and keeps its wording.
+    "core/run/task.py": {"liaison.ask", "self._channel.ask", "self._liaison(state).confirm"},
     # Sends the sealed draft that preflight scanned, rechecked by its hash.
     "core/write_boundary.py": {"self._writer.post"},
     # Scanned by the Reporter: the message, each citation and the facts.
