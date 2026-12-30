@@ -67,7 +67,9 @@ TASK = {
     "received_at": "2031-03-07T09:00:00Z",
     "utterance": "I need to read Quillon Ledger.",
 }
-NOTHING_ELSE = dict.fromkeys(["week_words", "week_is", "travel_kind", "client", "city", "request_ref"])
+NOTHING_ELSE = dict.fromkeys(
+    ["week_words", "week_is", "week_monday", "travel_kind", "client", "city", "request_ref"]
+)
 READING = {
     **NOTHING_ELSE,
     "workflow": "it",

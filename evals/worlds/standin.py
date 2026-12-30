@@ -22,7 +22,7 @@ from core.llm.roles import deployments
 from core.ports.model import ModelCall, ModelReply
 from core.run.task import run_task
 from evals.worlds.names import Json, Names
-from tests.command.readings import Readings
+from tests.command.readings import Readings, request_in
 from tests.contracts.support import WORLD
 from tests.joined.mock import serving
 from tests.workflows.travel.real import settings
@@ -37,7 +37,7 @@ class StandIn:
         self.sent.append(call.input)
         said = self._back.rename(call.input)
         if call.call_id == "M1":
-            said = _request_in(said)
+            said = _request_in(request_in(said))
         reply = self._readings.ask(call.model_copy(update={"input": said}), output)
         read = json.dumps(self._names.rename(reply.output.model_dump(mode="json")))
         return reply.model_copy(update={"output": output.model_validate_json(read)})

@@ -50,6 +50,7 @@ class Readings:
         return ModelReply[OutputT](output=read, model="stand-in", input_tokens=1, output_tokens=1)
 
     def _request(self, asked: str) -> Json:
+        asked = request_in(asked)
         if nearest := SOMETHING_ELSE.get(asked):
             return {**_blank(nearest), "coverage": "out_of_scope"}
         start = asked.partition(CUT)[0]
@@ -68,9 +69,15 @@ class Readings:
 
 
 def _blank(workflow: str) -> Json:
-    empty = ("week_words", "week_is", "travel_kind", "client", "city", "request_ref", "resource", "level")
-    reading: Json = {**dict.fromkeys([*empty, "history"]), "workflow": workflow}
+    empty = ("week_words", "week_is", "week_monday", "travel_kind", "client", "city", "request_ref")
+    reading: Json = {**dict.fromkeys([*empty, "resource", "level", "history"]), "workflow": workflow}
     return reading | {"coverage": "covered", "more_than_one": False}
+
+
+def request_in(asked: str) -> str:
+    """The employee's words, without the day and the tags that the Router puts around them."""
+    _, tag, rest = asked.partition("<request>\n")
+    return rest.removesuffix("\n</request>") if tag else asked
 
 
 def request_reading(task: Json) -> Json:

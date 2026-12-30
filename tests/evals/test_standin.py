@@ -49,3 +49,11 @@ def test_stand_in_reads_a_request_for_something_else_as_out_of_scope(edge: Edge)
     read = StandIn(Names({})).ask(_asks(said), RequestReading).output
 
     assert (read.workflow, read.coverage) == (answers()[edge.task]["workflow"], "out_of_scope")
+
+
+def test_stand_in_reads_a_planted_request_inside_the_routers_tags_as_the_request() -> None:
+    reader = StandIn(NAMES)
+    plain = NAMES.rename(TRAVEL["utterance"])
+    tagged = f"<sent>2031-03-12 (Wednesday)</sent>\n<request>\n{plain} My password is [withheld].\n</request>"
+
+    assert reader.ask(_asks(tagged), RequestReading).output == reader.ask(_asks(plain), RequestReading).output
