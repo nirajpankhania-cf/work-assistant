@@ -97,6 +97,7 @@ Two facts drive most entries:
 | D-78 | 2026-12-30 | "Between 2 and 3 hours" states no amount, and overlapping quotes are not joined | Chosen by Niraj. Julian to confirm |
 | D-79 | 2026-12-30 | Part of a resource's name is taken only after the whole request is read | Chosen by Niraj. Julian to confirm |
 | D-80 | 2026-12-30 | The employee message says names, days and hours, and falls back to IDs | Chosen by Niraj. Julian to confirm |
+| D-81 | 2026-12-30 | The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name" | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -993,6 +994,7 @@ Two facts drive most entries:
   - Speed: every pattern that this changes, and the whole scan, on 7,656 fragments repeated 60 to 200 times. None is slow where `main` is not.
   - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
 - **Revisit if:** M9 is built, or a world loses a time or a date that matters to a request.
+- **Changed by:** D-81 (2026-12-30). It closes three gaps listed under Cost: the inner secret after "My login is pwd=kestrel7x", "my login - X" and "my login name is X".
 
 ## D-77 After one timeout the next model is asked
 
@@ -1044,6 +1046,26 @@ Two facts drive most entries:
   - The year of a date far from today is not shown. The weekday is.
   - Record references, such as TS-0102, are still IDs.
 - **Revisit if:** a name turns out to hold private text that the register does not know, or an employee needs the ID to find a calendar entry.
+
+## D-81 The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name"
+
+- **Chose:** three additions to `secret_scan.py`. They add to D-76 and take nothing back from it. There is no new exception.
+  - In "My login is pwd=kestrel7x" the register now holds both `pwd=kestrel7x` and `kestrel7x`. What any rule finds inside the value straight after a login word is registered as well as the whole. D-76 did this only for a value further on from a login.
+  - A login after a dash is found: "my login - X", also with a long dash or with no space before the dash. A space must follow the dash. The value must stand on the same line, because a dash on the next line starts a list.
+  - A login after "login name" is found: "my login name is X", "Login name: X", "login name - X". So are "sign-in name", "login names" and "login_name".
+  - The last two follow the rule of D-76 for a value further on from a login. The value counts only if it holds a digit or a symbol and is not work text such as `Phase2-B`, a record or a time.
+- **Replaced:** three gaps that D-76 lists as open.
+- **Why:** a person who writes "my login is pwd=X" and later "X is on the wall" has told the same secret twice. The second time it went on to the models and could stand in outgoing text.
+- **Cost:**
+  - Some ordinary text after "sign in -" or "login name" was whole before and is now cut. It is also registered, so it is cut from later texts and may not leave. Measured on 67 invented values, 16 are cut: a name with a number that is not a common work word (`Room12`, `Harbour2`, `Site3`), an error code (`AADSTS50011`, `ERR_TIMEOUT`), two words joined by a symbol (`John_Smith`, `health&safety`), a product or a standard (`iOS18`, `ISO27001`) and an unusual ID (`NW1-2AB`). `main` already cuts all 16 after "Sign in:". "Could not log in - AADSTS50011" is the likeliest in an IT request.
+  - A short find inside a login is registered too. After "My PIN for login is 8:45AM" the register holds `45AM`, and outgoing text with "9:45AM" is stopped.
+  - Still open: a login that is one plain word, only digits or work text ("my login - Dec-24"), "my login username is X", "my login has been X", a place before the dash ("my login for the portal - X"), and a dash with no space after it ("my login -X").
+- **Proof:** measured on 2026-12-30 against `main` at e32c1b0.
+  - 300,000 random sequences of one, two or three texts. Compared were the characters cut, the strings registered, and what `found_in` and the egress scan find. There is no case where `main` has something and this does not. This has more in about 19,000.
+  - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
+  - Speed: 3,000 fragments, each repeated 100 times in three texts. 84.1 seconds on `main` and 84.7 here. The largest difference for one text is 0.02 seconds.
+  - Julian has not reviewed it.
+- **Revisit if:** an IT request loses an error code that matters, or M9 is built.
 
 ## Open decisions
 
