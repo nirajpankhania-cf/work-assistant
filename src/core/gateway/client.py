@@ -372,7 +372,7 @@ class TaskGateway:
         reply = _answered(_QUESTIONS_ROUTE, self._post("liaison", _QUESTIONS_ROUTE, path, body))
         answer = _valid(Answer, reply.body) if reply.status == 200 else None
         if answer is not None:
-            return answer.model_copy(update={"text": cut_text(answer.text, self.register)})
+            return answer.model_copy(update={"text": cut_text(answer.text, self.register, by_employee=True)})
         raise ServiceError(_QUESTIONS_ROUTE, reply.status, method="POST")
 
     def _confirm(self, draft: Draft) -> Confirmed | DeclineReply:
@@ -384,7 +384,9 @@ class TaskGateway:
         if reply.status == 409 and reply.body is not None:
             # The employee's own words: into this reply once, and into no error, log or trace.
             comment = reply.body.get("comment")
-            return DeclineReply(comment=cut_text(comment, self.register) if type(comment) is str else "")
+            if type(comment) is not str:
+                return DeclineReply(comment="")
+            return DeclineReply(comment=cut_text(comment, self.register, by_employee=True))
         if reply.status == 201 and reply.body is not None:
             found = {
                 "confirmation_id": reply.body.get("confirmation_id"),
