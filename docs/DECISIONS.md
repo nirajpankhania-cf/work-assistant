@@ -857,7 +857,7 @@ Two facts drive most entries:
   - Two models can still make the same mistake (D-65). If both read "2 to 3 hours" as 3 hours, 3 hours are kept.
 - **Measured on 2026-12-30:**
   - 2,000,000 random pairs of readings: nothing that was accepted before is refused. Every pair that is newly accepted gives the same total for each project, day and kind in both readings.
-  - The kept readings of 73 earlier live runs, with no new model call: M11 is asked as often as before. No claim is lost. Three notes around a break, unread before, are now read.
+  - The kept readings of 75 earlier live runs, with no new model call: M11 is asked as often as before. No claim is lost. Four notes where one reader gave two entries and the other their sum, unread before, are now read.
   - 18 invented notes with breaks, two ranges and amounts such as "2 to 3 hours", each read twice by the real readers: the same result as before on all 36 readings. No reading needed a join. Both builds kept one wrong amount: the two readers both gave a full day and left the lunch inside it.
 - **Revisit if:** an agreed amount or project turns out wrong, or the time that M11 takes comes near the time limit.
 
