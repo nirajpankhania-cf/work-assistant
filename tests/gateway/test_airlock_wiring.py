@@ -96,7 +96,7 @@ def test_read_notes_cuts_a_time_only_if_a_message_told_it_as_a_password(
 
     body = gateway.client("evidence").read(ServiceRead(route="/v1/employees/{id}/notes", query=WEEK))
 
-    assert body["notes"] == [{"text": note}]  # type: ignore[index, call-overload]
+    assert body["notes"] == [{"text": note}]
 
 
 def test_read_holds_what_was_cut_in_the_tasks_register(
