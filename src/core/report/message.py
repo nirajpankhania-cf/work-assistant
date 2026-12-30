@@ -57,11 +57,12 @@ BY_REASON: Mapping[RouteReason, str] = {
 }
 
 # Not in BY_REASON: with a proposal, `record_unresolved` follows a question, and the workflow speaks. With
-# none, the request could not be told at all (D-30). This also answers an empty or a non-English message.
+# none, the request could not be told at all (D-30). This also answers a message of spaces only, or one that
+# is not in English.
 UNCLEAR_REQUEST = (
     f"I could not tell what you want me to do, so I did nothing with this message. {_NOTHING_SENT} Please "
-    "write it to me again in English and say which one you mean, for example: 'Send in my hours for last "
-    "week', 'Move my trip back by a day' or 'I need to open a shared folder'."
+    "write it to me again in English and say what you need, for example: 'Send in my hours for last week', "
+    "'Move my trip back by a day' or 'I need to open a shared folder'."
 )
 
 

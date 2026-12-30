@@ -106,7 +106,7 @@ def task_graph(
 
 
 def _after_frame(state: TaskState) -> Literal["gather", "route"]:
-    # Only `frame` has run, so a reason is its own: it says no plug-in works on this request (D-30).
+    # `frame` writes the reason each time it runs. One that is set says no plug-in works on this (D-30).
     return "route" if state.error_kind is not None or state.reason is not None else "gather"
 
 

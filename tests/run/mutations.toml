@@ -285,6 +285,18 @@ old = '''if state.reason == "record_unresolved" and state.proposal_id is None:''
 new = '''if False:'''
 
 [[mutation]]
+name = "a task that runs again is taken for one no plug-in works on, and a private title is posted"
+file = "../../src/core/run/task.py"
+old = '''        ended: dict[str, object] = {"action": None, "reason": None}'''
+new = '''        ended: dict[str, object] = {}'''
+
+[[mutation]]
+name = "a request that cannot be told is reported with the proposal of a lost run"
+file = "../../src/core/run/task.py"
+old = '''            update["proposal_id"] = None'''
+new = '''            pass'''
+
+[[mutation]]
 name = "a request that cannot be told gets no words with no plug-in"
 file = "../../src/core/run/task.py"
 old = '''if spec is not None or unclear else None,'''

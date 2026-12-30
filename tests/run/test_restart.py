@@ -3,7 +3,8 @@
 Fast: the service is a function in this process. Every name here is invented.
 """
 
-from collections.abc import Iterator
+import sqlite3
+from collections.abc import Iterator, Mapping
 from contextlib import closing
 from datetime import date, datetime
 from functools import partial
@@ -16,9 +17,12 @@ import pytest
 from core import contracts as c
 from core.gateway.client import TaskGateway
 from core.graph.sqlite_store import SqliteGraphStore
+from core.journal import JOURNAL_FILE, open_journal
+from core.orchestration.registry import SpecialistInput
 from core.orchestration.state import TaskState
 from core.ports.graph_store import Edge, Node, NodeType
-from core.run.task import GRAPH_FILE, Settings, TaskRun, task_run
+from core.report.message import UNCLEAR_REQUEST
+from core.run.task import GRAPH_FILE, Settings, TaskRun, run_task, task_run
 from tests.run.conftest import NOW
 from tests.run.standins import ON, agents
 
@@ -106,32 +110,35 @@ DRAFT = c.TimesheetDraft(
 )
 
 
+FRAMED = c.RequestFrame(
+    task_id=TASK,
+    employee_id=EMPLOYEE,
+    received_at=datetime(2031, 3, 7, 9),
+    as_of=ON,
+    intent=c.TimesheetIntent(week_start=MONDAY),
+)
+PLANS = Proposal(facts=_facts(PRIVATE), draft=DRAFT, write_extras=c.TimesheetExtras())
+
+
+def _settings(folder: Path, service: Service) -> Settings:
+    connect = partial(TaskGateway, transport=httpx.MockTransport(service))
+    return Settings("http://service.test", folder, ON, True, lambda: NOW, lambda _: None, connect=connect)
+
+
 @pytest.fixture
 def second_process(tmp_path: Path, service: Service) -> Iterator[TaskRun]:
     """A run on a folder where an earlier process had framed the request and stored its proposal."""
-    frame = c.RequestFrame(
-        task_id=TASK,
-        employee_id=EMPLOYEE,
-        received_at=datetime(2031, 3, 7, 9),
-        as_of=ON,
-        intent=c.TimesheetIntent(week_start=MONDAY),
-    )
     asking = Proposal(facts=_facts(PRIVATE), needs=(ASKS,))
-    planning = Proposal(facts=_facts(PRIVATE), draft=DRAFT, write_extras=c.TimesheetExtras())
     stored: tuple[tuple[str, NodeType, c.Shape], ...] = (
-        (FRAME, "RequestFrame", frame),
+        (FRAME, "RequestFrame", FRAMED),
         (ASKING, "Proposal", asking),
-        (PLANNING, "Proposal", planning),
+        (PLANNING, "Proposal", PLANS),
     )
     with closing(SqliteGraphStore(tmp_path / GRAPH_FILE)) as store:
         for node_id, kind, shape in stored:
             props = shape.model_dump(mode="json")
             store.task(TASK, EMPLOYEE).put_node(Node(id=node_id, type=kind, props=props))
-    connect = partial(TaskGateway, transport=httpx.MockTransport(service))
-    settings = Settings(
-        "http://service.test", tmp_path, ON, True, lambda: NOW, lambda _: None, connect=connect
-    )
-    with task_run(QUEUED, agents(), settings) as running:
+    with task_run(QUEUED, agents(), _settings(tmp_path, service)) as running:
         yield running
 
 
@@ -218,3 +225,57 @@ def test_run_the_framework_fails_in_a_second_process_quotes_no_private_title(sec
     outcome = second_process.run(second_process.graph()).outcome
 
     assert PRIVATE not in outcome.model_dump_json()
+
+
+# ---------- the same attempt again, on a thread that had finished ----------
+# The journal takes no outcome, so the queue still holds the task and gives it to the next run.
+NO_OUTCOME = """
+CREATE TRIGGER no_outcome BEFORE INSERT ON outcomes BEGIN SELECT RAISE(ABORT, 'no room'); END
+"""
+
+
+def _plans(_given: SpecialistInput) -> Any:
+    return PLANS
+
+
+def _run_twice(folder: Path, service: Service, first: str | None = None, second: str | None = None) -> str:
+    """Runs one attempt twice. The outcome of the first run is lost. `first` and `second` are what each run
+    reads as the reason that no plug-in works on the request. Returns what the second tells the employee."""
+    reads = iter((first, second))
+
+    def framer(_task: Mapping[str, Any]) -> c.RequestFrame:
+        return c.RequestFrame.model_validate({**FRAMED.model_dump(), "unsupported": next(reads)})
+
+    given, settings = agents(specialist=_plans, framer=framer), _settings(folder, service)
+    open_journal(folder).close()  # makes the tables
+    with closing(sqlite3.connect(folder / JOURNAL_FILE)) as db, db:
+        db.execute(NO_OUTCOME)
+    run_task(QUEUED, given, settings)
+    with closing(sqlite3.connect(folder / JOURNAL_FILE)) as db, db:
+        db.execute("DROP TRIGGER no_outcome")
+    service.posted.clear()
+    service.asked.clear()
+    return run_task(QUEUED, given, settings).outcome.model_dump_json()
+
+
+def test_run_task_again_after_a_lost_outcome_posts_no_private_title(tmp_path: Path, service: Service) -> None:
+    _run_twice(tmp_path, service)
+
+    assert service.posted == []
+
+
+@pytest.mark.parametrize("first", [None, "undo", "unclear"], ids=["covered", "not covered", "unclear"])
+def test_run_task_again_after_a_lost_outcome_reads_the_private_sources_again(
+    tmp_path: Path, service: Service, first: str | None
+) -> None:
+    _run_twice(tmp_path, service, first)
+
+    assert f"/v1/employees/{EMPLOYEE}/calendar" in service.asked
+
+
+def test_run_task_again_that_cannot_be_told_forgets_the_proposal_of_the_lost_run(
+    tmp_path: Path, service: Service
+) -> None:
+    outcome = _run_twice(tmp_path, service, second="unclear")
+
+    assert (PRIVATE in outcome, UNCLEAR_REQUEST in outcome) == (False, True)

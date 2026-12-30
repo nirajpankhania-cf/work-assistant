@@ -242,11 +242,14 @@ class TaskRun:
             raise ContractError("a frame of another task")  # both come from the queue record, never a model
         frame_id = f"{self._task_id}:frame"
         self._graph.put_node(Node(id=frame_id, type="RequestFrame", props=frame.model_dump(mode="json")))
-        update: dict[str, object] = {"workflow": frame.intent.workflow, "frame_id": frame_id}
+        # A finished thread that runs again still holds how it ended. That is never what this frame says.
+        ended: dict[str, object] = {"action": None, "reason": None}
+        update = {**ended, "workflow": frame.intent.workflow, "frame_id": frame_id}
         if frame.unsupported is not None:
             self._stopped = NotCovered(unclear=frame.unsupported == "unclear")
             said = decide((), None, self._stopped)
             update |= {"action": said.action, "reason": said.reason}  # the edge to `route` reads this
+            update["proposal_id"] = None  # a finished thread may hold one, and nothing is read to check it
             if frame.unsupported == "out_of_scope":
                 with suppress(Exception):  # with no policy named, it is still a request to do nothing with
                     self._cite_policies()
