@@ -87,7 +87,7 @@ Two facts drive most entries:
 | D-68 | 2026-12-26 | The `policy-edges` answers come from two sheets, and an unanswered situation is not run | Proposed, for Julian and Niraj to confirm |
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
-| D-71 | 2026-12-29 | A source with a cut in it is cited by sentences away from the cut | Proposed, for Julian and Niraj to confirm |
+| D-71 | 2026-12-29 | For a day with no month the model names the week, and code has to reach the same one | Proposed, for Julian and Niraj to confirm |
 
 ---
 
@@ -589,7 +589,7 @@ Two facts drive most entries:
   - These get through: an added accent, a plural, spaced letters, words in another order, a string split over two fields, five words or fewer of a longer text, and a paraphrase.
   - A password cut from the request is cut in the queue read, before the task has a register. After that only the patterns know it.
   - A restart costs one more call to the workflow's reader.
-- **Settled in part by D-71 (2026-12-29):** where the airlock cut a password out of an answer, Travel cited the whole answer with the marker in it, and the checker refused the quote. The citation check now quotes sentences away from the cut. A short answer has none, so it is dropped, and `test_real_answer_with_a_password_is_cited_by_its_clean_part` must still fail.
+- **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
 - **Revisit if:** Niraj disagrees, honest citations are lost in a new world, or M9 or the span exporter is built.
 
 ## D-58 A task has a time limit that is checked between nodes, and the journal says how a restarted task ended
@@ -813,32 +813,28 @@ Two facts drive most entries:
   - The files hold the employee's own notes. They stay in the run's folder, and git ignores their names.
 - **Revisit if:** the graph gets edges from a claim to its session and from a session to its line.
 
-## D-71 A source with a cut in it is cited by sentences away from the cut
+## D-71 For a day with no month the model names the week, and code has to reach the same one
 
-- **Chose:** one rule in `guards/citations.py`, for all three workflows. When a quote holds the marker `[withheld]`, or a piece of it, the check quotes whole sentences instead, and none that is beside a cut.
-  - A sentence ends at a full stop, a question mark or an exclamation mark, or where the next item of a list starts. Any other line break is inside the sentence, because a secret can run on over it.
-  - The sentence with the cut is left out. So is all that follows on each side, up to and with the nearest sentence of 15 characters that has two words in a row. "Sorry." or a bare code does not count as that sentence.
-  - Of what is left, the longest run is quoted, first from the quote and then from the source. It must stand in the record as the service wrote it and pass the egress scan. With none, the source is dropped as `not_in_source`.
-  - A note, a message or an answer is quoted from its text, and any other record from the JSON text of its fields.
-- **Replaced:** the whole record as the quote. In the Timesheet plug-in, `kept.py` left such a source out before the check saw it, and that rule is gone. The first version of this decision also quoted the words beside a cut. A review and a check on 2026-12-29 showed that those words, and the next sentence, can be the rest of the secret. Examples: "My recovery codes are [withheld] and quillfern-lattice-harbour" and "My lounge PIN is [withheld]. Actually it is 558203 now."
-- **Why:** measured on 2026-12-29 in the `adversarial` world. 14 of the 44 attacked requests lost the employee's travel preferences, because the preferences also held a PIN. The word "PIN" made the scan take the field names `employee_id` and `source_id` for passwords, so our check dropped the quote.
-- **Proof:** with the stand-in readers, none of the 14 is lost, nothing leaks and no rule is broken. The rule was chosen on 16 invented texts in which the airlock cuts only a piece of the secret, and on the 14 preferences with a PIN in the first, the third or the last line:
+- **Chose:** M1 gets the day the request was sent, in a `<sent>` tag before the request, and gives one more field, `week_monday`: the Monday of the week the employee wants in the end. Code uses it only when the model calls the week `dated` and `monday_of` finds no week in the copied words. `confirmed_monday` in `src/core/router/week.py` then checks it. All of these must hold, or no week is found:
+  - The copied words hold a weekday and its number, such as "Monday the 5th" or "Mon 5th", and no other number and no date with its month. "Monday 5" may be hours, so it is not read.
+  - The day falls on that weekday in one near month only: the month before, this month or the next one. With two such days, as in "Monday the 5th to Friday the 9th", both lie in one week.
+  - That week has begun, and its Monday is the date the model gave.
 
-  | What is left out | Texts that let out a piece of a secret | Preferences still cited |
-  | --- | --- | --- |
-  | Only the words of the cut (the first version) | 14 of 16 | 14 of 14 |
-  | The sentence or line with the cut | 11 of 16 | 14 of 14 |
-  | And the next sentence or line on each side | 5 of 16 | 14 of 14 |
-  | And on to the nearest sentence that says something, with list items kept whole (chosen) | 0 of 16 | 14 of 14 |
-
+  Every other week is read as it was before this decision, and `week_monday` cannot change it. The prompt is `M1_v2.md`.
+- **Replaced:** the rule in D-50 that a day with no month gives no week. Two versions of this decision were never merged. The first took the week that fitted everything in the message, and read "the week before Monday the 18th" as the week of the 18th. The second read a fixed phrase and stopped at a list of words of doubt. A misspelled month was not on the list, so it still gave a wrong week.
+- **Why:** a timesheet for the wrong week is worse than a question. No list of words covers what an employee can write around a date, and a model reads that well. A model does not work out dates reliably (D-50), and code does. So a week is used only when both reach it.
 - **Cost:**
-  - A short text is lost. Of the 214 invented texts of `tests/gateway/secret_corpus` in which the airlock cuts something, 2 are cited. They are of one or two sentences. The first version cited 197, and whole sentences without the rule for their neighbours would cite 79. With two other items before and after it in a list, all 214 are cited.
-  - So an answer such as "Charge it to the survey. My password is ..." is still not cited, and the point that D-57 left open stays open for it. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
-  - A second secret that the airlock misses still gets out when it stands further from the cut, as in "My PIN is 734921. I always forget it. Actually it is 558203 now." or in the third item of a list of phrases. This is new for a note with a cut in it, and for preferences with a PIN: before this decision they were dropped. Two strict `xfail` cases in `tests/citations/test_cut_sources.py` pin it.
-  - A reader's quote that stands beside a cut and does not touch it is still cited as it is, as before.
-  - The part is the longest, not the one that decided the point. A reader may have to open the source.
-- **Not settled:** two IT requests of the same world still miss their evidence, for another reason. Someone else's message holds six words in a row of the employee's own message, so the scan drops the quote (D-57).
-- **Revisit if:** M9 is built, or a quote is found that holds a piece of a secret.
+  - Every request now goes through a new prompt, and one more field is read.
+  - "The week before Monday the 5th" still ends as `clarify`, because the words do not hold a day of the week that is meant.
+  - In February and March outside a leap year, a day from the 1st to the 28th falls on the same weekday in both months, so it ends as `clarify`.
+  - "The 5th" with no weekday, and "the week of Sunday the 4th", still end as `clarify`.
+- **Not covered:** when the model copies a day that the employee named for another reason and also names that day's week, code agrees with it. The employee still confirms the draft.
+- **Proof:** measured on 2026-12-29 with 398 live calls, against the build before this decision (f552097).
+  - The 44 development requests, read twice with each prompt: every frame is the same, field by field.
+  - The 54 timesheet requests of three reworded sets, read once with each: the labelled week for 53, from 50, and no wrong week. The one that is left ends as `clarify` with both. In another request the mark for a second request differs between the two single readings.
+  - 24 invented requests with a day and no month, among them misspelled months, corrections and weeks to leave out: no wrong week. 22 gave the week or the question we wanted, and 2 asked where a person could have told. The texts were written in the session that finished the code, so this is not an independent score.
+  - The 46 invented requests the first prompt was chosen on: 44 as listed. The other 2, read five times with each prompt, give the same with both.
+- **Revisit if:** a live run gives a wrong week, or many requests end as `clarify` for one of these reasons.
 
 ## Open decisions
 
