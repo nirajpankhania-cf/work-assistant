@@ -99,22 +99,6 @@ def test_secret_spans_cover_the_value_of_a_login(text: str, secret: str) -> None
     assert secret not in _uncut(text)
 
 
-@pytest.mark.parametrize(
-    ("text", "left"),
-    [
-        ("My login is now:98835161", "My login is now:|"),
-        ("My sign-in is still:4471-8823.", "My sign-in is still:|."),
-        ("My login is now,98835161", "My login is now,|"),
-        ("My login is now=marlinbay", "My login is now=|"),
-        ('My login is currently"4471-88"', 'My login is currently"|"'),
-        ("My login is still:47", "My login is |"),
-    ],
-    ids=["a colon", "a colon in still", "a comma", "an equals sign", "a quote", "too short to stand alone"],
-)
-def test_secret_spans_cover_a_login_with_no_space_after_the_joining_word(text: str, left: str) -> None:
-    assert _uncut(text) == left
-
-
 @pytest.mark.parametrize("repeated", ["login:", "login->"], ids=str)
 def test_secret_spans_read_a_long_run_of_logins_in_a_fraction_of_a_second(repeated: str) -> None:
     text = repeated * (48_000 // len(repeated))
@@ -125,9 +109,9 @@ def test_secret_spans_read_a_long_run_of_logins_in_a_fraction_of_a_second(repeat
     assert time.process_time() - began < 0.5
 
 
-@pytest.mark.parametrize("word", ["login", "password"], ids=str)
-def test_secret_spans_cover_a_value_that_starts_with_now_from_its_first_letter(word: str) -> None:
-    assert _uncut(f"My {word} is now-otter-19 today.") == f"My {word} is | today."
+@pytest.mark.parametrize("value", ["now-otter-19", "now:98835161", "still=marlinbay"], ids=str)
+def test_secret_spans_cover_a_login_that_starts_with_a_joining_word_from_its_first_letter(value: str) -> None:
+    assert _uncut(f"My login is {value} today.") == "My login is | today."
 
 
 JOINING_WORDS = ["now", "still", "currently"]
@@ -311,108 +295,116 @@ def test_secret_spans_leave_ordinary_text_about_the_same_places_whole(text: str)
     assert _uncut(text) == text
 
 
-# ---------- times and dates beside a word that calls for a secret ----------
+# ---------- the one exception: a time with am or pm straight after a login word ----------
 @pytest.mark.parametrize(
     "text",
     [
         "My sign-in was 8:45am today.",
-        "VPN dropped at 8:45AM and again at 10.05pm.",
-        "The VPN was down 9am-5pm, then 8:45-10:45am.",
-        "The hotspot failed 8:45am\u201310:45am.",
-        "My password failed around 8.45a.m. today.",
+        "My last log-in was 08.45PM.",
+        "(The sign-on was 11am-12:30pm)",
+        "My sign-in was 8:45am\u201310:45am, as planned.",
+        "Sign-in: 8:45a.m., sign-out later.",
+        "My sign-in for the workshop is now 8:45a.m. at the site.",
     ],
-    ids=["sign-in", "capitals and a dot", "a range", "a range with a long dash", "dots in a.m."],
+    ids=["a time", "capitals and a dot", "a range", "a range with a long dash", "a.m.", "further on"],
 )
-def test_secret_spans_leave_a_time_with_am_or_pm_whole(text: str) -> None:
+def test_secret_spans_leave_a_time_with_am_or_pm_after_a_login_word_whole(text: str) -> None:
     assert _uncut(text) == text
 
 
+@pytest.mark.parametrize("time_of_day", ["8:45am", "10.05PM", "9:15am-11:30am"], ids=str)
 @pytest.mark.parametrize(
     "text",
     [
-        "My last login was 12-Dec for sure.",
-        "The VPN has failed since 30-Nov-2031.",
-        "The hotspot was replaced on 3rd-March, then on 4/Mar/31.",
-        "The VPN was slow on 12Dec and 13DEC2031.",
-    ],
-    ids=["day first", "with a year", "a month in full", "run together"],
-)
-def test_secret_spans_leave_a_date_with_a_month_name_whole(text: str) -> None:
-    assert _uncut(text) == text
-
-
-@pytest.mark.parametrize(
-    ("text", "secret"),
-    [
-        ("My login is teal-12-Dec for now.", "teal-12-Dec"),
-        ("My login is 8:45am-teal for now.", "8:45am-teal"),
-        ("I log in with 12-marlin these days.", "12-marlin"),
-        ("I log in with 47-Dec-19 these days.", "47-Dec-19"),
-        ("I log in with 47fox19 these days.", "47fox19"),
-        ("I log in with 12fox19 these days.", "12fox19"),
-        ("I log in with August-29 these days.", "August-29"),
-        ("I log in with Dec-24 these days.", "Dec-24"),
-        ("My login is March/31 these days.", "March/31"),
-        ("I log in with June.25 these days.", "June.25"),
-        ("I log in with 99:99am these days.", "99:99am"),
-        ("I log in with 47-88pm these days.", "47-88pm"),
-        ("I log in with 13:45pm these days.", "13:45pm"),
-        ("I log in with 8:45-9:60am these days.", "8:45-9:60am"),
-        ("I log in with 0-8am these days.", "0-8am"),
-        ("I log in with 12-Dec-4471 these days.", "12-Dec-4471"),
-        ("I log in with 12Dec203 these days.", "12Dec203"),
-        ("The password is 12-Dec-2031.", "12-Dec-2031"),
-        ("The password is 8:45am.", "8:45am"),
+        "The password is {}.",
+        "My password expired at {}.",
+        "Password for site 3, {}",
+        "After the password reset my sign-in was {}.",
+        "The VPN dropped at {}.",
+        "My VPN sign-in was {}.",
+        "The wifi takes {}.",
+        "The hotspot failed at {}.",
+        "I type {} at the prompt.",
+        "I entered {} and it worked.",
+        "I log in with {}.",
+        "I unlock the van with {}.",
+        "The padlock opens on {}.",
+        "My login details are {}.",
+        'My login is "{}".',
+        "My login is ({}).",
     ],
     ids=[
-        *("ends in a date", "starts with a time", "no month", "no day", "no day or month", "a day, no month"),
-        *("month and day or year", "a short month", "a slash", "a dot", "no such time", "no such hours"),
-        *("an hour past 12", "no such minutes", "no such first hour", "a far year", "half a year"),
-        *("a date", "a time"),
+        *(
+            "password is",
+            "password expired at",
+            "password for",
+            "password reset",
+            "vpn",
+            "vpn sign-in",
+            "wifi",
+        ),
+        *("hotspot", "type", "entered", "log in with", "unlock", "padlock", "login details", "quotes"),
+        "brackets",
     ],
 )
-def test_secret_spans_cover_a_secret_that_only_looks_like_a_time_or_a_date(text: str, secret: str) -> None:
-    assert secret not in _uncut(text)
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "My password expired at 8:45am.",
-        "The credentials stopped working at 10:30:15 today.",
-        "My password failed from 8:45-10:45am today.",
-        "Did my password expire at 8:45?",
-        "My credentials failed twice (first at 17:30), then worked.",
-    ],
-    ids=["am", "seconds", "a range", "a question", "brackets"],
-)
-def test_secret_spans_do_not_read_the_colon_of_a_time_as_a_password_that_follows(text: str) -> None:
-    assert _uncut(text) == text
+def test_secret_spans_cover_a_time_after_any_other_word_for_a_secret(text: str, time_of_day: str) -> None:
+    assert time_of_day not in _uncut(text.format(time_of_day))
 
 
 @pytest.mark.parametrize(
     ("text", "secret"),
     [
+        ("Password for site 2:47am", "47am"),
         ("Password for site 2:47-1983", "47-1983"),
-        ("Password for floor 3:45-77-12", "45-77-12"),
         ("Password for floor 3:45#99", "45#99"),
-        ("Credentials for desk 7:19*44*82", "19*44*82"),
-        ("Password for site 2:47,marlinbay", "47,marlinbay"),
-        ("Password for site 2:47!!", "47!!"),
         ("Password for site 47:30:15", "30:15"),
-        ("Password for room 214:45:12", "45:12"),
-        ("Password for site 17:30am", "30am"),
-        ("Password for site B2:47am", "47am"),
         ("Password for the talk at 9am: marlinbay", "marlinbay"),
     ],
-    ids=[
-        *("digits after a hyphen", "more groups", "a hash", "asterisks", "a comma", "two marks"),
-        *("no such hour", "a room", "no such hour with am", "a letter before the hour"),
-        "a colon after a time",
-    ],
+    ids=["like a time", "a hyphen", "a hash", "two colons", "a colon after a time"],
 )
 def test_secret_spans_cover_a_password_straight_after_a_number_and_a_colon(text: str, secret: str) -> None:
     assert secret not in _uncut(text)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        *("99:99am", "0:45am", "13:45pm", "8:60am", "8:4am", "8:45:10am", "147am"),
+        *("8:45-10:45am", "8:45am-10:45", "8:45am-13:45pm", "47-88pm", "8:45am-9:45am-10:45am"),
+        *("8:45am-teal", "teal-8:45am", "8:45am/9:45am", "8:45am:marlin", "8:45amber", "8:45am!", "17:30Z"),
+        *("8:4\u0665am", "8:45\u2014am"),
+    ],
+    ids=ascii,
+)
+def test_secret_spans_cover_a_login_that_only_looks_like_a_time(value: str) -> None:
+    assert _uncut(f"My login is {value} these days.") == "My login is | these days."
+
+
+@pytest.mark.parametrize(
+    "value", ["12-Dec", "30-Nov-2031", "3rd-March", "4/Mar/31", "12Dec", "Dec-24"], ids=str
+)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My login is {} for now.",
+        "The VPN has {} for now.",
+        "I type {} for now.",
+        "The password is {} for now.",
+    ],
+    ids=["login", "vpn", "type", "password"],
+)
+def test_secret_spans_cover_a_date_with_a_month_name(text: str, value: str) -> None:
+    assert value not in _uncut(text.format(value))
+
+
+@pytest.mark.parametrize("value", ["12fox19", "47fox2031", "47Dec19", "0Dec19", "12Dec203"], ids=str)
+def test_secret_spans_cover_digits_around_three_letters_that_are_no_date(value: str) -> None:
+    assert _uncut(f"I log in with {value} these days.") == "I log in with | these days."
+
+
+@pytest.mark.parametrize("value", ["12Dec31", "05MAR2031"], ids=str)
+def test_secret_spans_leave_a_day_month_and_year_run_together_whole(value: str) -> None:
+    assert _uncut(f"The VPN has been slow since {value}.") == f"The VPN has been slow since {value}."
 
 
 # ---------- the held-out corpora ----------

@@ -212,26 +212,8 @@ new = '''        return text'''
 [[mutation]]
 name = "the value of a login is not a secret"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''_A_LOGIN = r"'''
-new = '''_A_LOGIN = r"(?!)'''
-
-[[mutation]]
-name = "a login with no space after the joining word is kept"
-file = "../../src/core/gateway/secret_scan.py"
 old = '''    for found in _LOGIN.finditer(text):'''
 new = '''    for found in ():'''
-
-[[mutation]]
-name = "the joining word is registered as part of the login"
-file = "../../src/core/gateway/secret_scan.py"
-old = '''if joined else (start, end)'''
-new = '''if False else (start, end)'''
-
-[[mutation]]
-name = "one or two digits after a joining word are registered alone"
-file = "../../src/core/gateway/secret_scan.py"
-old = '''yield value if value[1] - value[0] > 2 else (start, end)'''
-new = '''yield value'''
 
 [[mutation]]
 name = "the words between a login and its value are not read"
@@ -258,83 +240,97 @@ old = '''return all(_PLAIN'''
 new = '''return any(_PLAIN'''
 
 [[mutation]]
-name = "a login straight after is may look like work text"
-file = "../../src/core/gateway/secret_scan.py"
-old = '''        for start, end in _odd_values(text, *found.span(1)):  # only the first: "is broken since Phase2-B"
-'''
-new = '''        for start, end in _odd_values(text, *found.span(1)):
-            if _is_work_text(text[start:end]):
-                continue
-'''
-
-[[mutation]]
 name = "a joining word at the end of a question is taken for the password"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''\s+{_JOINING_WORD})?'''
-new = '''\s+{_JOINING_WORD}(?=[\s:=,]|$))?'''
+old = '''(?:\s+(?:now|still|currently))?\b\s*[:=]?'''
+new = '''(?:\s+(?:now|still|currently)(?=[\s:=,]|$))?\b\s*[:=]?'''
 
 [[mutation]]
-name = "a time with am or pm is taken for a secret"
+name = "a time after a login word is taken for a secret"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''|{_HOUR}(?i:[ap]\.?m))"'''
-new = ''')"'''
+old = '''if found["details"] or not _ONLY_CLOCK_TIMES.fullmatch(found["value"]):'''
+new = '''if True:'''
 
 [[mutation]]
-name = "any number with am or pm is taken for a time"
+name = "a time after login details is kept"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''_HOUR = r"(?:0?[1-9]|1[0-2])(?:[:.][0-5]\d)?"'''
-new = '''_HOUR = r"\d{1,2}(?:[:.]\d{2})?"'''
+old = '''if found["details"] or not'''
+new = '''if not'''
 
 [[mutation]]
-name = "any digits after a month are taken for a year"
+name = "a login that starts with a time is kept"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''_YEAR = r"(?:19|20)?\d{2}"'''
-new = '''_YEAR = r"\d{2,4}"'''
+old = '''_ONLY_CLOCK_TIMES.fullmatch(found["value"])'''
+new = '''_ONLY_CLOCK_TIMES.match(found["value"])'''
 
 [[mutation]]
-name = "a date with its month's name is taken for a secret"
+name = "a login that ends in a time is kept"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]{_YEAR})?"'''
-new = '''    r""'''
+old = '''_ONLY_CLOCK_TIMES.fullmatch(found["value"])'''
+new = '''re.search(rf"{_ONLY_CLOCK_TIMES.pattern}$", found["value"])'''
 
 [[mutation]]
-name = "a month with a number after it is taken for a date"
+name = "a time in quotes or brackets after a login is kept"
 file = "../../src/core/gateway/secret_scan.py"
-old = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]{_YEAR})?"'''
-new = '''    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]{_YEAR})?|{_MONTH}[/.-]{_DAY}"'''
+old = '''_ONLY_CLOCK_TIMES = re.compile(rf"'''
+new = '''_ONLY_CLOCK_TIMES = re.compile(rf"[(\"]*'''
 
 [[mutation]]
-name = "a secret that contains a time or a date is kept"
+name = "an exclamation after a time in a login is not part of it"
 file = "../../src/core/gateway/secret_scan.py"
-old = "and _PLAIN.fullmatch(value) is None"
-new = "and _PLAIN.match(value) is None"
+old = '''{_CLOCK_TIME})?[.,;)]*'''
+new = '''{_CLOCK_TIME})?[.,;)!]*'''
 
 [[mutation]]
-name = "a secret that ends in a time or a date is kept"
+name = "any hour with am or pm is a time after a login"
 file = "../../src/core/gateway/secret_scan.py"
-old = "and _PLAIN.fullmatch(value) is None"
-new = 'and re.search(rf"(?:{_PLAIN.pattern})$", value) is None'
+old = '''(?:0?[1-9]|1[0-2])(?:[:.]'''
+new = '''[0-9]{1,2}(?:[:.]'''
 
 [[mutation]]
-name = "any three letters after a number are a month"
+name = "any two digits after the hour are minutes in a login"
 file = "../../src/core/gateway/secret_scan.py"
-old = '_MON = r"(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"'
-new = '_MON = r"(?i:[a-z]{3})"'
+old = '''(?:[:.][0-5][0-9])?(?i:'''
+new = '''(?:[:.][0-9]{2})?(?i:'''
 
 [[mutation]]
-name = "the colon of a time is the one before a password"
+name = "a range with am or pm on one side only is a time after a login"
 file = "../../src/core/gateway/secret_scan.py"
-old = "if colon.end(1) <= stop and _A_TIME.fullmatch(text, start, stop):"
-new = "if False:"
+old = '''rf"{_CLOCK_TIME}(?:[-'''
+new = '''rf"(?:[0-9:]+-)?{_CLOCK_TIME}(?:[-'''
 
 [[mutation]]
-name = "a password that starts like the minutes of a time is kept"
+name = "a time with am or pm is ordinary text beside any word for a secret"
 file = "../../src/core/gateway/secret_scan.py"
-old = "_A_TIME.fullmatch(text, start, stop)"
-new = "_A_TIME.match(text, start, stop)"
+old = '''    r"|\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?"  # a time, a duration'''
+new = '''    rf"|\d{{1,2}}:\d{{2}}(?:-\d{{1,2}}:\d{{2}})?|{_CLOCK_TIME}(?:-{_CLOCK_TIME})?"'''
 
 [[mutation]]
-name = "a password after a time and a colon is kept"
+name = "a day and the name of its month are ordinary text beside any word for a secret"
 file = "../../src/core/gateway/secret_scan.py"
-old = "if colon.end(1) <= stop and"
-new = "if"
+old = '''{_MONTH}(?:19|20)?[0-9]{{2}}"'''
+new = '''{_MONTH}(?:(?:19|20)?[0-9]{{2}})?|[0-9]{{1,2}}-{_MONTH}(?:-[0-9]{{2,4}})?"'''
+
+[[mutation]]
+name = "any three letters between digits are a month"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''_MONTH = r"(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"'''
+new = '''_MONTH = r"(?i:[a-z]{3})"'''
+
+[[mutation]]
+name = "any two digits before a month are a day"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''rf"|(?:0?[1-9]|[12][0-9]|3[01]){_MONTH}'''
+new = '''rf"|[0-9]{{1,2}}{_MONTH}'''
+
+[[mutation]]
+name = "any digits after a month are a year"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''(?:19|20)?[0-9]{{2}}'''
+new = '''[0-9]{{2,4}}'''
+
+[[mutation]]
+name = "a day, a month and a year run together are a secret"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''{_MONTH}(?:19|20)?[0-9]{{2}}'''
+new = '''{_MONTH}(?:19|20)[0-9]{{2}}'''

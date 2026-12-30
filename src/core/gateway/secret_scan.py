@@ -73,17 +73,15 @@ _TEXTED = re.compile(r"\b(?:text|send|sent)(?:ed|s)?\s+(?:me|us|you)\s+" + _NUMB
 _NETWORK = re.compile(r"\b(?:wi-?fi|guest\s+network|hotspot|vpn)\b", re.I)
 
 # ---------- what stands between the word and the value ----------
-_JOINING_WORD = r"(?:now|still|currently)"
 _LINK = re.compile(
     r"\s*(?:\([^)\n]{0,40}\)\s*)?(?:(?:for|to|on|at|in)\s+(?:[\w-]+\s+){1,4}?)?"
-    rf"(?:(?:is|was|are)(?:\s+{_JOINING_WORD})?\b\s*[:=]?|[:=]|->)\s*",
+    r"(?:(?:is|was|are)(?:\s+(?:now|still|currently))?\b\s*[:=]?|[:=]|->)\s*",
     re.I,
 )
-_A_LOGIN = r"\b(?:log|sign)[\s-]?(?:in|on)(?:\s+details?)?"
-_LOGIN = re.compile(rf"{_A_LOGIN}\s*(?:(?:is|was|are)\s+|[:=]\s*)(\S+)", re.I)
-_LOGIN_FURTHER_ON = re.compile(rf"{_A_LOGIN}\b(?>{_LINK.pattern})(\S+)", re.I)
-_JOINED = re.compile(rf"""{_JOINING_WORD}[:=,;(\[{{<"'`\u201c\u2018]+""", re.I)
-_LATER_COLON = re.compile(r"([^.!?\n:=]{0,40}[:=])\s*")
+_A_LOGIN = r"\b(?:log|sign)[\s-]?(?:in|on)(?P<details>\s+details?)?"
+_LOGIN = re.compile(rf"{_A_LOGIN}\s*(?:(?:is|was|are)\s+|[:=]\s*)(?P<value>\S+)", re.I)
+_LOGIN_FURTHER_ON = re.compile(rf"{_A_LOGIN}\b(?>{_LINK.pattern})(?P<value>\S+)", re.I)
+_LATER_COLON = re.compile(r"[^.!?\n:=]{0,40}[:=]\s*")
 _QUOTED_AFTER = re.compile(
     r"""[^\n"'`\u201c\u2018]{0,40}(?:"([^"\n]{3,80})"|`([^`\n]{3,80})`|\u201c([^\u201d\n]{3,80})\u201d"""
     r"""|(?<!\w)'([^'\n]{3,80})'|\u2018([^\u2019\n]{3,80})\u2019)"""
@@ -117,23 +115,15 @@ _TOKEN = re.compile(r"\S+")
 _SENTENCE_END = re.compile(r"[.!?]+(?:\s|$)|\n\s*\n")
 
 # ---------- what ordinary work text is full of ----------
-_HOUR = r"(?:0?[1-9]|1[0-2])(?:[:.][0-5]\d)?"
-_TIME = rf"(?:(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?|{_HOUR}(?i:[ap]\.?m))"
-_TIMES = rf"(?:(?:{_HOUR}|{_TIME})[-\u2013])?{_TIME}"  # a time, or from one time to another
-_A_TIME = re.compile(rf"{_TIMES}[!?]?")
-_DAY = r"(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?"
-_MON = r"(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
-_MONTH = (
-    rf"(?:{_MON}|(?i:sept|january|february|march|april|june|july|august|september|october|november|december))"
-)
-_YEAR = r"(?:19|20)?\d{2}"
+_MONTH = r"(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+_CLOCK_TIME = r"(?:0?[1-9]|1[0-2])(?:[:.][0-5][0-9])?(?i:[ap]\.?m)"  # 8:45am, 10.05p.m, 9PM, but not 13:45pm
+_ONLY_CLOCK_TIMES = re.compile(rf"{_CLOCK_TIME}(?:[-\u2013]{_CLOCK_TIME})?[.,;)]*")  # or from one to another
 _PLAIN = re.compile(
     r"[A-Z]{1,6}(?:-[A-Z]{1,6})*-[A-Z]{0,3}\d{1,8}"  # a charge code or a record ID
     r"|[A-Z]{2}\d{2,4}|\d{1,3}[A-Z]"  # a flight, a seat
     r"|\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}"  # a date
-    rf"|{_DAY}{_MON}(?:{_YEAR})?"  # a date with its month's name
-    rf"|{_DAY}[/.-]{_MONTH}(?:[/.-]{_YEAR})?"  # not Dec-24, which can be a month and a year
-    rf"|{_TIMES}"
+    rf"|(?:0?[1-9]|[12][0-9]|3[01]){_MONTH}(?:19|20)?[0-9]{{2}}"  # 12Dec31, but not 12fox19
+    r"|\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?"  # a time, a duration
     r"|[\d.]+(?:h|hrs?|hours?|m|mins?|minutes?|d|days?|%|x|k)(?:\d{1,2}m?)?"
     r"|[$\u20ac\u00a3]?[\d,]+(?:\.\d+)?|(?:USD|EUR|GBP)\d+|v?\d+(?:\.\d+)+"  # an amount, a version
     r"|[^\s@]+@[^\s@]+\.[A-Za-z]+|\w+://\S+"  # an address, a URL
@@ -151,9 +141,12 @@ _COUNTED_WORDS = """
     beta day digit factor fido hour long mid minute month oauth only page part pre saml step way week year
 """
 _WORK_WORDS = "|".join(f"{_NUMBERED_WORDS} {_COUNTED_WORDS}".split())
+_LONG_MONTHS = """
+    sept january february march april june july august september october november december
+"""
 _WORK_PART = (
-    r"(?:v?\d{1,4}(?:st|nd|rd|th|(?i:[ap]m))?|\d{1,2}:\d{2}(?:Z|(?i:[ap]m))?|[QH][1-4]|[A-Z]"
-    rf"|{_MONTH}|(?i:{_WORK_WORDS})\d{{0,4}})"
+    r"(?:v?\d{1,4}(?:st|nd|rd|th)?|\d{1,2}:\d{2}Z?|[QH][1-4]|[A-Z]"
+    rf"|{_CLOCK_TIME}|{_MONTH}|(?i:{'|'.join(_LONG_MONTHS.split())})|(?i:{_WORK_WORDS})\d{{0,4}})"
 )
 _WORK_VALUE = re.compile(rf"{_WORK_PART}(?:[.\u2013-]{_WORK_PART})*")  # 2-factor, Phase2-B, Nov-30, Q4-2031
 # What follows "the password is" when no password does.
@@ -253,23 +246,12 @@ def _after(text: str, at: int, code: str | None) -> Iterator[Span]:
     if code:
         yield from _code_values(text, at, end, every=code.lower().endswith("s"))
         return
-    link = _LINK.match(text, at) or _later_colon(text, at, end)
+    link = _LINK.match(text, at) or _LATER_COLON.match(text, at, end)
     if link and (phrase := _phrase(text, link.end())):
         yield phrase
     elif link and (value := _TOKEN.match(text, link.end())):
         yield from _plain_word(text, *value.span())
     yield from _odd_values(text, at, end)
-
-
-def _later_colon(text: str, at: int, end: int) -> re.Match[str] | None:
-    """The colon in "password for the portal: X", but not the one in "password expired at 8:45am"."""
-    colon = _LATER_COLON.match(text, at, end)
-    if colon:
-        word = next(word for word in _TOKEN.finditer(text, at) if word.end() >= colon.end(1))
-        start, stop = _trim(text, *word.span())
-        if colon.end(1) <= stop and _A_TIME.fullmatch(text, start, stop):
-            return None
-    return colon
 
 
 def _after_verbs(text: str) -> Iterator[Span]:
@@ -285,12 +267,11 @@ def _by_situation(text: str) -> Iterator[Span]:
     for pattern in (_AT_A_LOCK, _TEXTED):
         yield from (found.span(1) for found in pattern.finditer(text))
     for found in _LOGIN.finditer(text):
-        for start, end in _odd_values(text, *found.span(1)):  # only the first: "is broken since Phase2-B"
-            joined = _JOINED.match(text, start, end)
-            value = _trim(text, joined.end(), end) if joined else (start, end)
-            yield value if value[1] - value[0] > 2 else (start, end)
+        # The one exception (D-75): "My sign-in was 8:45am" tells when. Every other rule still cuts a time.
+        if found["details"] or not _ONLY_CLOCK_TIMES.fullmatch(found["value"]):
+            yield from _odd_values(text, *found.span("value"))
     for found in _LOGIN_FURTHER_ON.finditer(text):
-        for start, end in _odd_values(text, *found.span(1)):
+        for start, end in _odd_values(text, *found.span("value")):
             if not _is_work_text(text[start:end]):
                 yield start, end
     for found in _NETWORK.finditer(text):

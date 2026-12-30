@@ -79,6 +79,26 @@ def test_read_calendar_gives_no_agent_a_private_title(
     assert "Fertility" not in repr(body)
 
 
+@pytest.mark.parametrize(
+    ("told", "note"),
+    [
+        ("My sign-in was 8:45am.", "Harbour review 8:45am to 10:45am"),
+        ("My password is 8:45am.", "Harbour review [withheld] to 10:45am"),
+    ],
+    ids=["a sign-in time", "a password"],
+)
+def test_read_notes_cuts_a_time_only_if_a_message_told_it_as_a_password(
+    service: RecordingService, gateway: TaskGateway, told: str, note: str
+) -> None:
+    service.reply(f"{OWN_PATH}/messages", body={"messages": [{**OWN_MESSAGE, "text": told}]})
+    service.reply(f"{OWN_PATH}/notes", body={"notes": [{"text": "Harbour review 8:45am to 10:45am"}]})
+    _message_text(gateway)
+
+    body = gateway.client("evidence").read(ServiceRead(route="/v1/employees/{id}/notes", query=WEEK))
+
+    assert body["notes"] == [{"text": note}]  # type: ignore[index, call-overload]
+
+
 def test_read_holds_what_was_cut_in_the_tasks_register(
     service: RecordingService, gateway: TaskGateway
 ) -> None:
