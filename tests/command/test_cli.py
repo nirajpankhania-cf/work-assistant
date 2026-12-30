@@ -323,6 +323,17 @@ def test_run_with_a_task_in_a_folder_where_a_request_was_started_is_refused(
     )
 
 
+def test_run_with_a_task_in_a_used_folder_says_how_to_look_up_a_write(
+    tmp_path: Path, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[_request("T-1")])) as mock:
+        _run_one(mock.url, tmp_path / "out", recording, "T-1")
+        _run_one(mock.url, tmp_path / "out", recording, "T-1")
+
+    said = capsys.readouterr().err
+    assert ("only if nothing was sent" in said, "same --out without --task" in said) == (True, True)
+
+
 def test_run_with_a_task_takes_a_folder_that_an_unknown_id_was_tried_in(
     tmp_path: Path, recording: Path
 ) -> None:
@@ -357,7 +368,20 @@ def test_run_with_a_task_stopped_by_hand_says_to_use_a_new_folder(
     exit_code = main(["run", "--out", str(tmp_path), "--task", "T-1"])
 
     said = capsys.readouterr().err
-    assert (exit_code, said) == (130, "assistant: stopped by hand. With --task, use a new folder\n")
+    assert (exit_code, "only if nothing was sent" in said, "same --out without --task" in said) == (
+        130,
+        True,
+        True,
+    )
+
+
+def test_run_with_two_tasks_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    given = ["run", "--service-url", NOWHERE, "--out", str(tmp_path), "--task", "T-1", "--task", "T-2"]
+
+    with pytest.raises(SystemExit) as stopped:
+        main(given)
+
+    assert (stopped.value.code, "give --task only once" in capsys.readouterr().err) == (2, True)
 
 
 def test_run_with_a_task_that_names_no_employee_still_ends_as_clarify(

@@ -94,7 +94,7 @@ uv run --env-file .env assistant run --out runs/dev
 
 It works the whole queue and writes `runs/dev/submissions.json`, with one object for each request. Exit code 0 means that the file is complete.
 
-If the run stops for any reason, give the same command again. It goes on where it stopped and sends nothing twice. Its memory is in `runs/dev/state`, so do not delete or replace that folder. For a new, independent run, use a new `--out` folder.
+If the run stops for any reason, give the same command again (with `--task`, see below). It goes on where it stopped and sends nothing twice. Its memory is in `runs/dev/state`, so do not delete or replace that folder. For a new, independent run, use a new `--out` folder.
 
 ## Run one request
 
@@ -106,7 +106,9 @@ uv run --env-file .env python -m evals.run --world dev --task WA-D002
 
 It prints the outcome and the score, and keeps both in a new folder under `runs/`. Give `--task` again for another request: each one gets its own run.
 
-Against a service that is already running, use `assistant run --task <ID> --out <new folder>`. The folder must be new, so that an old outcome is never shown as a new one. A request that builds on an earlier request in the queue is worked without it.
+Against a service that is already running, use `assistant run --task <ID> --out <new folder>`. The folder must be new (and so must `ASSISTANT_STATE_DIR`, if set), so that an old outcome is never shown as a new one. A request that builds on an earlier request in the queue is worked without it.
+
+If a `--task` run stops, use a new folder only if nothing was sent. To look up a write, give the same `--out` without `--task`, which also works the rest of the queue.
 
 ## Score a development run
 

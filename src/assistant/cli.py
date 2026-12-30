@@ -35,6 +35,11 @@ from core.run.worker import RunStopped, Worker
 from core.telemetry.tracing import trace_file
 
 A_DAY = 86_400
+# A new folder knows nothing of a write sent from the old one, so it would report that nothing was sent.
+NEW_FOLDER = (
+    "With --task, use a new folder only if nothing was sent. "
+    "To look up a write, give the same --out without --task"
+)
 
 
 def _seconds(given: str) -> float:
@@ -47,6 +52,21 @@ def _seconds(given: str) -> float:
     return seconds
 
 
+class _Once(argparse.Action):
+    """argparse keeps the last value of a repeated option, so the others would be dropped without a word."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"give {option_string} only once")
+        setattr(namespace, self.dest, values)
+
+
 def parser() -> argparse.ArgumentParser:
     commands = argparse.ArgumentParser(prog="assistant")
     named = commands.add_subparsers(dest="command", required=True)
@@ -54,7 +74,9 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--out", type=Path, required=True, help="the output folder. The same folder again resumes"
     )
-    run.add_argument("--task", help="work only the request with this ID. Needs a new --out folder")
+    run.add_argument(
+        "--task", action=_Once, help="work only the request with this ID. Needs a new --out folder"
+    )
     run.add_argument("--service-url", help="the company service. Default: ASSISTANT_SERVICE_URL")
     run.add_argument("--replay", type=Path, help="play back recorded model replies. Local service only")
     # PLACEHOLDERS, until a run with the live readers is timed (PLAN.md section 9).
@@ -92,7 +114,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _failed(2, str(stopped))
     except KeyboardInterrupt:
         one = options.command == "run" and options.task is not None
-        next_step = "With --task, use a new folder" if one else "The same command goes on"
+        next_step = NEW_FOLDER if one else "The same command goes on"
         return _failed(130, f"stopped by hand. {next_step}")
     except OSError as failed:  # the outcomes are in the journal, so the same command again writes the file
         return _failed(1, f"the output file cannot be written: {type(failed).__name__}")
@@ -147,7 +169,7 @@ def _work_the_queue(
     # One request is shown as new work. An outcome from before would pass for one, so the folder must be new.
     # A request is started only when it is worked, so a run that stopped before that left the folder usable.
     if options.task is not None and journal.started_tasks():
-        raise RunStopped("the state folder has already been used. With --task, use a new folder")
+        raise RunStopped(f"the state folder has already been used. {NEW_FOLDER}")
     try:
         with no_longer_than(options.request_seconds):
             prepared = _prepared(url, options, settings, state_folder, writes_enabled=writes_enabled)
