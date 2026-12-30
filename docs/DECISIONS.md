@@ -844,8 +844,8 @@ Two facts drive most entries:
   2. The model reads the words beside the real list and picks one record, or none (M6). Code takes the pick only when that record's name holds more of the words than any other record's name. The rule is `agreed` in `src/core/names.py`.
   3. The end that was there: a question, or `clarify`.
 
-  A word counts when it stands in a name, or when it has four letters or more and starts a word of a name, such as "repo". Words of two names of one record are not added up. The model is not asked when two records fit equally, because no pick could be taken then.
-  - **Timesheet:** the reading of D-59 comes first and is unchanged. When it finds no project, the sentence is read again beside the work of the week that names a project in full.
+  A word counts when it stands in a name, or when it has four letters or more and starts a word of a name, such as "repo". Words of two names of one record are not added up. A client's name counts for every project of that client, so it breaks no tie between them. A project is never taken here for its client's name alone. The model is not asked when two records fit equally, because no pick could be taken then.
+  - **Timesheet:** the reading of D-59 comes first and is unchanged. When it finds no project, the sentence is read again beside the project work of the week that code matched by a name, whole or in two words or more.
   - **IT:** the model reads the whole request and every resource that the search returned. The directory finds no term under three characters. So each such word also counts for a resource that may exist and was not shown.
   - **Travel:** the model reads the answer to "which project?" beside the projects that the question named.
   - **Router:** a message all in small letters or all in capitals keeps its city, client or resource, although the model gives the name back with a capital.
@@ -854,16 +854,20 @@ Two facts drive most entries:
 - **Cost:**
   - At most one more small call for each piece of stated work, request or answer that no rule finds.
   - Words that hold a part of two names stay a question, although a person could tell. An example is "the Quillon ledger files", with "Quillon project files" and "Quillon Ledger Archive" in the list.
-  - When the reader of a note copies only the client's name, and the client has several projects, the week still ends as `clarify`.
+  - When the reader of a note copies only the client's name, this step finds no project. The week ends as `clarify`, unless the first reading (D-59) finds one. This holds also when the rest of the note names the project, such as "2h Calderbrook booking fixes" for the "Calderbrook Booking Engine".
 - **Not covered:**
-  - The rules that were there are not checked by this one. With the words "a shared drive", main's rule still finds the only resource whose name holds them.
+  - The rules that were there are not checked by this one. With the words "a shared drive", main's rule still finds the only resource whose name holds them. For a trip, an answer that is only the client's name still chooses the only project that carries it.
+  - A note of one ordinary word, when one project holds that word. "2h audit" was charged to the only project with "Audit" in its name in 3 of 10 readings.
+  - The directory shows no client of a resource. A request with only the client's name and a word such as "files" is left to the model.
   - For a trip, code compares the projects of the question only. Another client's project is left to the model, which refused each one we tried.
   - The employee still confirms every draft.
-- **Proof:** measured on 2026-12-30 with live models and invented names, each request read twice with the final prompts.
+- **Proof:** measured on 2026-12-30 with live models and invented names. The first two lines are the first version, with each request read twice.
   - 59 names in short: 49 and 52 were found, 32 and 35 of those by the new step. The other 10 and 7 ended as a question or `clarify`.
   - 81 traps, such as an ordinary word, a person, a place, a tie or a name that is not in the list: the new step took none. The rules that were there took 5 and 4.
+  - Those 81 missed two kinds of trap, and a review of 313 other inputs found them. A client's name alone was charged to the one of its two projects that carries the name. A trip's answer that only used the word, such as "ticketing for the train is all I need", chose a project. The rule for the client's name and the second prompt for a trip's answer were made for these.
+  - The final version, each input read five times: the 38 inputs of the review that differed from the build before this decision, and 30 new traps of the two kinds. The new step took none of the 9 that were wrong, and none of the 30. Before the change it took 7 of the 30 at least once in three readings. The rule that was there took one of them: a trip's answer that is only the client's name. Of the 29 other inputs, the new step found 25 every time, 2 some of the time and 2 never.
   - The first prompt for a trip's answer found 3 of 8, because it did not know that a question had been asked. It was changed once, and new cases were added before the new one was tried.
-  - The reworded set `reworded2`, one live run: 43 of 44 requests pass, from 32, and none that passed now fails. This set shaped the design, so it is a development score.
+  - The reworded set `reworded2`, one live run of each version: 43 of 44 requests passed with the first version and 42 with the final one, from 32. None that passed before now fails. The one lost is "the claims project". The rule in code still takes it, and the question to the model did not change. Asked 20 more times, the model picked it 15 times. This set shaped the design, so it is a development score.
   - The names were written in the session that finished the code, so none of this is an independent score.
 - **Revisit if:** a live run picks a wrong record, or real names share so many words that most of them tie.
 
