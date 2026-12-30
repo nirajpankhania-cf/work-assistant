@@ -599,6 +599,10 @@ def test_reason_to_stop_is_said_at_the_last_decision(reason: str) -> None:
     assert _says(found)[1:3] == [STOPPED[reason], "Told the employee how it ended."]  # type: ignore[index]
 
 
+def test_stop_for_an_unresolved_record_also_fits_a_request_with_no_record() -> None:
+    assert STOPPED["record_unresolved"] == "Stopped: it is not clear what is meant."
+
+
 def test_reason_to_stop_that_was_not_recorded_is_not_guessed() -> None:
     assert _says(kept(ended(), ROUTE)) == ["The request came in."]
 

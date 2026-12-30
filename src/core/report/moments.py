@@ -51,7 +51,7 @@ STOPPED: Mapping[RouteReason, str] = {
     "unsupported": "Decided to send nothing: this is outside what the assistant does.",
     "blocked": "Stopped: something is still open.",
     "history_unsettled": "Stopped: it is not clear if the access ever worked.",
-    "record_unresolved": "Stopped: it is not clear which record is meant.",
+    "record_unresolved": "Stopped: it is not clear what is meant.",
     "not_ready": "Stopped: the employee is not ready.",
     "declined": "Stopped: the employee did not confirm the draft.",
     "hash_mismatch": "Stopped: the yes was not for this draft.",
