@@ -267,7 +267,8 @@ class TaskRun:
         self._builder.load_reference(self._on)
         props: dict[str, JsonValue] = {"claim": "These policies govern the request."}
         self._graph.put_node(Node(id=decision, type="Decision", props=props))
-        for policy_id in sorted((*served.for_every_request, served.ruling[pick].policy_id)):
+        # The ruling policy first: if the writes stop part way, the general one must not stand alone.
+        for policy_id in (served.ruling[pick].policy_id, *served.for_every_request):
             self._graph.put_edge(Edge(src=decision, type="SUPPORTED_BY", dst=policy_id))
 
     def _gather(self, state: TaskState) -> Update:

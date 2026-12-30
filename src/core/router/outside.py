@@ -32,7 +32,7 @@ _EVERY_REQUEST = re.compile(
 class _Policy:
     title: str
     header: tuple[str, ...]  # the sentences under the title
-    sentences: tuple[str, ...]  # of the text under those
+    text: str  # what it says under those
 
 
 def _sentences(text: str) -> tuple[str, ...]:
@@ -42,8 +42,8 @@ def _sentences(text: str) -> tuple[str, ...]:
 def _parsed(policy_id: Id, text: str) -> _Policy:
     first, *lines = text.splitlines() or [""]
     under = list(takewhile(str.strip, lines))
-    rest = re.sub(r"(?m)^\d+\.\s+", "", "\n".join(lines[len(under) :]))
-    return _Policy(first.replace(policy_id, "").lstrip("# "), _sentences("\n".join(under)), _sentences(rest))
+    said = " ".join(" ".join(lines[len(under) :]).split())
+    return _Policy(first.replace(policy_id, "").lstrip("# "), _sentences("\n".join(under)), said)
 
 
 def _without_scope(policy_id: Id, policy: _Policy) -> str:
@@ -74,5 +74,5 @@ def outside_policies(texts: Mapping[Id, str], on: date) -> Outside:
     scoped = {i: policy for i, policy in in_force.items() if any(map(_SCOPE.fullmatch, policy.header))}
     others = {i: policy for i, policy in in_force.items() if i not in scoped}
     general = (i for i, p in others.items() if any(map(_EVERY_REQUEST.fullmatch, p.header)))
-    ruling = (OutsidePolicy(i, p.title, " ".join(p.sentences)) for i, p in scoped.items())
+    ruling = (OutsidePolicy(i, p.title, p.text) for i, p in scoped.items())
     return Outside(tuple(general), tuple(ruling))

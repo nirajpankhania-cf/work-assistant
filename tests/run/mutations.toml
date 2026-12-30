@@ -242,7 +242,7 @@ new = """if not served.for_every_request:"""
 [[mutation]]
 name = "the policy for every request is left out of a request that is not covered"
 file = "../../src/core/run/task.py"
-old = """sorted((*served.for_every_request, served.ruling[pick].policy_id))"""
+old = """(served.ruling[pick].policy_id, *served.for_every_request)"""
 new = """(served.ruling[pick].policy_id,)"""
 
 [[mutation]]
@@ -256,3 +256,17 @@ name = "a reader is asked for a policy after the deadline"
 file = "../../src/core/run/task.py"
 old = """listed, self._models)"""
 new = """listed, self._agents.models)"""
+
+[[mutation]]
+name = "the policy for every request is cited before the one that rules the request out"
+file = "../../src/core/run/task.py"
+old = """(served.ruling[pick].policy_id, *served.for_every_request)"""
+new = """(*served.for_every_request, served.ruling[pick].policy_id)"""
+
+[[mutation]]
+name = "an answer of none is stored, so a step run again never asks again"
+file = "../../src/core/run/task.py"
+old = """        if pick is None:
+            return
+"""
+new = ""

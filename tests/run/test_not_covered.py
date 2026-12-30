@@ -3,7 +3,9 @@
 Fast: the service is a function in this process, and the reader is scripted. Every policy here is invented.
 """
 
+import sqlite3
 from collections.abc import Callable, Mapping
+from contextlib import closing
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -14,10 +16,11 @@ import pytest
 
 from core import contracts as c
 from core.gateway.client import TaskGateway
+from core.graph.sqlite_store import SqliteGraphStore
 from core.orchestration.state import TaskState
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
 from core.run.deadline import Deadline
-from core.run.task import Settings, run_task, task_run
+from core.run.task import GRAPH_FILE, Settings, run_task, task_run
 from tests.run.conftest import NOW
 from tests.run.standins import ON, TASK, agents, frame
 
@@ -29,6 +32,18 @@ POLICIES = {
 ASKED = "Could you sort me a space for the car?"
 PARKING = 1  # the place of ZP-8 among the policies out of scope
 Work = Callable[..., c.Outcome]
+# The graph file takes one citation of a decision and refuses the next one.
+ONE_CITATION = """
+CREATE TRIGGER one_citation BEFORE INSERT ON edges
+WHEN (SELECT count(*) FROM edges WHERE type='SUPPORTED_BY') > 0
+BEGIN SELECT RAISE(ABORT, 'no room'); END
+"""
+
+
+def _refuse_a_second_citation(path: Path) -> None:
+    SqliteGraphStore(path).close()  # makes the tables
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(ONE_CITATION)
 
 
 class Picks:
@@ -68,6 +83,7 @@ def work(tmp_path: Path) -> Work:
         policies: Mapping[str, str] = POLICIES,
         framing_takes: float = 0,  # seconds of the 60 that the task has
         framed_before: bool = False,  # by a process that died before the step was saved
+        second_citation_fails: bool = False,
     ) -> c.Outcome:
         clock = [0.0]
 
@@ -83,6 +99,8 @@ def work(tmp_path: Path) -> Work:
         settings = replace(settings, deadline=Deadline(lambda: clock[0], seconds=60))
         given = replace(agents(framer=framer), served_policies=policies, models=models or Picks(PARKING))
         task = {**TASK, "utterance": ASKED}
+        if second_citation_fails:
+            _refuse_a_second_citation(tmp_path / GRAPH_FILE)
         if framed_before:
             with task_run(task, given, settings) as died:
                 died.bodies().frame(TaskState(task_id="T", employee_id="E", run_attempt=1))
@@ -92,7 +110,7 @@ def work(tmp_path: Path) -> Work:
 
 
 def test_run_task_not_covered_cites_the_picked_policy_and_the_one_for_every_request(work: Work) -> None:
-    assert [each.source_id for each in work().citations] == ["ZP-1", "ZP-8"]
+    assert sorted(each.source_id for each in work().citations) == ["ZP-1", "ZP-8"]
 
 
 def test_run_task_not_covered_lists_the_picked_policy_and_the_one_for_every_request(work: Work) -> None:
@@ -176,6 +194,22 @@ def test_run_task_not_covered_past_its_deadline_after_framing_asks_no_reader(wor
 
 def test_run_task_frame_run_again_keeps_the_policies_of_the_first_reading(work: Work) -> None:
     models = Picks(PARKING, 0)  # a second reading that would name another policy
+
+    outcome = work(models=models, framed_before=True)
+
+    assert outcome.policy_ids == ("ZP-1", "ZP-8")
+
+
+def test_run_task_not_covered_with_a_failed_second_write_keeps_the_picked_policy_not_the_general_one(
+    work: Work,
+) -> None:
+    outcome = work(second_citation_fails=True)
+
+    assert outcome.policy_ids == ("ZP-8",)
+
+
+def test_run_task_frame_run_again_after_no_pick_asks_again(work: Work) -> None:
+    models = Picks(None, PARKING)  # an answer of none is not stored, so there is nothing to keep
 
     outcome = work(models=models, framed_before=True)
 
