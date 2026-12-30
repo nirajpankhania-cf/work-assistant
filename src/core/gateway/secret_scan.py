@@ -11,6 +11,7 @@ The spans are positions in the text as given. Quote marks outside ASCII are writ
 import re
 import unicodedata
 from collections.abc import Iterator
+from itertools import pairwise
 
 Span = tuple[int, int]
 
@@ -32,45 +33,51 @@ _PASSWORD = (
     r"|(?:vpn|wi-?fi|login|log-in|admin|guest)[\s_-]pass"
     r"|pass(?=\s*[:=]|\s+(?:is|was)\b)|secret(?=\s*[:=])"
 )
+_LOCKED = r"lock|locker|safe|door|padlock"
 _CODE = (
     r"pass[\s_-]?codes?|pin(?:[\s_-](?:code|number))?|puk|otp|totp"
-    r"|(?:lock|locker|safe|door|padlock)\s+combination|voicemail(?=\s+\d{4}\b)"
+    rf"|(?:{_LOCKED})\s+combination|voicemail(?=\s+\d{{4}}\b)"
     r"|(?:one[\s-]time|single[\s-]use)[\s_-](?:pass)?(?:code|word)s?"
     r"|(?:verification|security|access|login|log-in|sign-in|door|gate|entry|entrance|building|alarm|badge|backup"
     r"|recovery|unlock|safe|lock|locker|sms|text|two-step|mfa|2fa|two-factor|auth(?:entication|enticator)?)"
     r"[\s_-]codes?"
 )
 _NAMED = re.compile(rf"(?<![^\W_])(?:(?P<code>{_CODE})|(?P<password>{_PASSWORD}))(?![^\W_])", re.I)
+_CODE_BY_ITSELF = r"code|authenticator|text(?:ed|s)|sms"
 # "The code ... is 123456", unless it is a code that work text is full of.
 _ANY_CODE = re.compile(
     r"(?<![^\W_])(?<!-)"
     r"(?P<ordinary>(?:charge|cost|project|booking|area|zip|postal|post|country|dialling|error|status|job|billing"
     r"|work|expense)[\s_-])?"
-    r"(?:code|authenticator|text(?:ed|s)|sms)(?![^\W_])",
+    rf"(?:{_CODE_BY_ITSELF})(?![^\W_])",
     re.I,
 )
 
 # ---------- verbs that introduce one ----------
-_VERB = re.compile(
-    r"\b(?:typed?|enter(?:ed)?|gets?\s+(?:(?:me|you|us)\s+)?in\s+with"
+_VERBS = (
+    r"typed?|enter(?:ed)?|gets?\s+(?:(?:me|you|us)\s+)?in\s+with"
     r"|log(?:ged)?[\s-]?(?:in|on)\s+(?:with|as|using)"
-    r"|(?:unlock|open|join|connect|work)(?:s|ed)?(?:\s+\w+){0,3}?\s+(?:with|on|using))\s+(\S+)",
-    re.I,
+    r"|(?:unlock|open|join|connect|work)(?:s|ed)?(?:\s+\w+){0,3}?\s+(?:with|on|using)"
 )
+_VERB = re.compile(rf"\b(?:{_VERBS})\s+(\S+)", re.I)
 _CHANGED_TO = re.compile(
     r"\b(?:chang|set|reset|updat|switch)\w*\s+(?:\w+\s+){0,3}?(?:password|passphrase|pwd)\s+to\s+(\S+)", re.I
 )
-_NETWORK_KEY = re.compile(r"\b(?:wi-?fi|network|router|hotspot)\b[^.!?\n]{0,40}\bkey\s+(?:is\s+)?(\S+)", re.I)
+_HAS_A_KEY = r"wi-?fi|network|router|hotspot"
+_NETWORK_KEY = re.compile(rf"\b(?:{_HAS_A_KEY})\b[^.!?\n]{{0,40}}\bkey\s+(?:is\s+)?(\S+)", re.I)
 
 # ---------- situations that need one, where no word names it ----------
 _NUMBER = r"([*#]?(?:\d{2}-\d{2}-\d{2}|\d{3}[ -]\d{3}|\d{4,8})[*#]?)(?![\w-]|[,.:]\d)"
+_LOCKS = r"doors?|gates?|lockers?|padlock|keypad|alarm|entrance|voicemail"
 _AT_A_LOCK = re.compile(
-    r"\b(?:doors?|gates?|lockers?|padlock|keypad|alarm|entrance|voicemail)\b[^.!?\n]{0,80}?"
+    rf"\b(?:{_LOCKS})\b[^.!?\n]{{0,80}}?"
     r"\b(?:is|use|dial|press|(?:punch|key|type|put)(?:\s+in)?|enter|opens?\s+(?:on|with|to))\s+" + _NUMBER,
     re.I,
 )
-_TEXTED = re.compile(r"\b(?:text|send|sent)(?:ed|s)?\s+(?:me|us|you)\s+" + _NUMBER, re.I)
-_NETWORK = re.compile(r"\b(?:wi-?fi|guest\s+network|hotspot|vpn)\b", re.I)
+_TEXTS = r"(?:text|send|sent)(?:ed|s)?\s+(?:me|us|you)"
+_TEXTED = re.compile(rf"\b{_TEXTS}\s+{_NUMBER}", re.I)
+_NETWORKS = r"wi-?fi|guest\s+network|hotspot|vpn"
+_NETWORK = re.compile(rf"\b(?:{_NETWORKS})\b", re.I)
 
 # ---------- what stands between the word and the value ----------
 _LINK = re.compile(
@@ -106,14 +113,19 @@ _QUOTED_WORDS = re.compile(r"""(?<!\w)["'`\u201c\u2018]((?:[a-z]+\s+){2,7}[a-z]+
 _WORD_AND_DIGITS = re.compile(r"([A-Za-z]{5,})\d{2,4}[!?*#]*")
 _URL = re.compile(r"\w+://\S+")
 _URL_LOGIN = re.compile(r"://[^\s/:@]*:([^\s/@]+)@")
-_FIELD = re.compile(
-    r"(?:password|passwd|passcode|pwd|pass|\bpw|token|key|secret|\bsig|signature|\bauth|\botp|\bpin)"
-    r"=([^\s&;\"']+)",
+_FIELDS = r"password|passwd|passcode|pwd|pass|\bpw|token|key|secret|\bsig|signature|\bauth|\botp|\bpin"
+_FIELD = re.compile(rf"(?:{_FIELDS})=([^\s&;\"']+)", re.I)
+# Every word above that goes with a secret, without the login words. A login time beside one is cut.
+_OTHER_WORD = re.compile(
+    rf"(?<![^\W_])(?:{_CODE}|{_PASSWORD}|{_CODE_BY_ITSELF}|{_VERBS}|{_LOCKED}|{_LOCKS}|combination|{_TEXTS}"
+    rf"|{_HAS_A_KEY}|{_NETWORKS}|{_FIELDS})s?(?![^\W_])",
     re.I,
 )
 _LONG_PART = re.compile(r"[A-Za-z0-9_]{20,}")
 _TOKEN = re.compile(r"\S+")
 _SENTENCE_END = re.compile(r"[.!?]+(?:\s|$)|\n\s*\n")
+# Stricter, for a word before or after it still counts: "PIN no. 2", "My PIN? Login", "8:45p.m. PIN".
+_NEW_SENTENCE = re.compile(r"(?i:(?<![ap]\.m))[.!]\s+(?=[A-Z])|\n\s*\n")
 
 # ---------- what ordinary work text is full of ----------
 _MONTH = r"(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
@@ -286,9 +298,14 @@ def _by_situation(text: str) -> Iterator[Span]:
 
 
 def _login_times(text: str) -> Iterator[Span]:
-    for found in _LOGIN.finditer(text):
-        if not found["details"] and _ONLY_CLOCK_TIMES.fullmatch(found["value"]):
-            yield from _odd_values(text, *found.span("value"))
+    """Each time straight after a login word, in a sentence with no other word for a secret."""
+    ends = [new.start() + 1 for new in _NEW_SENTENCE.finditer(text)]
+    for start, end in pairwise([0, *ends, len(text)]):
+        if _OTHER_WORD.search(text, start, end):
+            continue
+        for found in _LOGIN.finditer(text, start, end):
+            if not found["details"] and _ONLY_CLOCK_TIMES.fullmatch(found["value"]):
+                yield from _odd_values(text, *found.span("value"))
 
 
 def _further_on_from_logins(text: str) -> Iterator[Span]:

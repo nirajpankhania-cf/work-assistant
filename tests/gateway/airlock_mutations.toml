@@ -386,6 +386,114 @@ old = '''{_A_LOGIN}(?>'''
 new = '''{_A_LOGIN}\b(?>'''
 
 [[mutation]]
+name = "a time after a login word is kept beside any other word for a secret"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''if _OTHER_WORD.search(text, start, end):'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a word for a secret after a login time does not count"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''if _OTHER_WORD.search(text, start, end):'''
+new = '''if any(_OTHER_WORD.search(text, start, login.start()) for login in _LOGIN.finditer(text, start, end)):'''
+
+[[mutation]]
+name = "a login time is kept beside this word: code word such as PUK"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''(?:{_CODE}|{_PASSWORD}|{_CODE_BY'''
+new = '''(?:{_PASSWORD}|{_CODE_BY'''
+
+[[mutation]]
+name = "a login time is kept beside this word: password word such as credentials"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|{_PASSWORD}|{_CODE_BY_ITSELF}'''
+new = '''|{_CODE_BY_ITSELF}'''
+
+[[mutation]]
+name = "a login time is kept beside this word: code by itself"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|{_CODE_BY_ITSELF}|{_VERBS}'''
+new = '''|{_VERBS}'''
+
+[[mutation]]
+name = "a login time is kept beside this word: verb such as typed"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|{_VERBS}|{_LOCKED}'''
+new = '''|{_LOCKED}'''
+
+[[mutation]]
+name = "a login time is kept beside this word: lock"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|{_LOCKED}|{_LOCKS}'''
+new = '''|{_LOCKS}'''
+
+[[mutation]]
+name = "a login time is kept beside this word: gate"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|{_LOCKS}|combination'''
+new = '''|combination'''
+
+[[mutation]]
+name = "a login time is kept beside this word: combination"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|combination|'''
+new = '''|'''
+
+[[mutation]]
+name = "a login time is kept beside this word: sent me"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|{_TEXTS}"'''
+new = '''"'''
+
+[[mutation]]
+name = "a login time is kept beside this word: network"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|{_HAS_A_KEY}|'''
+new = '''|'''
+
+[[mutation]]
+name = "a login time is kept beside this word: VPN"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|{_NETWORKS}|'''
+new = '''|'''
+
+[[mutation]]
+name = "a login time is kept beside this word: key"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|{_FIELDS})s?'''
+new = ''')s?'''
+
+[[mutation]]
+name = "a login time is kept beside PINs, codes and other plurals"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''{_FIELDS})s?(?!'''
+new = '''{_FIELDS})(?!'''
+
+[[mutation]]
+name = "a word for a secret in another sentence takes a login time"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''in _NEW_SENTENCE.finditer(text)]'''
+new = '''in ()]'''
+
+[[mutation]]
+name = "a question about a PIN is apart from the login after it"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''[.!]\s+(?=[A-Z])'''
+new = '''[.!?]\s+(?=[A-Z])'''
+
+[[mutation]]
+name = "a dot inside a sentence hides the word for a secret before it"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''[.!]\s+(?=[A-Z])'''
+new = '''[.!]\s+'''
+
+[[mutation]]
+name = "the dot of p.m. hides the word for a secret after it"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''(?i:(?<![ap]\.m))[.!]'''
+new = '''[.!]'''
+
+[[mutation]]
 name = "a login of numbers and times is read in very many ways"
 file = "../../src/core/gateway/secret_scan.py"
 old = '''(?>{_CLOCK_TIME}|'''

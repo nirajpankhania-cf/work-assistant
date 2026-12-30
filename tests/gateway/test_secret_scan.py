@@ -370,6 +370,68 @@ def test_secret_spans_cover_a_time_after_any_other_word_for_a_secret(text: str, 
     assert time_of_day not in _uncut(text.format(time_of_day))
 
 
+@pytest.mark.parametrize("time_of_day", ["8:45am", "10.05p.m.", "9AM-5:15PM"], ids=str)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The passcode to sign in is {}",
+        "My PIN for login is {}",
+        "The door code for sign on is {}",
+        "My OTP for log in: {}",
+        "The password for sign-in is {}",
+        "The code for login is {}",
+        "The key for login is {}",
+        "The combination for login is {}",
+        "The lock for sign on is {}",
+        "The gate log-in is {}",
+        "The network login is {}",
+        "The VPN sign-in was {}",
+        "I type this, login: {}",
+        "They sent me this, login: {}",
+        "My PINs for login are {}",
+        "My login is {} and that is my passcode",
+        "My login: {} (the door code)",
+        "My sign-in is {}, which opens the padlock",
+        "My login is {} on the VPN",
+        "My login is {}, like my other credentials",
+        "My PUK for login is {}",
+        "My login is {}, which I typed",
+        "PIN\nLogin: {}",
+        "My PIN no. 2 for login is {}",
+        "My PIN? Login is {}",
+        "I type\n\nlogin: {}",
+    ],
+    ids=[
+        *("passcode", "PIN", "door code", "OTP", "password", "code", "key", "combination", "lock", "gate"),
+        *("network", "VPN", "type", "sent me", "PINs", "passcode after", "code after", "padlock after"),
+        *("VPN after", "credentials after", "PUK", "typed after", "line before"),
+        *("dot between", "question before", "blank line between"),
+    ],
+)
+def test_secret_spans_cover_a_time_after_a_login_word_beside_another_word_for_a_secret(
+    text: str, time_of_day: str
+) -> None:
+    assert time_of_day.rstrip(".") not in _uncut(text.format(time_of_day))
+
+
+def test_secret_spans_cover_a_login_that_ends_in_pm_with_a_dot_before_a_word_for_a_secret() -> None:
+    assert _uncut("Login: 8:45p.m. PIN for the van.") == "Login: |. PIN for the van."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The password was reset. My sign-in was 8:45am.",
+        "The VPN was slow! My sign-in was 8:45am.",
+        "My sign-in was 8:45am. The door code is new.",
+        "about the password reset\n\nmy sign-in was 8:45am",
+    ],
+    ids=["a sentence before", "an exclamation before", "a sentence after", "a blank line before"],
+)
+def test_secret_spans_leave_a_sign_in_time_whole_beside_a_sentence_about_a_secret(text: str) -> None:
+    assert _uncut(text) == text
+
+
 @pytest.mark.parametrize(
     ("text", "secret"),
     [
