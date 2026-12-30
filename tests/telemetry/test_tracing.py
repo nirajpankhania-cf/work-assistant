@@ -11,7 +11,7 @@ import pytest
 from core.contracts import Shape
 from core.gateway.airlock import Register
 from core.ports.model import ModelCall, ModelFailure, ModelReply
-from core.telemetry.tracing import TracedModels, Tracing
+from core.telemetry.tracing import TracedModels, Tracing, note_fallback
 
 NOON = datetime(2031, 3, 4, 12, tzinfo=UTC)
 
@@ -216,3 +216,18 @@ def test_model_call_that_failed_leaves_its_kind_and_still_fails(tmp_path: Path) 
 
     [line] = [line for line in _lines(tmp_path) if line["kind"] == "model"]
     assert (line["failed"], line["attributes"]["assistant.error_kind"]) == (True, "timeout")
+
+
+# ---------- fallbacks ----------
+def test_fallback_leaves_its_call_and_its_rung(tmp_path: Path) -> None:
+    tracing = _tracing()
+    with tracing.task(tmp_path, "T-1", 1, Register()):
+        note_fallback(tracing, "M2", 3)
+
+    line = _lines(tmp_path)[1]
+    assert (line["kind"], line["name"], line["attributes"], line["failed"]) == (
+        "fallback",
+        "M2",
+        {"assistant.fallback_id": "M2", "assistant.rung": 3},
+        False,
+    )

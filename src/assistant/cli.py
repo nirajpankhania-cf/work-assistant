@@ -98,6 +98,8 @@ def parser() -> argparse.ArgumentParser:
     graph = named.add_parser("graph", help="draw the evidence behind one request of a finished run")
     graph.add_argument("--out", type=Path, required=True, help="the output folder of that run")
     graph.add_argument("--task", required=True, help="the ID of the request")
+    show = named.add_parser("show", help="write show.html, to watch one request of a finished run")
+    show.add_argument("--out", type=Path, required=True, help="the output folder of that run")
     return commands
 
 
@@ -109,6 +111,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _report(options, os.environ)
         if options.command == "graph":
             return _graph(options, os.environ)
+        if options.command == "show":
+            return _show(options, os.environ)
         return run(options, os.environ)
     except RunStopped as stopped:
         return _failed(2, str(stopped))
@@ -133,6 +137,14 @@ def _graph(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     from assistant.evidence_graph import draw
 
     _say(draw(options.out, _state_folder(options, settings) / "graph.sqlite", options.task))
+    return 0
+
+
+def _show(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    from assistant.show_request import show
+
+    state_folder = _state_folder(options, settings)
+    _say(show(options.out, state_folder, state_folder / "graph.sqlite"))
     return 0
 
 

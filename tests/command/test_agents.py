@@ -1,24 +1,44 @@
 """What the assistant is made of: the composition root."""
 
+import json
+from collections.abc import Callable
 from datetime import date, time
 from pathlib import Path
 
 import pytest
 
 from assistant.agents import Setup, agents_for, models_for, start
-from core.contracts import ITIntent, RequestFrame
+from core.contracts import ITIntent, RequestFrame, Shape
 from core.llm.instructions import instructions
+from core.llm.providers.azure_foundry import NoAnswer
 from core.llm.recording import Recorder
 from core.llm.roles import deployments
 from core.llm.schemas import RequestReading
-from core.ports.model import ModelCall
+from core.ports.model import ModelCall, ModelFailure, ModelPort, ModelReply
 from core.ports.service import ServiceFailure
 from core.run.worker import RunStopped
 from tests.contracts.support import WORLD
+from tests.joined.mock import serving
+from tests.llm.fakes import ENDPOINT, Clock, Tokens, Wire, reply
+from tests.run.standins import TASK as QUEUED
 from tests.run.standins import NoModel
 from tests.workflows.reader_model import Model
 
 ON = date.fromisoformat(WORLD["as_of"])
+
+
+Fallback = Callable[[str, int], None]
+
+
+class _FallsBack:
+    """Reports the next model for every call and then has none to answer with."""
+
+    def __init__(self, fell_back: Fallback) -> None:
+        self._fell_back = fell_back
+
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        self._fell_back(call.call_id, 3)
+        raise ModelFailure(call.call_id, "server_error")
 
 
 # ---------- the plug-ins ----------
@@ -153,3 +173,43 @@ def test_start_with_a_call_that_was_not_recorded_stops_the_run(tmp_path: Path, r
 
     with pytest.raises(RunStopped, match="no reply recorded for M1"):
         start(setup)(TASK, 1)
+
+
+# ---------- the fallbacks in the trace (§7.2) ----------
+def test_models_for_has_the_ladder_report_each_rung(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    wire = Wire(clock, NoAnswer("server_error"), reply(json.dumps(READING)))
+    monkeypatch.setattr("assistant.agents.HttpxTransport", lambda: wire)
+    monkeypatch.setattr("assistant.agents.entra_sign_in", Tokens)
+    monkeypatch.setattr("assistant.agents.sleep", clock.sleep)
+    rungs: list[tuple[str, int]] = []
+    models = models_for(
+        "http://127.0.0.1:9",
+        None,
+        {"ASSISTANT_FOUNDRY_ENDPOINT": ENDPOINT},
+        lambda *rung: rungs.append(rung),
+    )
+    call = ModelCall(call_id="M1", role="reader.small", prompt_version="v1", input="x")
+
+    models.ask(call, RequestReading)
+
+    assert rungs == [("M1", 2)]
+
+
+def test_start_puts_a_fallback_of_the_models_in_the_trace(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def falling_back(_url: str, _replay: Path | None, _settings: object, fell_back: Fallback) -> ModelPort:
+        return _FallsBack(fell_back)
+
+    monkeypatch.setattr("assistant.agents.models_for", falling_back)
+    with serving(tmp_path / "mock.sqlite") as mock:
+        work = start(Setup(mock.url, tmp_path / "state", ON, WORLD["policies"], False, None))
+
+        work(QUEUED, 1)
+
+    text = (tmp_path / "state" / "traces" / f"{QUEUED['task_id']}.jsonl").read_text("utf-8")
+    lines = [json.loads(line) for line in text.splitlines()]
+    assert [line["attributes"] for line in lines if line["kind"] == "fallback"] == [
+        {"assistant.fallback_id": "M1", "assistant.rung": 3}
+    ]

@@ -69,6 +69,15 @@ def test_dead_provider_is_not_called_again_for_60_seconds() -> None:
     assert (_fails(setup), len(setup.wire.sent)) == ("skipped", 5)
 
 
+def test_dead_provider_that_is_skipped_reports_no_rung() -> None:
+    setup = Setup(*[TIMEOUT] * 5)
+    _fails(setup)  # three timeouts, one for each model
+    _fails(setup)  # two more, and the largest model is not asked
+    before = list(setup.rungs)
+
+    assert (_fails(setup), before, setup.rungs) == ("skipped", [("M2", 3)] * 3, before)
+
+
 def test_dead_provider_is_tried_once_after_60_seconds_and_skipped_again_if_still_dead() -> None:
     setup = Setup(*[DROPPED] * 6)
     _fails(setup)

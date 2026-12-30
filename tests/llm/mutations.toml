@@ -79,6 +79,16 @@ old = '''if self._silent_in_a_row >= _DEAD_AFTER:'''
 new = '''if False:'''
 
 [[mutation]]
+name = "a model that is skipped is reported as a fallback"
+file = "../../src/core/llm/fallback.py"
+old = '''            while self._may_call(deadline):
+'''
+new = '''            if not self._may_call(deadline):
+                self._fell_back(call.call_id, 3)
+            while self._may_call(deadline):
+'''
+
+[[mutation]]
 name = "a dead provider is skipped for good"
 file = "../../src/core/llm/fallback.py"
 old = '''self._clock() + _SKIPPED_FOR'''

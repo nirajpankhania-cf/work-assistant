@@ -95,7 +95,7 @@ class _Event(Shape):
     attributes: dict[str, JsonValue]
 
 
-class _Line(Shape):
+class Line(Shape):
     """One line of a trace file, as core/telemetry/tracing.py writes it."""
 
     id: str
@@ -119,31 +119,31 @@ class _Line(Shape):
         return value if isinstance(value, int) else 0
 
 
-class _Trace(Shape):
-    lines: tuple[_Line, ...]  # the spans that ended
+class Trace(Shape):
+    lines: tuple[Line, ...]  # the spans that ended
     unread: int
     found: bool
 
-    def of(self, kind: str) -> list[_Line]:
+    def of(self, kind: str) -> list[Line]:
         return [line for line in self.lines if line.kind == kind]
 
 
-def _trace_of(state_folder: Path, task_id: str) -> _Trace:
+def trace_of(state_folder: Path, task_id: str) -> Trace:
     try:
         written = trace_file(state_folder, task_id).read_bytes().splitlines()
     except OSError:
-        return _Trace(lines=(), unread=0, found=False)
+        return Trace(lines=(), unread=0, found=False)
     lines, unread = [], 0
     for each in written:
         try:
-            lines.append(_Line.model_validate_json(each))
+            lines.append(Line.model_validate_json(each))
         except ContractError:  # a process that was killed may leave half a line
             unread += 1
-    return _Trace(lines=tuple(line for line in lines if line.state == "ended"), unread=unread, found=True)
+    return Trace(lines=tuple(line for line in lines if line.state == "ended"), unread=unread, found=True)
 
 
 # ---------- one request ----------
-def _model_uses(calls: Iterable[_Line], prices: Mapping[str, Price]) -> tuple[ModelUse, ...]:
+def _model_uses(calls: Iterable[Line], prices: Mapping[str, Price]) -> tuple[ModelUse, ...]:
     return _together(
         ModelUse(
             role=call.text("assistant.role"),
@@ -187,7 +187,7 @@ def _together(uses: Iterable[ModelUse]) -> tuple[ModelUse, ...]:
 
 
 def _request(
-    journal: JournalReader, task_id: str, starts: int, trace: _Trace, prices: Mapping[str, Price]
+    journal: JournalReader, task_id: str, starts: int, trace: Trace, prices: Mapping[str, Price]
 ) -> Request:
     stored, drafts = journal.outcome_for(task_id), journal.sealed_drafts(task_id)
     outcome = stored.outcome if stored else None
@@ -270,7 +270,7 @@ def metrics_of(state_folder: Path, prices: Mapping[str, Price]) -> Metrics:
     with only_reading(state_folder) as journal:
         runs = journal.runs()
         requests = tuple(
-            _request(journal, task_id, starts, _trace_of(state_folder, task_id), prices)
+            _request(journal, task_id, starts, trace_of(state_folder, task_id), prices)
             for task_id, starts in journal.started_tasks().items()
         )
     ended = [request for request in requests if request.action]

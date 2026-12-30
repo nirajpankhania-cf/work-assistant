@@ -23,9 +23,11 @@ from core.agents.liaison import Liaison
 from core.agents.router import nearest_workflow, pick_policy
 from core.agents.submitter import list_records, still_quoted
 from core.contracts import (
+    About,
     Agent,
     Confirmation,
     ContractError,
+    Draft,
     NodeError,
     PolicyParams,
     Proposal,
@@ -46,6 +48,7 @@ from core.orchestration.graph import Bodies, TaskGraphBuilder, Update, run_to_en
 from core.orchestration.handover import Evidence, answer_pointer
 from core.orchestration.registry import EvidenceRead, SpecialistInput, WorkflowSpec
 from core.orchestration.state import TaskState
+from core.ports.employee_channel import Confirmed, DeclineReply, EmployeeChannel
 from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import ModelPort
 from core.ports.service import GetRoute, ServiceFailure
@@ -55,6 +58,7 @@ from core.report.message import told
 from core.report.outcome import Ended, Report, Reporter
 from core.router.decide import Event, NotCovered, WriteEnded, decide
 from core.router.outside import outside_policies
+from core.run import guard_spans
 from core.run.deadline import Deadline, ModelsUntil
 from core.run.queue import has_a_cut
 from core.telemetry.tracing import Tracing
@@ -238,7 +242,7 @@ class TaskRun:
                 workflow, write = _WORKFLOW_OF[kind], receipt
         failed = NodeError(node="graph", kind="bug")
         ended = Ended(self._task_id, self._employee_id, workflow, (), write=write, error=failed)
-        return self._reporter.report(ended)
+        return self._reported(ended)
 
     # ---------- the nodes ----------
     def _frame(self, _state: TaskState) -> Update:
@@ -346,7 +350,8 @@ class TaskRun:
 
     def _ask(self, state: TaskState) -> Update:
         self._read_again(state)
-        liaison = self._liaison(state)
+        line = _KeepsQuestions(self._gateway.channel())
+        liaison = self._liaison(state, line)
         for need in (n for n in self._proposal_of(state).needs if n.about.key in state.need_ids):
             reply = liaison.ask(need)
             if not isinstance(reply, Answer):
@@ -355,7 +360,13 @@ class TaskRun:
             told = {"answer_id": reply.answer_id, "about": need.about.key, "text": reply.text}
             self._graph.put_node(Node(id=reply.answer_id, type="Answer", props={**told}, raw=reply.text))
             pointer: dict[str, JsonValue] = {"answer_id": reply.answer_id}
-            self._graph.put_node(Node(id=answer_pointer(need.about), type="Finding", props=pointer))
+            node_id = answer_pointer(need.about)
+            if question := line.asked.get(need.about.key):
+                pointer["question"] = question
+            else:  # answered in an earlier process, which may have kept the wording
+                with suppress(UnknownNode):
+                    pointer = {**self._graph.node(node_id).props, **pointer}
+            self._graph.put_node(Node(id=node_id, type="Finding", props=pointer))
         return {"need_ids": ()}
 
     def _route(self, state: TaskState) -> Update:
@@ -388,6 +399,7 @@ class TaskRun:
             self._agents.estimate,
             register=self._gateway.register,
         )
+        guard_spans.preflight(self._tracing, checked)
         if isinstance(checked, Refused):
             self._stopped = checked
             return {"sealed_id": None}
@@ -403,12 +415,14 @@ class TaskRun:
             list_records(reader, sealed.material)
             still_quoted(reader, sealed)
         reply = self._liaison(state).confirm(sealed)
+        guard_spans.confirmation(self._tracing, reply)
         if not isinstance(reply, Confirmation):
             self._stopped = reply
         return {}
 
     def _submit(self, _state: TaskState) -> Update:
         result = self._boundary.commit(self._task_id)  # the write does not read the state (§5.1)
+        guard_spans.write_boundary(self._tracing, result)
         kind = self._sealed_kind()
         self._write = result
         self._stopped = (
@@ -421,10 +435,16 @@ class TaskRun:
             self._read_again(state)
         except Exception:  # the last node ends the task with an outcome, whatever the reads do
             self._gateway.register.lose()
-        self.reported, self.reason = self._reporter.report(self._ended(state)), state.reason
+        self.reported, self.reason = self._reported(self._ended(state)), state.reason
         return {}
 
     # ---------- what the nodes share ----------
+    def _reported(self, ended: Ended) -> Report:
+        report = self._reporter.report(ended)
+        drafted = ended.proposal is not None and ended.proposal.draft is not None
+        guard_spans.citations(self._tracing, report, drafted=drafted)
+        return report
+
     def _is_confirmed(self) -> bool:
         """The journal's word, by the task ID this process was given. The write boundary asks the same."""
         try:
@@ -494,14 +514,15 @@ class TaskRun:
         props = self._graph.node(state.proposal_id or "").props
         return _proposal_shape(self._spec(state)).model_validate_json(json.dumps(props))
 
-    def _liaison(self, state: TaskState) -> Liaison:
+    def _liaison(self, state: TaskState, channel: EmployeeChannel | None = None) -> Liaison:
         decline_map = self._spec(state).decline_map
         return Liaison(
             self._task_id,
             self._journal.for_liaison(),
-            self._gateway.channel(),
+            channel or self._gateway.channel(),
             decline_map,
             register=self._gateway.register,
+            words=lambda need: wording.asked(need, self._proposal_of(state).needs, self._graph),
         )
 
     def _sealed(self, state: TaskState) -> SealedDraft:
@@ -517,6 +538,21 @@ class TaskRun:
         except (NotConfirmed, ContractError):
             drafts = reader.sealed_drafts(self._task_id)
             return drafts[-1].write_extras.kind if drafts else None
+
+
+class _KeepsQuestions:
+    """The employee's channel, which also remembers the wording of each question that went out."""
+
+    def __init__(self, channel: EmployeeChannel) -> None:
+        self._channel = channel
+        self.asked: dict[str, str] = {}  # by About.key
+
+    def confirm(self, draft: Draft) -> Confirmed | DeclineReply:
+        return self._channel.confirm(draft)
+
+    def ask(self, about: About, question: str) -> Answer:
+        self.asked[about.key] = question
+        return self._channel.ask(about, question)  # the Liaison has scanned it
 
 
 def _nothing_yet(_state: TaskState) -> Update:

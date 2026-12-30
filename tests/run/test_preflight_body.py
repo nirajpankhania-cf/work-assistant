@@ -1,6 +1,7 @@
 """What the `preflight` body owes the checks (D-40): the Travel plug-in's estimate rule. Fast: no service is
 called, and the travel draft and its option are the ones the preflight tests use."""
 
+import json
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
@@ -55,7 +56,8 @@ def _sealed_by_preflight(state_folder: Path, estimate: Estimate | None) -> tuple
             store.task(TASK, EMPLOYEE).put_node(
                 Node(id=f"{TASK}:proposal", type="Proposal", props=PROPOSED.model_dump(mode="json"))
             )
-        update = running.bodies().preflight(STATE)
+        with settings.tracing.task(state_folder, TASK, 1, running.register):
+            update = running.bodies().preflight(STATE)
     journal = open_journal(state_folder)
     try:
         return update["sealed_id"], len(journal.reader().sealed_drafts(TASK))
@@ -71,6 +73,19 @@ def test_preflight_body_with_no_estimate_rule_gives_no_sealed_id_for_a_travel_dr
     sealed_id, _ = _sealed_by_preflight(tmp_path / "state", None)
 
     assert sealed_id is None
+
+
+def _guard_lines(state_folder: Path) -> list[dict[str, Any]]:
+    text = (state_folder / "traces" / f"{TASK}.jsonl").read_text("utf-8")
+    return [line["attributes"] for line in map(json.loads, text.splitlines()) if line["kind"] == "guard"]
+
+
+def test_preflight_body_with_no_estimate_rule_does_not_say_that_preflight_passed(tmp_path: Path) -> None:
+    _sealed_by_preflight(tmp_path / "state", None)
+
+    assert _guard_lines(tmp_path / "state") == [
+        {"assistant.guard": "preflight", "assistant.passed": False, "assistant.rule": "estimate"}
+    ]
 
 
 # ---------- a draft that an earlier process sealed and the employee agreed to ----------
@@ -98,3 +113,13 @@ def test_preflight_body_with_another_draft_confirmed_does_not_take_it_for_this_o
     sealed_id, _ = _sealed_by_preflight(tmp_path / "state", _fare_and_ground)
 
     assert sealed_id == f"{TASK}|draft-2"
+
+
+def test_preflight_body_with_the_same_draft_confirmed_runs_no_check_and_leaves_no_line(
+    tmp_path: Path,
+) -> None:
+    _agreed(tmp_path / "state", TRIP)
+
+    _sealed_by_preflight(tmp_path / "state", _fare_and_ground)
+
+    assert _guard_lines(tmp_path / "state") == []
