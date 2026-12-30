@@ -85,6 +85,14 @@ def _frame(model: Model) -> RequestFrame:
     return agents_for(model, ON, WORLD["policies"], wait=lambda _: None).frame(TASK).frame
 
 
+def test_agents_for_tells_the_kernel_that_the_message_asks_for_more_than_one_thing() -> None:
+    model = Model({**READING, "more_than_one": True})
+
+    read = agents_for(model, ON, WORLD["policies"], wait=lambda _: None).frame(TASK)
+
+    assert read.more_than_one
+
+
 def test_frame_of_a_covered_request_is_the_routers_frame() -> None:
     frame = _frame(Model(READING))
 

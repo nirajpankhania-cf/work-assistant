@@ -15,6 +15,7 @@ import httpx
 import pytest
 
 from core import contracts as c
+from core.agents.router import Framed
 from core.gateway.client import TaskGateway
 from core.graph.sqlite_store import SqliteGraphStore
 from core.orchestration.state import TaskState
@@ -84,6 +85,7 @@ def work(tmp_path: Path) -> Work:
         framing_takes: float = 0,  # seconds of the 60 that the task has
         framed_before: bool = False,  # by a process that died before the step was saved
         second_citation_fails: bool = False,
+        more_than_one: bool = False,  # the Router's flag for a second request in the message
     ) -> c.Outcome:
         clock = [0.0]
 
@@ -98,6 +100,7 @@ def work(tmp_path: Path) -> Work:
         )
         settings = replace(settings, deadline=Deadline(lambda: clock[0], seconds=60))
         given = replace(agents(framer=framer), served_policies=policies, models=models or Picks(PARKING))
+        given = replace(given, frame=lambda task: Framed(framer(task), more_than_one=more_than_one))
         task = {**TASK, "utterance": ASKED}
         if second_citation_fails:
             _refuse_a_second_citation(tmp_path / GRAPH_FILE)
@@ -143,6 +146,14 @@ def test_run_task_not_covered_with_no_sure_pick_takes_no_action_and_names_no_pol
     outcome = work(models=Picks(reply))
 
     assert (outcome.action, outcome.workflow_state, outcome.policy_ids) == ("no_action", "no_request", ())
+
+
+def test_run_task_not_covered_with_two_requests_in_one_message_asks_no_reader(work: Work) -> None:
+    models = Picks(PARKING)
+
+    outcome = work(models=models, more_than_one=True)
+
+    assert (models.calls, outcome.action, outcome.policy_ids) == ([], "no_action", ())
 
 
 NOTHING_TO_NAME = {"no policy for every request": "ZP-1", "no policy out of scope": "ZP-7 ZP-8"}

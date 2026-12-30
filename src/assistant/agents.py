@@ -92,7 +92,7 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
         framed = frame_request(Task.model_validate_json(json.dumps(task)), on, models)
         if isinstance(framed, Unframed):
             raise ServiceFailure(_UNREAD.get(framed.error.kind, "unavailable"))
-        return Framed(framed.frame)
+        return framed
 
     return Agents(
         frame=frame,

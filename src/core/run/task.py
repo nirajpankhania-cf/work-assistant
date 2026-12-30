@@ -237,7 +237,8 @@ class TaskRun:
     # ---------- the nodes ----------
     def _frame(self, _state: TaskState) -> Update:
         self._framed_here = True
-        frame = self._agents.frame(self._record).frame
+        read = self._agents.frame(self._record)
+        frame = read.frame
         if (frame.task_id, frame.employee_id) != (self._task_id, self._employee_id):
             raise ContractError("a frame of another task")  # both come from the queue record, never a model
         frame_id = f"{self._task_id}:frame"
@@ -246,7 +247,8 @@ class TaskRun:
         if frame.unsupported is not None:
             self._stopped = NotCovered()
             update |= {"action": "no_action", "reason": "unsupported"}  # the edge to `route` reads this
-            if frame.unsupported == "out_of_scope":
+            # One policy would answer half of a message that holds two requests, so none is named (D-74).
+            if frame.unsupported == "out_of_scope" and not read.more_than_one:
                 with suppress(Exception):  # with no policy named, it is still a request to do nothing with
                     self._cite_policies()
         return update
