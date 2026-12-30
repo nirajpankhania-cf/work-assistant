@@ -77,3 +77,20 @@ def test_worked_task_tells_the_employee_with_the_workflows_own_template(run: Run
         False,
         True,
     )
+
+
+def test_worked_task_message_names_its_projects_and_not_their_codes(run: Run) -> None:
+    given = agents()
+    filed = replace(
+        given.specs["timesheet"], brief_builder=timesheet._brief, message_templates=timesheet.TEMPLATES
+    )
+
+    message = run(replace(given, specs={"timesheet": filed})).outcome.employee_message
+
+    codes = {entry.code for entry in DRAFT.entries}
+    served = [WORLD["codes"][code] for code in codes]
+    funded = {
+        WORLD["projects"][code["project_id"]]["name"] if code["project_id"] else code["name"]
+        for code in served
+    }
+    assert ([c for c in codes if c in message], [n for n in funded if n not in message]) == ([], [])

@@ -1,14 +1,18 @@
 """The employee message from the plug-in's template, or from the kernel when the workflow is not the cause."""
 
+from dataclasses import replace
 from datetime import date
 from typing import Any, get_args
 
 import pytest
 
 from core import contracts as c
+from core.gateway.airlock import Register
 from core.report.message import BY_REASON, told
 from core.report.outcome import MIN_MESSAGE
 from tests.workflows.travel.test_spec import SPEC
+from workflows.it.proposal import ITProposal
+from workflows.it.spec import it_spec
 from workflows.travel.proposal import TravelProposal
 
 FACTS = c.TravelFacts(
@@ -63,9 +67,9 @@ CLARIFIED = _outcome("clarify", "draft", "")
 # ---------- the workflow's own template ----------
 def test_told_written_request_gives_the_filled_template_of_its_state_and_the_reference() -> None:
     assert _told(SUBMIT, _outcome()) == (
-        "I sent the request you confirmed for your trip leaving on 2031-03-20 and returning on 2031-03-21, "
-        "with an estimate of USD 400. Your manager decides next. Nothing is approved or booked yet. "
-        "The reference is TR-9."
+        "I sent the travel request you confirmed for your trip leaving on Thursday 20 March and returning on "
+        "Friday 21 March, with an estimate of USD 400. It is with your manager now. Nothing is approved or "
+        "booked yet. The reference is TR-9."
     )
 
 
@@ -118,3 +122,58 @@ def test_every_reason_is_told_by_the_workflow_or_by_the_kernel_or_is_unclear() -
 @pytest.mark.parametrize("text", BY_REASON.values(), ids=list(BY_REASON))
 def test_kernel_message_fits_the_contract_and_holds_no_value(text: str) -> None:
     assert (MIN_MESSAGE <= len(text) <= 900, any(ch.isdigit() or ch in "{}" for ch in text)) == (True, False)
+
+
+# ---------- names in place of IDs ----------
+def _access(register: Register | None = None, **names: str) -> str:
+    """The message of a held access, with these names looked up for its IDs."""
+    facts = c.ITFacts(
+        resource_id="RES-L", access_level="edit", ticket_type="none", queue="", existing_ticket=""
+    )
+    outcome = c.ITOutcome(
+        task_id="T-1",
+        action="no_action",
+        policy_ids=(),
+        missing_information=(),
+        follow_up_questions=(),
+        receipt_ref="",
+        workflow_state="no_request",
+        citations=(),
+        employee_message="x" * MIN_MESSAGE,
+        facts=facts,
+    )
+    route = c.RouteDecision(action="no_action", reason="already_held")
+    found = {key.replace("_", "-"): name for key, name in names.items()}
+    spec = it_spec(("POL-NOW",), lambda *_: None)
+    return str(told(spec, route, ITProposal(facts=facts), None, outcome, found, register))
+
+
+def test_told_id_with_a_name_is_named_by_it() -> None:
+    assert "access you asked for to the Atlas board, so" in _access(RES_L="the Atlas board")
+
+
+def test_told_id_with_no_name_stays_as_it_is() -> None:
+    assert "access you asked for to RES-L, so" in _access()
+
+
+def test_told_name_that_is_private_text_of_the_task_gives_the_message_with_ids() -> None:
+    register = Register()
+    register.add("Atlas board")
+
+    assert "access you asked for to RES-L, so" in _access(register, RES_L="the Atlas board")
+
+
+def test_told_names_that_leave_the_message_too_short_give_the_message_with_ids() -> None:
+    spec = replace(
+        it_spec(("POL-NOW",), lambda *_: None),
+        message_templates={("no_action", "no_request"): "x" * (MIN_MESSAGE - 5) + " {resource}"},
+    )
+    held = c.ITFacts(
+        resource_id="RES-LONG-ID", access_level="edit", ticket_type="none", queue="", existing_ticket=""
+    )
+    route = c.RouteDecision(action="no_action", reason="already_held")
+    outcome = _outcome("no_action", "no_request", "")
+
+    text = told(spec, route, ITProposal(facts=held), None, outcome, {"RES-LONG-ID": "a"})
+
+    assert str(text).endswith("RES-LONG-ID")

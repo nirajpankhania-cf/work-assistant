@@ -194,7 +194,7 @@ new = ''']'''
 [[mutation]]
 name = "2 to 3 hours is read as three hours"
 file = "../../src/core/agents/evidence.py"
-old = '''    if _UP_TO.search(quote[: part.start()]):'''
+old = '''    if _UP_TO.search(before) or _BETWEEN.search(before):'''
 new = '''    if False:'''
 
 [[mutation]]
@@ -212,8 +212,8 @@ new = ''')$'''
 [[mutation]]
 name = "the last part of a date is read as a first amount"
 file = "../../src/core/agents/evidence.py"
-old = '''(?<![\w:/.-])(?:{_DIGITS}|{_WORD})('''
-new = '''(?<!\w)(?:{_DIGITS}|{_WORD})('''
+old = '''(?<![\w:/.-]){_FIRST_OF_TWO}"'''
+new = '''(?<!\w){_FIRST_OF_TWO}"'''
 
 [[mutation]]
 name = "after a join, a line may name another project"
@@ -246,3 +246,33 @@ name = "the order in which a reader lists work counts, not the order of the text
 file = "../../src/core/agents/evidence.py"
 old = '''    return sorted(read, key=lambda each: each.first)'''
 new = '''    return list(read)'''
+
+[[mutation]]
+name = "between 2 and 3 hours is read as three hours"
+file = "../../src/core/agents/evidence.py"
+old = ''' or _BETWEEN.search(before):'''
+new = ''':'''
+
+[[mutation]]
+name = "the words of a range anywhere before an amount refuse it"
+file = "../../src/core/agents/evidence.py"
+old = '''\s+and\s+$", re.IGNORECASE)'''
+new = '''\s+and\s+", re.IGNORECASE)'''
+
+[[mutation]]
+name = "quotes that overlap are joined, so one amount counts twice"
+file = "../../src/core/agents/evidence.py"
+old = ''' and apart and alike'''
+new = ''' and alike'''
+
+[[mutation]]
+name = "a piece quoted from before the whole is joined into it"
+file = "../../src/core/agents/evidence.py"
+old = '''if whole.first <= each.first and each.last <= whole.last]'''
+new = '''if each.last <= whole.last]'''
+
+[[mutation]]
+name = "pieces that start at one place are put in the order of their amounts"
+file = "../../src/core/agents/evidence.py"
+old = '''    return sorted(read, key=lambda each: each.first)'''
+new = '''    return sorted(read, key=lambda each: (each.first, each.minutes or 0))'''

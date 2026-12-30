@@ -208,3 +208,15 @@ name = "a request that no run finished says nothing of its secret"
 file = "../../src/core/report/outcome.py"
 old = "    message = with_notice(LAST_RESORT_MESSAGE, is_secret_cut=is_secret_cut)"
 new = "    message = LAST_RESORT_MESSAGE"
+
+[[mutation]]
+name = "a name that is private text of the task is put in the message"
+file = "../../src/core/report/message.py"
+old = ''' and not scan(named, register or Register()):'''
+new = ''':'''
+
+[[mutation]]
+name = "names leave the message too short"
+file = "../../src/core/report/message.py"
+old = '''len(named.strip()) >= MIN_MESSAGE and '''
+new = ''''''
