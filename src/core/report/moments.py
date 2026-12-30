@@ -20,7 +20,8 @@ from core.report.draft_table import Draft, table
 from core.report.kept import Kept, Reply, count, day, long, place, words
 from core.report.ops import Line
 
-SERVER_ERROR = 500
+SERVER_ERROR, DECLINED = 500, 409
+NEVER_LEFT = {"unsendable", "timeout", "unavailable"}  # of a POST (core/gateway/client.py). "lost" did leave.
 By = Literal["", "model", "system", "check"]
 
 
@@ -55,7 +56,7 @@ STOPPED: Mapping[RouteReason, str] = {
     "declined": "Stopped: the employee did not confirm the draft.",
     "hash_mismatch": "Stopped: the yes was not for this draft.",
     "budget_spent": "Stopped: it may not ask any more questions.",
-    "dependency_down": "Stopped: a company system did not answer.",
+    "dependency_down": "Stopped: a system that it needs did not answer.",
     "time_limit": "Stopped: the request took too long.",
     "internal_failure": "Stopped: a step could not be finished.",
     "write_uncertain": "Stopped: it could not find out if the draft arrived, and does not send it again.",
@@ -94,13 +95,13 @@ _READERS = {  # by the ID of the model call (§2.4)
     "M14": "Read in the messages if the access ever worked.",
 }
 _RUNGS = {  # §8.1
-    1: "The AI model's answer did not fit, so it was asked again.",
+    1: "The AI model's answer could not be used, so it was asked again.",
     2: "The AI model was not available, so it was asked again.",
-    3: "Another AI model took over.",
+    3: "Another AI model was asked.",
     4: "No AI model could answer, so a fixed rule took over.",
     5: "No AI model could answer, so it took the safe way.",
 }
-_POLICY = "/v1/policies/{id}"
+_POLICY, _CONFIRMATIONS = "/v1/policies/{id}", "/v1/confirmations"
 _RECORDS = {
     "/v1/employees/{id}",
     "/v1/employees/{id}/assignments",
@@ -176,7 +177,7 @@ class _Telling:
         self._questions = _questions(kept)
         self._unshown, self._unlocked = list(kept.drafts), list(kept.drafts)
         self._receipt_told = self._end_told = self._options_asked = False
-        self._posts = sum(_is_write(line) for line in kept.lines)
+        self._posts = sum(_is_write(line) and not _stayed(line) for line in kept.lines)
 
     def all(self) -> Iterator[Moment]:
         asked = self._kept.prop(self._kept.task_id, "utterance")
@@ -245,7 +246,7 @@ class _Telling:
                     more = (f"Its state now: {words(state)}.",) if state else ()
                     yield Moment("Read the record again.", _time(lines), "system", more)
                 case "guard":
-                    if told := said_by(lines[0]):
+                    if told := said_by(lines[0], has_draft=bool(self._kept.drafts)):
                         yield Moment(told[0], lines[0].ms, "check", told[1:])
                 case "fallback":
                     if says := _rung(lines[0]):
@@ -296,9 +297,11 @@ class _Telling:
     # ---------- the conversation ----------
     def _question(self, line: Line | None) -> Iterator[Moment]:
         ms = line.ms if line else None
-        if line is not None and (line.failed or not self._questions):
-            more = ("No answer came.",) if line.failed else ()
-            yield Moment("Asked the employee a question.", ms, more=more)
+        if line is not None and (why := _stayed(line)):
+            yield Moment(f"Tried to ask the employee a question, but {why}", ms)
+            return
+        if line is not None and (_got_nothing(line) or not self._questions):
+            yield Moment("Asked the employee a question.", ms, more=_silence(line))
             return
         question = self._questions.pop(0)
         about = question.id.removesuffix(_ANSWER)
@@ -315,12 +318,15 @@ class _Telling:
             yield Moment("The employee answered.", said=(Said("employee", str(text)),))
 
     def _shown(self, line: Line | None) -> Iterator[Moment]:
+        if line is not None and (why := _stayed(line)):
+            yield Moment(f"Tried to show the employee the draft, but {why}", line.ms)
+            return
         if not self._unshown:
             return
         draft = self._unshown.pop(0)
         shown = Said("assistant", "The draft", table(self._kept, draft))
         reply = self._kept.replies.get(draft.sealed_id)
-        more = ("No answer came.",) if line and line.failed and not reply else ()
+        more = _silence(line) if line and not reply else ()
         yield Moment("Showed the employee the draft.", line.ms if line else None, more=more, said=(shown,))
         if reply:
             yield Moment(_reply(reply), said=(Said("note", _reply_note(self._kept.who, reply)),))
@@ -329,9 +335,11 @@ class _Telling:
     def _sent(self, line: Line) -> Moment:
         intent = self._kept.intent
         confirmed = intent and isinstance(self._kept.replies.get(intent.sealed_id), Confirmation)
-        lost = line.failed or line.number("http.response.status_code") >= SERVER_ERROR
-        more = ("No receipt came back.",) if lost else ()
-        return Moment(f"Sent the {'confirmed ' if confirmed else ''}draft.", line.ms, "system", more)
+        draft = f"the {'confirmed ' if confirmed else ''}draft"
+        if why := _stayed(line):
+            tried = "Sent" if _status(line) else "Tried to send"  # a refusal is an answer to what was sent
+            return Moment(f"{tried} {draft}, but {why}", line.ms, "system")
+        return Moment(f"Sent {draft}.", line.ms, "system", _silence(line, "No receipt came back."))
 
     def _receipt(self, ms: int | None) -> Iterator[Moment]:
         receipt = self._kept.receipt
@@ -374,8 +382,10 @@ class _Telling:
     def _framed(self, step: _Step) -> Iterator[Moment]:
         if self._frame is None or step.node is None:
             return
-        by: By = "model" if any(each.kind == "model" and not each.failed for each in step.calls) else ""
-        yield Moment(f"Read the request: {_wanted(self._frame.props)}.", step.node.ms, by)
+        readers = {each.id for each in step.calls if each.kind == "model" and not each.failed}
+        by: By = "model" if readers else ""
+        again = _once(_rung(each) for each in step.calls if each.parent in readers)
+        yield Moment(f"Read the request: {_wanted(self._frame.props)}.", step.node.ms, by, again)
 
     def _proposed(self, ms: int | None) -> Iterator[Moment]:
         proposal = self._kept.nodes.get(f"{self._kept.task_id}:proposal")
@@ -436,6 +446,28 @@ def _is_write(line: Line) -> bool:
     return line.text("assistant.x_client") == "submitter" and line.text("http.request.method") == "POST"
 
 
+def _status(line: Line) -> int:
+    return line.number("http.response.status_code")
+
+
+def _stayed(line: Line) -> str:
+    """Why nothing came of a POST, where that is certain. Empty: it arrived, or it may have."""
+    if line.text("assistant.error_kind") in NEVER_LEFT:
+        return "it did not reach the company system."
+    declined = line.name == _CONFIRMATIONS and _status(line) == DECLINED  # the employee's own no
+    return "the company system refused it." if 400 <= _status(line) < SERVER_ERROR and not declined else ""
+
+
+def _got_nothing(line: Line) -> bool:
+    return line.failed or _status(line) >= SERVER_ERROR
+
+
+def _silence(line: Line, after_an_error: str = "No answer came.") -> tuple[str, ...]:
+    if not _got_nothing(line):
+        return ()
+    return (after_an_error if _status(line) else "No reply came, so it may or may not have arrived.",)
+
+
 def _rung(line: Line) -> str:
     return _RUNGS.get(line.number("assistant.rung"), "")
 
@@ -462,7 +494,7 @@ def _call_topic(line: Line) -> str:
         return f"write {line.id}"
     if route.endswith("/questions"):
         return f"question {line.id}"
-    if route == "/v1/confirmations":
+    if route == _CONFIRMATIONS:
         return f"draft {line.id}"
     if line.failed:  # a record that does not exist is an answer, and nothing to tell
         return "" if line.text("assistant.error_kind") == "not_found" else f"down {route}"

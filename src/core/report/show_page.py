@@ -10,12 +10,13 @@ from urllib.parse import quote
 
 from core.graph.drawing import drawing
 from core.report.draft_table import Draft
-from core.report.kept import Kept, words
+from core.report.kept import Kept, place, words
 from core.report.moments import Moment, Said, moments_of
 from core.report.ops import Line
 
 _WORKFLOWS = {"timesheet": "Timesheet", "travel": "Travel", "it": "IT access", "": "Other"}
 _BY = {"model": "AI model", "system": "company system", "check": "safety check", "": ""}
+_RUNGS = {1: "asked again", 2: "asked again", 3: "another model asked", 4: "fixed rule", 5: "safe way"}
 # The browser is told to load nothing, whatever the text of a request holds.
 _ALLOWED = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'self'"
 _STYLE = """
@@ -71,6 +72,7 @@ thead th { color: var(--quiet); font-weight: 600; }
 .steps li::before { border-radius: 50%; background: #7d8897; }
 .steps b { display: block; font-size: 1.15rem; line-height: 1.3; }
 .steps span { display: block; font-size: 1rem; }
+.steps b, .steps span { overflow-wrap: anywhere; }
 .steps small { font-size: .9rem; color: var(--quiet); }
 .steps .now { border-color: var(--accent); }
 .steps .now::before { background: var(--accent); box-shadow: 0 0 0 5px var(--soft); }
@@ -204,8 +206,10 @@ def _listed(name: str, group: Iterable[Kept]) -> Iterator[str]:
 
 def _request(kept: Kept) -> Iterator[str]:
     moments = moments_of(kept)
-    whole = [line.ms for line in kept.lines if line.kind == "task"]
-    real = f"In real life this took {_long(sum(whole))}. Playback is slower." if whole else ""
+    if kept.outcome is None:
+        moments = (*moments, Moment("The record of this request stops here."))
+    whole = _whole_time(kept)
+    real = "" if whole is None else f"In real life this took {_long(whole)}. Playback is slower."
     yield f'<article id="{escape(kept.task_id)}"><div class="top">'
     yield f"<div><h2>{escape(kept.who)}</h2><p>{real}</p></div>"
     yield '<div class="controls" style="flex:none"><button class="again">Start again</button>'
@@ -218,6 +222,13 @@ def _request(kept: Kept) -> Iterator[str]:
     yield from _details(kept)
     yield from _evidence(kept)
     yield "</div></article>"
+
+
+def _whole_time(kept: Kept) -> int | None:
+    """None: not known. A process that was killed leaves no time for its start of the request."""
+    ended = {place(line.id)[0]: line.ms for line in kept.lines if line.kind == "task"}
+    last = max((place(line.id)[0] for line in kept.lines), default=0)
+    return sum(ended.values()) if ended and len(ended) == last else None
 
 
 def _turn(said: Said, at: int) -> str:
@@ -273,9 +284,9 @@ def _trail(line: Line) -> tuple[str, ...]:
     result = [
         line.text("http.response.status_code"),
         words(line.text("assistant.error_kind")),
-        {"True": "passed", "False": "refused"}.get(line.text("assistant.passed"), ""),
+        {"True": "passed", "False": "did not pass"}.get(line.text("assistant.passed"), ""),
         words(line.text("assistant.rule")),
-        f"rung {line.number('assistant.rung')}" if line.number("assistant.rung") else "",
+        _RUNGS.get(line.number("assistant.rung"), ""),
         *(words(event.name) for event in line.events),
     ]
     return (
@@ -293,7 +304,9 @@ def _evidence(kept: Kept) -> Iterator[str]:
     found = kept.picture()
     if found is None:
         return
-    light = "<style>:root { color-scheme: light; }</style></head>"
+    # Its three columns are 1170 px wide. At 1280 the panel has less.
+    fits = "@media (max-width: 1202px) { body { margin: 1rem; zoom: .83; } }"
+    light = f"<style>:root {{ color-scheme: light; }} {fits}</style></head>"
     inside = escape(drawing(found).replace("</head>", light, 1))
     yield f'<details name="{escape(kept.task_id)}"><summary>Show the evidence</summary><div class="panel">'
     yield f'<iframe title="The evidence" loading="lazy" sandbox="allow-scripts" srcdoc="{inside}"></iframe>'

@@ -4,8 +4,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from core.contracts import ITDraft, SealedDraft, TimesheetDraft, TravelDraft
-from core.report.kept import Kept, clock, count, words
+from core.contracts import ITDraft, SealedDraft, TimesheetDraft, TravelDraft, TripExtras, WriteExtras
+from core.report.kept import Kept, clock, count, day, words
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,7 +22,7 @@ def table(kept: Kept, draft: SealedDraft) -> Draft:
         case TimesheetDraft() as week:
             return _week(kept, week)
         case TravelDraft() as trip:
-            return Draft((), tuple(_trip(kept, trip)))
+            return Draft((), tuple(_trip(kept, trip, draft.write_extras)))
         case ITDraft() as ticket:
             return Draft((), tuple(_ticket(kept, ticket)))
 
@@ -44,14 +44,17 @@ def _hours(minutes: int) -> str:
     return f"{minutes // 60}:{minutes % 60:02}"
 
 
-def _trip(kept: Kept, trip: TravelDraft) -> Iterator[tuple[str, str]]:
+def _trip(kept: Kept, trip: TravelDraft, extras: WriteExtras) -> Iterator[tuple[str, str]]:
     if trip.request_id:
         yield "Changes", trip.request_id
-    option = kept.nodes.get(trip.option_id)
-    for name, way in (("There", "outbound"), ("Back", "inbound")):
+    option, days = kept.nodes.get(trip.option_id), ("", "")
+    if isinstance(extras, TripExtras):  # a change of a trip is sealed without its cities and days
+        yield "Trip", f"{extras.origin_city} to {extras.destination_city}"
+        days = (f"{day(extras.depart_date)}, ", f"{day(extras.return_date)}, ")
+    for name, way, on in (("There", "outbound", days[0]), ("Back", "inbound", days[1])):
         times: Any = option.props.get(way) if option else None
         if times:
-            yield name, f"{clock(times['depart'])} to {clock(times['arrive'])}"
+            yield name, f"{on}{clock(times['depart'])} to {clock(times['arrive'])}"
     if option is None:
         yield "Option", trip.option_id
     lodging: Any = option.props.get("lodging") if option else None

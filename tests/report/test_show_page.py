@@ -153,7 +153,55 @@ def test_request_without_a_trace_does_not_say_how_long_it_took() -> None:
     assert "In real life" not in page([kept(outcome=OUTCOME)])
 
 
+def test_request_that_was_killed_does_not_say_how_long_it_took() -> None:
+    """The killed process left no time of its own, so the whole time is not known."""
+    resumed = kept(line("1.2", "node", "frame"), ended(ms=3200, start=2), outcome=OUTCOME)
+
+    assert "In real life" not in page([resumed])
+
+
+def test_request_that_was_killed_before_a_step_ended_does_not_say_how_long_it_took() -> None:
+    assert "In real life" not in page([kept(ended(ms=3200, start=2), outcome=OUTCOME)])
+
+
+def test_request_with_two_whole_starts_says_the_time_of_both() -> None:
+    twice = kept(ended(ms=1000), ended(ms=3000, start=2), outcome=OUTCOME)
+
+    assert "In real life this took 4.0 s." in page([twice])
+
+
+@pytest.mark.parametrize(
+    "stopped", [kept(got("1.3", "/v1/timesheets", parent="1.2")), kept(nodes=())], ids=["killed", "nothing"]
+)
+def test_request_with_no_end_says_that_its_record_stops(stopped: Kept) -> None:
+    text = page([stopped])
+
+    assert (
+        text.split('<ol class="steps">')[1]
+        .split("</ol>")[0]
+        .endswith("<b>The record of this request stops here.</b></li>\n")
+    )
+
+
+def test_request_that_ended_does_not_say_that_its_record_stops() -> None:
+    assert "stops here" not in page([_worked()])
+
+
 # ---------- the details ----------
+def test_details_say_in_words_what_a_fallback_did() -> None:
+    asked_again = line("1.4", "fallback", "M1", parent="1.2", fallback_id="M1", rung=3)
+
+    text = page([kept(asked_again)])
+
+    assert ("<td>another model asked</td>" in text, "rung" in text) == (True, False)
+
+
+def test_details_of_a_check_that_did_not_pass_do_not_say_that_it_refused() -> None:
+    gap = line("1.4", "guard", "citations", parent="1.2", passed=False, rule="coverage_gap")
+
+    assert "<td>did not pass, coverage gap</td>" in page([kept(gap)])
+
+
 def test_details_hold_the_model_and_its_tokens() -> None:
     text = page([_worked()])
 

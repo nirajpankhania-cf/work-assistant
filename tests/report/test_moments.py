@@ -45,6 +45,7 @@ from tests.report.kept_records import (
 
 OWN = "/v1/employees/{id}"
 KNOWN = (PERSON, REQUEST)
+NO_REPLY = "No reply came, so it may or may not have arrived."
 
 
 def _says(found: Kept) -> list[str]:
@@ -108,6 +109,13 @@ LEFT_OUT = ("citation_dropped", {"assistant.rule": "too_short"})
 def _check(guard: str, passed: bool, rule: str = "", *events: tuple[str, dict[str, str]]) -> Any:
     said: dict[str, Any] = {"rule": rule} if rule else {}
     return line("1.3", "guard", guard, parent="1.2", guard=guard, passed=passed, events=events, **said)
+
+
+GAP: tuple[str, dict[str, str]] = ("coverage_gap", {})
+
+
+def _dropped(reason: str, *events: tuple[str, dict[str, str]]) -> Any:
+    return _check("citations", False, reason, ("citation_dropped", {"assistant.rule": reason}), *events)
 
 
 CLAIM = node("claim:NT-1:0", "WorkClaim", minutes=60, span={"source_id": "NT-1", "quote": "an hour"})
@@ -365,16 +373,67 @@ SENTENCES: dict[str, Case] = {
             ("preflight", "schema", "The draft was stopped at the check of its form."),
             ("preflight", "code_exists", "The draft was stopped at the check of its charge code."),
             ("preflight", "option_quoted", "The draft was stopped at the check of its travel option."),
-            ("preflight", "estimate", "The draft was stopped at the check of its cost."),
+            ("preflight", "estimate", "The check of the cost in the draft did not pass."),
             ("preflight", "scan", "The draft was stopped at the check for private text."),
             ("confirmation", "hash_mismatch", "Checked the yes: it was for another draft."),
             ("confirmation", "no_response", "No answer came to the draft."),
             ("confirmation", "cap_reached", "No more drafts can be shown for this request."),
             ("confirmation", "budget", "No more drafts can be shown for this request."),
             ("confirmation", "not_shown", "The draft was not shown to the employee."),
-            ("write_boundary", "uncertain", "Could not find out if the draft arrived."),
+            ("confirmation", "first_not_declined", "The new draft was not shown."),
+            ("confirmation", "no_field_named", "The new draft was not shown."),
+            ("confirmation", "named_field_unchanged", "The new draft was not shown."),
+            (
+                "write_boundary",
+                "uncertain",
+                "There is no proof that the company system saved the draft. It is not sent a second time.",
+            ),
+            ("write_boundary", "no_sealed_draft", "Nothing was sent: there was no locked draft."),
+            ("write_boundary", "hash_mismatch", "Nothing was sent: the yes was for another draft."),
+            (
+                "write_boundary",
+                "not_confirmed",
+                "Nothing was sent: the employee did not say yes to the draft.",
+            ),
+            (
+                "write_boundary",
+                "sealed_row_unreadable",
+                "Nothing was sent: the saved draft could not be read.",
+            ),
+            (
+                "write_boundary",
+                "listing_unavailable",
+                "Nothing was sent: the records in the company system could not be read.",
+            ),
+            (
+                "write_boundary",
+                "quotes_unavailable",
+                "Nothing was sent: the travel options could not be read again.",
+            ),
+            (
+                "write_boundary",
+                "hash_does_not_match",
+                "Nothing was sent: it was not the same as the draft that was confirmed.",
+            ),
+            (
+                "write_boundary",
+                "material_refused",
+                "Nothing was sent: the draft did not have the right form.",
+            ),
+            ("write_boundary", "already_present", "Nothing was sent: the change is there already."),
+            (
+                "write_boundary",
+                "option_not_quoted",
+                "Nothing was sent: the travel option is not on offer any more.",
+            ),
+            ("write_boundary", "no_writes", "Nothing was sent: sending is not allowed for this run."),
+            (
+                "write_boundary",
+                "intent_refused",
+                "Nothing was sent: the plan to send could not be saved first.",
+            ),
+            ("write_boundary", "write_refused", "The draft was refused, so nothing was saved."),
             ("write_boundary", "writes_disabled", "Nothing was sent: sending is turned off for this run."),
-            ("citations", "coverage_gap", "Some of the evidence is missing."),
             ("citations", "not_run", "The check of the quotes did not run."),
         )
     },
@@ -411,37 +470,43 @@ SENTENCES: dict[str, Case] = {
         kept(GATHER, _check("citations", False, "not_run")),
         "Checked the quotes and did not use all of them.",
     ),
-    "evidence that is missing beside a quote": Case(
-        kept(
-            GATHER,
-            _check(
-                "citations",
-                False,
-                "too_short",
-                LEFT_OUT,
-                ("coverage_gap", {}),
-                ("coverage_gap", {}),
-            ),
-        ),
-        kept(
-            GATHER,
-            _check("citations", False, "too_short", LEFT_OUT),
-        ),
-        "Some of the evidence is missing.",
+    **{
+        f"a quote left out as {reason}": Case(
+            kept(GATHER, _dropped(reason)),
+            kept(GATHER, _check("citations", passed=True)),
+            sentence,
+        )
+        for reason, sentence in {
+            "unreachable": "Left out a quote: its source is not one of the records of this request.",
+            "never_quoted": "Left out a quote that may not be repeated, such as the words of somebody else.",
+            "empty_claim": "Left out a quote: nothing said what it was for.",
+            "short_quote": "Left out a quote: it was too short.",
+            "not_in_source": "Left out a quote: the words are not in its source.",
+        }.items()
+    },
+    "evidence without a quote": Case(
+        kept(GATHER, _check("citations", False, "coverage_gap", GAP, GAP), drafts=(sealed(),)),
+        kept(GATHER, _check("citations", passed=True), drafts=(sealed(),)),
+        "Checked the quotes: not every kind of evidence has one.",
+    ),
+    "evidence without a quote beside one that was left out": Case(
+        kept(GATHER, _dropped("short_quote", GAP, GAP), drafts=(sealed(),)),
+        kept(GATHER, _dropped("short_quote"), drafts=(sealed(),)),
+        "Not every kind of evidence has a quote.",
     ),
     "a model that was asked again": Case(
         kept(GATHER, _model("M2"), line("1.4", "fallback", "M2", parent="1.3", rung=1)),
         kept(GATHER, _model("M2")),
-        "The AI model's answer did not fit, so it was asked again.",
+        "The AI model's answer could not be used, so it was asked again.",
     ),
     **{
         f"rung {rung}": _by_span(
             line("1.3", "fallback", "M1", parent="1.2", fallback_id="M1", rung=rung), sentence=sentence
         )
         for rung, sentence in {
-            1: "The AI model's answer did not fit, so it was asked again.",
+            1: "The AI model's answer could not be used, so it was asked again.",
             2: "The AI model was not available, so it was asked again.",
-            3: "Another AI model took over.",
+            3: "Another AI model was asked.",
             4: "No AI model could answer, so a fixed rule took over.",
             5: "No AI model could answer, so it took the safe way.",
         }.items()
@@ -548,6 +613,11 @@ def test_check_without_a_result_is_not_said_to_have_passed_or_refused() -> None:
     assert _says(found) == ["The request came in."]
 
 
+def test_evidence_without_a_quote_is_not_told_when_there_was_no_draft() -> None:
+    """The request had stopped before the evidence was read. Nothing was checked that a person would miss."""
+    assert _says(kept(GATHER, _check("citations", False, "coverage_gap", GAP))) == ["The request came in."]
+
+
 def test_yes_for_another_draft_is_told_once() -> None:
     other = _check("confirmation", False, "hash_mismatch", ("hash_mismatch", {}))
 
@@ -578,7 +648,16 @@ def test_model_that_was_asked_again_is_one_moment_with_what_it_read() -> None:
     again = line("1.4", "fallback", "M5", parent="1.3", rung=3, ms=0)
 
     assert _the(kept(GATHER, _model("M5"), again), "Read the travel preferences.").more == (
-        "Another AI model took over.",
+        "Another AI model was asked.",
+    )
+
+
+def test_model_that_was_asked_again_to_read_the_request_says_so() -> None:
+    again = line("1.4", "fallback", "M1", parent="1.3", rung=2, ms=0)
+    says = "Read the request: a timesheet for the week of Monday 3 March."
+
+    assert _the(kept(FRAME, READ_BY_M1, again, nodes=(*KNOWN, WEEK)), says).more == (
+        "The AI model was not available, so it was asked again.",
     )
 
 
@@ -717,12 +796,44 @@ def test_questions_are_told_in_the_order_they_were_saved() -> None:
     ]
 
 
-def test_question_that_got_no_answer_is_told_without_one() -> None:
-    down = got("1.3", f"{OWN}/questions", client="liaison", method="POST", failed=True, error_kind="timeout")
+ASK = line("1.2", "node", "ask")
+NEVER_LEFT = ["unavailable", "unsendable", "timeout"]  # why a POST stayed here (core/gateway/client.py)
 
-    found = kept(line("1.2", "node", "ask"), down)
 
-    assert (_says(found)[1:], _chat(found)[1:]) == (["Asked the employee a question.", "No answer came."], [])
+def _question(**came: Any) -> Any:
+    return got("1.3", f"{OWN}/questions", client="liaison", method="POST", **came)
+
+
+def test_question_with_no_reply_says_that_it_may_have_arrived() -> None:
+    found = kept(ASK, _question(failed=True, error_kind="lost"))
+
+    assert (_says(found)[1:], _chat(found)[1:]) == (["Asked the employee a question.", NO_REPLY], [])
+
+
+@pytest.mark.parametrize("kind", NEVER_LEFT)
+def test_question_that_never_left_is_not_said_to_have_been_asked(kind: str) -> None:
+    says = "Tried to ask the employee a question, but it did not reach the company system."
+
+    assert _says(kept(ASK, _question(failed=True, error_kind=kind)))[1:] == [says]
+
+
+def test_question_that_got_an_error_does_not_take_the_words_of_the_next_one() -> None:
+    answered = got("1.4", f"{OWN}/questions", client="liaison", method="POST", status=200)
+
+    found = kept(
+        ASK,
+        _question(status=503),
+        answered,
+        nodes=(*KNOWN, OPEN_ENTRY, *_answered(ABOUT_1, "AN-1", question=QUESTION)),
+    )
+
+    assert _says(found)[1:3] == ["Asked the employee a question.", "No answer came."]
+
+
+def test_question_that_was_refused_says_so() -> None:
+    says = "Tried to ask the employee a question, but the company system refused it."
+
+    assert _says(kept(ASK, _question(status=429)))[1:] == [says]
 
 
 def test_answer_with_no_trace_of_its_question_is_still_shown() -> None:
@@ -756,13 +867,22 @@ def test_draft_of_a_trip_says_what_the_option_is() -> None:
     found = kept(CONFIRM, SHOWN, nodes=(*KNOWN, CODE, PROJECT, OPTION), drafts=(sealed(TRIP),))
 
     assert dict(_draft_in(found).lines) == {
-        "There": "09:20 to 10:30",
-        "Back": "17:15 to 18:30",
+        "Trip": "Rook to Fenwick",
+        "There": "Tuesday 4 March, 09:20 to 10:30",
+        "Back": "Wednesday 5 March, 17:15 to 18:30",
         "Hotel": "1 night",
         "Estimate": "USD 610",
         "Charged to": "Alpha Survey",
         "Exception": "asked for",
     }
+
+
+def test_draft_of_a_changed_trip_has_no_day_because_none_is_sealed() -> None:
+    change = TRIP.model_copy(update={"request_id": "TR-5"})
+
+    found = kept(CONFIRM, SHOWN, nodes=(*KNOWN, CODE, PROJECT, OPTION), drafts=(sealed(change),))
+
+    assert dict(_draft_in(found).lines)["There"] == "09:20 to 10:30"
 
 
 def test_draft_of_a_ticket_names_the_resource() -> None:
@@ -825,12 +945,35 @@ def test_draft_is_shown_with_no_words_that_nobody_said() -> None:
     assert said.text == "The draft"
 
 
-def test_draft_that_got_no_answer_says_so() -> None:
-    down = got("1.3", "/v1/confirmations", client="liaison", method="POST", failed=True, error_kind="timeout")
+def _draft_sent(**came: Any) -> Kept:
+    sent = got("1.3", "/v1/confirmations", client="liaison", method="POST", **came)
+    return kept(CONFIRM, sent, drafts=(sealed(),))
 
-    found = kept(CONFIRM, down, drafts=(sealed(),))
 
-    assert _says(found)[1:] == ["Showed the employee the draft.", "No answer came."]
+def test_draft_with_no_reply_says_that_it_may_have_arrived() -> None:
+    found = _draft_sent(failed=True, error_kind="lost")
+
+    assert _says(found)[1:] == ["Showed the employee the draft.", NO_REPLY]
+
+
+def test_draft_that_got_an_error_says_that_no_answer_came() -> None:
+    assert _says(_draft_sent(status=503))[1:] == ["Showed the employee the draft.", "No answer came."]
+
+
+@pytest.mark.parametrize("kind", NEVER_LEFT)
+def test_draft_that_never_left_is_not_said_to_have_been_shown(kind: str) -> None:
+    found = _draft_sent(failed=True, error_kind=kind)
+
+    assert (_says(found)[1:], _chat(found)[1:]) == (
+        ["Tried to show the employee the draft, but it did not reach the company system."],
+        [],
+    )
+
+
+def test_draft_that_was_refused_is_not_said_to_have_been_shown() -> None:
+    says = "Tried to show the employee the draft, but the company system refused it."
+
+    assert _says(_draft_sent(status=422))[1:] == [says]
 
 
 def test_yes_is_shown_as_a_note_because_its_words_are_not_kept() -> None:
@@ -871,10 +1014,35 @@ def test_write_with_no_recorded_yes_does_not_say_that_it_was_confirmed() -> None
     assert "Sent the draft." in _says(kept(ended(), SUBMIT, POSTED, drafts=(sealed(),), intent=INTENT))
 
 
-def test_write_with_no_answer_says_so() -> None:
-    lost = got("1.4", "/v1/timesheets", client="submitter", method="POST", failed=True, error_kind="timeout")
+def _write(**came: Any) -> Any:
+    return got("1.4", "/v1/timesheets", client="submitter", method="POST", **came)
 
-    assert _says(kept(SUBMIT, lost))[1:] == ["Sent the draft.", "No receipt came back."]
+
+def test_write_with_no_reply_says_that_it_may_have_arrived() -> None:
+    found = kept(SUBMIT, _write(failed=True, error_kind="lost"))
+
+    assert _says(found)[1:] == ["Sent the draft.", NO_REPLY]
+
+
+@pytest.mark.parametrize("kind", NEVER_LEFT)
+def test_write_that_never_left_is_not_said_to_have_been_sent(kind: str) -> None:
+    says = "Tried to send the draft, but it did not reach the company system."
+
+    assert _says(kept(SUBMIT, _write(failed=True, error_kind=kind)))[1:] == [says]
+
+
+def test_write_that_was_refused_shows_the_refusal() -> None:
+    found = kept(SUBMIT, _write(status=409), drafts=(sealed(),), replies={"S-1": CONFIRMED}, intent=INTENT)
+
+    assert _says(found)[1] == "Sent the confirmed draft, but the company system refused it."
+
+
+def test_write_that_never_left_is_not_counted_as_sent_once() -> None:
+    recovered = c.WriteResult(status="recovered", record_id="TS-7", state="pending_manager")
+
+    found = kept(SUBMIT, _write(failed=True, error_kind="unavailable"), receipt=recovered)
+
+    assert "It was sent only once." not in _says(found)
 
 
 def test_write_with_a_server_error_says_that_no_receipt_came_back() -> None:

@@ -118,18 +118,19 @@ def sealed(material: Any = TIMESHEET, attempt: int = 1) -> c.SealedDraft:
         "travel": c.TripExtras(
             origin_city="Rook",
             destination_city="Fenwick",
-            depart_date=MONDAY,
-            return_date=MONDAY,
+            depart_date=date(2031, 3, 4),
+            return_date=date(2031, 3, 5),
             justification="A visit",
         ),
         "it": c.TicketExtras(summary="Read access"),
     }
+    changes = isinstance(material, c.TravelDraft) and material.request_id
     return c.SealedDraft(
         sealed_id=f"S-{attempt}",
         task_id=TASK,
         draft_attempt=attempt,
         material=material,
-        write_extras=extras[material.workflow],
+        write_extras=c.AmendmentExtras(justification="A visit") if changes else extras[material.workflow],
         material_hash=HASH,
     )
 
