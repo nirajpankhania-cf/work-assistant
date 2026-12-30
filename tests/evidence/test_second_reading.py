@@ -207,7 +207,7 @@ def test_second_reading_that_joins_does_not_agree_when_another_piece_changes_its
     assert world.read_week(SPLIT_NOTE, ScriptedModel(first, second)).claim_ids == ()
 
 
-@pytest.mark.xfail(strict=True, reason="D-76: as on main, work grouped alike is not compared by project")
+@pytest.mark.xfail(strict=True, reason="D-75: as on main, work grouped alike is not compared by project")
 def test_second_reading_of_one_piece_on_another_project_does_not_agree(world: World) -> None:
     second = WorkReadings(claims=(_changed(MORNING, project_mention="Ferry slip"),))
 

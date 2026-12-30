@@ -396,7 +396,7 @@ def _piece(
 def _same(first: Sequence[_Piece], second: Sequence[_Piece]) -> bool:
     """Both readings state the same things in the order of the text. Every quote must stand in the text.
 
-    Where they do not, one may give as two entries what the other gives as one (D-76). Then each line must
+    Where they do not, one may give as two entries what the other gives as one (D-75). Then each line must
     also name the same project, so that nothing but the grouping differs from a reading that would agree.
     """
     if any(each.first < 0 for each in (*first, *second)):
@@ -412,7 +412,7 @@ def _same(first: Sequence[_Piece], second: Sequence[_Piece]) -> bool:
 def _grouped_as(wholes: Sequence[_Piece], read: Sequence[_Piece]) -> list[_Piece]:
     """`read` in the order of the text, with its pieces joined where the other reading quotes them as one.
 
-    "9 to 12 and 1 to 4 on the audit" is one piece of work or two, and both are right (D-76). Pieces are
+    "9 to 12 and 1 to 4 on the audit" is one piece of work or two, and both are right (D-75). Pieces are
     joined only when each has an amount, they add up, and each is of the kind and the project of the whole.
     Then no line of the timesheet can differ.
     """
