@@ -93,6 +93,8 @@ Two facts drive most entries:
 | D-74 | 2026-12-30 | A request outside the pilot names the policy that rules it out, and a model picks it | Chosen by Niraj. Julian to confirm |
 | D-75 | 2026-12-30 | Two readings may group the same work differently, and code does not confirm clock ranges | Proposed, for Julian and Niraj to confirm |
 | D-76 | 2026-12-30 | The secret scan keeps a clock time straight after a login word, and finds more logins | Chosen by Niraj. Julian to confirm |
+| D-77 | 2026-12-30 | After one timeout the next model is asked | Chosen by Niraj. Julian to confirm |
+| D-78 | 2026-12-30 | "Between 2 and 3 hours" states no amount, and overlapping quotes are not joined | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -468,6 +470,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18 on the three reader deployments. In 60 structured calls the slowest took 5.8 seconds, so 20 is over three times that. On 13 replies that broke their shape, asking again unchanged fixed none. Sending the error back fixed 10, but 5 of those turned 0 minutes into 1, which is an invented fact. A wording that forbids changing the meaning fixed none. Changing the role, the deployment, the prompt version, the instructions, the schema or the input each misses the old recording, and the same call finds it.
 - **Cost:** a repair can still change a fact that is not a number. All 5 wrong dates came back as Mondays, so the span check in the reader must still run on a repaired reply. No 429, 5xx, 403, refusal or content-filter block was seen from a reader deployment. Those rows follow the provider's documents. A model that is down for longer than the 60 seconds makes the caller take rung 4 or 5. The recording check on the service's address does not help if the holdout service runs on our own machine. There, what protects the run is that `--replay` must be asked for, and that an unseen input has no recording. A recording holds the reply, which can quote the employee, so the files are git-ignored.
 - **Revisit if:** a live run shows a 429 or a filter block in another form, a reader needs more than 20 seconds, or agents ask in parallel, because the skip count is not locked.
+- **Changed by:** D-77 (2026-12-30), for a timeout: the next model is asked at once.
 
 ## D-45 The IT rules are one function over the rows of Q3, Q4 and Q5, and they guess nothing
 
@@ -955,6 +958,7 @@ Two facts drive most entries:
   - The kept readings of 75 earlier live runs, with no new model call: M11 is asked as often as before. No claim is lost. Four notes where one reader gave two entries and the other their sum, unread before, are now read.
   - 18 invented notes with breaks, two ranges and amounts such as "2 to 3 hours", each read twice by the real readers: the same result as before on all 36 readings. No reading needed a join. Both builds kept one wrong amount: the two readers both gave a full day and left the lunch inside it.
 - **Revisit if:** an agreed amount or project turns out wrong, or the time that M11 takes comes near the time limit.
+- **Changed by:** D-78 (2026-12-30). "Between 2 and 3 hours" now states no amount, and entries whose quotes overlap are not joined.
 
 ## D-76 The secret scan keeps a clock time straight after a login word, and finds more logins
 
@@ -985,6 +989,28 @@ Two facts drive most entries:
   - Speed: every pattern that this changes, and the whole scan, on 7,656 fragments repeated 60 to 200 times. None is slow where `main` is not.
   - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
 - **Revisit if:** M9 is built, or a world loses a time or a date that matters to a request.
+
+## D-77 After one timeout the next model is asked
+
+- **Chose:** when a call to a model times out, the ladder goes to the next model of the role's chain at once. A 429 and a 5xx keep their two retries on the same model. When the model that timed out is the last of its chain, it is tried once more if time is left. The 20 seconds for one call and the 60 for one ask do not change.
+- **Replaced:** two retries on the same model after a timeout, as in rung 2 of D-44.
+- **Why:** one call has 20 of the 60 seconds. Two retries after a timeout used all 60, so the next model was never asked. 3 of 3,729 saved M1 calls failed after 60 seconds. When nothing hangs, the slowest M1 call in the 480 of the last full run took 3.2 seconds.
+- **Cost:** a model that was slow once is not asked again for that ask, so the answer may come from a larger model at a higher price. The largest reader and a role with one model get one more try and not two. If every model of a chain hangs, the last gets no second try.
+
+## D-78 "Between 2 and 3 hours" states no amount, and overlapping quotes are not joined
+
+- **Chose:** two changes to the check of an amount.
+  - **A range written with "between" or "up to".** "between 2 and 3 hours" and "from 2 up to 3 hours" state no amount, as "2 to 3 hours" does, so M11 is asked. The first number may carry "and a half".
+  - **Overlapping quotes.** Entries of one reading are joined only when no two of their quotes overlap. Otherwise the readings do not agree.
+- **Replaced:** the two limits in D-75 that left "between 2 and 3 hours" read as 3 hours, and that joined entries whatever words they quoted.
+- **Why:** a range was saved as its upper end. Overlapping words count one amount twice.
+- **Cost:**
+  - Words such as "between 9 and 2 hours", where 9 is a time of day, now go to M11 too.
+  - Two entries that quote the same words twice over are placed at the first of them, so they are not joined even when the text says it twice.
+  - "2, maybe 3 hours", "2 to about 3 hours" and "between 2 and maybe 3 hours" are still read as 3 hours.
+  - Two models can still make the same mistake (D-65). If both read a range as its upper end, it is kept.
+- **Measured:** 234 invented quotes, `main` against the branch: 69 differ, each from an amount to none. 1,000,000 random pairs of readings: none newly accepted, and 101 newly refused, each with overlapping quotes.
+- **Revisit if:** an agreed amount turns out wrong, or a note with one plain amount is left unread.
 
 ## Open decisions
 
