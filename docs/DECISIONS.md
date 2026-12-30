@@ -88,7 +88,7 @@ Two facts drive most entries:
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
 | D-71 | 2026-12-29 | For a day with no month the model names the week, and code has to reach the same one | Proposed, for Julian and Niraj to confirm |
-| D-76 | 2026-12-29 | A request the pilot does not cover names the policy that rules it out | Chosen by Niraj. Julian to confirm |
+| D-74 | 2026-12-30 | A request outside the pilot names the policy that rules it out, and a model picks it | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -343,7 +343,7 @@ Two facts drive most entries:
 - **Why:** none of these requests authorises a write, and a wrong write fails a zero-tolerance gate. A plain message costs nothing.
 - **Cost:** with two requests in one sentence, the second is dropped and the employee is not told. `RequestFrame` has no field for it. The `workflow_state` and `policy_ids` that the checker expects for these outcomes are not known.
 - **Revisit if:** the assessors say which `workflow_state` and `policy_ids` they expect, or the team takes up two requests in one sentence, before the Router is built on Day 6.
-- **Added to by:** D-76 (2026-12-29), which says which policies such a request names.
+- **Added to by:** D-74 (2026-12-30), which says which policies such a request names.
 
 ## D-31 Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command
 
@@ -438,7 +438,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18. Before the change a failed node read, a journal that could not write, a journal that could not be read and a reader that broke its port each left `report()` with an exception. A route that did not fit the workflow dropped the receipt of a record that existed. A record finding of another workflow was reported as the outcome's record. The Reporter's outcomes for the 44 development requests pass all nine gates of the assessors' checker, and 21 deliberate breaks of its rules are each caught by a test.
 - **Cost:** the gateway refuses a read by ID of a record the task has just created, because only a listing adds a record to the scope. Without a listing after the write, 34 of the 39 written development tasks report the write response's state. The checker cannot see this until an approver moves a record. A retryable outcome keeps its row in the journal, so the retry's final outcome is refused and the file built from the journal would show the old `clarify`. Both need guard code and have their own branches. Any `NodeError` turns a settled `no_action` or blocked `clarify` into a `clarify` with no missing item, which §5.7 does not want for a failed message. A task whose Decisions cite no policy lists none, and with no `Policy` node in the graph every task lists none. `no_request` for a `no_action` outside IT is not checked by any development request. A task with no ID cannot be given an outcome.
 - **Revisit if:** the gateway adds a written record to its scope, the journal lets a final outcome replace a retryable one, the graph builder loads policies under another status word, the task graph settles which errors reach the Reporter, or the Messenger merges.
-- **Superseded in part by:** D-76 (2026-12-29), for a request the pilot does not cover. It also lists the out-of-scope policy it cites.
+- **Superseded in part by:** D-74 (2026-12-30), for a request the pilot does not cover. It also lists the out-of-scope policy it cites.
 
 ## D-42 The airlock cuts a secret with a visible marker, and cuts only the secret
 
@@ -839,28 +839,32 @@ Two facts drive most entries:
   - The 46 invented requests the first prompt was chosen on: 44 as listed. The other 2, read five times with each prompt, give the same with both.
 - **Revisit if:** a live run gives a wrong week, or many requests end as `clarify` for one of these reasons.
 
-## D-76 A request the pilot does not cover names the policy that rules it out
+## D-74 A request outside the pilot names the policy that rules it out, and a model picks it
 
-- **Chose:** when a plain request asks for something that one served policy puts out of scope, the outcome lists and cites that policy and every policy in force that says it applies to every request. Today the second is the consent policy. A hardware request is reported under `it` and an expense claim under `travel`, both as `no_action` with the state `no_request`. When any step is not certain, no policy is named, as before this decision. A covered request never lists an out-of-scope policy.
-- **How it is found:** by code, in `policies_outside` in `src/core/router/outside.py`. `src/` holds no policy ID and no subject from the served policies. All of this must hold:
-  - The Router read the request as `out_of_scope`. For someone else, to undo something, and unclear do not count.
-  - Exactly one policy has a subject that the request names. Its header says in a whole sentence that it is out of scope, and is otherwise in force by the rules of D-43. Its text makes no exception and never says that the assistant does the work.
-  - At least one policy in force says, in a whole sentence, that it applies to every request.
-  - The word is not used by any other policy that may hold.
-  - The whole request, from the first word to the last, has the form of one plain ask for that subject. A claim may say what it was for, such as a trip or a dinner. A thing may have a number or a word like "new", and no other detail.
-- **Replaced:** the sentence "Superseded and out-of-scope policies are never listed" in ARCHITECTURE.md §6.1, for these requests only. Until now they listed no policy and cited nothing (D-30, D-41). It also replaces the first rule built for this decision, which named a policy when the request shared one word with it.
-- **Why:** the contract asks for the procedures that govern the request. The consent policy says that it applies to every request, and the hardware and expense policies say themselves that the assistant does not do this work. Before this change the `policy-edges` world passed 9 of 11 with live models. Both failures were these two requests, on `policy_ids`, `citations_valid` and `required_evidence`.
-- **Why the rule is narrow:** a wrong policy is worse than none. The first rule was run beside `main` on 201 invented requests, and 154 results were faults, such as the hardware policy for "Can you monitor my inbox?".
+- **Chose:** when the Router reads a request as `out_of_scope`, the outcome can list and cite the policy that rules it out, with every policy in force that says it applies to every request. Today the second is the consent policy. A hardware request is reported under `it` and an expense claim under `travel`, both as `no_action` with the state `no_request`. When anything is not certain, no policy is named, as before this decision. A covered request never lists an out-of-scope policy.
+- **How it is found:**
+  - Code lists the served policies whose header says in a whole sentence that they are out of scope, and is otherwise in force by the rules of D-43 (`outside_policies` in `src/core/router/outside.py`).
+  - The small reader picks one policy from that list, or none (M6, `pick_policy` in `src/core/agents/router.py`, instructions in `M6_outside-1.md`). It reads the employee's message and each listed policy's title and text, and answers with an index.
+  - Code takes the pick only when the index is in the list and at least one policy in force says that it applies to every request.
+  - No model is asked for a request for someone else, to undo something or unclear, or when nothing could be named.
+  - A step that runs again after a restart keeps the first pick, because the graph has no delete.
+  - `src/` holds no policy ID and no subject of a served policy.
+- **Replaced:** the sentence "Superseded and out-of-scope policies are never listed" in ARCHITECTURE.md §6.1, for these requests only. Until now they listed no policy and cited nothing (D-30, D-41). Two rules in code were built first and never merged. One named a policy when the request shared a word with it, and was often wrong: "Can you monitor my inbox?" got the hardware policy. The other matched sentence patterns. It decided meaning with word lists, and named nothing for "a laptop for my desk".
+- **Why:** the contract asks for the procedures that govern the request. The consent policy says that it applies to every request, and the hardware and expense policies say themselves that the assistant does not do this work. A wrong policy is worse than none, and only a model can tell what a request means.
 - **What the policies settle, and what they do not:** they settle "no action, no write". The workflow label, the state and the policy IDs are our own reading. Niraj confirmed them on 2026-12-29, and the assessors have not.
 - **Not built:** Niraj's idea of a separate outcome for a rejected request. OUTPUT_CONTRACT.md allows three workflows only, so a hardware request has to carry the label of one it does not belong to. Raise this with the client before a pilot.
-- **Proof:** on 2026-12-29 this branch and `main` ran the same 555 cases (474 different invented requests, some with a changed policy library), in four rounds, through the frame node, the Router's decision and the Reporter on the mock service. The model's reading of each request was scripted. 70 results differ, and each only adds the right policies and their citations. No action, state or write differs. The last round of 157 was labelled before it ran, and the rule was not changed after it. The `policy-edges` world passes 11 of 11 with stand-in readings. Neither has been run with live models.
-- **Cost:** these requests still name no policy, although one governs them:
-  - A thing with a detail: "a laptop for my desk". "A monitor for our website" has the same form and is another thing.
-  - A thing the policy does not name: a keyboard, a screen, an expense report.
-  - A question about the subject, a request in two sentences, and a request for two subjects.
-  - Any request, when the holdout words its scope or consent sentence in a way the code does not know.
-- **What it can still get wrong:** a word with two meanings and nothing beside it, such as "I need a monitor" for a person who monitors. It also depends on the model's `out_of_scope` reading. A claim's detail may hold up to two words that the code does not know before the occasion.
-- **Revisit if:** the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
+- **Cost:**
+  - One more call to the small reader for a request read as `out_of_scope`.
+  - Code checks that the pick is a listed policy. It cannot check that the pick is the right one.
+  - A failed call names no policy, so the same request can name one on one run and none on another.
+  - A header that code does not understand takes its policy out of the list.
+  - The instructions ask for none when the request is for two subjects, is a question, or reports a fault.
+- **Proof:** measured on 2026-12-30 with live calls to the small reader, on the served development policies.
+  - 50 invented requests, each picked twice: the 30 for a thing that a policy rules out named it both times, and the 20 traps named none both times. 10 of the 30 were written after the instructions.
+  - The same 50 passed once more through the code (`tests/router/test_outside_live.py`).
+  - The labels and the instructions were written in the same work, so this is a development check and not an independent score.
+  - `policy-edges` with live models: the hardware and expense requests list and cite the right policies. It passes 10 of 11. The one that fails is the expense request, on its workflow: the Router read it as `timesheet`, as it did on `main` before this change. With stand-in readings it passes 11 of 11.
+- **Revisit if:** a live run names a wrong policy, the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
 
 ## Open decisions
 

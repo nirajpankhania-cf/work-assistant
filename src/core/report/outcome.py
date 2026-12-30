@@ -45,7 +45,7 @@ FOLLOW_UPS: dict[MissingItem, str] = {
 }
 # A Policy node's `status` when the policy governs requests now.
 IN_FORCE = "in_force"
-# When it governs a request by ruling it out. Only a request the pilot does not cover is one (D-76).
+# When it governs a request by ruling it out. Only a request the pilot does not cover is one (D-74).
 OUT_OF_SCOPE = "out_of_scope"
 MIN_MESSAGE = 120  # docs/OUTPUT_CONTRACT.md
 # Sent when the Messenger gave no usable message. Kernel text: no value, name, ID or state.
