@@ -219,8 +219,8 @@ new = "                    pass"
 [[mutation]]
 name = "the first request of a run cites policies that nobody has loaded"
 file = "../../src/core/run/task.py"
-old = "        self._builder.load_reference(self._on)\n        props"
-new = "        props"
+old = "        self._builder.load_reference(self._on)\n        decision"
+new = "        decision"
 
 [[mutation]]
 name = "a request refused for another reason names the policies of one outside the pilot"
@@ -255,14 +255,14 @@ new = """if not served.for_every_request:"""
 [[mutation]]
 name = "the policy for every request is left out of a request that is not covered"
 file = "../../src/core/run/task.py"
-old = """(served.ruling[pick].policy_id, *served.for_every_request)"""
-new = """(served.ruling[pick].policy_id,)"""
+old = """[served.ruling[pick].policy_id, *served.for_every_request]"""
+new = """[served.ruling[pick].policy_id]"""
 
 [[mutation]]
-name = "a step run again picks a second policy beside the first"
+name = "a step run again asks for a second pick beside the saved one"
 file = "../../src/core/run/task.py"
-old = """            return  # an earlier process picked."""
-new = """            pass  # an earlier process picked."""
+old = """            return picked if still.issuperset(picked) else []"""
+new = """            pass"""
 
 [[mutation]]
 name = "a reader is asked for a policy after the deadline"
@@ -273,13 +273,29 @@ new = """listed, self._agents.models)"""
 [[mutation]]
 name = "the policy for every request is cited before the one that rules the request out"
 file = "../../src/core/run/task.py"
-old = """(served.ruling[pick].policy_id, *served.for_every_request)"""
-new = """(*served.for_every_request, served.ruling[pick].policy_id)"""
+old = """[served.ruling[pick].policy_id, *served.for_every_request]"""
+new = """[*served.for_every_request, served.ruling[pick].policy_id]"""
 
 [[mutation]]
 name = "an answer of none is stored, so a step run again never asks again"
 file = "../../src/core/run/task.py"
 old = """        if pick is None:
-            return
+            return []
+"""
+new = """        if pick is None:
+            self._graph.put_node(Node(id=saved, type="Finding", props={"policy_ids": []}))
+            return []
+"""
+
+[[mutation]]
+name = "the pick is not saved, so a citation that stopped part way is never finished as it began"
+file = "../../src/core/run/task.py"
+old = """        self._graph.put_node(Node(id=saved, type="Finding", props={"policy_ids": list(policy_ids)}))
 """
 new = ""
+
+[[mutation]]
+name = "a saved pick is cited after one of its policies left the served list"
+file = "../../src/core/run/task.py"
+old = """if still.issuperset(picked) else []"""
+new = """if picked else []"""

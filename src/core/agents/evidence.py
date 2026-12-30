@@ -12,6 +12,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import date, time
 from functools import partial
+from itertools import pairwise
 from typing import Any, Literal
 
 from pydantic import JsonValue
@@ -396,7 +397,7 @@ def _piece(
 def _same(first: Sequence[_Piece], second: Sequence[_Piece]) -> bool:
     """Both readings state the same things in the order of the text. Every quote must stand in the text.
 
-    Where they do not, one may give as two entries what the other gives as one (D-75). Then each line must
+    Where they do not, one may give as several entries what the other gives as one (D-75). Then each line must
     also name the same project, so that nothing but the grouping differs from a reading that would agree.
     """
     if any(each.first < 0 for each in (*first, *second)):
@@ -413,15 +414,16 @@ def _grouped_as(wholes: Sequence[_Piece], read: Sequence[_Piece]) -> list[_Piece
     """`read` in the order of the text, with its pieces joined where the other reading quotes them as one.
 
     "9 to 12 and 1 to 4 on the audit" is one piece of work or two, and both are right (D-75). Pieces are
-    joined only when each has an amount, they add up, and each is of the kind and the project of the whole.
-    Then no line of the timesheet can differ.
+    joined only when no two of their quotes overlap, each has an amount, they add up, and each is of the
+    kind and the project of the whole. Then no line of the timesheet can differ.
     """
     joined = list(read)
     for whole in wholes:
         parts = [each for each in joined if whole.first <= each.first and each.last <= whole.last]
         alike = all(each.kind == whole.kind and each.project == whole.project for each in parts)
+        apart = all(one.last <= after.first for one, after in pairwise(_in_order(parts)))
         amounts = [each.minutes for each in parts if each.minutes]
-        if parts and alike and len(amounts) == len(parts) and sum(amounts) == whole.minutes:
+        if parts and apart and alike and len(amounts) == len(parts) and sum(amounts) == whole.minutes:
             joined = [each for each in joined if each not in parts] + [whole]
     return _in_order(joined)
 
@@ -547,11 +549,14 @@ _AFTER_HOURS = (
 _DURATION = re.compile(
     rf"(?<![\w.:-])(?<!\d/)(?:{_HALF_HOUR}|{_HOURS}{_AFTER_HOURS}|{_MINUTES})(?!\w)", re.IGNORECASE
 )
+_FIRST_OF_TWO = rf"(?:{_DIGITS}|{_WORD})(?:{_AND_A_HALF})?"
 # "2 to 3 hours". A date or a time before a dash is not a first amount: "9:00 - 2 hours".
 _UP_TO = re.compile(
-    rf"(?<![\w:/.-])(?:{_DIGITS}|{_WORD})(?:\s+(?:to|till|until|or)\s+|\s*[\N{{EN DASH}}\N{{EM DASH}}-]\s*)$",
+    rf"(?<![\w:/.-]){_FIRST_OF_TWO}"
+    rf"(?:\s+(?:(?:up\s+)?to|till|until|or)\s+|\s*[\N{{EN DASH}}\N{{EM DASH}}-]\s*)$",
     re.IGNORECASE,
 )
+_BETWEEN = re.compile(rf"\bbetween\s+{_FIRST_OF_TWO}\s+and\s+$", re.IGNORECASE)
 _HALVES = ("half", "half_hour", "half_d", "half_w")
 
 
@@ -561,8 +566,9 @@ def minutes_stated(quote: str) -> int | None:
     if len(found) != 1:
         return None
     part = found[0]
-    if _UP_TO.search(quote[: part.start()]):
-        return None  # "2 to 3 hours" is not one length of time
+    before = quote[: part.start()]
+    if _UP_TO.search(before) or _BETWEEN.search(before):
+        return None  # "2 to 3 hours" and "between 2 and 3 hours" are not one length of time
     hours = _count(part["hours"], part["hours_word"]) + (0.5 if any(part[name] for name in _HALVES) else 0)
     minutes = _count(part["minutes"], part["minutes_word"]) + int(
         part["bare"] or part["more"] or part["spaced"] or 0

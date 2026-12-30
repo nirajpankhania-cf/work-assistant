@@ -99,9 +99,10 @@ def test_ask_twice_gets_one_token() -> None:
         ([refused(503)] * 5, "server_error", ["small"] * 3 + ["mid"] * 2, [1.0, 2.0, 1.0]),
         ([refused(529)] * 5, "server_error", ["small"] * 3 + ["mid"] * 2, [1.0, 2.0, 1.0]),
         ([DROPPED] * 5, "server_error", ["small"] * 3 + ["mid"] * 2, [1.0, 2.0, 1.0]),
-        # 20 seconds each, so the total limit of 60 ends the third call early and no other model is tried.
-        ([TIMEOUT] * 3, "timeout", ["small"] * 3, [1.0, 2.0]),
-        ([refused(408)] * 5, "timeout", ["small"] * 3 + ["mid"] * 2, [1.0, 2.0, 1.0]),
+        # 20 seconds each, so each model is asked once and the total limit of 60 is used up.
+        ([TIMEOUT] * 3, "timeout", ["small", "mid", "large"], []),
+        # A 408 is a timeout too. Only the last model is tried again.
+        ([refused(408)] * 4, "timeout", ["small", "mid", "large", "large"], [1.0]),
     ],
     ids=[
         "invalid JSON: one repair",
@@ -148,7 +149,7 @@ def test_ask_that_never_recovers_ends_in_one_model_failure(
         ([refused(401), ok()], ["small", "small"]),
         ([refused(404), ok()], ["small", "mid"]),
         ([refused(503), refused(503), ok()], ["small", "small", "small"]),
-        ([TIMEOUT, ok()], ["small", "small"]),
+        ([TIMEOUT, ok()], ["small", "mid"]),
         ([refused(429)] * 3 + [ok()], ["small", "small", "small", "mid"]),
     ],
     ids=["repair", "cut off", "filter", "expired token", "no deployment", "5xx", "timeout", "throttled"],
@@ -213,9 +214,46 @@ def test_repair_shows_the_model_its_answer_and_the_rule_it_broke() -> None:
     assert (complaint["role"], "not a Monday" in complaint["content"]) == ("user", True)
 
 
-# ---------- the rungs that were used (§7.2, §8.1) ----------
-def test_ask_that_times_out_once_reports_the_retry_as_rung_2() -> None:
+# ---------- a timeout goes to the next model ----------
+def test_ask_after_one_timeout_gets_the_next_models_answer_at_once() -> None:
     setup = Setup(TIMEOUT, ok())
+    started = setup.clock.now
+
+    found = setup.ask()
+
+    assert (found.model, setup.wire.deployments, setup.clock.now - started) == ("mid", ["small", "mid"], 20.0)
+
+
+def test_ask_after_a_timeout_on_the_largest_model_tries_it_once_more() -> None:
+    setup = Setup(TIMEOUT, ok())
+
+    found = setup.ask(role="reader.large")
+
+    assert (found.model, setup.wire.deployments, setup.clock.waits) == ("large", ["large", "large"], [1.0])
+
+
+def test_ask_the_largest_model_that_times_out_twice_is_not_tried_a_third_time() -> None:
+    setup = Setup(TIMEOUT, TIMEOUT)
+
+    with pytest.raises(ModelFailure, match="timeout"):
+        setup.ask(role="reader.large")
+
+    assert setup.wire.deployments == ["large", "large"]
+
+
+def test_ask_with_timeouts_on_every_model_asks_each_once_and_ends_at_60_seconds() -> None:
+    setup = Setup(TIMEOUT, TIMEOUT, TIMEOUT)
+    started = setup.clock.now
+
+    with pytest.raises(ModelFailure, match="timeout"):
+        setup.ask()
+
+    assert (setup.wire.deployments, setup.clock.now - started) == (["small", "mid", "large"], 60.0)
+
+
+# ---------- the rungs that were used (§7.2, §8.1) ----------
+def test_ask_that_gets_a_503_once_reports_the_retry_as_rung_2() -> None:
+    setup = Setup(refused(503), ok())
 
     setup.ask()
 
@@ -231,11 +269,27 @@ def test_ask_that_repairs_a_reply_reports_rung_1() -> None:
 
 
 def test_ask_that_moves_to_the_next_model_reports_two_retries_and_then_rung_3() -> None:
-    setup = Setup(TIMEOUT, DROPPED, TIMEOUT, ok(), seconds=1.0)
+    setup = Setup(*[refused(503)] * 3, ok())
 
     setup.ask()
 
     assert setup.rungs == [("M2", 2), ("M2", 2), ("M2", 3)]
+
+
+def test_ask_that_times_out_reports_the_next_model_as_rung_3() -> None:
+    setup = Setup(TIMEOUT, ok())
+
+    setup.ask()
+
+    assert setup.rungs == [("M2", 3)]
+
+
+def test_ask_the_largest_model_that_times_out_reports_its_second_try_as_rung_2() -> None:
+    setup = Setup(TIMEOUT, ok())
+
+    setup.ask(role="reader.large")
+
+    assert setup.rungs == [("M2", 2)]
 
 
 def test_ask_that_is_answered_at_once_reports_no_rung() -> None:
@@ -252,4 +306,4 @@ def test_ask_with_a_report_that_fails_still_gives_the_reading() -> None:
 
     setup = Setup(TIMEOUT, ok(), fell_back=fails)
 
-    assert setup.ask().model == "small"
+    assert setup.ask().model == "mid"

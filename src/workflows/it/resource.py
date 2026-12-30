@@ -11,14 +11,16 @@ SHORTEST_TERM = 3  # GET /v1/resources refuses a shorter one
 
 
 def named(mention: str, found: Iterable[Resource]) -> Id | None:
-    """The one resource the words name, or None. Never a guess between several."""
+    """The one resource whose whole name the words hold, or None. Never a guess between several.
+
+    Part of a name is not enough here: "a shared drive, but not the Quillon one" holds part of the name
+    "Quillon Shared Drive". The whole request is then read (M6).
+    """
     words = mention.casefold()
     names = {(name, each.resource_id) for each in found for name in _names(each)}
     held = {(name, resource_id) for name, resource_id in names if _holds(words, name)}
     longest = max((len(name) for name, _ in held), default=0)
     carrying = {resource_id for name, resource_id in held if len(name) == longest}
-    if not held:
-        carrying = {resource_id for name, resource_id in names if _holds(name, words)}
     return carrying.pop() if len(carrying) == 1 else None
 
 
