@@ -47,6 +47,7 @@ Revised on 2026-12-15 after the client meeting. Sections 1 to 3b changed only wh
 | Case | What happens | Where |
 | --- | --- | --- |
 | The resource is named by an old alias | Resolved to the current resource | §4.4 |
+| The resource is named in short, such as "the Quillon library" for the "Quillon Image Library" | The model picks one of the resources found. Code takes it only when no other holds as many of the words. A tie ends as `clarify`. | §4.4, D-72 |
 | Access is already held, through a group or directly, and it stopped working | An incident, not an access request | §4.4 |
 | Access is already held and never tried | No ticket; the employee is told | §4.4 |
 | An open ticket already exists | A comment on that ticket | §4.4 |
@@ -160,7 +161,7 @@ The client asked for a fallback for everything. The rules and the ladder are in 
 | M3 | Read whether a message cancels an event | The ladder gives no valid answer | The event is treated as not canceled. If no note covers it, the assistant asks. | At most one question about that entry, then the normal path. The service counts that question as unnecessary when the event was in fact canceled. |
 | M4 | Read an answer | The ladder gives no valid reading | The answer is stored and read as `undecided`. The question is not asked again. | `clarify` with that item still open |
 | M5 | Read travel preferences | The ladder gives no valid reading | Preferences are marked unread. No option is chosen on a guess. | `clarify` with the itinerary and quotes kept, no confirmation attempt |
-| M6 | Pick a record or a policy from a closed list | The ladder gives no valid index | The mention stays ambiguous. Exact name and alias matching has already run in code. For a policy (D-74): no policy is cited. | One question about the task when the records cannot settle it, otherwise `clarify`. For a timesheet: an entry with no link is asked about, and work with no project ends as `clarify` (D-59). For a policy: `no_action` with no policy named (D-74) |
+| M6 | Pick a record or a policy from a closed list | The ladder gives no valid index | The mention stays ambiguous. Exact name and alias matching has already run in code. A pick for a name in short that code does not agree with counts as none (D-72). For a policy (D-74): no policy is cited. | One question about the task when the records cannot settle it, otherwise `clarify`. For a timesheet: an entry with no link is asked about, and work with no project ends as `clarify` (D-59). For a policy: `no_action` with no policy named (D-74) |
 | M7 | Hold or placeholder | No model is called (D-59). The fixed word list misses a title | The entry is treated as a meeting. If no note covers it, the employee is asked in the same way. | Only the wording of the question changes. If a note also seems to cover it, the entry closes without a question. |
 | M8 | Policy numbers | No model is called (D-62). A policy does not match its reviewed copy, or a value cannot be read | None. The reading names the workflow and the value | Requests of that workflow end as `clarify`. The other workflows go on. |
 | M9 | Flag secret spans | The ladder gives no valid list | The pattern scanner works alone. No quote is taken from that source. | The normal path. That source is not cited, which can cost evidence coverage and cannot leak. |

@@ -56,7 +56,7 @@ class PlugIn:
 
 def _it(policies: PolicyReading, models: ModelPort, _wait: Wait) -> PlugIn:
     read = history_reader(models)
-    return PlugIn(it_spec(policies.governing["it"], read), it_evidence(read))
+    return PlugIn(it_spec(policies.governing["it"], read), it_evidence(read, models))
 
 
 def _timesheet(policies: PolicyReading, models: ModelPort, _wait: Wait) -> PlugIn:

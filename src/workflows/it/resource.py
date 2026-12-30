@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterable
 
 from core.contracts import Id
+from core.names import Known
 from core.records import Resource
 
 SHORTEST_TERM = 3  # GET /v1/resources refuses a shorter one
@@ -32,5 +33,18 @@ def _holds(words: str, name: str) -> bool:
 
 def search_terms(mention: str) -> tuple[str, ...]:
     """What to ask the directory. It matches a whole term, so one extra word would hide every name."""
-    terms = dict.fromkeys((mention, *re.findall(r"\w+", mention)))
+    terms = dict.fromkeys((mention, *_parts(mention)))
     return tuple(term for term in terms if len(term) >= SHORTEST_TERM)
+
+
+def unseen(mention: str) -> Known:
+    """A resource that may exist and that no search can show: it holds each word too short to ask for.
+
+    Every other rival is found, because each longer word is searched for on its own.
+    """
+    short = (word for word in mention.split() if all(len(part) < SHORTEST_TERM for part in _parts(word)))
+    return Known(record_id="", names=(" ".join(short),))
+
+
+def _parts(text: str) -> list[str]:
+    return re.findall(r"\w+", text)
