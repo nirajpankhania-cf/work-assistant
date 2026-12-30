@@ -310,6 +310,16 @@ old = '''return agreed(mention, (*known, unseen(mention)), read)'''
 new = '''return None if (index := read()) is None else known[index].record_id'''
 
 [[mutation]]
+name = "part of a name is enough with no reader"
+file = "../../../src/workflows/it/resource.py"
+old = '''    carrying = {resource_id for name, resource_id in held if len(name) == longest}
+'''
+new = '''    carrying = {resource_id for name, resource_id in held if len(name) == longest}
+    if not held:
+        carrying = {resource_id for name, resource_id in names if _holds(name, words)}
+'''
+
+[[mutation]]
 name = "a resource that the search could not show is forgotten"
 file = "../../../src/workflows/it/evidence.py"
 old = '''(*known, unseen(mention))'''
