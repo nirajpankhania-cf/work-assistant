@@ -101,8 +101,11 @@ def test_secret_spans_cover_the_value_of_a_login(text: str, secret: str) -> None
 
 @pytest.mark.parametrize(
     "text",
-    ["login:" * 8_000, "login->" * 8_000, "login: 8:45am " * 4_000, "login is" + " " * 48_000],
-    ids=["colons", "arrows", "times", "spaces"],
+    [
+        *("login:" * 8_000, "login->" * 8_000, "login: 8:45am " * 4_000, "login is" + " " * 48_000),
+        "login -> " + "1.10am-" * 24 + "q_1",
+    ],
+    ids=["colons", "arrows", "times", "spaces", "times that hold a number and a time"],
 )
 def test_secret_spans_read_a_long_text_about_logins_in_a_fraction_of_a_second(text: str) -> None:
     began = time.process_time()  # this process only, so a busy machine changes nothing
@@ -165,11 +168,24 @@ def test_secret_spans_leave_work_text_about_a_login_whole(text: str) -> None:
         "Sign in to the lab -> RES-X11/RES-X12",
         "My sign-in for the workshop is still RES-X11!",
         "The sign-in for the workshop was 09:30-10:45Z.",
+        "The login is now v2-beta.",
+        "My login for the portal is still Phase2.1 only.",
+        "My sign-in for the workshop is Nov\u201330.",
+        "My sign-in for the workshop is 1.10am-10.10pm.",
+        "My sign-in for the workshop was September-30.",
     ],
     ids=[
         *("factors", "steps", "minutes", "a floor", "a numbered word", "a letter after it", "a hyphen"),
         *("a protocol", "month first", "month and year", "a quarter", "a long month", "two records"),
-        *("an exclamation", "a time zone"),
+        *(
+            "an exclamation",
+            "a time zone",
+            "a version",
+            "a dot",
+            "a long dash",
+            "times with dots",
+            "September",
+        ),
     ],
 )
 def test_secret_spans_leave_an_ordinary_word_further_on_from_a_login_whole(text: str) -> None:

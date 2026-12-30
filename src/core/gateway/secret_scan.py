@@ -143,11 +143,12 @@ _COUNTED_WORDS = """
 """
 _WORK_WORDS = "|".join(f"{_NUMBERED_WORDS} {_COUNTED_WORDS}".split())
 _LONG_MONTHS = """
-    sept january february march april june july august september october november december
+    january february march april june july august september sept october november december
 """
+# (?>...) reads each part one way only, the longer forms first. "1.10am" is a time, never 1 and 10am.
 _WORK_PART = (
-    r"(?:v?\d{1,4}(?:st|nd|rd|th)?|\d{1,2}:\d{2}Z?|[QH][1-4]|[A-Z]"
-    rf"|{_CLOCK_TIME}|{_MONTH}|(?i:{'|'.join(_LONG_MONTHS.split())})|(?i:{_WORK_WORDS})\d{{0,4}})"
+    rf"(?>{_CLOCK_TIME}|\d{{1,2}}:\d{{2}}Z?|v?\d{{1,4}}(?:st|nd|rd|th)?"
+    rf"|(?i:{'|'.join(_LONG_MONTHS.split())})|{_MONTH}|(?i:{_WORK_WORDS})\d{{0,4}}|[QH][1-4]|[A-Z])"
 )
 _WORK_VALUE = re.compile(rf"{_WORK_PART}(?:[.\u2013-]{_WORK_PART})*")  # 2-factor, Phase2-B, Nov-30, Q4-2031
 # What follows "the password is" when no password does.

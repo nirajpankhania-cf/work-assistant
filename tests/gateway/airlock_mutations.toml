@@ -384,3 +384,33 @@ name = "log into is not a login word"
 file = "../../src/core/gateway/secret_scan.py"
 old = '''{_A_LOGIN}(?>'''
 new = '''{_A_LOGIN}\b(?>'''
+
+[[mutation]]
+name = "a login of numbers and times is read in very many ways"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''(?>{_CLOCK_TIME}|'''
+new = '''(?:{_CLOCK_TIME}|'''
+
+[[mutation]]
+name = "a version after the added login words is cut"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''|v?\d{{1,4}}(?:st'''
+new = '''|\d{{1,4}}(?:st'''
+
+[[mutation]]
+name = "work text joined by a dot after the added login words is cut"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''(?:[.\u2013-]{_WORK_PART})*'''
+new = '''(?:[\u2013-]{_WORK_PART})*'''
+
+[[mutation]]
+name = "work text joined by a long dash after the added login words is cut"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''(?:[.\u2013-]{_WORK_PART})*'''
+new = '''(?:[.-]{_WORK_PART})*'''
+
+[[mutation]]
+name = "the short name of a month hides the long one"
+file = "../../src/core/gateway/secret_scan.py"
+old = '''august september sept october'''
+new = '''august sept september october'''
