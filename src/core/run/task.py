@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from pydantic import JsonValue
 
@@ -56,6 +56,7 @@ from core.report.outcome import Ended, Report, Reporter
 from core.router.decide import Event, NotCovered, WriteEnded, decide
 from core.router.outside import outside_policies
 from core.run.deadline import Deadline, ModelsUntil
+from core.run.queue import has_a_cut
 from core.telemetry.tracing import Tracing
 from core.write_boundary import WriteBoundary, boundary_for
 
@@ -184,7 +185,11 @@ class TaskRun:
             gateway, journal, writes_enabled=settings.writes_enabled, now=settings.now, wait=settings.wait
         )
         self._reporter = Reporter(
-            self._graph, journal.for_drafts(), gateway.client("reporter"), register=gateway.register
+            self._graph,
+            journal.for_drafts(),
+            gateway.client("reporter"),
+            register=gateway.register,
+            request_was_cut=has_a_cut(task),
         )
         # The outcome of a request that was never framed needs a workflow, and only its words name one.
         self._nearest = nearest_workflow(str(task.get("utterance", "")))
@@ -253,24 +258,41 @@ class TaskRun:
         return update
 
     def _cite_policies(self) -> None:
-        """No plug-in works on a request outside the pilot, so the kernel cites its policies (D-74)."""
-        served = outside_policies(self._agents.served_policies, self._on)
-        if not (served.for_every_request and served.ruling):
-            return  # nothing could be named, so no reader is asked
-        decision = f"{self._task_id}:frame:policies"
-        with suppress(UnknownNode):
-            self._graph.node(decision)
-            return  # an earlier process picked. The store has no delete: a second pick would stand beside it
-        listed = [(each.title, each.text) for each in served.ruling]
-        pick = pick_policy(str(self._record["utterance"]), listed, self._models)
-        if pick is None:
+        """No plug-in works on a request outside the pilot, so the kernel cites its policies (D-74).
+
+        The pick is saved before it is cited. A step that runs again writes the same Decision and edges, and
+        each is stored once, so a citation that stopped part way is finished.
+        """
+        if not (policy_ids := self._picked_policies()):
             return
         self._builder.load_reference(self._on)
+        decision = f"{self._task_id}:frame:policies"
         props: dict[str, JsonValue] = {"claim": "These policies govern the request."}
         self._graph.put_node(Node(id=decision, type="Decision", props=props))
         # The ruling policy first: if the writes stop part way, the general one must not stand alone.
-        for policy_id in (served.ruling[pick].policy_id, *served.for_every_request):
+        for policy_id in policy_ids:
             self._graph.put_edge(Edge(src=decision, type="SUPPORTED_BY", dst=policy_id))
+
+    def _picked_policies(self) -> list[str]:
+        """The policies to cite, the ruling one first. Empty: none.
+
+        A saved pick asks no reader again. It is dropped when one of its policies is no longer served.
+        """
+        saved = f"{self._task_id}:frame:pick"
+        served = outside_policies(self._agents.served_policies, self._on)
+        with suppress(UnknownNode):
+            picked = cast(list[str], self._graph.node(saved).props["policy_ids"])
+            still = {*served.for_every_request, *(each.policy_id for each in served.ruling)}
+            return picked if still.issuperset(picked) else []
+        if not (served.for_every_request and served.ruling):
+            return []  # nothing could be named, so no reader is asked
+        listed = [(each.title, each.text) for each in served.ruling]
+        pick = pick_policy(str(self._record["utterance"]), listed, self._models)
+        if pick is None:
+            return []
+        policy_ids = [served.ruling[pick].policy_id, *served.for_every_request]
+        self._graph.put_node(Node(id=saved, type="Finding", props={"policy_ids": list(policy_ids)}))
+        return policy_ids
 
     def _gather(self, state: TaskState) -> Update:
         if self._loaded:  # after a question: the answer is in the graph, and nothing else has changed

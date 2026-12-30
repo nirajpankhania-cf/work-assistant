@@ -35,11 +35,12 @@ class Register:
     It shows a count, never a value, and it cannot be copied or saved.
     """
 
-    __slots__ = ("_cut", "_is_lost", "_secrets")
+    __slots__ = ("_cut", "_is_lost", "_own_secret_was_cut", "_secrets")
 
     def __init__(self) -> None:
         self._cut: set[str] = set()
         self._is_lost = False
+        self._own_secret_was_cut = False
         self._secrets: set[str] = set()
 
     def add(self, text: str) -> None:
@@ -54,6 +55,15 @@ class Register:
         self.add(text)
         if len(text) >= _LONG_ENOUGH:
             self._secrets.add(text)
+
+    def mark_own_secret(self) -> None:
+        self._own_secret_was_cut = True
+
+    @property
+    def own_secret_was_cut(self) -> bool:
+        """Whether something that looks like a secret was cut from the employee's own words. A yes or a no, so
+        that the message can tell them to change it. A lost register does not know, and says no."""
+        return self._own_secret_was_cut
 
     def secrets_in(self, text: str) -> list[Span]:
         """Where a secret already cut from one source stands in another."""
@@ -152,14 +162,16 @@ def admit(route: GetRoute, body: Row, register: Register, own_address: str | Non
     if route in UNSCANNED:
         return body
     admitted = _admit_rows(*_ROWS[route], body, register, own_address) if route in _ROWS else body
-    cleaned: Row = _clean(admitted, register)
+    cleaned: Row = _clean(admitted, register, by_employee=route in _OWN_WORDS)
     return cleaned
 
 
-def cut_text(text: str, register: Register) -> str:
-    """The employee's own words with a marker in place of each secret."""
+def cut_text(text: str, register: Register, *, by_employee: bool = False) -> str:
+    """The text with a marker in place of each secret. `by_employee`: the employee wrote it."""
     cleaned, last = "", 0
     secrets, told_before = secret_spans(text), register.secrets_in(text)
+    if by_employee and (secrets or told_before):
+        register.mark_own_secret()
     for start, end in secrets:  # each one, for it may stand without the wider one around it in another source
         register.add_secret(text[start:end])
     for start, end in sorted([*secrets, *told_before]):
@@ -169,19 +181,19 @@ def cut_text(text: str, register: Register) -> str:
     return cleaned + text[last:]
 
 
-def _clean(value: Any, register: Register, depth: int = 0) -> Any:
+def _clean(value: Any, register: Register, depth: int = 0, *, by_employee: bool) -> Any:
     """The value with every text in it cut. IDs, dates and states are left alone, if they look like one."""
     if depth > _DEEPEST:
         for text in _strings(value):
             register.add(text)
         return None
     if isinstance(value, str):
-        return cut_text(value, register)
+        return cut_text(value, register, by_employee=by_employee)
     if isinstance(value, list):
-        return [_clean(item, register, depth + 1) for item in value]
+        return [_clean(item, register, depth + 1, by_employee=by_employee) for item in value]
     if isinstance(value, dict):
         return {
-            name: item if is_id(name, item) else _clean(item, register, depth + 1)
+            name: item if is_id(name, item) else _clean(item, register, depth + 1, by_employee=by_employee)
             for name, item in value.items()
         }
     return value
@@ -286,6 +298,16 @@ _ROWS: Mapping[GetRoute, tuple[str, Callable[[Row, str | None], Row | None]]] = 
     "/v1/employees/{id}/calendar": ("events", _event),
     "/v1/employees/{id}/messages": ("messages", _message),
 }
+# What is left of these past `_ROWS` is the employee's own words. An open event or a saved record can hold
+# another person's.
+_OWN_WORDS: frozenset[GetRoute] = frozenset(
+    {
+        "/v1/tasks/{task_id}",
+        "/v1/employees/{id}/notes",
+        "/v1/employees/{id}/messages",
+        "/v1/employees/{id}/preferences",
+    }
+)
 # Company and fare data: nobody's private words. A route that is not here is scanned.
 UNSCANNED: frozenset[GetRoute] = frozenset(
     {

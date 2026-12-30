@@ -9,7 +9,7 @@ from core.contracts import Outcome, Workflow
 from core.gateway.client import TaskGateway
 from core.ports.service import GetRoute, ServiceFailure, ServiceRead
 from core.report.message import moved_on
-from core.report.outcome import read_state
+from core.report.outcome import CUT_SECRET_NOTICE, read_state, with_notice
 from core.run.queue import Received
 from core.run.start import Patient
 
@@ -38,7 +38,8 @@ def fresh_states(
                 if state is None:
                     all_read = False
                 elif state != outcome.workflow_state:  # the message told the old state
-                    told = moved_on(outcome.receipt_ref, state)
+                    was_told = outcome.employee_message.endswith(CUT_SECRET_NOTICE)
+                    told = with_notice(moved_on(outcome.receipt_ref, state), is_secret_cut=was_told)
                     last[place] = outcome.model_copy(
                         update={"workflow_state": state, "employee_message": told}
                     )

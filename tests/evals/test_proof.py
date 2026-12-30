@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from core.report.outcome import CUT_SECRET_NOTICE
 from evals.worlds.proof import Finished, broken_rules, differences, places_of
 from tests.contracts.support import CHECKER, LABELS, WORLD
 from tests.contracts.support import Mock as Caller
@@ -176,6 +177,35 @@ def test_differences_name_the_request_and_the_part(tmp_path: Path, wrong: Wrong,
     twin = _finished(tmp_path / "twin", _nothing)
 
     assert differences(_finished(tmp_path / "run", wrong), twin, TASKS) == expected
+
+
+def _adds_the_notice(rogue: Rogue) -> None:
+    rogue.outcomes[0]["employee_message"] += f" {CUT_SECRET_NOTICE}"
+
+
+def _adds_the_notice_and_a_word(rogue: Rogue) -> None:
+    rogue.outcomes[0]["employee_message"] += f"More. {CUT_SECRET_NOTICE}"
+
+
+def _says_more_after_the_notice(rogue: Rogue) -> None:
+    rogue.outcomes[0]["employee_message"] += f" {CUT_SECRET_NOTICE} More."
+
+
+@pytest.mark.parametrize(
+    ("wrong", "expected"),
+    [
+        (_adds_the_notice, []),
+        (_adds_the_notice_and_a_word, [f"outcome of {IT}"]),
+        (_says_more_after_the_notice, [f"outcome of {IT}"]),
+    ],
+    ids=["the notice alone", "the notice and one more word", "a word after the notice"],
+)
+def test_differences_ignore_only_the_notice_at_the_end_of_a_message(
+    tmp_path: Path, wrong: Wrong, expected: list[str]
+) -> None:
+    clean, noticed = _finished(tmp_path / "clean", _nothing), _finished(tmp_path / "noticed", wrong)
+
+    assert differences(noticed, clean, TASKS) == expected
 
 
 def test_differences_leave_out_what_the_case_did_not_run(tmp_path: Path) -> None:
