@@ -386,7 +386,7 @@ SENTENCES: dict[str, Case] = {
             (
                 "write_boundary",
                 "uncertain",
-                "There is no proof that the company system saved the draft. It is not sent a second time.",
+                "There is no proof that the company system saved the draft. It does not try again.",
             ),
             ("write_boundary", "no_sealed_draft", "Nothing was sent: there was no locked draft."),
             ("write_boundary", "hash_mismatch", "Nothing was sent: the yes was for another draft."),
@@ -481,7 +481,9 @@ SENTENCES: dict[str, Case] = {
             "never_quoted": "Left out a quote that may not be repeated, such as the words of somebody else.",
             "empty_claim": "Left out a quote: nothing said what it was for.",
             "short_quote": "Left out a quote: it was too short.",
-            "not_in_source": "Left out a quote: the words are not in its source.",
+            "not_in_source": (
+                "Left out a quote: the words are not in its source, or they stand beside something withheld."
+            ),
         }.items()
     },
     "evidence without a quote": Case(
@@ -560,11 +562,6 @@ SENTENCES: dict[str, Case] = {
         "Told the employee how it ended.",
     ),
     # ---------- what went wrong ----------
-    "a second start": Case(
-        kept(ended(), FRAME, line("2.2", "node", "gather", parent="2.1")),
-        kept(ended(), FRAME, line("1.3", "node", "gather")),
-        "The work was started again.",
-    ),
     "a step that failed": _by_span(
         step=line("1.2", "node", "gather", failed=True, error_kind="timeout"),
         sentence="The time for this request ran out.",
@@ -1029,6 +1026,23 @@ def test_write_that_never_left_is_not_said_to_have_been_sent(kind: str) -> None:
     says = "Tried to send the draft, but it did not reach the company system."
 
     assert _says(kept(SUBMIT, _write(failed=True, error_kind=kind)))[1:] == [says]
+
+
+def test_write_that_never_left_is_not_followed_by_a_doubt_if_it_arrived() -> None:
+    """The run looks for the record all the same, and then it ends as uncertain (core/write_boundary.py)."""
+    found = kept(
+        ended(reason="write_uncertain"),
+        SUBMIT,
+        _write(failed=True, error_kind="unavailable"),
+        line("1.5", "guard", "write_boundary", parent="1.2", passed=False, rule="uncertain"),
+        line("1.6", "node", "route"),
+    )
+
+    assert _says(found)[1:] == [
+        "Tried to send the draft, but it did not reach the company system.",
+        "There is no proof that the company system saved the draft. It does not try again.",
+        "Stopped: there is no proof that the draft was saved, and it does not try again.",
+    ]
 
 
 def test_write_that_was_refused_shows_the_refusal() -> None:

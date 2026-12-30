@@ -151,4 +151,5 @@ OUTCOME = c.TimesheetOutcome(
 
 
 def kept(*lines: Line, nodes: tuple[Node, ...] = (PERSON, REQUEST), **more: Any) -> Kept:
-    return Kept(task_id=TASK, lines=lines, nodes={each.id: each for each in nodes}, **more)
+    given = {"starts": 1, **more}
+    return Kept(task_id=TASK, lines=lines, nodes={each.id: each for each in nodes}, **given)

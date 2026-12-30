@@ -25,6 +25,7 @@ FROM_SOMEBODY_ELSE = "from somebody else, so the text is not shown"
 @dataclass(frozen=True, slots=True)
 class Kept:
     task_id: str
+    starts: int  # as the journal counted them, each before its first piece of work
     lines: tuple[Line, ...] = ()  # the spans that ended, in the order they started
     nodes: Mapping[str, Node] = field(default_factory=dict)
     edges: tuple[Edge, ...] = ()
@@ -34,6 +35,12 @@ class Kept:
     intent: WriteIntent | None = None
     receipt: WriteResult | None = None
     outcome: Outcome | None = None
+
+    @property
+    def started_once(self) -> bool:
+        """The journal counts the starts, also of a process that was killed or left no trace. When the trace
+        has more of them, nobody can tell."""
+        return self.starts == 1 and all(place(line.id)[0] == 1 for line in self.lines)
 
     def of(self, kind: str) -> list[Node]:
         return [node for node in self.nodes.values() if node.type == kind]
@@ -96,7 +103,9 @@ class Kept:
         return node.props.get("author_role") == "third_party"
 
 
-def kept_about(state_folder: Path, graph_file: Path, journal: JournalReader, task_id: str) -> Kept:
+def kept_about(
+    state_folder: Path, graph_file: Path, journal: JournalReader, task_id: str, starts: int
+) -> Kept:
     """What is missing is left out. A run that was stopped leaves less."""
     try:
         nodes, edges = saved_graph(graph_file, task_id)
@@ -111,6 +120,7 @@ def kept_about(state_folder: Path, graph_file: Path, journal: JournalReader, tas
     stored = journal.outcome_for(task_id)
     return Kept(
         task_id=task_id,
+        starts=starts,
         lines=tuple(sorted(trace_of(state_folder, task_id).lines, key=lambda line: place(line.id))),
         nodes={node.id: node for node in nodes},
         edges=edges,

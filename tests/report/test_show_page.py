@@ -155,19 +155,7 @@ def test_request_without_a_trace_does_not_say_how_long_it_took() -> None:
 
 def test_request_that_was_killed_does_not_say_how_long_it_took() -> None:
     """The killed process left no time of its own, so the whole time is not known."""
-    resumed = kept(line("1.2", "node", "frame"), ended(ms=3200, start=2), outcome=OUTCOME)
-
-    assert "In real life" not in page([resumed])
-
-
-def test_request_that_was_killed_before_a_step_ended_does_not_say_how_long_it_took() -> None:
-    assert "In real life" not in page([kept(ended(ms=3200, start=2), outcome=OUTCOME)])
-
-
-def test_request_with_two_whole_starts_says_the_time_of_both() -> None:
-    twice = kept(ended(ms=1000), ended(ms=3000, start=2), outcome=OUTCOME)
-
-    assert "In real life this took 4.0 s." in page([twice])
+    assert "In real life" not in page([kept(line("1.2", "node", "frame"))])
 
 
 @pytest.mark.parametrize(
@@ -185,6 +173,51 @@ def test_request_with_no_end_says_that_its_record_stops(stopped: Kept) -> None:
 
 def test_request_that_ended_does_not_say_that_its_record_stops() -> None:
     assert "stops here" not in page([_worked()])
+
+
+# ---------- a request that was started more than once ----------
+NOT_REPLAYED = "This request was started more than once, so its steps are not replayed."
+AGAIN = {"starts": 2}
+
+
+def _article(found: Kept) -> str:
+    return page([found]).split("<main>")[1].split("</main>")[0]
+
+
+def test_request_that_was_started_again_says_why_it_has_no_steps() -> None:
+    text = _article(_worked(**AGAIN))
+
+    assert (NOT_REPLAYED in text, '<ol class="steps">' in text) == (True, False)
+
+
+def test_request_that_was_started_again_has_nothing_to_press_for_a_replay() -> None:
+    assert "<button" not in _article(_worked(**AGAIN))
+
+
+def test_request_that_was_started_again_does_not_say_how_long_it_took() -> None:
+    assert "In real life" not in _article(_worked(**AGAIN))
+
+
+def test_request_that_was_started_again_shows_only_what_was_asked_and_the_last_message() -> None:
+    chat = _article(_worked(**AGAIN)).split('<ol class="chat">')[1].split("</ol>")[0]
+
+    assert re.findall(r'<li class="(\w+)" data-at="0"', chat) == ["employee", "assistant"]
+
+
+def test_request_that_was_started_again_and_never_ended_shows_only_what_was_asked() -> None:
+    chat = _article(kept(starts=2)).split('<ol class="chat">')[1].split("</ol>")[0]
+
+    assert re.findall(r'<li class="(\w+)"', chat) == ["employee"]
+
+
+def test_request_that_was_started_again_keeps_its_details_and_its_evidence() -> None:
+    assert _article(_worked(**AGAIN)).count("<details") == 2
+
+
+def test_request_that_was_started_once_is_replayed() -> None:
+    text = _article(_worked())
+
+    assert (NOT_REPLAYED in text, '<ol class="steps">' in text, "<button" in text) == (False, True, True)
 
 
 # ---------- the details ----------

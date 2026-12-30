@@ -59,7 +59,7 @@ STOPPED: Mapping[RouteReason, str] = {
     "dependency_down": "Stopped: a system that it needs did not answer.",
     "time_limit": "Stopped: the request took too long.",
     "internal_failure": "Stopped: a step could not be finished.",
-    "write_uncertain": "Stopped: it could not find out if the draft arrived, and does not send it again.",
+    "write_uncertain": "Stopped: there is no proof that the draft was saved, and it does not try again.",
     "writes_disabled": "Stopped: sending is turned off for this run.",
 }
 _UNSUPPORTED = {
@@ -138,12 +138,9 @@ class _Step:
     def name(self) -> str:
         return self.node.name if self.node and self.node.kind == "node" and not self.node.failed else ""
 
-    @property
-    def start(self) -> int:
-        return place((self.node or self.calls[0]).id)[0]
-
 
 def moments_of(kept: Kept) -> tuple[Moment, ...]:
+    """A request that was started more than once has no steps here: several starts are not one story."""
     if not (kept.lines or kept.nodes or kept.outcome or kept.receipt):
         return ()
     return tuple(_Telling(kept).all())
@@ -172,30 +169,30 @@ class _Telling:
 
     def __init__(self, kept: Kept) -> None:
         self._kept = kept
-        self._steps = _steps(kept.lines)
+        self._steps = _steps(kept.lines) if kept.started_once else []
         self._frame = kept.nodes.get(f"{kept.task_id}:frame")
         self._questions = _questions(kept)
         self._unshown, self._unlocked = list(kept.drafts), list(kept.drafts)
-        self._receipt_told = self._end_told = self._options_asked = False
-        self._posts = sum(_is_write(line) and not _stayed(line) for line in kept.lines)
+        self._receipt_told = self._options_asked = False
 
     def all(self) -> Iterator[Moment]:
         asked = self._kept.prop(self._kept.task_id, "utterance")
         words_lost = Said("note", "The words of this request were not saved.")
         yield Moment("The request came in.", said=(Said("employee", str(asked)) if asked else words_lost,))
         last = {step.name: step for step in self._steps}
-        start = self._steps[0].start if self._steps else 0
+        reporting = None
         for step in self._steps:
-            if step.start != start:
-                yield Moment("The work was started again.")
-                start = step.start
             calls = list(self._calls(step))
             yield from calls
             # The time of the step without what has a sentence of its own.
             ms = max(0, step.node.ms - sum(each.ms or 0 for each in calls)) if step.node else None
             yield from self._node(step, ms, is_last=step is last[step.name])
-        yield from self._untold()
-        yield from self._ended(None)
+            reporting = ms if step.name == "report" else reporting
+        if self._kept.started_once:
+            yield from self._untold()
+        if outcome := self._kept.outcome:
+            told = Said("assistant", outcome.employee_message)
+            yield Moment("Told the employee how it ended.", reporting, said=(told,))
 
     # ---------- the calls inside a step ----------
     def _calls(self, step: _Step) -> Iterator[Moment]:
@@ -347,7 +344,8 @@ class _Telling:
             return
         self._receipt_told = True
         if receipt.status == "recovered":
-            once = ("It was sent only once.",) if self._posts == 1 else ()
+            sent = any(_is_write(line) and not _stayed(line) for line in self._kept.lines)
+            once = ("It was sent only once.",) if sent else ()
             says = f"Looked for the record in the company system and found it: {receipt.record_id}."
             yield Moment(says, ms, more=once)
         else:
@@ -375,9 +373,6 @@ class _Telling:
                 yield from self._decided(step.node, ms, is_last=is_last)
             case "submit":
                 yield from self._receipt(ms)
-            case "report":
-                yield from self._untold()
-                yield from self._ended(ms)
 
     def _framed(self, step: _Step) -> Iterator[Moment]:
         if self._frame is None or step.node is None:
@@ -418,18 +413,8 @@ class _Telling:
             if ends and ends[-1] == reason:
                 yield Moment(says, ms)
 
-    def _ended(self, ms: int | None) -> Iterator[Moment]:
-        if self._kept.outcome is None or self._end_told:
-            return
-        self._end_told = True
-        yield Moment(
-            "Told the employee how it ended.",
-            ms,
-            said=(Said("assistant", self._kept.outcome.employee_message),),
-        )
-
     def _untold(self) -> Iterator[Moment]:
-        """What the journal and the graph hold and no span tells of, as when a trace was lost."""
+        """What the journal and the graph hold and no span tells of, as when the trace was lost."""
         while self._questions:
             yield from self._question(None)
         while self._unshown and self._unshown[0].sealed_id in self._kept.replies:

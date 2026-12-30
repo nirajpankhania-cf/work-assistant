@@ -14,7 +14,10 @@ def show(out: Path, state_folder: Path, graph_file: Path) -> str:
     """Writes the page to `out` and returns the line to show. Raises RunStopped."""
     try:
         with only_reading(state_folder) as journal:
-            found = [kept_about(state_folder, graph_file, journal, each) for each in journal.started_tasks()]
+            found = [
+                kept_about(state_folder, graph_file, journal, task_id, starts)
+                for task_id, starts in journal.started_tasks().items()
+            ]
     except JournalUnread:
         raise RunStopped("there is no journal of a run to read there") from None
     (out / PAGE).write_text(page(found), encoding="utf-8")

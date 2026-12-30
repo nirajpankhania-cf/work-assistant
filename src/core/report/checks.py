@@ -33,7 +33,7 @@ _STOPPED: Mapping[tuple[str, str], str] = {
     ("confirmation", "no_field_named"): _NEXT_DRAFT,
     ("confirmation", "named_field_unchanged"): _NEXT_DRAFT,
     ("write_boundary", "uncertain"): (
-        "There is no proof that the company system saved the draft. It is not sent a second time."
+        "There is no proof that the company system saved the draft. It does not try again."
     ),
     ("write_boundary", "write_refused"): "The draft was refused, so nothing was saved.",
     ("write_boundary", "writes_disabled"): "Nothing was sent: sending is turned off for this run.",
@@ -62,7 +62,9 @@ _LEFT_OUT = {  # by the reasons of core/guards/citations.py
     "never_quoted": "Left out a quote that may not be repeated, such as the words of somebody else.",
     "empty_claim": "Left out a quote: nothing said what it was for.",
     "short_quote": "Left out a quote: it was too short.",
-    "not_in_source": "Left out a quote: the words are not in its source.",
+    "not_in_source": (
+        "Left out a quote: the words are not in its source, or they stand beside something withheld."
+    ),
 }
 _DID_NOT_PASS = {
     "preflight": "The check of the draft did not pass.",

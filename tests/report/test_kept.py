@@ -1,6 +1,10 @@
 """How the records of a finished run are read and named for a person who watches it."""
 
+import pytest
+
 from core.ports.graph_store import Edge
+from core.report.kept import Kept
+from core.report.ops import Line
 from tests.report.kept_records import (
     CODE,
     EMPLOYEE,
@@ -13,7 +17,9 @@ from tests.report.kept_records import (
     SECRET_TITLE,
     THEIR_MESSAGE,
     THEIR_WORDS,
+    ended,
     kept,
+    line,
     node,
 )
 
@@ -51,6 +57,27 @@ def test_employee_is_named_by_the_record_of_the_one_who_asked() -> None:
 
 def test_employee_with_no_record_is_only_the_employee() -> None:
     assert kept(nodes=(REQUEST,)).who == "The employee"
+
+
+# ---------- how often it was started ----------
+@pytest.mark.parametrize(
+    "found",
+    [
+        kept(ended(), starts=2),
+        kept(line("1.2", "node", "frame"), starts=2),
+        kept(starts=2),
+        kept(ended(start=2), starts=1),
+        kept(ended(), starts=0),
+    ],
+    ids=["trace of one", "half a trace", "no trace", "the trace has more than the journal", "not counted"],
+)
+def test_request_is_not_known_to_have_started_once(found: Kept) -> None:
+    assert not found.started_once
+
+
+@pytest.mark.parametrize("lines", [(ended(),), ()], ids=["traced", "no trace"])
+def test_request_that_the_journal_counted_once_started_once(lines: tuple[Line, ...]) -> None:
+    assert kept(*lines).started_once
 
 
 # ---------- the evidence picture ----------

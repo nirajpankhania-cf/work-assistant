@@ -10,10 +10,11 @@ from urllib.parse import quote
 
 from core.graph.drawing import drawing
 from core.report.draft_table import Draft
-from core.report.kept import Kept, place, words
+from core.report.kept import Kept, words
 from core.report.moments import Moment, Said, moments_of
 from core.report.ops import Line
 
+_NOT_REPLAYED = "<p>This request was started more than once, so its steps are not replayed.</p>"
 _WORKFLOWS = {"timesheet": "Timesheet", "travel": "Travel", "it": "IT access", "": "Other"}
 _BY = {"model": "AI model", "system": "company system", "check": "safety check", "": ""}
 _RUNGS = {1: "asked again", 2: "asked again", 3: "another model asked", 4: "fixed rule", 5: "safe way"}
@@ -52,6 +53,7 @@ button:disabled { opacity: .4; cursor: default; }
 :focus-visible { outline: 3px solid #f0a000; outline-offset: 2px; }
 .columns { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: .9rem; }
 .columns section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.columns section > p { padding: .9rem 1rem; font-size: 1.15rem; }
 .columns h3 { font-size: 1.05rem; padding: .6rem 1rem; border-bottom: 1px solid var(--line); }
 .chat, .steps { padding: .9rem 1rem; }
 .chat li { max-width: 88%; width: fit-content; margin-bottom: .7rem; padding: .6rem .95rem; }
@@ -107,19 +109,21 @@ const requests = [...document.querySelectorAll("article")];
 let shown = requests[0], at = 0, timer = 0;
 const last = () => shown.querySelectorAll(".steps li").length - 1;
 const button = name => shown.querySelector("." + name);
+const replayed = () => button("play") !== null;
 function show() {
   for (const each of shown.querySelectorAll("[data-at]")) {
     each.hidden = Number(each.dataset.at) > at;
     each.classList.toggle("now", each.parentElement.className === "steps" && Number(each.dataset.at) === at);
   }
   for (const each of shown.querySelectorAll(".chat, .steps")) each.scrollTop = each.scrollHeight;
+  if (!replayed()) return;
   button("next").disabled = button("play").disabled = at >= last();
   button("again").disabled = at === 0;
 }
 function stop() {
   clearTimeout(timer);
   timer = 0;
-  button("play").textContent = "Play";
+  if (replayed()) button("play").textContent = "Play";
 }
 function next() {
   if (at < last()) at += 1;
@@ -151,7 +155,7 @@ function open() {
   show();
 }
 if (requests.length) {
-  for (const each of requests) {
+  for (const each of requests.filter(each => each.querySelector(".play"))) {
     each.querySelector(".play").addEventListener("click", play);
     each.querySelector(".next").addEventListener("click", () => { stop(); next(); });
     each.querySelector(".again").addEventListener("click", again);
@@ -205,30 +209,26 @@ def _listed(name: str, group: Iterable[Kept]) -> Iterator[str]:
 
 
 def _request(kept: Kept) -> Iterator[str]:
-    moments = moments_of(kept)
+    moments, once = moments_of(kept), kept.started_once
     if kept.outcome is None:
         moments = (*moments, Moment("The record of this request stops here."))
-    whole = _whole_time(kept)
+    # A process that was killed left no time for the whole request.
+    whole = next((line.ms for line in kept.lines if line.kind == "task"), None) if once else None
     real = "" if whole is None else f"In real life this took {_long(whole)}. Playback is slower."
     yield f'<article id="{escape(kept.task_id)}"><div class="top">'
     yield f"<div><h2>{escape(kept.who)}</h2><p>{real}</p></div>"
-    yield '<div class="controls" style="flex:none"><button class="again">Start again</button>'
-    yield '<button class="play">Play</button> <button class="next">Next</button></div></div>'
-    yield '<div class="columns"><section><h3>What the employee sees</h3><ol class="chat">'
-    yield from (_turn(said, at) for at, moment in enumerate(moments) for said in moment.said)
-    yield '</ol></section><section><h3>What it\'s doing</h3><ol class="steps">'
-    yield from (_step(moment, at) for at, moment in enumerate(moments))
-    yield '</ol></section></div><div class="more">'
+    if once:
+        yield '<div class="controls" style="flex:none"><button class="again">Start again</button>'
+        yield '<button class="play">Play</button> <button class="next">Next</button></div>'
+    yield '</div><div class="columns"><section><h3>What the employee sees</h3><ol class="chat">'
+    yield from (_turn(said, at if once else 0) for at, moment in enumerate(moments) for said in moment.said)
+    yield "</ol></section><section><h3>What it's doing</h3>"
+    steps = "\n".join(_step(moment, at) for at, moment in enumerate(moments))
+    yield f'<ol class="steps">{steps}\n</ol>' if once else _NOT_REPLAYED
+    yield '</section></div><div class="more">'
     yield from _details(kept)
     yield from _evidence(kept)
     yield "</div></article>"
-
-
-def _whole_time(kept: Kept) -> int | None:
-    """None: not known. A process that was killed leaves no time for its start of the request."""
-    ended = {place(line.id)[0]: line.ms for line in kept.lines if line.kind == "task"}
-    last = max((place(line.id)[0] for line in kept.lines), default=0)
-    return sum(ended.values()) if ended and len(ended) == last else None
 
 
 def _turn(said: Said, at: int) -> str:
