@@ -281,7 +281,12 @@ old = """        self._graph.put_node(Node(id=saved, type="Finding", props={"pol
 """
 new = ""
 
-<<<<<<< HEAD
+[[mutation]]
+name = "a saved pick is cited after one of its policies left the served list"
+file = "../../src/core/run/task.py"
+old = """if still.issuperset(picked) else []"""
+new = """if picked else []"""
+
 # ---------- the notice about a cut secret (§5.7) ----------
 [[mutation]]
 name = "the marker in the request is not looked at"
@@ -306,10 +311,3 @@ name = "a record that moved loses the notice"
 file = "../../src/core/run/receipts.py"
 old = "is_secret_cut=was_told)"
 new = "is_secret_cut=False)"
-=======
-[[mutation]]
-name = "a saved pick is cited after one of its policies left the served list"
-file = "../../src/core/run/task.py"
-old = """if still.issuperset(picked) else []"""
-new = """if picked else []"""
->>>>>>> origin/main
