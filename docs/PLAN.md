@@ -542,7 +542,7 @@ A first run is a fair score: nobody working on the code had read the texts. A de
 | A policy sentence that differs from our reviewed copy | Every request of that workflow ends as `clarify` (D-62) | N |
 | Lodging taxes counted for every night (D-37) | A wrong estimate on longer stays, if the assessors read the policy another way | J |
 | M9, the model check for secrets that the patterns miss, is not connected | A secret in an unusual form could reach a citation | J |
-| A secret inside an employee's own text, such as travel preferences or an answer | Fixed in part on `fix/cite-beside-a-cut` (D-71). The source is cited by whole sentences away from the secret. A short text, such as an answer of one sentence with a password after it, has none and is not cited. A second secret that the airlock misses can still get out if it is further away. | N, J reviews |
+| A secret inside an employee's travel preferences or answer | The trip is right. Preferences are cited if the airlock cut the whole secret out (D-73). If a piece may be left, and for every answer, that source is not cited, so evidence is missing (D-57). | N, J reviews |
 | Someone else's message holds six words in a row of the employee's own message | That message is not cited. The ticket is still raised. | J |
 | A colleague's message in the words of our ticket | It blocked the ticket. Fixed on `fix/ticket-text` (D-66). | J, N reviews |
 

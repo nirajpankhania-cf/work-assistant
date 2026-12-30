@@ -75,10 +75,11 @@ WORLDS: dict[str, tuple[Json, Json]] = {
 
 
 def _history(kind: str) -> HistoryReader:
-    """What M14 would say, on the newest message, quoted up to anything the airlock cut."""
+    """What M14 would say, on the newest message, quoted up to the sentence with a cut in it."""
 
     def read(_mention: str, said: tuple[Said, ...]) -> c.HistoryClaim | None:
-        quote = said[-1].text.split("[withheld]")[0]
+        before, cut, _ = said[-1].text.partition("[withheld]")
+        quote = before.rpartition(". ")[0] if cut else before  # M14 never quotes "My PIN is"
         span = c.Span(source_id=said[-1].source_id, quote=quote)
         return c.HistoryClaim(history=HISTORY.get(kind, "unknown"), span=span)
 

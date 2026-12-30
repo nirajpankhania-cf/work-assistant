@@ -61,7 +61,10 @@ class Readings:
     def _history(self, asked: str) -> Json:
         texts = re.findall(r'<text number="\d+">\n(.*?)\n</text>', asked, re.DOTALL)
         history = HISTORY.get(LABELS[self._now["task_id"]]["typology"], "never_had")
-        return {"history": history, "text": len(texts) - 1, "quote": texts[-1].partition(CUT)[0]}
+        said, cut, _ = texts[-1].partition(CUT)
+        # The model stops at the end of the sentence that says it, so it never quotes "My PIN is".
+        quote = said.rpartition(". ")[0] if cut else said
+        return {"history": history, "text": len(texts) - 1, "quote": quote}
 
 
 def request_in(asked: str) -> str:
