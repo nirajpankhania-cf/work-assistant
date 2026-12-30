@@ -87,6 +87,7 @@ Two facts drive most entries:
 | D-68 | 2026-12-26 | The `policy-edges` answers come from two sheets, and an unanswered situation is not run | Proposed, for Julian and Niraj to confirm |
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
+| D-71 | 2026-12-29 | For a day with no month the model names the week, and code has to reach the same one | Proposed, for Julian and Niraj to confirm |
 | D-72 | 2026-12-29 | Two readings may group the same work differently, and code does not confirm clock ranges | Proposed, for Julian and Niraj to confirm |
 
 ---
@@ -813,6 +814,29 @@ Two facts drive most entries:
   - The third column is what was proposed, not what was written. The receipt is in the journal and the outcome.
   - The files hold the employee's own notes. They stay in the run's folder, and git ignores their names.
 - **Revisit if:** the graph gets edges from a claim to its session and from a session to its line.
+
+## D-71 For a day with no month the model names the week, and code has to reach the same one
+
+- **Chose:** M1 gets the day the request was sent, in a `<sent>` tag before the request, and gives one more field, `week_monday`: the Monday of the week the employee wants in the end. Code uses it only when the model calls the week `dated` and `monday_of` finds no week in the copied words. `confirmed_monday` in `src/core/router/week.py` then checks it. All of these must hold, or no week is found:
+  - The copied words hold a weekday and its number, such as "Monday the 5th" or "Mon 5th", and no other number and no date with its month. "Monday 5" may be hours, so it is not read.
+  - The day falls on that weekday in one near month only: the month before, this month or the next one. With two such days, as in "Monday the 5th to Friday the 9th", both lie in one week.
+  - That week has begun, and its Monday is the date the model gave.
+
+  Every other week is read as it was before this decision, and `week_monday` cannot change it. The prompt is `M1_v2.md`.
+- **Replaced:** the rule in D-50 that a day with no month gives no week. Two versions of this decision were never merged. The first took the week that fitted everything in the message, and read "the week before Monday the 18th" as the week of the 18th. The second read a fixed phrase and stopped at a list of words of doubt. A misspelled month was not on the list, so it still gave a wrong week.
+- **Why:** a timesheet for the wrong week is worse than a question. No list of words covers what an employee can write around a date, and a model reads that well. A model does not work out dates reliably (D-50), and code does. So a week is used only when both reach it.
+- **Cost:**
+  - Every request now goes through a new prompt, and one more field is read.
+  - "The week before Monday the 5th" still ends as `clarify`, because the words do not hold a day of the week that is meant.
+  - In February and March outside a leap year, a day from the 1st to the 28th falls on the same weekday in both months, so it ends as `clarify`.
+  - "The 5th" with no weekday, and "the week of Sunday the 4th", still end as `clarify`.
+- **Not covered:** when the model copies a day that the employee named for another reason and also names that day's week, code agrees with it. The employee still confirms the draft.
+- **Proof:** measured on 2026-12-29 with 398 live calls, against the build before this decision (f552097).
+  - The 44 development requests, read twice with each prompt: every frame is the same, field by field.
+  - The 54 timesheet requests of three reworded sets, read once with each: the labelled week for 53, from 50, and no wrong week. The one that is left ends as `clarify` with both. In another request the mark for a second request differs between the two single readings.
+  - 24 invented requests with a day and no month, among them misspelled months, corrections and weeks to leave out: no wrong week. 22 gave the week or the question we wanted, and 2 asked where a person could have told. The texts were written in the session that finished the code, so this is not an independent score.
+  - The 46 invented requests the first prompt was chosen on: 44 as listed. The other 2, read five times with each prompt, give the same with both.
+- **Revisit if:** a live run gives a wrong week, or many requests end as `clarify` for one of these reasons.
 
 ## D-72 Two readings may group the same work differently, and code does not confirm clock ranges
 

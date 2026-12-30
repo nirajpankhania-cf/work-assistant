@@ -45,7 +45,7 @@ class Readings:
         return ModelReply[OutputT](output=read, model="stand-in", input_tokens=1, output_tokens=1)
 
     def _request(self, asked: str) -> Json:
-        start = asked.partition(CUT)[0]
+        start = request_in(asked).partition(CUT)[0]
         self._now = next(task for task in WORLD["tasks"] if task["utterance"].startswith(start))
         return request_reading(self._now)
 
@@ -60,10 +60,16 @@ class Readings:
         return {"history": history, "text": len(texts) - 1, "quote": texts[-1].partition(CUT)[0]}
 
 
+def request_in(asked: str) -> str:
+    """The employee's words, without the day and the tags that the Router puts around them."""
+    _, tag, rest = asked.partition("<request>\n")
+    return rest.removesuffix("\n</request>") if tag else asked
+
+
 def request_reading(task: Json) -> Json:
     label = LABELS[task["task_id"]]
-    empty = ("week_words", "week_is", "travel_kind", "client", "city", "request_ref", "resource", "level")
-    reading: Json = {**dict.fromkeys([*empty, "history"]), "workflow": label["workflow"]}
+    empty = ("week_words", "week_is", "week_monday", "travel_kind", "client", "city", "request_ref")
+    reading: Json = {**dict.fromkeys([*empty, "resource", "level", "history"]), "workflow": label["workflow"]}
     reading |= {"coverage": "covered", "more_than_one": False}
     if label["workflow"] == "timesheet" and (monday := week_of(task)):
         reading |= {"week_words": monday.isoformat(), "week_is": "dated"}
