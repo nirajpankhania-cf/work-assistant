@@ -96,6 +96,7 @@ Two facts drive most entries:
 | D-77 | 2026-12-30 | After one timeout the next model is asked | Chosen by Niraj. Julian to confirm |
 | D-78 | 2026-12-30 | "Between 2 and 3 hours" states no amount, and overlapping quotes are not joined | Chosen by Niraj. Julian to confirm |
 | D-79 | 2026-12-30 | Part of a resource's name is taken only after the whole request is read | Chosen by Niraj. Julian to confirm |
+| D-80 | 2026-12-30 | The employee message says names, days and hours, and falls back to IDs | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -764,6 +765,7 @@ Two facts drive most entries:
   - The texts name records and resources by ID. A timesheet's total is in minutes.
   - The checks C1 to C6 are not built. The scan runs on every message, and tests check the length.
 - **Revisit if:** the writer is built after the holdout, or a reviewer finds a text that is not true of its outcome.
+- **Changed by:** D-80 (2026-12-30). The texts name records by name, and give days and hours. An ID is used where there is no name.
 
 ## D-65 A larger reader gives a second opinion on an amount that code cannot find
 
@@ -1026,6 +1028,22 @@ Two facts drive most entries:
 - **Not covered:** words that hold a whole name still count at once, with no reader. When the first reading copies a ruled-out full name with other words around it, that resource is taken. This happened in 1 of 100 readings of requests that ruled a resource out by its full name ("a space other than <full name>").
 - **Proof:** live models and invented names on 2026-12-30, each input read five times. 14 requests that rule a resource out: the rule before took it in 61 of 70 readings, this one in 0. 14 ordinary requests with part of a name: found in 70 of 70 before and 67 of 70 after. In 6 more full-name inputs both took it in 1 of 30. The names were written in the session that wrote the change, so this is not an independent score.
 - **Revisit if:** a live run often asks for a name that a person would know from the request.
+
+## D-80 The employee message says names, days and hours, and falls back to IDs
+
+- **Chose:**
+  - The templates write time as hours and minutes, days with their weekday ("Monday 13 July") and money as "USD 1,240". The year is added only when the days of one range are in two years.
+  - A timesheet gives the hours for each code when it has four codes or fewer.
+  - The kernel looks up names in the task's graph and puts them in the slots of the brief: a resource by its name, a project code by its project, an internal code by its own name, and an open calendar entry by its day and times. Two IDs with one name each keep their ID beside it. An ID with no node stays as it is.
+  - The outgoing scan reads the message with names first. When it refuses it, or it is under 120 characters, the message with IDs is sent.
+- **Replaced:** the cost noted in D-64 that the texts name records and resources by ID and give a total in minutes.
+- **Why:** a business audience reads these messages at the final presentation. "2310 minutes" and "RES-D04" do not tell them what happened.
+- **Cost:**
+  - The kernel reads the facts of each workflow to know which fields hold IDs, because `WorkflowSpec` is frozen and the facts hold IDs only.
+  - An internal code's name is read from the record as received, because the Code shape drops it.
+  - The year of a date far from today is not shown. The weekday is.
+  - Record references, such as TS-0102, are still IDs.
+- **Revisit if:** a name turns out to hold private text that the register does not know, or an employee needs the ID to find a calendar entry.
 
 ## Open decisions
 
