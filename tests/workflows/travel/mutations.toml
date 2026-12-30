@@ -280,3 +280,10 @@ name = "the limits are not passed on"
 file = "../../../src/workflows/travel/preferences.py"
 old = '''constraints=limits'''
 new = '''constraints=()'''
+
+# ---------- an answer that names a project in short (D-72) ----------
+[[mutation]]
+name = "a project that the model picks is charged unchecked"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''return agreed(answer, [Known(each.project_id, (each.name, *each.aliases)) for each in projects], read)'''
+new = '''return None if (index := read()) is None else projects[index].project_id'''

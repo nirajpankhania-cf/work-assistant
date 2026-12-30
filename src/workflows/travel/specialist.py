@@ -3,10 +3,13 @@
 import json
 from collections.abc import Callable
 
+from core.agents.evidence import pick_asked
 from core.contracts import About, Id, Preferences
+from core.names import Known, agreed
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import ChargeCode, Node, PendingTrip, TaskGraph, TripProjects, UnknownNode
+from core.ports.model import ModelPort
 from core.records import CalendarEvent, City, Employee, Project, Record, TravelRequest
 from core.report.outcome import IN_FORCE
 from workflows.travel.cite import cite
@@ -55,7 +58,7 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
         choice = choose(fitting, ceiling, preferences.prefer_refundable) if ceiling is not None else None
         if ceiling is None or choice is None:
             return _cited(unpriced(trip, found.event_id), graph, task_id, **sources)
-        code, projects, answer_id = _charge_code(graph, found, trip)
+        code, projects, answer_id = _charge_code(graph, given.models, found, trip)
         proposal = priced(trip, choice, ceiling, code) if code else uncoded(trip, choice, projects)
         sources |= {"option": (choice.option.option_id,), "code": (answer_id,) if answer_id else ()}
         return _cited(proposal, graph, task_id, **sources)
@@ -91,7 +94,9 @@ def _trip(given: SpecialistInput, found: Found, event: CalendarEvent, city: City
     )
 
 
-def _charge_code(graph: TaskGraph, found: Found, trip: Trip) -> tuple[Id | None, tuple[str, ...], Id | None]:
+def _charge_code(
+    graph: TaskGraph, models: ModelPort, found: Found, trip: Trip
+) -> tuple[Id | None, tuple[str, ...], Id | None]:
     """The code, or else the names of the projects to ask about. With them, the answer that was read."""
     if trip.request_id:  # a change keeps the code of its request
         return _record(graph, trip.request_id, TravelRequest).charge_code, (), None
@@ -102,11 +107,21 @@ def _charge_code(graph: TaskGraph, found: Found, trip: Trip) -> tuple[Id | None,
     chosen = projects[0].project_id if len(projects) == 1 else None
     if len(projects) > 1 and answer is not None:
         names = {p.project_id: (p.project_id, p.name, *p.aliases) for p in projects}
-        chosen = named(answer.raw, names)
+        chosen = named(answer.raw, names) or _picked(graph, models, answer.raw or "", projects)
     codes = graph.query(ChargeCode(project_id=chosen, day=trip.meeting)) if chosen else ()
     code = codes[0].code if len(codes) == 1 else None
     asked = tuple(p.name for p in projects) if len(projects) > 1 and chosen is None else ()
     return code, asked, answer.id if answer else None
+
+
+def _picked(graph: TaskGraph, models: ModelPort, answer: str, projects: list[Project]) -> Id | None:
+    """M6, for a name in short. Code checks its pick against the other projects of the question."""
+
+    def read() -> int | None:
+        names = [(p.name, *p.aliases, str(graph.node(p.client_id).props["name"])) for p in projects]
+        return pick_asked(graph, models, answer, names)
+
+    return agreed(answer, [Known(each.project_id, (each.name, *each.aliases)) for each in projects], read)
 
 
 def _answer(graph: TaskGraph, task_id: Id) -> Node | None:
