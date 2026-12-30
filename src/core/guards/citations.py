@@ -3,7 +3,7 @@
 Stricter than the checker in two places, by design: a private event and a third-party message are never quoted
 (§5.4), and a record written during the run is quoted as the graph holds it, not as any stored version.
 
-Where the airlock cut something from a source, only words that a reader picked are cited (D-71). The whole
+Where the airlock cut something from a source, only words that a reader picked are cited (D-73). The whole
 record holds the marker, so a row with no quote falls to the same rule. No other words are ever put in place.
 """
 

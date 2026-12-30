@@ -89,23 +89,12 @@ def test_evidence_reading_of_the_preferences_is_kept(store: SqliteGraphStore) ->
     assert (found.preference_id, found.preferences) == ("PREF-7", READ)
 
 
-def test_evidence_words_that_state_the_refundable_wish_are_kept(store: SqliteGraphStore) -> None:
-    stated = Stated(preferences=READ, refundable_quote="before nine, please")
+def test_evidence_words_of_the_preferences_that_may_be_cited_are_kept(store: SqliteGraphStore) -> None:
+    stated = Stated(preferences=READ, citable=("before nine, please",))
 
     found = _gather(store, Service(events=(event(),)), lambda _: stated)
 
-    assert found.refundable_quote == "before nine, please"
-
-
-@pytest.mark.parametrize("quote", ["never written", "", None])
-def test_evidence_unfit_words_for_the_refundable_wish_leave_the_reading_as_it_is(
-    store: SqliteGraphStore, quote: str | None
-) -> None:
-    stated = Stated(preferences=READ, refundable_quote=quote)
-
-    found = _gather(store, Service(events=(event(),)), lambda _: stated)
-
-    assert (found.preferences, found.refundable_quote) == (READ, None)
+    assert (found.preferences, found.citable) == (READ, ("before nine, please",))
 
 
 def test_evidence_employee_with_no_preferences_has_none_to_read(store: SqliteGraphStore) -> None:
@@ -117,8 +106,9 @@ def test_evidence_employee_with_no_preferences_has_none_to_read(store: SqliteGra
 def test_evidence_constraint_with_words_not_in_the_note_leaves_it_unread(store: SqliteGraphStore) -> None:
     span = c.Span(source_id=str(NOTE["source_id"]), quote="never written")
     invented = c.PreferenceConstraint(kind="other", time=None, span=span)
-    reading = Stated(preferences=READ.model_copy(update={"constraints": (invented,)}))
+    read = READ.model_copy(update={"constraints": (invented,)})
+    reading = Stated(preferences=read, citable=("before nine, please",))
 
     found = _gather(store, Service(events=(event(),)), lambda _: reading)
 
-    assert (found.preference_id, found.preferences) == ("PREF-7", None)
+    assert (found.preference_id, found.preferences, found.citable) == ("PREF-7", None, ())

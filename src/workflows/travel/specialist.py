@@ -1,9 +1,9 @@
 """The Travel agent (ARCHITECTURE.md §4.3 steps 3 to 7): what gather found, priced and put to the rules."""
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
-from core.contracts import About, Id, Preferences, Shape
+from core.contracts import About, Id, Preferences
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import ChargeCode, Node, PendingTrip, TaskGraph, TripProjects, UnknownNode
@@ -11,7 +11,7 @@ from core.records import CalendarEvent, City, Employee, Project, Record, TravelR
 from core.report.outcome import IN_FORCE
 from workflows.travel.cite import cite
 from workflows.travel.evidence import Found, found_for
-from workflows.travel.match import named, words_that_name
+from workflows.travel.match import named
 from workflows.travel.proposal import TravelProposal, Trip, no_trip, priced, uncoded, unpriced
 from workflows.travel.quotes import Wait, options, quotes_for, requote_of
 from workflows.travel.rules import Itinerary, choose, fits, itinerary, limit
@@ -24,16 +24,13 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
         graph, task_id = given.graph, given.frame.task_id
         in_force = tuple(p for p in policies if graph.node(p).props.get("status") == IN_FORCE)
         found = found_for(graph, task_id)
-        picked: dict[Id, tuple[str | None, ...]] = {}
-        if found.preference_id is not None:
-            picked[found.preference_id] = _wishes(found)
         if found.event_id is None or found.city_id is None:
-            return _cited(no_trip(task_id), graph, task_id, {}, policies=in_force)
+            return _cited(no_trip(task_id), graph, task_id, policies=in_force)
         event = _record(graph, found.event_id, CalendarEvent)
         city = _record(graph, found.city_id, City)
         trip = _trip(given, found, event, city)
         if trip is None:
-            return _cited(no_trip(task_id), graph, task_id, {}, policies=in_force)
+            return _cited(no_trip(task_id), graph, task_id, policies=in_force)
         sources = {
             "policies": in_force,
             "trip": (found.event_id, found.city_id),
@@ -47,23 +44,21 @@ def specialist(policies: tuple[Id, ...], wait: Wait) -> Callable[[SpecialistInpu
         )
         offered = options(given.service, graph, call, wait)
         if offered is None:
-            return _cited(unpriced(trip, None), graph, task_id, picked, **sources)
+            return _cited(unpriced(trip, None), graph, task_id, **sources)
         preferences = found.preferences
         if found.preference_id is None:
             preferences = Preferences(source_id=trip.employee_id, prefer_refundable=False)
         if preferences is None:
-            return _cited(unpriced(trip, found.preference_id), graph, task_id, picked, **sources)
+            return _cited(unpriced(trip, found.preference_id), graph, task_id, **sources)
         ceiling = limit(city, given.policy)
         fitting = [each for each in offered if fits(each, trip.dates, event, given.policy, preferences)]
         choice = choose(fitting, ceiling, preferences.prefer_refundable) if ceiling is not None else None
         if ceiling is None or choice is None:
-            return _cited(unpriced(trip, found.event_id), graph, task_id, picked, **sources)
-        code, projects, answered = _charge_code(graph, found, trip)
-        if answered is not None:
-            picked[answered.id] = (answered.named,)
+            return _cited(unpriced(trip, found.event_id), graph, task_id, **sources)
+        code, projects, answer_id = _charge_code(graph, found, trip)
         proposal = priced(trip, choice, ceiling, code) if code else uncoded(trip, choice, projects)
-        sources |= {"option": (choice.option.option_id,), "code": (answered.id,) if answered else ()}
-        return _cited(proposal, graph, task_id, picked, **sources)
+        sources |= {"option": (choice.option.option_id,), "code": (answer_id,) if answer_id else ()}
+        return _cited(proposal, graph, task_id, **sources)
 
     return propose_trip
 
@@ -96,22 +91,7 @@ def _trip(given: SpecialistInput, found: Found, event: CalendarEvent, city: City
     )
 
 
-class _Answered(Shape):
-    id: Id
-    named: str | None  # the words in it that name the project
-
-
-def _wishes(found: Found) -> tuple[str | None, ...]:
-    """The words that state the preferences, in the order in which they bear on the choice: a limit that the
-    rules hold every flight to, the refundable wish, and a limit that no code can check."""
-    limits = found.preferences.constraints if found.preferences else ()
-    timed = tuple(each.span.quote for each in limits if each.time is not None)
-    return (*timed, found.refundable_quote, *(each.span.quote for each in limits if each.time is None))
-
-
-def _charge_code(
-    graph: TaskGraph, found: Found, trip: Trip
-) -> tuple[Id | None, tuple[str, ...], _Answered | None]:
+def _charge_code(graph: TaskGraph, found: Found, trip: Trip) -> tuple[Id | None, tuple[str, ...], Id | None]:
     """The code, or else the names of the projects to ask about. With them, the answer that was read."""
     if trip.request_id:  # a change keeps the code of its request
         return _record(graph, trip.request_id, TravelRequest).charge_code, (), None
@@ -120,15 +100,13 @@ def _charge_code(
     projects = [_record(graph, row.project_id, Project) for row in rows]
     answer = _answer(graph, trip.task_id)
     chosen = projects[0].project_id if len(projects) == 1 else None
-    words = None
     if len(projects) > 1 and answer is not None:
         names = {p.project_id: (p.project_id, p.name, *p.aliases) for p in projects}
         chosen = named(answer.raw, names)
-        words = words_that_name(answer.raw or "", names[chosen]) if chosen else None
     codes = graph.query(ChargeCode(project_id=chosen, day=trip.meeting)) if chosen else ()
     code = codes[0].code if len(codes) == 1 else None
     asked = tuple(p.name for p in projects) if len(projects) > 1 and chosen is None else ()
-    return code, asked, _Answered(id=answer.id, named=words) if answer else None
+    return code, asked, answer.id if answer else None
 
 
 def _answer(graph: TaskGraph, task_id: Id) -> Node | None:
@@ -144,10 +122,8 @@ def _record[RecordT: Record](graph: TaskGraph, record_id: Id, shape: type[Record
 
 
 def _cited(
-    proposal: TravelProposal,
-    graph: TaskGraph,
-    task_id: Id,
-    picked: Mapping[Id, tuple[str | None, ...]],
-    **sources: tuple[Id, ...],
+    proposal: TravelProposal, graph: TaskGraph, task_id: Id, **sources: tuple[Id, ...]
 ) -> TravelProposal:
+    found = found_for(graph, task_id)
+    picked = {found.preference_id: found.citable} if found.preference_id else {}
     return proposal.model_copy(update={"decisions": cite(graph, task_id, sources, picked)})

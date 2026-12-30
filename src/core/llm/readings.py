@@ -70,8 +70,14 @@ class LimitReading(Shape):
 class PreferenceReading(Shape):
     prefer_refundable: bool
     limits: tuple[LimitReading, ...]
-    # The words for or against a refundable fare. Any text is taken, for a bad quote may only cost a citation.
-    refundable_quote: str | None
+
+
+class CutPreferenceReading(PreferenceReading):
+    """M5 for a note from which the airlock cut something. The two answers more only serve its citation, so
+    neither is held against the rest (D-73)."""
+
+    refundable_quote: str | None  # the words for or against a refundable fare
+    secret_left: bool  # whether anything left in the note can be a piece of a secret
 
 
 class HistoryReading(Shape):

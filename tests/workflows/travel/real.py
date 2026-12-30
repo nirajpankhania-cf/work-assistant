@@ -62,7 +62,7 @@ def read_preferences(note: r.PreferenceNote) -> Stated:
     refundable = "prefer refundable" in note.text
     return Stated(
         preferences=c.Preferences(source_id=note.source_id, prefer_refundable=refundable, constraints=limits),
-        refundable_quote=wish[0].removeprefix("- ") if wish else None,
+        citable=(wish[0].removeprefix("- "),) if wish else (),
     )
 
 

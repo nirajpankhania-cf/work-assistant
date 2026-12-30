@@ -141,38 +141,23 @@ def test_specialist_change_cites_its_request(desk: Desk) -> None:
     assert "TR-1" in desk.cited
 
 
-EIGHT = c.PreferenceConstraint(
-    kind="earliest_departure", time=time(8), span=c.Span(source_id="PREF-7", quote="No flights before eight")
-)
-DIRECT = c.PreferenceConstraint(
-    kind="other", time=None, span=c.Span(source_id="PREF-7", quote="Direct flights only, please")
-)
-WISH = "I like fares I can cancel"
-
-
-@pytest.mark.parametrize(
-    ("limits", "quote"),
-    [((DIRECT, EIGHT), EIGHT.span.quote), ((DIRECT,), WISH), ((), WISH)],
-    ids=["a_limit_that_was_applied", "a_limit_no_code_can_apply", "no_limit"],
-)
-def test_specialist_preferences_with_a_cut_are_cited_by_the_words_that_bear_most_on_the_choice(
-    desk: Desk, limits: tuple[c.PreferenceConstraint, ...], quote: str
-) -> None:
-    found = _prefers(constraints=limits).model_copy(update={"refundable_quote": WISH})
-    text = f"{DIRECT.span.quote}. {EIGHT.span.quote}. {WISH}. My PIN is [withheld]."
+def test_specialist_preferences_with_a_cut_are_cited_by_the_words_that_may_be_cited(desk: Desk) -> None:
+    found = FOUND.model_copy(update={"citable": ("Direct flights only", "I like fares I can cancel")})
+    text = "I like fares I can cancel. Direct flights only. My PIN is [withheld]."
 
     desk.propose(Service(options=(CHEAP,)), found, note=text)
 
-    assert desk.quoted["PREF-7"] == quote
+    assert desk.quoted["PREF-7"] == "Direct flights only"
 
 
-def test_specialist_answer_with_a_cut_is_cited_by_the_name_that_decided_the_code(desk: Desk) -> None:
+def test_specialist_answer_with_a_cut_is_not_cited_by_the_name_in_it(desk: Desk) -> None:
+    # The name can be a piece of the secret, and code cannot tell. With no words, the check drops the answer.
     projects = ("Alder Harbour Survey", "Birch")
-    answer = "Take the alder harbour survey one. My password is [withheld]."
+    answer = "My passphrase is [withheld] then alder harbour survey."
 
     desk.propose(Service(options=(CHEAP,)), projects=projects, answer=answer)
 
-    assert desk.quoted["ANS-1"] == "alder harbour survey"
+    assert (desk.quoted["ANS-1"], "ANS-1" in desk.cited) == (None, True)
 
 
 # ---------- the charge code ----------

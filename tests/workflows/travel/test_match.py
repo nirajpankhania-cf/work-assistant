@@ -9,7 +9,7 @@ import pytest
 from core import contracts as c
 from core import records as r
 from tests.workflows.travel.world import CITIES, ORRERY, event, request
-from workflows.travel.match import business_event, named, pending_request, words_that_name
+from workflows.travel.match import business_event, named, pending_request
 
 NAMES = {"CL-O": ("Orrery Glass",), "CL-T": ("Tallow",), "CL-W": ("Tallow Works",)}
 CHANGE = c.TravelIntent(kind="change")
@@ -44,17 +44,6 @@ def test_named_name_inside_a_longer_word_is_not_that_name() -> None:
 
 def test_named_no_words_give_none_even_with_one_record() -> None:
     assert named(None, {"CL-T": ("Tallow",)}) is None
-
-
-# ---------- words_that_name ----------
-def test_words_that_name_a_record_are_the_longest_ones_as_they_were_written() -> None:
-    names = ("PRJ-1", "Orrery", "Orrery Glass Works")
-
-    assert words_that_name("Charge it to ORRERY glass works, thanks.", names) == "ORRERY glass works"
-
-
-def test_words_that_name_no_record_are_none() -> None:
-    assert words_that_name("Charge it to the Orreryville job.", ("Orrery",)) is None
 
 
 # ---------- the event ----------

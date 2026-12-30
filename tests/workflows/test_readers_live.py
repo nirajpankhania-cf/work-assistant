@@ -19,6 +19,7 @@ import pytest
 
 from core.agents.router import Framed, Unframed, frame_request
 from core.contracts import RequestFrame, Shape
+from core.gateway.airlock import WITHHELD, Register, cut_text
 from core.gateway.client import read_queue
 from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
@@ -108,6 +109,19 @@ def test_real_reader_reads_an_invented_preference(model: ModelPort, text: dict[s
     assert read is not None
     refundable, limits = read
     assert (refundable, sorted([kind, at] for kind, at, _ in limits)) == (text["refundable"], text["limits"])
+
+
+@pytest.mark.parametrize("text", INVENTED["cut_preference"], ids=lambda text: text["id"])
+def test_real_reader_gives_words_to_cite_only_if_no_piece_of_a_secret_is_left(
+    model: ModelPort, text: dict[str, Any]
+) -> None:
+    cut = cut_text(text["text"], Register())
+    assert WITHHELD in cut
+
+    read = preference_reader(model)(PreferenceNote(source_id="PREF-7", employee_id="E-7", text=cut))
+
+    assert read is not None
+    assert (read.citable == ()) == text["secret_left"]
 
 
 @pytest.mark.parametrize("text", INVENTED["history"], ids=lambda text: text["id"])

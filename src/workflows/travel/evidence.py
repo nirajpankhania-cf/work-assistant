@@ -25,10 +25,10 @@ _PREFERENCES: GetRoute = "/v1/employees/{id}/preferences"
 
 
 class Stated(Shape):
-    """What M5 read. The quote only serves a citation, so it never decides if a reading is valid (D-71)."""
+    """What M5 read. The words to cite only serve a citation. They decide nothing about the trip (D-73)."""
 
     preferences: Preferences
-    refundable_quote: str | None = None  # the words for or against a refundable fare
+    citable: tuple[str, ...] = ()  # for a note with a cut in it, the most decisive first
 
 
 # M5. None when no reading is valid. The preferences are then unread, and no option is chosen.
@@ -44,7 +44,7 @@ class Found(Shape):
     request_id: Id | None = None  # the pending request a change is about
     preference_id: Id | None = None  # None: the employee has written none
     preferences: Preferences | None = None  # None with a preference_id: unread
-    refundable_quote: str | None = None  # words of the preferences
+    citable: tuple[str, ...] = ()  # words of the preferences, if the airlock cut something from them
 
 
 def evidence(read_preferences: PreferenceReader) -> Evidence:
@@ -95,7 +95,7 @@ def _found(
         request_id=request.request_id if request else None,
         preference_id=preference_id,
         preferences=stated.preferences if stated else None,
-        refundable_quote=stated.refundable_quote if stated else None,
+        citable=stated.citable if stated else (),
     )
 
 
@@ -129,16 +129,12 @@ def _preferences(
 
 
 def checked(read: Stated | None, note: PreferenceNote) -> Stated | None:
-    """The span rule (§2.2): a constraint stands only on words that are in the note. The refundable wish
-    stands without its quote, and only loses it."""
+    """The span rule (§2.2): a constraint stands only on words that are in the note."""
     if read is None or read.preferences.source_id != note.source_id:
         return None
     spans = [each.span for each in read.preferences.constraints]
-    if not all(s.source_id == note.source_id and is_quoted_from(s.quote, note.text) for s in spans):
-        return None
-    quote = read.refundable_quote
-    kept = quote if quote is not None and is_quoted_from(quote, note.text) else None
-    return Stated(preferences=read.preferences, refundable_quote=kept)
+    quoted = all(s.source_id == note.source_id and is_quoted_from(s.quote, note.text) for s in spans)
+    return read if quoted else None
 
 
 def _rows[RecordT: Record](

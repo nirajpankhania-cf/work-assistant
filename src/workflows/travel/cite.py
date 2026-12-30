@@ -24,12 +24,12 @@ def cite(
     graph: TaskGraph,
     task_id: Id,
     sources: Mapping[str, tuple[Id, ...]],
-    picked: Mapping[Id, tuple[str | None, ...]],
+    picked: Mapping[Id, tuple[str, ...]],
 ) -> tuple[Id, ...]:
     """Stores one Decision for each kind of source and returns their IDs.
 
     A source is quoted whole. Where the airlock cut something from it, it is quoted by the first words that
-    can be cited of those `picked` in it, the most decisive first (D-71).
+    can be cited of those that a reader `picked` in it (D-73).
     """
     made = []
     for kind, source_ids in sources.items():
@@ -45,12 +45,11 @@ def cite(
     return tuple(made)
 
 
-def _quote(raw: str, picked: Iterable[str | None]) -> str | None:
+def _quote(raw: str, picked: Iterable[str]) -> str | None:
     """None: the whole record. The citation check drops a whole record with a cut in it."""
     if WITHHELD not in raw:
         return None
     # A record is quoted from its JSON text, which writes a line break or a quote mark with an escape.
-    written = (form for each in picked if each for form in (each, json.dumps(each, ensure_ascii=False)[1:-1]))
-    return next(
-        (each for each in written if len(each.strip()) >= MIN_QUOTE and stands_clear(each, raw)), None
-    )
+    written = [form for each in picked for form in (each, json.dumps(each, ensure_ascii=False)[1:-1])]
+    fit = (each for each in written if len(each.strip()) >= MIN_QUOTE and stands_clear(each, raw))
+    return next(fit, None)

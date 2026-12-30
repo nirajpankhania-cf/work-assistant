@@ -34,6 +34,10 @@ WORLDS: dict[str, tuple[Json, Json]] = {
 NEW, CHANGE = one("tr_refpref"), one("tr_amend_compliant")
 
 
+def _employee(task_id: str) -> str:
+    return str(TASKS[task_id]["employee_id"])
+
+
 def _quotes_key(task_id: str) -> str:
     facts, employee_id = LABELS[task_id]["facts"], TASKS[task_id]["employee_id"]
     home = WORLD["employees"][employee_id]["home_office"]
@@ -99,6 +103,19 @@ def test_real_constraint_that_code_cannot_check_is_never_asked_about(tmp_path: P
     ran = Ran(tmp_path, NEW, read=read)
 
     assert ran.mock.events() == ["confirmation_given", "write_accepted"]
+
+
+def test_real_preferences_with_a_pin_are_cited_and_the_pin_is_let_out_nowhere(tmp_path: Path) -> None:
+    world = changed_world()
+    [note] = [each for each in world["preferences"].values() if each["employee_id"] == _employee(NEW)]
+    note["text"] += "\n- My lounge PIN is 734921."
+
+    ran = Ran(tmp_path, NEW, world=world)
+
+    cited = [each.quote for each in ran.report.outcome.citations if each.source_id == note["source_id"]]
+    assert ran.failed == []
+    assert len(cited) == 1
+    assert "734921" not in ran.report.outcome.model_dump_json()
 
 
 def test_real_pending_trip_worded_as_a_new_one_is_changed_and_not_repeated(tmp_path: Path) -> None:
