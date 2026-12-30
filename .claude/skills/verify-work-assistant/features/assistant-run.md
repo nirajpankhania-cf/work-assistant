@@ -1,6 +1,6 @@
 # Assistant run
 
-The product's own entry point. `uv run assistant run --service-url <url> --out <dir>` works the whole queue and writes a submission; `assistant run --task <id>` works one task on a fresh state file; `assistant doctor` checks the setup. Not built yet (PLAN.md section 6: `run/cli.py`, Day 3; `--task`, Day 6).
+The product's own entry point. `uv run assistant run --service-url <url> --out <dir>` works the whole queue and writes a submission; `assistant run --task <id>` works one task in a new out folder; `assistant doctor` checks the setup. `assistant doctor` is not built.
 
 ## Sub-features
 
@@ -17,7 +17,7 @@ The product's own entry point. `uv run assistant run --service-url <url> --out <
 
 Preconditions:
 
-- `uv run assistant --help` succeeds. Today it does not: there is no `[project.scripts]` entry in `pyproject.toml`. Report that and stop.
+- `uv run assistant --help` succeeds.
 
 - **Launch.** Run `$V launch <run-id>`, keep `URL`.
 - **Run one.** Run the `--task` command above with `WA-D002`. Exit 0, a submission file in the out folder.
@@ -26,5 +26,5 @@ Preconditions:
 
 ## Gotchas
 
-- Fill in the exact out-folder layout and submission file name when `run/cli.py` lands. Until then this file has no verified commands.
+- The out folder holds `submissions.json` and the state folder `state/`. With `--task`, a state folder that was used before is refused.
 - `assistant doctor` reads with no task header. Never run it against a run you will score.

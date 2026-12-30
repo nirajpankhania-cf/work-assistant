@@ -96,6 +96,18 @@ It works the whole queue and writes `runs/dev/submissions.json`, with one object
 
 If the run stops for any reason, give the same command again. It goes on where it stopped and sends nothing twice. Its memory is in `runs/dev/state`, so do not delete or replace that folder. For a new, independent run, use a new `--out` folder.
 
+## Run one request
+
+To show or check one request, give its ID. This one command starts a fresh mock service, works that request only and scores it:
+
+```sh
+uv run --env-file .env python -m evals.run --world dev --task WA-D002
+```
+
+It prints the outcome and the score, and keeps both in a new folder under `runs/`. Give `--task` again for another request: each one gets its own run.
+
+Against a service that is already running, use `assistant run --task <ID> --out <new folder>`. The folder must be new, so that an old outcome is never shown as a new one. A request that builds on an earlier request in the queue is worked without it.
+
 ## Score a development run
 
 Start the mock in a second terminal before the run. Use a fresh state file for each run:
