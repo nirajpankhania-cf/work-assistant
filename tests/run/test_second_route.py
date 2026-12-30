@@ -1,6 +1,7 @@
 """A task killed after `submit` ended and before `route` was told what happened (D-53). The event was held in
 memory, so the second process has only the state and the journal. The mock says what is true."""
 
+import sqlite3
 from contextlib import closing, suppress
 from dataclasses import replace
 from functools import partial
@@ -12,15 +13,17 @@ import pytest
 
 from core import contracts as c
 from core.gateway.client import TaskGateway
-from core.journal import open_journal
+from core.journal import JOURNAL_FILE, open_journal
 from core.orchestration.graph import Update
 from core.orchestration.state import TaskState
+from core.report.message import BY_REASON
 from core.report.outcome import Report
-from core.run.task import Agents, task_run
+from core.run.task import Agents, run_task, task_run
 from tests.joined.cases import changed as changed_draft
 from tests.joined.mock import Mock
 from tests.run.conftest import Killed, settings
 from tests.run.standins import DRAFT, TASK, agents, worked_proposal
+from tests.run.test_restart import NO_OUTCOME
 
 pytestmark = pytest.mark.slow
 
@@ -109,6 +112,41 @@ def test_write_that_was_uncertain_is_still_uncertain_in_the_next_process(
     reason, report = _run_again(mock, state_folder)
 
     assert (reason, report.outcome.action, mock.writes()) == ("write_uncertain", "clarify", [])
+
+
+class _RefusesTheWrite(httpx.BaseTransport):
+    """Every write is refused by the company system, and never reaches the mock."""
+
+    def __init__(self) -> None:
+        self._wire = httpx.HTTPTransport()
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        if (request.method, request.url.path) == ("POST", "/v1/timesheets"):
+            return httpx.Response(422, json={"error": "rejected"})
+        return self._wire.handle_request(request)
+
+    def close(self) -> None:
+        self._wire.close()
+
+
+def test_run_task_again_after_a_refused_write_does_not_say_that_it_was_sent(
+    mock: Mock, state_folder: Path
+) -> None:
+    given = settings(mock, state_folder, connect=partial(TaskGateway, transport=_RefusesTheWrite()))
+    open_journal(state_folder).close()  # makes the tables
+    with closing(sqlite3.connect(state_folder / JOURNAL_FILE)) as db, db:
+        db.execute(NO_OUTCOME)  # so the queue gives the task to the next run
+    run_task(TASK, agents(), given)
+    with closing(sqlite3.connect(state_folder / JOURNAL_FILE)) as db, db:
+        db.execute("DROP TRIGGER no_outcome")
+
+    told = run_task(TASK, agents(), given).outcome.employee_message
+
+    assert (BY_REASON["write_uncertain"] in told, "I sent" in told, "no answer came" in told) == (
+        True,
+        False,
+        False,
+    )
 
 
 def test_write_that_was_refused_before_its_intent_is_not_reported_as_declined(

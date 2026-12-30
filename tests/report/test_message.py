@@ -8,7 +8,7 @@ import pytest
 
 from core import contracts as c
 from core.gateway.airlock import Register
-from core.report.message import BY_REASON, told
+from core.report.message import BY_REASON, UNCLEAR_REQUEST, told
 from core.report.outcome import MIN_MESSAGE
 from tests.workflows.travel.test_spec import SPEC
 from workflows.it.proposal import ITProposal
@@ -83,7 +83,7 @@ def test_told_outcome_without_a_record_names_no_reference() -> None:
         (SUBMIT, _outcome(state="a_new_state"), {}),
         (SUBMIT, CLARIFIED, {}),
         (None, CLARIFIED, {}),
-        (_clarify("record_unresolved"), CLARIFIED, {"proposal": None}),
+        (SUBMIT, _outcome(), {"proposal": None}),
         (
             SUBMIT,
             _outcome(),
@@ -102,7 +102,7 @@ def test_told_what_no_template_fits_gives_none(
 def test_told_uncertain_write_never_says_that_nothing_was_sent() -> None:
     text = str(_told(_clarify("write_uncertain"), CLARIFIED))
 
-    assert ("no answer came back" in text, "othing was" in text) == (True, False)
+    assert ("I tried to send" in text, "othing was" in text) == (True, False)
 
 
 def test_told_reason_of_the_kernel_needs_no_proposal() -> None:
@@ -115,11 +115,15 @@ def test_told_failure_while_sending_claims_nothing() -> None:
     assert _told(_clarify("dependency_down"), CLARIFIED, error=lost) is None
 
 
+def test_told_request_that_cannot_be_told_asks_the_employee_to_say_it_again() -> None:
+    assert _told(_clarify("record_unresolved"), CLARIFIED, proposal=None) == UNCLEAR_REQUEST
+
+
 def test_every_reason_is_told_by_the_workflow_or_by_the_kernel_or_is_unclear() -> None:
     assert set(get_args(c.RouteReason)) - OF_THE_WORKFLOW - UNCLEAR == set(BY_REASON)
 
 
-@pytest.mark.parametrize("text", BY_REASON.values(), ids=list(BY_REASON))
+@pytest.mark.parametrize("text", [*BY_REASON.values(), UNCLEAR_REQUEST], ids=[*BY_REASON, "unclear"])
 def test_kernel_message_fits_the_contract_and_holds_no_value(text: str) -> None:
     assert (MIN_MESSAGE <= len(text) <= 900, any(ch.isdigit() or ch in "{}" for ch in text)) == (True, False)
 

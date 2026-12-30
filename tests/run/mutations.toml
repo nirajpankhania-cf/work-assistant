@@ -200,7 +200,7 @@ new = '''        if shown:'''
 [[mutation]]
 name = "a request that is not covered is forgotten after a restart"
 file = "../../src/core/run/task.py"
-old = '''        if stopped is None and state.reason == "unsupported":'''
+old = '''        if stopped is None:  # said by `frame` in an earlier process'''
 new = '''        if False:'''
 
 [[mutation]]
@@ -311,6 +311,57 @@ file = "../../src/core/run/task.py"
 old = """        self._graph.put_node(Node(id=saved, type="Finding", props={"policy_ids": list(policy_ids)}))
 """
 new = ""
+
+# ---------- a request that cannot be told (D-30) ----------
+[[mutation]]
+name = "a request that cannot be told is answered with a refusal"
+file = "../../src/core/run/task.py"
+old = '''NotCovered(unclear=frame.unsupported == "unclear")'''
+new = '''NotCovered()'''
+
+[[mutation]]
+name = "a request that cannot be told is gathered for after a restart"
+file = "../../src/core/run/task.py"
+old = '''if state.reason == "record_unresolved" and state.proposal_id is None:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "a task that runs again is taken for one no plug-in works on, and a private title is posted"
+file = "../../src/core/run/task.py"
+old = '''        ended: dict[str, object] = {"action": None, "reason": None}'''
+new = '''        ended: dict[str, object] = {}'''
+
+[[mutation]]
+name = "a request that cannot be told is reported with the proposal of a lost run"
+file = "../../src/core/run/task.py"
+old = '''            if sent is None:'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "a record that an earlier run sent is not named when the request then reads as one no plug-in works on"
+file = "../../src/core/run/task.py"
+old = '''            if sent is None:'''
+new = '''            if True:'''
+
+[[mutation]]
+name = "a write that is still uncertain is forgotten, because only a receipt counts as sent"
+file = "../../src/core/run/task.py"
+old = '''if self._journal.reader().write_intent_for(self._task_id) else None'''
+new = '''if self._receipt() else None'''
+
+[[mutation]]
+name = "after an uncertain write the employee is told that nothing was sent, and to ask again"
+file = "../../src/core/run/task.py"
+old = '''            if sent and frame.unsupported == "unclear":'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "a request that cannot be told gets no words with no plug-in"
+file = "../../src/core/run/task.py"
+old = '''            if spec is not None or unclear
+'''
+new = '''            if spec is not None
+'''
 
 [[mutation]]
 name = "a question is asked with the IDs and never in words"

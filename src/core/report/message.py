@@ -51,9 +51,8 @@ BY_REASON: Mapping[RouteReason, str] = {
         "Please send me the request again."
     ),
     "write_uncertain": (
-        "I sent the request you confirmed, but no answer came back, and I could not find it in the system. I "
-        "will not send it again, because that could make a second one. Please check the system before you "
-        "ask me again."
+        "I tried to send the request you confirmed, and I have no record that it arrived. I will not send it "
+        "again, because that could make a second one. Please check the system before you ask me again."
     ),
     "writes_disabled": (
         f"I prepared your request, but I am not allowed to send anything in this run. {_NOTHING_SENT} "
@@ -61,9 +60,18 @@ BY_REASON: Mapping[RouteReason, str] = {
     ),
 }
 
+# Not in BY_REASON: with a proposal, `record_unresolved` follows a question, and the workflow speaks. With
+# none, the request could not be told at all (D-30). This also answers a message of spaces only, or one that
+# is not in English.
+UNCLEAR_REQUEST = (
+    f"I could not tell what you want me to do, so I did nothing with this message. {_NOTHING_SENT} Please "
+    "write it to me again in English and say what you need, for example: 'Send in my hours for last week', "
+    "'Move my trip back by a day' or 'I need to open a shared folder'."
+)
+
 
 def told(
-    spec: WorkflowSpec[Any, Any],
+    spec: WorkflowSpec[Any, Any] | None,
     route: RouteDecision | None,
     proposal: Proposal[Any, Any] | None,
     error: NodeError | None,
@@ -78,8 +86,12 @@ def told(
     """
     if route is None or outcome.action != route.action or _may_have_been_sent(route, error):
         return None
+    if route.reason == "record_unresolved" and proposal is None:
+        return UNCLEAR_REQUEST
     if text := BY_REASON.get(route.reason):
         return text
+    if spec is None:
+        return None
     template = spec.message_templates.get((outcome.action, outcome.workflow_state))
     if template is None or proposal is None or route.reason == "internal_failure":
         return None

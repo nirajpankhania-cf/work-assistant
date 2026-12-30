@@ -252,10 +252,19 @@ class TaskRun:
             raise ContractError("a frame of another task")  # both come from the queue record, never a model
         frame_id = f"{self._task_id}:frame"
         self._graph.put_node(Node(id=frame_id, type="RequestFrame", props=frame.model_dump(mode="json")))
-        update: dict[str, object] = {"workflow": frame.intent.workflow, "frame_id": frame_id}
+        # A finished thread that runs again still holds how it ended. That is never what this frame says.
+        ended: dict[str, object] = {"action": None, "reason": None}
+        update = {**ended, "workflow": frame.intent.workflow, "frame_id": frame_id}
         if frame.unsupported is not None:
-            self._stopped = NotCovered()
-            update |= {"action": "no_action", "reason": "unsupported"}  # the edge to `route` reads this
+            self._stopped = NotCovered(unclear=frame.unsupported == "unclear")
+            # An intent is written before the request goes out, so an earlier run may have sent it.
+            sent = self._sealed_kind() if self._journal.reader().write_intent_for(self._task_id) else None
+            if sent and frame.unsupported == "unclear":  # asked to say it again, they could make a second one
+                self._stopped = WriteEnded(kind=sent, result=WriteResult(status="uncertain"))
+            said = decide((), None, self._stopped)
+            update |= {"action": said.action, "reason": said.reason}  # the edge to `route` reads this
+            if sent is None:
+                update["proposal_id"] = None  # of a lost run, and nothing is read to check it
             if frame.unsupported == "out_of_scope":
                 with suppress(Exception):  # with no policy named, it is still a request to do nothing with
                     self._cite_policies()
@@ -335,7 +344,7 @@ class TaskRun:
         """What an earlier process read (§4.1 rule 5). The register is never saved, so in a new process it is
         empty, and the gateway has listed no record. Raises what a failed read raises: nothing may be sent
         past an empty register."""
-        nothing_was_read = state.frame_id is None or state.reason == "unsupported"
+        nothing_was_read = state.frame_id is None or _said_by_frame(state) is not None
         if not (self._framed_here or self._loaded or nothing_was_read):
             self._gather(state)
 
@@ -365,8 +374,8 @@ class TaskRun:
         rows = spec.action_rows if spec is not None else ()
         proposal = self._proposal_of(state) if state.proposal_id is not None else None
         stopped = self._landed() or self._stopped or _error_in(state)
-        if stopped is None and state.reason == "unsupported":  # said by `frame` in an earlier process
-            stopped = NotCovered()
+        if stopped is None:  # said by `frame` in an earlier process
+            stopped = _said_by_frame(state)
         if stopped is None and self._is_late():  # what is proposed may rest on a reading that was cut short
             stopped = NodeError(node="route", kind="timeout")
         return routed(decide(rows, proposal, stopped), stopped)
@@ -472,6 +481,7 @@ class TaskRun:
         spec = self._agents.specs.get(workflow)
         route, error = _route_in(state), _error_in(state)
         proposal = self._proposal_of(state) if state.proposal_id is not None else None
+        unclear = _said_by_frame(state) == NotCovered(unclear=True)  # its words need no plug-in
         return Ended(
             task_id=self._task_id,
             employee_id=self._employee_id,
@@ -484,7 +494,7 @@ class TaskRun:
             tell=partial(
                 told, spec, route, proposal, error, names=self._names_of(proposal), register=self.register
             )
-            if spec is not None
+            if spec is not None or unclear
             else None,
         )
 
@@ -564,6 +574,18 @@ def routed(decision: RouteDecision, stopped: Event) -> Update:
         "write_status": write.status if write is not None else None,
         "receipt_ref": write.record_id if write is not None else None,
     }
+
+
+def _said_by_frame(state: TaskState) -> NotCovered | None:
+    """What `frame` said of a request that no plug-in works on, read back from what it wrote.
+
+    Every other `record_unresolved` follows a question, so its task has a proposal.
+    """
+    if state.reason == "unsupported":
+        return NotCovered()
+    if state.reason == "record_unresolved" and state.proposal_id is None:
+        return NotCovered(unclear=True)
+    return None
 
 
 def in_state(sealed_id: str) -> str:
