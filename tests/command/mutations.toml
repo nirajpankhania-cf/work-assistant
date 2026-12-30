@@ -104,7 +104,7 @@ new = '''            pass
 [[mutation]]
 name = "a read that timed out is no outage"
 file = "../../src/core/run/runner.py"
-old = '''    return stored.outcome == nothing_done(task["task_id"], stored.outcome.workflow)'''
+old = '''    return stored.outcome in nothing'''
 new = '''    return False'''
 
 [[mutation]]
