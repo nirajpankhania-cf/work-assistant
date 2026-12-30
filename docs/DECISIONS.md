@@ -100,6 +100,7 @@ Two facts drive most entries:
 | D-81 | 2026-12-30 | The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name" | Chosen by Niraj. Julian to confirm |
 | D-82 | 2026-12-30 | The picked policy is saved before it is cited | Chosen by Niraj. Julian to confirm |
 | D-83 | 2026-12-30 | The employee is told to change a secret that the assistant cut | Chosen by Niraj. Julian to confirm |
+| D-84 | 2026-12-30 | `assistant run --task` works one request, in a folder where none was started | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -1103,6 +1104,14 @@ Two facts drive most entries:
   - A secret in the title of a calendar entry that the employee made gives no notice.
   - An employee who types `[withheld]` in a request gets the notice.
 - **Revisit if:** M9 is built, or the notice is seen for ordinary work text.
+
+## D-84 `assistant run --task` works one request, in a folder where none was started
+
+- **Chose:** `assistant run --task <ID>` works only that request and writes one outcome. An ID that is not in the queue stops the run with exit code 2. A state folder where any request was started is refused. `evals.run --task` given several times makes one run for each, on its own fresh service and state.
+- **Replaced:** `evals.run --task` working the whole queue and cutting only the scoring.
+- **Why:** the live demo shows one request. An old outcome in a used folder would pass for a new one. One run for each task keeps `--task` of the assistant to a single ID.
+- **Cost:** a `--task` run that was stopped cannot go on with the same command. A request that builds on an earlier one in the queue is worked without it.
+- **State:** the code and its tests are in.
 
 ## Open decisions
 
