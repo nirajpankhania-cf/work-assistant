@@ -562,6 +562,49 @@ def test_ask_question_with_a_private_string_never_reaches_the_channel(journal: J
     assert (result, channel.asked) == (Refused(check="scan", field=None), [])
 
 
+def _used_before() -> QuestionNeed:
+    slots = (("resource_id", "RES-1"),)
+    return NEED.model_copy(update={"reason": "history_unknown", "template_vars": slots})
+
+
+def test_ask_whose_question_makes_a_private_title_around_a_name_asks_with_the_id(journal: Journal) -> None:
+    asked = _said(
+        lambda _need: {"resource_id": "Orion"}, journal, _used_before(), private="used Orion before"
+    )
+
+    assert asked == (
+        "Have you used RES-1 before? "
+        "Please say if it worked before, if you never had access, or if you have not tried."
+    )
+
+
+def test_ask_whose_question_makes_a_private_title_across_two_slots_asks_with_the_ids(
+    journal: Journal,
+) -> None:
+    hold = NEED.model_copy(update={"reason": "hold"})
+
+    asked = _said(lambda _need: IN_WORDS, journal, hold, private="3 March from 09:00")
+
+    assert asked == (
+        "Your calendar has a hold on 2031-03-03 from 09:00 to 11:00 (EV-1). "
+        "Did you work in that time? If so, on what and for how long?"
+    )
+
+
+def test_ask_with_a_secret_in_a_slot_that_has_no_words_is_refused(journal: Journal) -> None:
+    # Alone it reads as a secret. In the middle of a question it does not.
+    slots = {**dict(NEED.template_vars), "start": "Tulip is my password"}
+    need = NEED.model_copy(update={"template_vars": tuple(slots.items())})
+
+    assert _said(lambda _need: IN_WORDS, journal, need) == Refused(check="scan", field=None)
+
+
+def test_ask_whose_question_with_ids_makes_a_private_title_is_still_asked(journal: Journal) -> None:
+    asked = _said(lambda _need: {}, journal, _used_before(), private="Have you used")
+
+    assert str(asked).startswith("Have you used RES-1 before?")
+
+
 def test_ask_with_a_private_word_in_a_slot_asks_with_the_ids(journal: Journal) -> None:
     asked = _said(lambda _need: IN_WORDS, journal, private="Monday 3 March")
 
@@ -571,11 +614,16 @@ def test_ask_with_a_private_word_in_a_slot_asks_with_the_ids(journal: Journal) -
     )
 
 
-def test_ask_with_a_secret_in_the_name_of_a_resource_asks_with_its_id(journal: Journal) -> None:
+@pytest.mark.parametrize(
+    "name",
+    ["password=Zephyr48quartz", "Tulip is my password"],
+    ids=["anywhere", "read as a secret only alone"],
+)
+def test_ask_with_a_secret_in_the_name_of_a_resource_asks_with_its_id(journal: Journal, name: str) -> None:
     # A slot named after an ID is not read for secrets. A name that fills it is.
     need = NEED.model_copy(update={"reason": "history_unknown", "template_vars": (("resource_id", "RES-L"),)})
 
-    asked = str(_said(lambda _need: {"resource_id": "password=Zephyr48quartz"}, journal, need))
+    asked = str(_said(lambda _need: {"resource_id": name}, journal, need))
 
     assert asked.startswith("Have you used RES-L before?")
 

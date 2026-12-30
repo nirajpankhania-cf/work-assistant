@@ -125,13 +125,14 @@ class Liaison:
         told = dict(need.template_vars)
         words = self._words(need)
         in_words = {**told, **words}
-        # The rest of the question is this module's own wording. Words that may not leave give way to the IDs.
-        # They are read again without their slots, because the scan reads no `resource_id` for secrets.
-        if not scan(in_words, self._register) and not scan(tuple(words.values()), self._register):
-            told = in_words
-        elif scan(told, self._register):
-            return Refused(check="scan", field=None)
-        question = _filled(need.reason, told)
+        question = _filled(need.reason, in_words)
+        # Words that may not leave give way to the IDs. They are read again without their slots, because the
+        # scan reads no `resource_id` for secrets, and in the whole question, which can make a private title
+        # out of a name and the wording around it.
+        if scan([in_words, list(words.values()), question], self._register):
+            if scan(told, self._register):
+                return Refused(check="scan", field=None)
+            question = _filled(need.reason, told)
         try:
             answer = self._channel.ask(need.about, question)
         except ChannelClosed as closed:

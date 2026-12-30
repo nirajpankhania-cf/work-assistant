@@ -151,26 +151,38 @@ new = '''            self._journal.record_decline(Declined(sealed_id=sealed.seal
 [[mutation]]
 name = "a private word in a question is sent"
 file = "../../src/core/agents/liaison.py"
-old = "if not scan(in_words, self._register) and"
-new = "if True and"
+old = "if scan([in_words, list(words.values()), question], self._register):"
+new = "if False:"
+
+[[mutation]]
+name = "a private title made by a name and the wording around it is sent"
+file = "../../src/core/agents/liaison.py"
+old = "scan([in_words, list(words.values()), question], self._register)"
+new = "scan([in_words, list(words.values())], self._register)"
+
+[[mutation]]
+name = "a slot that has no words is not read by itself"
+file = "../../src/core/agents/liaison.py"
+old = "scan([in_words, list(words.values()), question], self._register)"
+new = "scan([list(words.values()), question], self._register)"
 
 [[mutation]]
 name = "a secret in the name of a resource is sent"
 file = "../../src/core/agents/liaison.py"
-old = "and not scan(tuple(words.values()), self._register):"
-new = "and True:"
+old = "scan([in_words, list(words.values()), question], self._register)"
+new = "scan([in_words, question], self._register)"
 
 [[mutation]]
 name = "the IDs are asked with though the scan refuses them too"
 file = "../../src/core/agents/liaison.py"
-old = "elif scan(told, self._register):"
-new = "elif False:"
+old = "if scan(told, self._register):"
+new = "if False:"
 
 [[mutation]]
 name = "a refused word ends the question"
 file = "../../src/core/agents/liaison.py"
-old = "elif scan(told, self._register):"
-new = "else:"
+old = "if scan(told, self._register):"
+new = "if True:"
 
 [[mutation]]
 name = "the ID is always beside the calendar entry"
