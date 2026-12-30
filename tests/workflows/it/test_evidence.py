@@ -149,6 +149,22 @@ def test_evidence_resource_whose_words_fit_a_former_name_too_is_not_put_to_the_m
     assert found_for(graph, "T-7").resource_id is None
 
 
+def test_evidence_resource_ruled_out_by_part_of_its_name_is_not_taken(store: SqliteGraphStore) -> None:
+    # The words of the request are "shared drive". Only the whole request says "not the Quillon one".
+    service = Service()
+    service.resources = ({**LEDGER, "name": "Quillon Shared Drive"},)
+
+    graph = _gather(store, service, model=ScriptedModel(ChoiceReading(index=None)), mention="shared drive")
+
+    assert found_for(graph, "T-7").resource_id is None
+
+
+def test_evidence_part_of_a_name_is_the_resource_the_reader_picks(store: SqliteGraphStore) -> None:
+    graph = _gather(store, Service(), model=ScriptedModel(ChoiceReading(index=0)), mention="Ledger")
+
+    assert found_for(graph, "T-7").resource_id == "RES-L"
+
+
 # ---------- the history ----------
 WORKED = "The ledger opened fine in February."
 CLAIM = c.HistoryClaim(history="worked_before", span=c.Span(source_id="M-1", quote="opened fine"))
