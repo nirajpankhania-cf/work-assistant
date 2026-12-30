@@ -72,6 +72,14 @@ class PreferenceReading(Shape):
     limits: tuple[LimitReading, ...]
 
 
+class CutPreferenceReading(PreferenceReading):
+    """M5 for a note from which the airlock cut something. The two answers more only serve its citation, so
+    neither is held against the rest (D-73)."""
+
+    refundable_quote: str | None  # the words for or against a refundable fare
+    secret_left: bool  # whether anything left in the note can be a piece of a secret
+
+
 class HistoryReading(Shape):
     """M14: what the employee's own texts say about their access so far."""
 
