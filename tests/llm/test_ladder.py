@@ -211,3 +211,45 @@ def test_repair_shows_the_model_its_answer_and_the_rule_it_broke() -> None:
     [_, answer, complaint] = setup.wire.sent[1]["messages"]
     assert (answer["role"], '"2031-03-05"' in answer["content"]) == ("assistant", True)
     assert (complaint["role"], "not a Monday" in complaint["content"]) == ("user", True)
+
+
+# ---------- the rungs that were used (§7.2, §8.1) ----------
+def test_ask_that_times_out_once_reports_the_retry_as_rung_2() -> None:
+    setup = Setup(TIMEOUT, ok())
+
+    setup.ask()
+
+    assert setup.rungs == [("M2", 2)]
+
+
+def test_ask_that_repairs_a_reply_reports_rung_1() -> None:
+    setup = Setup(NOT_JSON, ok())
+
+    setup.ask()
+
+    assert setup.rungs == [("M2", 1)]
+
+
+def test_ask_that_moves_to_the_next_model_reports_two_retries_and_then_rung_3() -> None:
+    setup = Setup(TIMEOUT, DROPPED, TIMEOUT, ok(), seconds=1.0)
+
+    setup.ask()
+
+    assert setup.rungs == [("M2", 2), ("M2", 2), ("M2", 3)]
+
+
+def test_ask_that_is_answered_at_once_reports_no_rung() -> None:
+    setup = Setup(ok())
+
+    setup.ask()
+
+    assert setup.rungs == []
+
+
+def test_ask_with_a_report_that_fails_still_gives_the_reading() -> None:
+    def fails(_call_id: str, _rung: int) -> None:
+        raise OSError("no room")
+
+    setup = Setup(TIMEOUT, ok(), fell_back=fails)
+
+    assert setup.ask().model == "small"

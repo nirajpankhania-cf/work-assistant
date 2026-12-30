@@ -1,6 +1,7 @@
 """Rungs 1 to 3 of the fallback ladder behind `ModelPort` (§8.1). Rungs 4 and 5 belong to the caller."""
 
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from typing import Protocol
 
 from core.contracts import ContractError, Shape
@@ -33,9 +34,10 @@ class Ladder:
         prompts: Mapping[tuple[CallId, str], str],
         clock: Callable[[], float],
         sleep: Callable[[float], None],
+        fell_back: Callable[[CallId, int], None] = lambda _call_id, _rung: None,
     ) -> None:
         self._provider, self._roles, self._prompts = provider, roles, prompts
-        self._clock, self._sleep = clock, sleep
+        self._clock, self._sleep, self._fell_back = clock, sleep, fell_back
         self._silent_in_a_row, self._skip_until = 0, float("-inf")
 
     def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
@@ -45,10 +47,16 @@ class Ladder:
             raise UnknownPrompt(f"{call.call_id} {call.prompt_version}")
         schema, deadline = output_schema(output), self._clock() + TOTAL_SECONDS
         failure: FailureKind = "skipped"
+        called = False  # a model that was skipped was not moved away from
         for deployment in chain(call.role, self._roles):
             turns: tuple[Turn, ...] = (Turn("user", call.input),)
             repaired, waits = False, iter(_WAITS)
+            rung = 3 if called else None  # of §8.1, when the next call is a fallback
             while self._may_call(deadline):
+                if rung is not None:
+                    with suppress(Exception):  # a report of a rung is never worth the request
+                        self._fell_back(call.call_id, rung)
+                called = True
                 sent = self._provider.send(Prompt(deployment, instructions, turns, schema), deadline)
                 self._count(sent)
                 if isinstance(sent, Answer):
@@ -64,6 +72,7 @@ class Ladder:
                     if repaired or any(limit in read for limit in _LIMITS):
                         break
                     turns, repaired = (*turns, *_repair(sent.text, read)), True
+                    rung = 1
                     continue
                 failure = sent.kind
                 if sent.then == "stop":
@@ -73,6 +82,7 @@ class Ladder:
                     break
                 if self._may_call(deadline):
                     self._sleep(max(wait, sent.wait))
+                    rung = 2
         raise ModelFailure(call.call_id, failure)
 
     def _may_call(self, deadline: float) -> bool:

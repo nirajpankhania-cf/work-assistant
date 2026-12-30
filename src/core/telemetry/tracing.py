@@ -170,3 +170,9 @@ class TracedModels:
                 }
             )
             return reply
+
+
+def note_fallback(telemetry: Telemetry, call_id: str, rung: int) -> None:
+    """One rung of the ladder that was used (§8.1). It has no length: it says only that the step was taken."""
+    with telemetry.span("fallback", call_id) as span:
+        span.set({"assistant.fallback_id": call_id, "assistant.rung": rung})

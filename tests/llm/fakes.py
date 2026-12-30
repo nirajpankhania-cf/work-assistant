@@ -115,12 +115,25 @@ class Setup:
     """A ladder over the real Azure adapter over a scripted wire."""
 
     def __init__(
-        self, *script: Scripted, seconds: float = 0.0, tokens: Tokens | None = None, roles: Any = ROLES
+        self,
+        *script: Scripted,
+        seconds: float = 0.0,
+        tokens: Tokens | None = None,
+        roles: Any = ROLES,
+        fell_back: Callable[[str, int], None] | None = None,
     ) -> None:
+        self.rungs: list[tuple[str, int]] = []
         self.clock, self.tokens = Clock(), tokens or Tokens()
         self.wire = Wire(self.clock, *script, seconds=seconds)
         provider = AzureFoundry(ENDPOINT, self.tokens, self.wire, self.clock)
-        self.model = Ladder(provider, roles, PROMPTS, self.clock, self.clock.sleep)
+        self.model = Ladder(
+            provider,
+            roles,
+            PROMPTS,
+            self.clock,
+            self.clock.sleep,
+            fell_back or (lambda *rung: self.rungs.append(rung)),
+        )
 
     def ask(self, **changes: Any) -> Any:
         return self.model.ask(CALL.model_copy(update=changes), Reading)
