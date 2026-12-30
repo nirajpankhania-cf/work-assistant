@@ -143,4 +143,6 @@ def _record[RecordT: Record](graph: TaskGraph, record_id: Id, shape: type[Record
 def _cited(
     proposal: TravelProposal, graph: TaskGraph, task_id: Id, **sources: tuple[Id, ...]
 ) -> TravelProposal:
-    return proposal.model_copy(update={"decisions": cite(graph, task_id, sources)})
+    found = found_for(graph, task_id)
+    picked = {found.preference_id: found.citable} if found.preference_id else {}
+    return proposal.model_copy(update={"decisions": cite(graph, task_id, sources, picked)})

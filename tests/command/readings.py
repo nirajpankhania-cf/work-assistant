@@ -68,12 +68,20 @@ class Readings:
     def _preferences(self, asked: str) -> Json:
         found = re.findall(r"departing before \d\d:\d\d", asked)
         limits = [{"kind": "earliest_departure", "time": quote[-5:], "quote": quote} for quote in found]
-        return {"prefer_refundable": "prefer refundable" in asked, "limits": limits}
+        read = {"prefer_refundable": "prefer refundable" in asked, "limits": limits}
+        if CUT not in asked:
+            return read
+        wish = re.search(r"- ([^\n]*refundab[^\n]*)", asked)
+        return {**read, "refundable_quote": wish[1] if wish else None, "secret_left": False}
 
     def _history(self, asked: str) -> Json:
         texts = re.findall(r'<text number="\d+">\n(.*?)\n</text>', asked, re.DOTALL)
         history = HISTORY.get(LABELS[self._now["task_id"]]["typology"], "never_had")
-        return {"history": history, "text": len(texts) - 1, "quote": texts[-1].partition(CUT)[0]}
+        said, cut, _ = texts[-1].partition(CUT)
+        # The model stops at the end of the sentence that says it. So it does not quote "My PIN is" when the
+        # secret is in another sentence, as here. In the same sentence, its quote can hold those words.
+        quote = said.rpartition(". ")[0] if cut else said
+        return {"history": history, "text": len(texts) - 1, "quote": quote}
 
 
 def _blank(workflow: str) -> Json:

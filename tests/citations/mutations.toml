@@ -9,7 +9,7 @@ timeout_seconds = 120
 [[mutation]]
 name = "a quote that is not in the source is kept"
 file = "../../src/core/guards/citations.py"
-old = '''    if not any(quote in text for text in _texts(node, raw)):'''
+old = '''    if not any(stands_clear(quote, text) for text in _texts(node, raw)):'''
 new = '''    if False:'''
 
 [[mutation]]
@@ -41,6 +41,51 @@ name = "a structured record offers its text field as well as its raw"
 file = "../../src/core/guards/citations.py"
 old = '''    if node.type in _TEXT_TYPES and isinstance(text, str):'''
 new = '''    if isinstance(text, str):'''
+
+# ---------- a source with a cut in it ----------
+[[mutation]]
+name = "a quote with a cut in it, or right beside one, is kept"
+file = "../../src/core/guards/citations.py"
+old = '''    if not any(stands_clear(quote, text) for text in _texts(node, raw)):'''
+new = '''    if not any(quote in text for text in _texts(node, raw)):'''
+
+[[mutation]]
+name = "a quote may start right after a cut"
+file = "../../src/core/guards/citations.py"
+old = '''end < found.start() for start'''
+new = '''end <= found.start() for start'''
+
+[[mutation]]
+name = "a quote may end right before a cut"
+file = "../../src/core/guards/citations.py"
+old = '''all(found.end() < start or'''
+new = '''all(found.end() <= start or'''
+
+[[mutation]]
+name = "a space or a line break parts a quote from the cut beside it"
+file = "../../src/core/guards/citations.py"
+old = '''_CUT = re.compile(_SPACE + re.escape(WITHHELD) + _SPACE)'''
+new = '''_CUT = re.compile(re.escape(WITHHELD))'''
+
+[[mutation]]
+name = "an escaped line break in a record parts a quote from the cut beside it"
+file = "../../src/core/guards/citations.py"
+old = '''_SPACE = r"(?:\s|\\(?:[bfnrt]|u00[01][0-9a-f]))*"'''
+new = '''_SPACE = r"\s*"'''
+
+[[mutation]]
+name = "a quote has to stand clear of only one of the cuts"
+file = "../../src/core/guards/citations.py"
+old = '''        all(found.end() < start'''
+new = '''        any(found.end() < start'''
+
+[[mutation]]
+name = "words that also stand beside a cut are dropped where they stand clear of it"
+file = "../../src/core/guards/citations.py"
+old = '''    return any(
+        all('''
+new = '''    return all(
+        all('''
 
 # ---------- reach ----------
 [[mutation]]
