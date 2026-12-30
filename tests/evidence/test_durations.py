@@ -133,3 +133,34 @@ def test_minutes_stated_an_amount_between_two_numbers_gives_none(quote: str) -> 
 )
 def test_minutes_stated_an_amount_after_a_time_or_a_date_and_a_dash_is_read(quote: str) -> None:
     assert minutes_stated(quote) == 120
+
+
+@pytest.mark.parametrize(
+    "quote",
+    ["Between 2 and 3 hours on the audit", "between two and three hours", "between 1.5 and 2 hours"],
+    ids=["digits", "words", "a dot"],
+)
+def test_minutes_stated_between_two_numbers_gives_none(quote: str) -> None:
+    assert minutes_stated(quote) is None
+
+
+def test_minutes_stated_from_one_number_up_to_another_gives_none() -> None:
+    assert minutes_stated("from 2 up to 3 hours") is None
+
+
+@pytest.mark.parametrize(
+    "quote",
+    ["2 and a half to 3 hours", "between one and a half and two hours"],
+    ids=["before to", "after between"],
+)
+def test_minutes_stated_a_range_from_a_number_and_a_half_gives_none(quote: str) -> None:
+    assert minutes_stated(quote) is None
+
+
+@pytest.mark.parametrize(
+    ("quote", "minutes"),
+    [("between 9 and 11, 2 hours", 120), ("2 and a half hours", 150), ("an hour and a half", 90)],
+    ids=["clock times before it", "and a half before the unit", "and a half after the unit"],
+)
+def test_minutes_stated_one_amount_beside_the_words_of_a_range_is_read(quote: str, minutes: int) -> None:
+    assert minutes_stated(quote) == minutes
