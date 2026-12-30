@@ -199,7 +199,7 @@ def secret_spans(text: str) -> list[Span]:
             apart[-1] = (first, max(end, last), finds + 1)
         else:
             apart.append((start, end, 1))
-    # The one exception (D-75): "My sign-in was 8:45am" tells when, if no other rule cuts any of it.
+    # The one exception (D-76): "My sign-in was 8:45am" tells when, if no other rule cuts any of it.
     times = set(placed(_login_times(folded)))
     found = {(start, end) for start, end, finds in apart if finds > 1 or (start, end) not in times}
     return sorted(found.union(placed(_further_on_from_logins(folded))))

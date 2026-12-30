@@ -101,6 +101,7 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
         models=models,
         evidence={name: each.evidence for name, each in made.items()},
         estimate=next((each.estimate for each in made.values() if each.estimate), None),
+        served_policies=policies,
     )
 
 

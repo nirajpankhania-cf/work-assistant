@@ -90,7 +90,9 @@ Two facts drive most entries:
 | D-71 | 2026-12-29 | For a day with no month the model names the week, and code has to reach the same one | Proposed, for Julian and Niraj to confirm |
 | D-72 | 2026-12-30 | For a name in short the model picks the record, and code takes the pick only when no other record fits as well | Proposed, for Julian and Niraj to confirm |
 | D-73 | 2026-12-30 | A source with a cut in it is cited only by words that a reader picked | Proposed, for Julian and Niraj to confirm |
-| D-75 | 2026-12-30 | The secret scan keeps a clock time straight after a login word, and finds more logins | Proposed, for Julian and Niraj to confirm |
+| D-74 | 2026-12-30 | A request outside the pilot names the policy that rules it out, and a model picks it | Chosen by Niraj. Julian to confirm |
+| D-75 | 2026-12-30 | Two readings may group the same work differently, and code does not confirm clock ranges | Proposed, for Julian and Niraj to confirm |
+| D-76 | 2026-12-30 | The secret scan keeps a clock time straight after a login word, and finds more logins | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -345,6 +347,7 @@ Two facts drive most entries:
 - **Why:** none of these requests authorises a write, and a wrong write fails a zero-tolerance gate. A plain message costs nothing.
 - **Cost:** with two requests in one sentence, the second is dropped and the employee is not told. `RequestFrame` has no field for it. The `workflow_state` and `policy_ids` that the checker expects for these outcomes are not known.
 - **Revisit if:** the assessors say which `workflow_state` and `policy_ids` they expect, or the team takes up two requests in one sentence, before the Router is built on Day 6.
+- **Added to by:** D-74 (2026-12-30), which says which policies such a request names.
 
 ## D-31 Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command
 
@@ -439,6 +442,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18. Before the change a failed node read, a journal that could not write, a journal that could not be read and a reader that broke its port each left `report()` with an exception. A route that did not fit the workflow dropped the receipt of a record that existed. A record finding of another workflow was reported as the outcome's record. The Reporter's outcomes for the 44 development requests pass all nine gates of the assessors' checker, and 21 deliberate breaks of its rules are each caught by a test.
 - **Cost:** the gateway refuses a read by ID of a record the task has just created, because only a listing adds a record to the scope. Without a listing after the write, 34 of the 39 written development tasks report the write response's state. The checker cannot see this until an approver moves a record. A retryable outcome keeps its row in the journal, so the retry's final outcome is refused and the file built from the journal would show the old `clarify`. Both need guard code and have their own branches. Any `NodeError` turns a settled `no_action` or blocked `clarify` into a `clarify` with no missing item, which §5.7 does not want for a failed message. A task whose Decisions cite no policy lists none, and with no `Policy` node in the graph every task lists none. `no_request` for a `no_action` outside IT is not checked by any development request. A task with no ID cannot be given an outcome.
 - **Revisit if:** the gateway adds a written record to its scope, the journal lets a final outcome replace a retryable one, the graph builder loads policies under another status word, the task graph settles which errors reach the Reporter, or the Messenger merges.
+- **Superseded in part by:** D-74 (2026-12-30), for a request the pilot does not cover. It also lists the out-of-scope policy it cites.
 
 ## D-42 The airlock cuts a secret with a visible marker, and cuts only the secret
 
@@ -765,6 +769,7 @@ Two facts drive most entries:
 - **Cost:** one more call on the largest reader for each source with such an amount, and its seconds count toward the time limit of the task. Two models can make the same mistake, and then a wrong amount reaches the draft. The employee still confirms the draft before anything is sent. A second reading that names another project for the same work is not noticed.
 - **Measured on 2026-12-24:** the five timesheets above, on real models, went from one pass to five. M11 was asked about four notes and agreed each time. They were read while this was built, so it is a development score.
 - **Revisit if:** an agreed amount turns out wrong.
+- **Changed by D-75:** two readings may group one piece of work differently.
 
 ## D-66 A ticket is written as labels and values, so that a colleague's message does not block it
 
@@ -898,10 +903,63 @@ Two facts drive most entries:
 - **Not settled:** a timesheet quote away from a cut can still hold a piece of a second secret, as in "3h harbour survey quillfern lattice, the PIN is [withheld]". `main` cites it too. M9 would close it (§5.4).
 - **Revisit if:** M9 is built, or a quote is found that holds a piece of a secret.
 
-## D-75 The secret scan keeps a clock time straight after a login word, and finds more logins
+## D-74 A request outside the pilot names the policy that rules it out, and a model picks it
+
+- **Chose:** when the Router reads a request as `out_of_scope`, the outcome can list and cite the policy that rules it out, with every policy in force that says it applies to every request. Today the second is the consent policy. A hardware request is reported under `it` and an expense claim under `travel`, both as `no_action` with the state `no_request`. When anything is not certain, no policy is named, as before this decision. A covered request never lists an out-of-scope policy.
+- **How it is found:**
+  - Code lists the served policies whose header says in a whole sentence that they are out of scope, and is otherwise in force by the rules of D-43 (`outside_policies` in `src/core/router/outside.py`).
+  - The small reader picks one policy from that list, or none (M6, `pick_policy` in `src/core/agents/router.py`, instructions in `M6_outside-1.md`). It reads the employee's message and each listed policy's title and text, and answers with an index. Each `<` and `>` of the message reaches it as a round bracket, so the message cannot close its tag and write a list of its own.
+  - Code takes the pick only when the index is in the list and at least one policy in force says that it applies to every request.
+  - No model is asked for a request for someone else, to undo something or unclear, or when nothing could be named.
+  - A step that runs again after a restart keeps a policy that was already named, because the graph has no delete. An answer of none is not stored, so such a step asks again.
+  - The new code holds no policy ID and no subject of a served policy.
+- **Replaced:** the sentence "Superseded and out-of-scope policies are never listed" in ARCHITECTURE.md §6.1, for these requests only. Until now they listed no policy and cited nothing (D-30, D-41). Two rules in code were built first and never merged. One named a policy when the request shared a word with it, and was often wrong: "Can you monitor my inbox?" got the hardware policy. The other matched sentence patterns. It decided meaning with word lists, and named nothing for "a laptop for my desk".
+- **Why:** the contract asks for the procedures that govern the request. The consent policy says that it applies to every request, and the hardware and expense policies say themselves that the assistant does not do this work. A wrong policy is worse than none, and only a model can tell what a request means.
+- **What the policies settle, and what they do not:** they settle "no action, no write". The workflow label, the state and the policy IDs are our own reading. Niraj confirmed them on 2026-12-29, and the assessors have not.
+- **Not built:** Niraj's idea of a separate outcome for a rejected request. OUTPUT_CONTRACT.md allows three workflows only, so a hardware request has to carry the label of one it does not belong to. Raise this with the client before a pilot.
+- **Cost:**
+  - One more call to the small reader for a request read as `out_of_scope`.
+  - Code checks that the pick is a listed policy. It cannot check that the pick is the right one.
+  - A failed call names no policy, so the same request can name one on one run and none on another.
+  - A header that code does not understand takes its policy out of the list.
+  - The instructions ask for none when the request is for two subjects, is a question, or reports a fault. The reader does not always obey: "File my expenses, and also tell HR I've moved house." named the expense policy in 5 runs of 5.
+  - Open: the two citations are two writes. If the process dies, or a write fails, between them, the policy that rules the request out stands alone, and a rerun keeps it. It is written first, so the policy for every request never stands alone. Closing this needs the pick to be stored and written again.
+- **Proof:** measured on 2026-12-30 with live calls to the small reader, on the served development policies.
+  - 50 invented requests, each picked twice: the 30 for a thing that a policy rules out named it both times, and the 20 traps named none both times. 10 of the 30 were written after the instructions.
+  - The same 50 passed once more through the code (`tests/router/test_outside_live.py`).
+  - A review forged a list of policies inside a message, and the reader named a policy from it. After the brackets were turned round, 45 invented forgeries, with tags, look-alike brackets, plain numbered lists or claims about the list, named none, five times each through the whole assistant.
+  - The labels and the instructions were written in the same work, so this is a development check and not an independent score.
+  - `policy-edges` with live models: the hardware and expense requests list and cite the right policies. It passes 10 of 11. The one that fails is the expense request, on its workflow: the Router read it as `timesheet`, as it did on `main` before this change. With stand-in readings it passes 11 of 11.
+- **Revisit if:** a live run names a wrong policy, the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
+
+## D-75 Two readings may group the same work differently, and code does not confirm clock ranges
+
+- **Chose:** two changes to the check of an amount.
+  - **One piece of work or two.** The two readings are first compared as in D-65. If they agree, they agree. Only if they do not, entries of one reading are joined where the other reading quotes them as one. Each entry must stand inside that quote and have an amount. The amounts must add up to the whole, and each entry must be of its kind and name its project. After a join, each entry of the two readings must also name the same project, in the same words.
+  - **No amount in "2 or 3 hours".** "2 to 3 hours", "2 - 3 hours", "2 or 3 hours" and "two till three hours" were read as 3 hours. They now state no amount, and M11 is asked.
+- **Replaced:** the rule in D-65 that both readings must have the same number of entries.
+- **Why:** on 44 requests in new words, read by real models twice on 2026-12-29, one note was left unread in one run and its hours were missing. The work was two ranges around a break. The first reader gave two entries both times. The second reader gave two in one run and one with the sum in the other.
+- **Tried and taken out:**
+  - **A parser for clock ranges.** Code read "9:00-12:30" as 210 minutes, so that M11 was not needed for it. It was safe only if a list of words could name every way in which a note says that not all of the time was worked. No such list is complete. A misspelled word or a new phrase gets through, and then "9:00-17:00" is confirmed as eight hours when the first reader has missed the break. The parser also fixed nothing: the note above is read without it. Wrong hours cost more than the calls it saved, so every clock range goes to M11, as before.
+  - **Joining before the comparison.** It could change the order of two quotes that start at the same place, and then refused readings that agreed.
+  - **Comparing the project of every entry.** It refused work that was kept before, when a reader named the project in other words.
+- **Cost:**
+  - When entries are joined, only their sum is checked twice, not how it is split between them. They are on one project, one day and of one kind, so the timesheet is the same.
+  - Readings that group the work differently and name a project in different words, such as a short form and the full name, do not agree. The hours are then left unread, as before.
+  - **Still open:** when the two readings group the work alike and name different projects for it, this is not noticed (D-65). A strict `xfail` test pins it.
+  - A number and a dash before an amount, as in "Sprint 3 - 2 hours", now also goes to M11.
+  - Other ways to write a range are not caught. "between 2 and 3 hours", "2 to maybe 3 hours" and "2 to about 3 hours" are still read as 3 hours, as before.
+  - Two models can still make the same mistake (D-65). If both read "2 to 3 hours" as 3 hours, 3 hours are kept.
+- **Measured on 2026-12-30:**
+  - 2,000,000 random pairs of readings: nothing that was accepted before is refused. Every pair that is newly accepted gives the same total for each project, day and kind in both readings.
+  - The kept readings of 75 earlier live runs, with no new model call: M11 is asked as often as before. No claim is lost. Four notes where one reader gave two entries and the other their sum, unread before, are now read.
+  - 18 invented notes with breaks, two ranges and amounts such as "2 to 3 hours", each read twice by the real readers: the same result as before on all 36 readings. No reading needed a join. Both builds kept one wrong amount: the two readers both gave a full day and left the lunch inside it.
+- **Revisit if:** an agreed amount or project turns out wrong, or the time that M11 takes comes near the time limit.
+
+## D-76 The secret scan keeps a clock time straight after a login word, and finds more logins
 
 - **Chose:** three changes to `secret_scan.py` (D-42), and one to `cut_text` in `airlock.py`.
-  - One exception. A value that is only a real time with am or pm, or two of them with a dash between, stays whole straight after a login word: "My sign-in was 8:45am", "Sign-in: 9am-5:15pm". The hour is 1 to 12 and the minutes go to 59. The exception is for a login word alone. Where any other word for a secret stands in the same sentence, before or after it, the time is cut as before: "The passcode to sign in is 8:45am", "My login is 8:45am, which opens the padlock". These are the words the scan already had: for a password, a code, a PIN, a key, a lock or a network, and verbs such as "I type" and "they sent me". A time is also cut after "login details", and in quotes or brackets after a login. In doubt a sentence goes on: a new one starts with a capital after a full stop or an exclamation, or after an empty line, but not after a question or after "p.m.". Where another rule cuts any part of the time, all of it is cut.
+  - One exception. A value that is only a real time with am or pm, or two of them with a dash between, stays whole straight after a login word: "My sign-in was 8:45am", "Sign-in: 9am-5:15pm". The hour is 1 to 12 and the minutes go to 59. The exception is for a login word alone. Where another word for a secret, one the scan has a pattern for, stands in the same sentence, before or after it, the time is cut as before: "The passcode to sign in is 8:45am", "My login is 8:45am, which opens the padlock". These are the words the scan already had: for a password, a code, a PIN, a key, a lock or a network, and verbs such as "I type" and "they sent me". A time is also cut after "login details", and in quotes or brackets after a login. A new sentence starts at a capital after a full stop or an exclamation, or after an empty line, but not after a question or after "p.m.". This rule is rough (see the known gaps). Where another rule cuts any part of the time, all of it is cut.
   - Between a login word and its value more words may stand: "is now", "is still", "is:", "for the portal is", "->". "Log into" counts as "log in to". Behind these words a value made only of numbers, months, times, single capitals and common work words is left alone: `2-factor`, `Phase2-B`, `Nov-30`.
   - What the added words find is cut beside what the other rules find, and never in its place. In "My login is now pin:493021" the register holds both `pin:493021` and `493021`, so the PIN alone is still found in a later note and in outgoing text. For this `cut_text` registers every secret of a text, also one inside a wider value that was told before.
   - Three letters between digits are a date only if they name a month, with a real day and a year. `12fox19` was taken for a date and kept. It is now cut beside a word for a secret.
@@ -913,11 +971,17 @@ Two facts drive most entries:
   - Ordinary times and dates are still lost beside the other words: "The VPN dropped at 8:45am", "After the password reset my sign-in was 8:45am", "My last login was 12-Dec". So is a range with am or pm on one side only, `8:45-10:45am`.
   - The added words cut some ordinary text that was whole before: "The sign-in for the talk is Room12", "Sign in to Teams -> Harbour2 workspace", "The login is now PDF/A-2b". A login can look the same.
   - Open, and the same before this decision: straight after "login is" or "login:" a value that names its secret is registered only as a whole. After "My login is pwd=kestrel7x" the register does not find `kestrel7x` alone.
+  - **Known gaps.** `main` cuts and registers the time in the first two cases, and this does not.
+    - A full stop before a capital ends a sentence, also the one of an abbreviation. A word for a secret beyond it is not seen: "My login is 8:45am, i.e. PIN for the door" stays whole.
+    - A word for a secret that the scan has no pattern for does not count: "My login is 8:45am and that is my pincode" stays whole. So does a known word written with a look-alike letter that the scan does not read, such as a Cyrillic capital in "PIN".
+    - In both, the time is not registered. It stays whole in later texts and passes the outgoing check. A list of words will never hold every such word.
+    - The other way round: "Please sign in to Teams -> Harbour2 workspace" now loses "Harbour2". It is registered, so it is cut from later texts, and outgoing text that holds it is stopped. `main` keeps it.
+  - **Accepted by Niraj on 2026-12-30.** The secret must itself be a clock time with am or pm that is given as a login, and a sign-in time is far more common. This is an exception to the rule that no secret `main` cuts may get out. Julian has not reviewed it.
   - These logins still get through, as before: "my login - X", "my login name is X", "my login has been X", a login of one plain word or only digits, and one that looks like work text behind the added words ("my login is now Dec-24").
-- **Proof:** measured on 2026-12-30 against `main` before this decision. Each case where `main` cuts, registers or finds something and this does not comes from one thing: a real time, or two, stands straight after a login word in a sentence with no other word for a secret. That time stays whole there. It is also not remembered, so it, or a part of it, may stay whole in a later text. A time written with an invisible or look-alike letter counts as that time, because the scan reads it so.
+- **Proof:** measured on 2026-12-30 against `main` before this decision. Each case where `main` cuts, registers or finds something and this does not comes from one thing: a real time, or two, stands straight after a login word, and the code finds no other word for a secret in what it takes for the sentence. That time stays whole there. It is also not remembered, so it, or a part of it, may stay whole in a later text. A time written with an invisible or look-alike letter counts as that time, because the scan reads it so.
   - Through the airlock and the egress scan: 240,000 random sequences of two or three texts, with a secret in the first and the same secret or a part of it later. Compared were the characters cut from each text, the strings in the register, and what `found_in` and the egress scan find.
   - The scan alone: random values in 133 wordings, 1 million texts, and every hour and minute with and without am or pm in 17 wordings, 4.3 million texts.
-  - A login time with each of 74 other words for a secret in its sentence, before and after it: 205,000 texts, and every time that `main` cuts is cut.
+  - A login time with each of 74 other words that the scan has a pattern for in its sentence, before and after it: 205,000 texts, and every time that `main` cuts is cut.
   - Speed: every pattern that this changes, and the whole scan, on 7,656 fragments repeated 60 to 200 times. None is slow where `main` is not.
   - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
 - **Revisit if:** M9 is built, or a world loses a time or a date that matters to a request.

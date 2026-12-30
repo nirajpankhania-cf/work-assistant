@@ -45,6 +45,8 @@ FOLLOW_UPS: dict[MissingItem, str] = {
 }
 # A Policy node's `status` when the policy governs requests now.
 IN_FORCE = "in_force"
+# When it governs a request by ruling it out. Only a request the pilot does not cover is one (D-74).
+OUT_OF_SCOPE = "out_of_scope"
 MIN_MESSAGE = 120  # docs/OUTPUT_CONTRACT.md
 # Sent when the Messenger gave no usable message. Kernel text: no value, name, ID or state.
 LAST_RESORT_MESSAGE = (
@@ -199,7 +201,7 @@ class Reporter:
         action = _action(ended)
         missing = _missing(ended, action)
         receipt = self._receipt(ended, action)
-        policy_ids = _policies_in_force(sources)
+        policy_ids = _governing(sources, ended.route)
         try:
             outcome = _outcome(
                 ended,
@@ -367,10 +369,12 @@ def nothing_done(task_id: str, workflow: Workflow) -> Outcome:
     return _unread(Ended(task_id, "", workflow, ()), LAST_RESORT_MESSAGE)[0]
 
 
-def _policies_in_force(sources: dict[str, Node]) -> tuple[str, ...]:
-    """Cited policies in force. A superseded or out-of-scope policy is never listed, even when cited."""
+def _governing(sources: dict[str, Node], route: RouteDecision | None) -> tuple[str, ...]:
+    """The cited policies that govern the request. Any other policy is never listed, even when cited."""
+    not_covered = route is not None and route.reason == "unsupported"
+    holds = {IN_FORCE, OUT_OF_SCOPE} if not_covered else {IN_FORCE}
     return tuple(
-        sorted(i for i, n in sources.items() if n.type == "Policy" and n.props.get("status") == IN_FORCE)
+        sorted(i for i, n in sources.items() if n.type == "Policy" and n.props.get("status") in holds)
     )
 
 

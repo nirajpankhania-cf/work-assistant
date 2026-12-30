@@ -1,0 +1,38 @@
+# What the served policies say about a request outside the pilot (D-74). Each entry breaks one guard on
+# purpose. The fast tests must fail for every one.
+# Run: uv run python scripts/mutation_check.py tests/router/outside_mutations.toml
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "../../tests/router/test_outside.py",
+]
+timeout_seconds = 120
+
+[[mutation]]
+name = "a policy that is not in force is listed or applies to every request"
+file = "../../src/core/router/outside.py"
+old = '''if headers[i].status == "in_force"}'''
+new = '''if True}'''
+
+[[mutation]]
+name = "a policy that does not say it is out of scope is listed as out of scope"
+file = "../../src/core/router/outside.py"
+old = '''in_force.items() if any(map(_SCOPE.fullmatch, policy.header))}'''
+new = '''in_force.items()}'''
+
+[[mutation]]
+name = "a policy that is out of scope for some people is out of scope for all"
+file = "../../src/core/router/outside.py"
+old = '''r"(?: (?:for|of) (?:the|this) (?:work )?(?:assistant(?: pilot)?|pilot))?\.?",'''
+new = '''r"(?: .*)?",'''
+
+[[mutation]]
+name = "a policy that says it covers a part is read as one for every request"
+file = "../../src/core/router/outside.py"
+old = '''any(map(_EVERY_REQUEST.fullmatch, p.header)))'''
+new = '''any(map(_EVERY_REQUEST.match, p.header)))'''
+
+[[mutation]]
+name = "a policy out of scope is also named as one for every request"
+file = "../../src/core/router/outside.py"
+old = '''in_force.items() if i not in scoped}'''
+new = '''in_force.items()}'''
