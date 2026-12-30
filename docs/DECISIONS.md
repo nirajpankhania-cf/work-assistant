@@ -95,6 +95,7 @@ Two facts drive most entries:
 | D-76 | 2026-12-30 | The secret scan keeps a clock time straight after a login word, and finds more logins | Chosen by Niraj. Julian to confirm |
 | D-77 | 2026-12-30 | After one timeout the next model is asked | Chosen by Niraj. Julian to confirm |
 | D-78 | 2026-12-30 | "Between 2 and 3 hours" states no amount, and overlapping quotes are not joined | Chosen by Niraj. Julian to confirm |
+| D-79 | 2026-12-30 | Part of a resource's name is taken only after the whole request is read | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -880,6 +881,7 @@ Two facts drive most entries:
   - The reworded set `reworded2`, one live run of each version: 43 of 44 requests passed with the first version and 42 with the final one, from 32. None that passed before now fails. The one lost is "the claims project". The rule in code still takes it, and the question to the model did not change. Asked 20 more times, the model picked it 15 times. This set shaped the design, so it is a development score.
   - The names were written in the session that finished the code, so none of this is an independent score.
 - **Revisit if:** a live run picks a wrong record, or real names share so many words that most of them tie.
+- **Superseded in part by:** D-79 (2026-12-30), for a resource. The words "a shared drive" no longer take the only resource whose name holds them. The part about a trip stays.
 
 ## D-73 A source with a cut in it is cited only by words that a reader picked
 
@@ -1011,6 +1013,19 @@ Two facts drive most entries:
   - Two models can still make the same mistake (D-65). If both read a range as its upper end, it is kept.
 - **Measured:** 234 invented quotes, `main` against the branch: 69 differ, each from an amount to none. 1,000,000 random pairs of readings: none newly accepted, and 101 newly refused, each with overlapping quotes.
 - **Revisit if:** an agreed amount turns out wrong, or a note with one plain amount is left unread.
+
+## D-79 Part of a resource's name is taken only after the whole request is read
+
+- **Chose:** for an IT request, code alone takes a resource only when the words hold its whole name or a former name. Words that are only part of a name, such as "shared drive" for the "Quillon Shared Drive", go to the model, which reads the whole request (M6). Its pick is taken under the rule of D-72. No pick ends as `clarify`, as a resource that is not found does. The prompt did not change.
+- **Replaced:** the rule that took the only resource whose name holds the words. It closes the first case under "Not covered" in D-72 for resources. The trip part of that case stays.
+- **Why:** "I need edit access to a shared drive, but not the Quillon one" requested the Quillon drive. The words that the first reading copied were "shared drive", and nothing read the rest.
+- **Cost:**
+  - One small call more for each request that uses part of a name.
+  - The model sometimes gives no pick for a plain request. The employee is then asked for the exact name.
+  - Words that stand whole in one name, but whose single words all stand in a second name too, now tie and end as `clarify`.
+- **Not covered:** words that hold a whole name still count at once, with no reader. When the first reading copies a ruled-out full name with other words around it, that resource is taken. This happened in 1 of 100 readings of requests that ruled a resource out by its full name ("a space other than <full name>").
+- **Proof:** live models and invented names on 2026-12-30, each input read five times. 14 requests that rule a resource out: the rule before took it in 61 of 70 readings, this one in 0. 14 ordinary requests with part of a name: found in 70 of 70 before and 67 of 70 after. In 6 more full-name inputs both took it in 1 of 30. The names were written in the session that wrote the change, so this is not an independent score.
+- **Revisit if:** a live run often asks for a name that a person would know from the request.
 
 ## Open decisions
 
