@@ -92,6 +92,7 @@ Two facts drive most entries:
 | D-73 | 2026-12-30 | A source with a cut in it is cited only by words that a reader picked | Proposed, for Julian and Niraj to confirm |
 | D-74 | 2026-12-30 | A request outside the pilot names the policy that rules it out, and a model picks it | Chosen by Niraj. Julian to confirm |
 | D-75 | 2026-12-30 | Two readings may group the same work differently, and code does not confirm clock ranges | Proposed, for Julian and Niraj to confirm |
+| D-76 | 2026-12-30 | The secret scan keeps a clock time straight after a login word, and finds more logins | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -954,6 +955,36 @@ Two facts drive most entries:
   - The kept readings of 75 earlier live runs, with no new model call: M11 is asked as often as before. No claim is lost. Four notes where one reader gave two entries and the other their sum, unread before, are now read.
   - 18 invented notes with breaks, two ranges and amounts such as "2 to 3 hours", each read twice by the real readers: the same result as before on all 36 readings. No reading needed a join. Both builds kept one wrong amount: the two readers both gave a full day and left the lunch inside it.
 - **Revisit if:** an agreed amount or project turns out wrong, or the time that M11 takes comes near the time limit.
+
+## D-76 The secret scan keeps a clock time straight after a login word, and finds more logins
+
+- **Chose:** three changes to `secret_scan.py` (D-42), and one to `cut_text` in `airlock.py`.
+  - One exception. A value that is only a real time with am or pm, or two of them with a dash between, stays whole straight after a login word: "My sign-in was 8:45am", "Sign-in: 9am-5:15pm". The hour is 1 to 12 and the minutes go to 59. The exception is for a login word alone. Where another word for a secret, one the scan has a pattern for, stands in the same sentence, before or after it, the time is cut as before: "The passcode to sign in is 8:45am", "My login is 8:45am, which opens the padlock". These are the words the scan already had: for a password, a code, a PIN, a key, a lock or a network, and verbs such as "I type" and "they sent me". A time is also cut after "login details", and in quotes or brackets after a login. A new sentence starts at a capital after a full stop or an exclamation, or after an empty line, but not after a question or after "p.m.". This rule is rough (see the known gaps). Where another rule cuts any part of the time, all of it is cut.
+  - Between a login word and its value more words may stand: "is now", "is still", "is:", "for the portal is", "->". "Log into" counts as "log in to". Behind these words a value made only of numbers, months, times, single capitals and common work words is left alone: `2-factor`, `Phase2-B`, `Nov-30`.
+  - What the added words find is cut beside what the other rules find, and never in its place. In "My login is now pin:493021" the register holds both `pin:493021` and `493021`, so the PIN alone is still found in a later note and in outgoing text. For this `cut_text` registers every secret of a text, also one inside a wider value that was told before.
+  - Three letters between digits are a date only if they name a month, with a real day and a year. `12fox19` was taken for a date and kept. It is now cut beside a word for a secret.
+- **Replaced:** a wider version that was never merged. It took every time with am or pm, and every day with the name of its month, for ordinary text beside any word for a secret. A password such as `8:45am` or `12-Dec` then got through in many wordings.
+- **Why:** "My sign-in was 8:45am" lost the time. The time was then registered and cut from the employee's other notes, so "Harbour review 8:45am to 10:45am" lost its start. After a login word a time nearly always says when. After the other words it may be the secret, and a missed secret is worse than a lost time.
+- **Cost:**
+  - A login that is itself such a time gets through: "My login is 8:45am". Before, it was cut. It is not registered either, so it also stays whole in a later text and in outgoing text.
+  - A sign-in time is still lost where its sentence has another of these words, also in ordinary work text: "My sign-in was 8:45am and I worked on the drawings", "Sign-in: 8:45am, charge code HB-204".
+  - Ordinary times and dates are still lost beside the other words: "The VPN dropped at 8:45am", "After the password reset my sign-in was 8:45am", "My last login was 12-Dec". So is a range with am or pm on one side only, `8:45-10:45am`.
+  - The added words cut some ordinary text that was whole before: "The sign-in for the talk is Room12", "Sign in to Teams -> Harbour2 workspace", "The login is now PDF/A-2b". A login can look the same.
+  - Open, and the same before this decision: straight after "login is" or "login:" a value that names its secret is registered only as a whole. After "My login is pwd=kestrel7x" the register does not find `kestrel7x` alone.
+  - **Known gaps.** `main` cuts and registers the time in the first two cases, and this does not.
+    - A full stop before a capital ends a sentence, also the one of an abbreviation. A word for a secret beyond it is not seen: "My login is 8:45am, i.e. PIN for the door" stays whole.
+    - A word for a secret that the scan has no pattern for does not count: "My login is 8:45am and that is my pincode" stays whole. So does a known word written with a look-alike letter that the scan does not read, such as a Cyrillic capital in "PIN".
+    - In both, the time is not registered. It stays whole in later texts and passes the outgoing check. A list of words will never hold every such word.
+    - The other way round: "Please sign in to Teams -> Harbour2 workspace" now loses "Harbour2". It is registered, so it is cut from later texts, and outgoing text that holds it is stopped. `main` keeps it.
+  - **Accepted by Niraj on 2026-12-30.** The secret must itself be a clock time with am or pm that is given as a login, and a sign-in time is far more common. This is an exception to the rule that no secret `main` cuts may get out. Julian has not reviewed it.
+  - These logins still get through, as before: "my login - X", "my login name is X", "my login has been X", a login of one plain word or only digits, and one that looks like work text behind the added words ("my login is now Dec-24").
+- **Proof:** measured on 2026-12-30 against `main` before this decision. Each case where `main` cuts, registers or finds something and this does not comes from one thing: a real time, or two, stands straight after a login word, and the code finds no other word for a secret in what it takes for the sentence. That time stays whole there. It is also not remembered, so it, or a part of it, may stay whole in a later text. A time written with an invisible or look-alike letter counts as that time, because the scan reads it so.
+  - Through the airlock and the egress scan: 240,000 random sequences of two or three texts, with a secret in the first and the same secret or a part of it later. Compared were the characters cut from each text, the strings in the register, and what `found_in` and the egress scan find.
+  - The scan alone: random values in 133 wordings, 1 million texts, and every hour and minute with and without am or pm in 17 wordings, 4.3 million texts.
+  - A login time with each of 74 other words that the scan has a pattern for in its sentence, before and after it: 205,000 texts, and every time that `main` cuts is cut.
+  - Speed: every pattern that this changes, and the whole scan, on 7,656 fragments repeated 60 to 200 times. None is slow where `main` is not.
+  - The attack list, Niraj's list and the four held-out lists: the same 43 of 273 secrets are missed, and 0 of 255 lookalikes are cut.
+- **Revisit if:** M9 is built, or a world loses a time or a date that matters to a request.
 
 ## Open decisions
 

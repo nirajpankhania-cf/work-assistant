@@ -159,10 +159,12 @@ def admit(route: GetRoute, body: Row, register: Register, own_address: str | Non
 def cut_text(text: str, register: Register) -> str:
     """The employee's own words with a marker in place of each secret."""
     cleaned, last = "", 0
-    for start, end in sorted([*secret_spans(text), *register.secrets_in(text)]):
+    secrets, told_before = secret_spans(text), register.secrets_in(text)
+    for start, end in secrets:  # each one, for it may stand without the wider one around it in another source
+        register.add_secret(text[start:end])
+    for start, end in sorted([*secrets, *told_before]):
         if end > last:
             cleaned += text[last : max(start, last)] + (WITHHELD if start >= last else "")
-            register.add_secret(text[start:end])
             last = end
     return cleaned + text[last:]
 
