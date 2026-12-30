@@ -4,8 +4,9 @@ Fast: the service is a function in this process. Every name here is invented.
 """
 
 import sqlite3
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing
+from dataclasses import replace
 from datetime import date, datetime
 from functools import partial
 from pathlib import Path
@@ -17,12 +18,12 @@ import pytest
 from core import contracts as c
 from core.gateway.client import TaskGateway
 from core.graph.sqlite_store import SqliteGraphStore
-from core.journal import JOURNAL_FILE, open_journal
+from core.journal import JOURNAL_FILE, WriteIntent, open_journal
 from core.orchestration.registry import SpecialistInput
 from core.orchestration.state import TaskState
 from core.ports.graph_store import Edge, Node, NodeType
-from core.report.message import UNCLEAR_REQUEST
-from core.run.task import GRAPH_FILE, Settings, TaskRun, run_task, task_run
+from core.report.message import BY_REASON, UNCLEAR_REQUEST
+from core.run.task import GRAPH_FILE, Agents, Settings, TaskRun, run_task, task_run
 from tests.run.conftest import NOW
 from tests.run.standins import ON, agents
 
@@ -238,21 +239,66 @@ def _plans(_given: SpecialistInput) -> Any:
     return PLANS
 
 
-def _run_twice(folder: Path, service: Service, first: str | None = None, second: str | None = None) -> str:
+def _planning_agents(framer: Callable[[Mapping[str, Any]], c.RequestFrame]) -> Agents:
+    """The stand-ins, with a specialist that plans DRAFT and a text for a timesheet that was sent."""
+    given = agents(specialist=_plans, framer=framer)
+    text = "Your hours for the week went in and now wait for approval. Nothing has been approved yet. " * 2
+    told = replace(
+        given.specs["timesheet"],
+        message_templates={("submit", "submitted"): text},
+        brief_builder=lambda *_: c.MessageBrief(
+            workflow="timesheet", action="submit", workflow_state="submitted", slots=(), required_slots=()
+        ),
+    )
+    return replace(given, specs={"timesheet": told})
+
+
+def _sent(folder: Path, receipt: c.WriteResult | None) -> None:
+    """What the journal holds once the draft went out. With no receipt, no lookup found the record."""
+    sealed_id, digest = f"{TASK}/draft-1", "a" * 64
+    with closing(open_journal(folder)) as journal:
+        journal.for_drafts().record_sealed_draft(
+            c.SealedDraft(
+                sealed_id=sealed_id,
+                task_id=TASK,
+                draft_attempt=1,
+                material=DRAFT,
+                write_extras=c.TimesheetExtras(),
+                material_hash=digest,
+            )
+        )
+        journal.for_liaison().record_confirmation(
+            c.Confirmation(sealed_id=sealed_id, confirmation_id="C-9", service_hash=digest)
+        )
+        submitter = journal.for_submitter()
+        submitter.record_write_intent(WriteIntent(task_id=TASK, sealed_id=sealed_id, started=NOW, before=()))
+        if receipt is not None:
+            submitter.record_receipt(TASK, receipt)
+
+
+def _run_twice(
+    folder: Path,
+    service: Service,
+    first: str | None = None,
+    second: str | None = None,
+    between: Callable[[Path], None] = lambda _: None,
+) -> str:
     """Runs one attempt twice. The outcome of the first run is lost. `first` and `second` are what each run
-    reads as the reason that no plug-in works on the request. Returns what the second tells the employee."""
+    reads as the reason that no plug-in works on the request. `between` adds what else the first run left.
+    Returns what the second tells the employee."""
     reads = iter((first, second))
 
     def framer(_task: Mapping[str, Any]) -> c.RequestFrame:
         return c.RequestFrame.model_validate({**FRAMED.model_dump(), "unsupported": next(reads)})
 
-    given, settings = agents(specialist=_plans, framer=framer), _settings(folder, service)
+    given, settings = _planning_agents(framer), _settings(folder, service)
     open_journal(folder).close()  # makes the tables
     with closing(sqlite3.connect(folder / JOURNAL_FILE)) as db, db:
         db.execute(NO_OUTCOME)
     run_task(QUEUED, given, settings)
     with closing(sqlite3.connect(folder / JOURNAL_FILE)) as db, db:
         db.execute("DROP TRIGGER no_outcome")
+    between(folder)
     service.posted.clear()
     service.asked.clear()
     return run_task(QUEUED, given, settings).outcome.model_dump_json()
@@ -279,3 +325,30 @@ def test_run_task_again_that_cannot_be_told_forgets_the_proposal_of_the_lost_run
     outcome = _run_twice(tmp_path, service, second="unclear")
 
     assert (PRIVATE in outcome, UNCLEAR_REQUEST in outcome) == (False, True)
+
+
+@pytest.mark.parametrize("second", ["unclear", "out_of_scope"])
+def test_run_task_again_not_worked_on_still_tells_the_reference_of_the_record_that_was_sent(
+    tmp_path: Path, service: Service, second: str
+) -> None:
+    receipt = c.WriteResult(status="written", record_id="TS-9", state="submitted")
+
+    outcome = _run_twice(tmp_path, service, second=second, between=partial(_sent, receipt=receipt))
+
+    assert "The reference is TS-9." in outcome
+
+
+def test_run_task_again_that_cannot_be_told_after_an_uncertain_write_says_that_it_was_sent(
+    tmp_path: Path, service: Service
+) -> None:
+    outcome = _run_twice(tmp_path, service, second="unclear", between=partial(_sent, receipt=None))
+
+    assert BY_REASON["write_uncertain"] in outcome
+
+
+def test_run_task_again_not_covered_after_an_uncertain_write_keeps_the_facts_of_what_was_sent(
+    tmp_path: Path, service: Service
+) -> None:
+    outcome = _run_twice(tmp_path, service, second="out_of_scope", between=partial(_sent, receipt=None))
+
+    assert f'"week_start":"{MONDAY}"' in outcome

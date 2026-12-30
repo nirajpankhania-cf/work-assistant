@@ -293,8 +293,26 @@ new = '''        ended: dict[str, object] = {}'''
 [[mutation]]
 name = "a request that cannot be told is reported with the proposal of a lost run"
 file = "../../src/core/run/task.py"
-old = '''            update["proposal_id"] = None'''
-new = '''            pass'''
+old = '''            if sent is None:'''
+new = '''            if False:'''
+
+[[mutation]]
+name = "a record that an earlier run sent is not named when the request then reads as one no plug-in works on"
+file = "../../src/core/run/task.py"
+old = '''            if sent is None:'''
+new = '''            if True:'''
+
+[[mutation]]
+name = "a write that is still uncertain is forgotten, because only a receipt counts as sent"
+file = "../../src/core/run/task.py"
+old = '''if self._journal.reader().write_intent_for(self._task_id) else None'''
+new = '''if self._receipt() else None'''
+
+[[mutation]]
+name = "after an uncertain write the employee is told that nothing was sent, and to ask again"
+file = "../../src/core/run/task.py"
+old = '''            if sent and frame.unsupported == "unclear":'''
+new = '''            if False:'''
 
 [[mutation]]
 name = "a request that cannot be told gets no words with no plug-in"

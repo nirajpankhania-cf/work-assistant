@@ -248,9 +248,14 @@ class TaskRun:
         update = {**ended, "workflow": frame.intent.workflow, "frame_id": frame_id}
         if frame.unsupported is not None:
             self._stopped = NotCovered(unclear=frame.unsupported == "unclear")
+            # An intent is written before the request goes out, so an earlier run may have sent it.
+            sent = self._sealed_kind() if self._journal.reader().write_intent_for(self._task_id) else None
+            if sent and frame.unsupported == "unclear":  # asked to say it again, they could make a second one
+                self._stopped = WriteEnded(kind=sent, result=WriteResult(status="uncertain"))
             said = decide((), None, self._stopped)
             update |= {"action": said.action, "reason": said.reason}  # the edge to `route` reads this
-            update["proposal_id"] = None  # a finished thread may hold one, and nothing is read to check it
+            if sent is None:
+                update["proposal_id"] = None  # of a lost run, and nothing is read to check it
             if frame.unsupported == "out_of_scope":
                 with suppress(Exception):  # with no policy named, it is still a request to do nothing with
                     self._cite_policies()
