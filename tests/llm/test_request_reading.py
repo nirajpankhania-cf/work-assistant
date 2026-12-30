@@ -13,6 +13,7 @@ NOTHING: dict[str, Any] = {
     "more_than_one": False,
     "week_words": None,
     "week_is": None,
+    "week_monday": None,
     "travel_kind": None,
     "client": None,
     "city": None,
@@ -30,11 +31,18 @@ ACCESS = {**NOTHING, "resource": "Pinewell wiki", "level": "read", "history": "u
     ("reading", "field"),
     [
         ({**ACCESS, "week_words": "last week"}, "week_words"),
+        ({**ACCESS, "week_monday": "2031-03-03"}, "week_monday"),
         ({**ACCESS, "travel_kind": "new"}, "travel_kind"),
         ({**TRAVEL, "resource": "Pinewell wiki"}, "resource"),
         ({**TIMESHEET, "client": "Quillmark"}, "client"),
     ],
-    ids=["it_with_a_week", "it_with_a_trip", "travel_with_a_resource", "timesheet_with_a_client"],
+    ids=[
+        "it_with_a_week",
+        "it_with_a_monday",
+        "it_with_a_trip",
+        "travel_with_a_resource",
+        "timesheet_with_a_client",
+    ],
 )
 def test_reading_with_a_field_of_another_workflow_is_refused_by_name(
     reading: dict[str, Any], field: str

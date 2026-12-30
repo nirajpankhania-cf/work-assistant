@@ -1,6 +1,6 @@
 """The Router's request frame. Every request and name here is invented. 12 March 2031 is a Wednesday."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any
 
 import pytest
@@ -33,14 +33,13 @@ class Model:
         )
 
 
-def _task(utterance: str) -> Task:
-    return Task(
-        task_id="T-1", employee_id="E-7", received_at=datetime(2031, 3, 12, 9, 5), utterance=utterance
-    )
+def _task(utterance: str, sent: date = date(2031, 3, 12)) -> Task:
+    received = datetime.combine(sent, time(9, 5))
+    return Task(task_id="T-1", employee_id="E-7", received_at=received, utterance=utterance)
 
 
-def _framed(utterance: str, reading: dict[str, Any]) -> Framed:
-    found = frame_request(_task(utterance), AS_OF, Model(reading))
+def _framed(utterance: str, reading: dict[str, Any], sent: date = date(2031, 3, 12)) -> Framed:
+    found = frame_request(_task(utterance, sent), AS_OF, Model(reading))
     assert isinstance(found, Framed)
     return found
 
@@ -160,6 +159,63 @@ def test_frame_lists_a_week_that_is_stated_and_cannot_be_settled(reading: dict[s
     found = _framed("Hours for 03/04, the week that finished", reading)
 
     assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=None), ("week",))
+
+
+IN_MAY = date(2031, 5, 14)  # a Wednesday. The 5th is a Monday.
+DAY_WITH_NO_MONTH = {**TIMESHEET, "week_words": "Monday the 5th", "week_is": "dated"}
+
+
+def test_frame_of_a_day_with_no_month_holds_the_monday_the_model_names() -> None:
+    reading = {**DAY_WITH_NO_MONTH, "week_monday": "2031-05-05"}
+
+    found = _framed("My timesheet please, the week of Monday the 5th", reading, IN_MAY)
+
+    assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=date(2031, 5, 5)), ())
+
+
+@pytest.mark.parametrize(
+    "named",
+    ["2031-04-28", "2031-05-06", "2031-05-19", "2031-02-05", "in May", None],
+    ids=["another_week", "a_tuesday", "to_come", "another_month", "in_words", "null"],
+)
+def test_frame_of_a_day_with_no_month_that_the_model_does_not_settle_lists_the_week(
+    named: str | None,
+) -> None:
+    found = _framed("The week before Monday the 5th", {**DAY_WITH_NO_MONTH, "week_monday": named}, IN_MAY)
+
+    assert (found.frame.intent, found.unread) == (TimesheetIntent(week_start=None), ("week",))
+
+
+@pytest.mark.parametrize(
+    ("words", "week_is"),
+    [("last week", "last"), ("the week of 6 March", "dated")],
+    ids=["relative", "with_its_month"],
+)
+def test_frame_of_a_week_that_code_reads_is_not_changed_by_the_model(words: str, week_is: str) -> None:
+    reading = {**TIMESHEET, "week_words": words, "week_is": week_is, "week_monday": "2031-03-10"}
+
+    assert _framed(f"Timesheet for {words}", reading).frame.intent == TimesheetIntent(
+        week_start=date(2031, 3, 3)
+    )
+
+
+def test_frame_of_last_week_does_not_use_the_monday_of_a_day_beside_it() -> None:
+    reading = {**DAY_WITH_NO_MONTH, "week_words": "the week I left, Monday the 5th", "week_is": None}
+    reading |= {"week_monday": "2031-05-05"}
+
+    found = _framed("Hours for the week I left, Monday the 5th", reading, IN_MAY)
+
+    assert found.frame.intent == TimesheetIntent(week_start=None)
+
+
+def test_frame_tells_the_model_which_day_the_request_was_sent() -> None:
+    model = Model(TIMESHEET)
+
+    frame_request(_task("My timesheet for last week"), AS_OF, model)
+
+    assert [call.input for call in model.calls] == [
+        "<sent>2031-03-12 (Wednesday)</sent>\n<request>\nMy timesheet for last week\n</request>"
+    ]
 
 
 def test_frame_with_no_week_named_holds_no_week_and_lists_nothing() -> None:
