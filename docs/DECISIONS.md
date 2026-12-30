@@ -102,6 +102,7 @@ Two facts drive most entries:
 | D-83 | 2026-12-30 | The employee is told to change a secret that the assistant cut | Chosen by Niraj. Julian to confirm |
 | D-84 | 2026-12-30 | `assistant run --task` works one request, in a folder where none was started | Chosen by Niraj. Julian to confirm |
 | D-85 | 2026-12-30 | One page shows a finished request step by step, and it says only what was recorded (2026-12-30) | Chosen by Niraj. Julian to confirm |
+| D-86 | 2026-12-30 | The trace says which checks ran and which fallbacks were used | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -801,6 +802,7 @@ Two facts drive most entries:
   - The reads of the run itself, before the first request, are in no trace.
   - A model span names the deployment. The files stay out of the repository until someone has looked at that.
 - **Revisit if:** the assessors want OpenTelemetry format.
+- **Added to by:** D-86 (2026-12-30). The trace also holds the guard decisions and the fallbacks.
 
 ## D-68 The `policy-edges` answers come from two sheets, and an unanswered situation is not run
 
@@ -1132,6 +1134,16 @@ Two facts drive most entries:
   - After a restart between the question and the save, the question is lost and only the answer is kept.
   - The page holds employee names and their own words. It is a file of the run: git-ignored, and not for sending outside.
 - **Revisit if:** the two viewers are joined into one, or the journal gets a column for the question.
+
+## D-86 The trace says which checks ran and which fallbacks were used
+
+- **Chose:** A guard span for preflight, the confirmation, the write boundary and the citation check, written from each guard's result after `run/task.py` has it. A fallback span for each rung 1 to 3 that the model ladder takes. No `decision` or `message` span.
+
+- **Replaced:** §7.2 as built by D-67, which wrote none of these. The full design's decision spans.
+
+- **Why:** A viewer must be able to say what was checked and what was not, without reading guard code. A guard that did not run has no line, so the page cannot claim it ran. A decision span would repeat the evidence graph. A message span belongs to the writing model, which is not built.
+
+- **Cost:** A guard line has no length. Rungs 4 and 5 are not traced. Evidence counts as missing only when a draft was proposed. A request with no quote and nothing missing has no citation line. A request that ends with nothing to write can pass with fewer kinds of evidence than a draft needs. The ops report does not count guards or fallbacks yet.
 
 ## Open decisions
 
