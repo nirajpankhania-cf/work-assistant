@@ -89,10 +89,21 @@ def test_secret_spans_cover_a_secret_introduced_another_way(text: str, secrets: 
         ("My sign-in (the old one) is marlinbay?47.", "marlinbay?47"),
         ("My login -> marlinbay?47", "marlinbay?47"),
         ("Log into the portal -> marlinbay?47", "marlinbay?47"),
+        ("my login - marlinbay?47", "marlinbay?47"),
+        ("Portal log-in \u2013 teal-otter-19", "teal-otter-19"),
+        ("my login details- marlinbay?47", "marlinbay?47"),
+        ("my login name is marlinbay?47", "marlinbay?47"),
+        ("Login name: teal-otter-19", "teal-otter-19"),
+        ("The sign-in names for the portal are marlinbay?47.", "marlinbay?47"),
+        ("my login name - marlinbay?47", "marlinbay?47"),
+        ("Log in - sign-on name is marlinbay?47", "marlinbay?47"),
     ],
     ids=[
         *("login is", "a colon", "sign-in was", "login details", "is now", "is still", "is and a colon"),
         *("details are and a colon", "for a place", "in brackets", "an arrow", "log into"),
+        *("a dash", "a long dash", "a dash with no space before it"),
+        *("a login name", "a login name and a colon", "names for a place", "a login name and a dash"),
+        "a login name after a dash",
     ],
 )
 def test_secret_spans_cover_the_value_of_a_login(text: str, secret: str) -> None:
@@ -104,8 +115,12 @@ def test_secret_spans_cover_the_value_of_a_login(text: str, secret: str) -> None
     [
         *("login:" * 8_000, "login->" * 8_000, "login: 8:45am " * 4_000, "login is" + " " * 48_000),
         "login -> " + "1.10am-" * 24 + "q_1",
+        *("login - " * 6_000, "login name: " * 4_000, "login name" + " " * 48_000, "login" + "-" * 48_000),
     ],
-    ids=["colons", "arrows", "times", "spaces", "times that hold a number and a time"],
+    ids=[
+        *("colons", "arrows", "times", "spaces", "times that hold a number and a time"),
+        *("dashes", "names", "spaces after a name", "a long dash"),
+    ],
 )
 def test_secret_spans_read_a_long_text_about_logins_in_a_fraction_of_a_second(text: str) -> None:
     began = time.process_time()  # this process only, so a busy machine changes nothing
@@ -173,6 +188,12 @@ def test_secret_spans_leave_work_text_about_a_login_whole(text: str) -> None:
         "My sign-in for the workshop is Nov\u201330.",
         "My sign-in for the workshop is 1.10am-10.10pm.",
         "My sign-in for the workshop was September-30.",
+        "Sign in - Phase2-B channel",
+        "Log in - RES-X11, then the drawings",
+        "My sign-in \u2013 8:45am, sign-off \u2013 5:15pm",
+        "To do before I sign in\n- Harbour2 review",
+        "The login name is still the same as on 2031-03-09.",
+        "The sign-in name is 2-step only.",
     ],
     ids=[
         *("factors", "steps", "minutes", "a floor", "a numbered word", "a letter after it", "a hyphen"),
@@ -186,6 +207,8 @@ def test_secret_spans_leave_work_text_about_a_login_whole(text: str) -> None:
             "times with dots",
             "September",
         ),
+        *("work text after a dash", "a record after a dash", "times after a dash", "a list below"),
+        *("the same login name", "steps after a login name"),
     ],
 )
 def test_secret_spans_leave_an_ordinary_word_further_on_from_a_login_whole(text: str) -> None:

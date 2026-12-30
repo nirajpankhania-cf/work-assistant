@@ -89,6 +89,9 @@ _A_LOGIN = r"\b(?:log|sign)[\s-]?(?:in|on)(?P<details>\s+details?)?"
 _LOGIN = re.compile(rf"{_A_LOGIN}\s*(?:(?:is|was|are)\s+|[:=]\s*)(?P<value>\S+)", re.I)
 # (?>...) takes the link once, so a long run of spaces after it is read once.
 _LOGIN_FURTHER_ON = re.compile(rf"{_A_LOGIN}(?>{_LINK.pattern})(?P<value>\S+)", re.I)
+_DASH = r"[ \t]*[-\u2013\u2014]+[ \t]+"  # not on the next line, where it starts a list
+_LOGIN_BEFORE_A_DASH = re.compile(rf"{_A_LOGIN}{_DASH}(?P<value>\S+)", re.I)
+_LOGIN_NAME = re.compile(rf"{_A_LOGIN}[\s_-]names?(?>{_LINK.pattern}|{_DASH})(?P<value>\S+)", re.I)
 _LATER_COLON = re.compile(r"[^.!?\n:=]{0,40}[:=]\s*")
 _QUOTED_AFTER = re.compile(
     r"""[^\n"'`\u201c\u2018]{0,40}(?:"([^"\n]{3,80})"|`([^`\n]{3,80})`|\u201c([^\u201d\n]{3,80})\u201d"""
@@ -184,24 +187,32 @@ _JOINING = frozenset(
 def secret_spans(text: str) -> list[Span]:
     """Sorted. Each covers one value and none of the words around it.
 
-    They are apart, but a value further on from a login may hold another: `pin:493021` and `493021`. Merging
-    the two would hide the PIN from the register.
+    They are apart, but the value of a login may hold another: `pin:493021` and `493021`. Merging the two
+    would hide the PIN from the register.
     """
     folded, origin = _fold(text)
 
     def placed(spans: Iterator[Span]) -> list[Span]:
         return sorted((origin[start], origin[end - 1] + 1) for start, end in spans if start < end)
 
-    apart: list[tuple[int, int, int]] = []  # with how many finds each is merged from
+    groups: list[list[Span]] = []  # finds that touch each other
+    last = -1
     for start, end in placed(_spans(folded)):
-        if apart and start <= apart[-1][1]:
-            first, last, finds = apart[-1]
-            apart[-1] = (first, max(end, last), finds + 1)
+        if start <= last:
+            groups[-1].append((start, end))
         else:
-            apart.append((start, end, 1))
+            groups.append([(start, end)])
+        last = max(end, last)
+    logins = set(placed(_values_of_logins(folded)))
     # The one exception (D-76): "My sign-in was 8:45am" tells when, if no other rule cuts any of it.
     times = set(placed(_login_times(folded)))
-    found = {(start, end) for start, end, finds in apart if finds > 1 or (start, end) not in times}
+    found: set[Span] = set()
+    for group in groups:
+        if len(group) == 1 and group[0] in times:
+            continue
+        found.add((group[0][0], max(end for _, end in group)))
+        if not logins.isdisjoint(group):
+            found.update(group)
     return sorted(found.union(placed(_further_on_from_logins(folded))))
 
 
@@ -291,14 +302,22 @@ def _by_situation(text: str) -> Iterator[Span]:
     """What opens a lock, arrives by text or joins a network, with no word such as "code" beside it."""
     for pattern in (_AT_A_LOCK, _TEXTED):
         yield from (found.span(1) for found in pattern.finditer(text))
-    for found in _LOGIN.finditer(text):
-        yield from _odd_values(text, *found.span("value"))
+    yield from _values_of_logins(text)
     for found in _NETWORK.finditer(text):
         yield from _odd_values(text, found.end(), _sentence_end(text, found.end()))
 
 
+def _values_of_logins(text: str) -> Iterator[Span]:
+    """What stands straight after a login word: "My login is X", "Sign-in: X"."""
+    for found in _LOGIN.finditer(text):
+        yield from _odd_values(text, *found.span("value"))
+
+
 def _login_times(text: str) -> Iterator[Span]:
-    """Each time straight after a login word, in a sentence with no other word for a secret."""
+    """Each time straight after a login word, in a sentence where the code knows no other word for a secret.
+
+    It knows only the words that the scan has a pattern for: `_OTHER_WORD`.
+    """
     ends = [new.start() + 1 for new in _NEW_SENTENCE.finditer(text)]
     for start, end in pairwise([0, *ends, len(text)]):
         if _OTHER_WORD.search(text, start, end):
@@ -309,10 +328,12 @@ def _login_times(text: str) -> Iterator[Span]:
 
 
 def _further_on_from_logins(text: str) -> Iterator[Span]:
-    for found in _LOGIN_FURTHER_ON.finditer(text):
-        for start, end in _odd_values(text, *found.span("value")):
-            if not _is_work_text(text[start:end]):
-                yield start, end
+    # One pass each, so that none takes a login word that another needs.
+    for pattern in (_LOGIN_FURTHER_ON, _LOGIN_BEFORE_A_DASH, _LOGIN_NAME):
+        for found in pattern.finditer(text):
+            for start, end in _odd_values(text, *found.span("value")):
+                if not _is_work_text(text[start:end]):
+                    yield start, end
 
 
 def _code_values(text: str, at: int, end: int, *, every: bool) -> Iterator[Span]:
