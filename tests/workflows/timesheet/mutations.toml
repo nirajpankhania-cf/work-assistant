@@ -504,5 +504,30 @@ new = '''return None if (index := read_again()) is None else known[index].record
 [[mutation]]
 name = "a short name is read without the week it was written in"
 file = "../../../src/workflows/timesheet/specialist.py"
-old = '''week = self._named_in_full()'''
+old = '''week = self._matched_by_code()'''
 new = '''week: list[tuple[str, int]] = []'''
+
+[[mutation]]
+name = "a former name of another project is no rival for a short one"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''Known(each.project_id, (each.name, *each.aliases), client'''
+new = '''Known(each.project_id, (each.name,), client'''
+
+[[mutation]]
+name = "a client's name is charged to the one project that carries it"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = ''', client=self._client_name(each))'''
+new = ''')'''
+
+[[mutation]]
+name = "the second reading sees the name without its sentence"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''self._models, claim.span.quote, week=week'''
+new = '''self._models, words, week=week'''
+
+[[mutation]]
+name = "time that was not project work is shown as work on a project"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''            if claim.category == "project"
+        ]'''
+new = '''        ]'''

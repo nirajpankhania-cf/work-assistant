@@ -320,3 +320,9 @@ name = "the model reads the name without the request around it"
 file = "../../../src/workflows/it/evidence.py"
 old = '''request = str(graph.node(task_id).props["utterance"])'''
 new = '''request = mention'''
+
+[[mutation]]
+name = "a former name of another resource is no rival for a short one"
+file = "../../../src/workflows/it/evidence.py"
+old = '''Known(each.resource_id, (each.name, *each.aliases))'''
+new = '''Known(each.resource_id, (each.name,))'''

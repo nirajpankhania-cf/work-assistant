@@ -138,6 +138,17 @@ def test_evidence_resource_with_a_possible_rival_is_not_put_to_the_model(
     assert found_for(graph, "T-7").resource_id is None
 
 
+def test_evidence_resource_whose_words_fit_a_former_name_too_is_not_put_to_the_model(
+    store: SqliteGraphStore,
+) -> None:
+    service = TwoOfQuillon()
+    service.resources = ({**LEDGER, "aliases": ["Quillon library cards"]}, LIBRARY)
+
+    graph = _gather(store, service, model=ScriptedModel(), mention="the Quillon library")
+
+    assert found_for(graph, "T-7").resource_id is None
+
+
 # ---------- the history ----------
 WORKED = "The ledger opened fine in February."
 CLAIM = c.HistoryClaim(history="worked_before", span=c.Span(source_id="M-1", quote="opened fine"))

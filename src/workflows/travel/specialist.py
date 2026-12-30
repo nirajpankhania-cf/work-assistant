@@ -117,11 +117,15 @@ def _charge_code(
 def _picked(graph: TaskGraph, models: ModelPort, answer: str, projects: list[Project]) -> Id | None:
     """M6, for a name in short. Code checks its pick against the other projects of the question."""
 
-    def read() -> int | None:
-        names = [(p.name, *p.aliases, str(graph.node(p.client_id).props["name"])) for p in projects]
-        return pick_asked(graph, models, answer, names)
+    known = [
+        Known(p.project_id, (p.name, *p.aliases), client=str(graph.node(p.client_id).props["name"]))
+        for p in projects
+    ]
 
-    return agreed(answer, [Known(each.project_id, (each.name, *each.aliases)) for each in projects], read)
+    def read() -> int | None:
+        return pick_asked(graph, models, answer, [(*each.names, each.client) for each in known])
+
+    return agreed(answer, known, read)
 
 
 def _answer(graph: TaskGraph, task_id: Id) -> Node | None:

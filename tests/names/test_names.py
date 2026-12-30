@@ -45,6 +45,39 @@ def test_best_fit_a_word_said_twice_counts_once() -> None:
     assert best_fit("kiln, kiln and glaze", RECORDS) is None
 
 
+# ---------- a client's name ----------
+# Two projects for one client. Only the first carries the client's name.
+PIPES = Known("P-PIPES", ("Wrenfield Pipe Survey",), client="Wrenfield Water")
+PUMPS = Known("P-PUMPS", ("Pump Data Rebuild", "Ember count"), client="Wrenfield Water")
+
+
+@pytest.mark.parametrize(
+    "words",
+    ["Wrenfield", "more Wrenfield work", "Wrenfield follow-up", "Wrenfield Water"],
+    ids=["alone", "with an ordinary word", "with a word in two parts", "whole"],
+)
+def test_best_fit_clients_name_is_a_tie_between_that_clients_projects(words: str) -> None:
+    assert best_fit(words, (PIPES, PUMPS)) is None
+
+
+@pytest.mark.parametrize(
+    ("words", "record_id"),
+    [
+        ("the Wrenfield survey", "P-PIPES"),
+        ("the pump one for Wrenfield", "P-PUMPS"),
+        ("Ember, Wrenfield Water", "P-PUMPS"),
+    ],
+    ids=["its name", "its name and the client's", "a former name and the client's"],
+)
+def test_best_fit_word_beside_the_clients_name_tells_its_projects_apart(words: str, record_id: str) -> None:
+    assert best_fit(words, (PIPES, PUMPS)) == record_id
+
+
+@pytest.mark.parametrize("only", [PIPES, PUMPS], ids=["in the project's name too", "not in its name"])
+def test_best_fit_clients_name_does_not_choose_the_only_project_of_that_client(only: Known) -> None:
+    assert best_fit("a new Wrenfield app", (only, GLAZE)) is None
+
+
 # ---------- the pick of a model ----------
 @pytest.mark.parametrize(
     ("words", "index", "record_id"),

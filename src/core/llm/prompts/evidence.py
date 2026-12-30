@@ -15,7 +15,7 @@ M4_VERSION = "m4-1"
 M6_PROJECT_VERSION = "m6-project-1"
 M6_SESSION_VERSION = "m6-session-1"
 M6_SHORTENED_VERSION = "m6-shortened-1"
-M6_ASKED_VERSION = "m6-asked-1"
+M6_ASKED_VERSION = "m6-asked-2"
 M6_RESOURCE_VERSION = "m6-resource-1"
 # M11 is a second, separate reading: the instructions of the first, put to the larger reader. For a note it
 # is also told about a missing unit, because it was seen to skip such an amount (D-65).
@@ -136,6 +136,12 @@ The employee has just read these names, so one word of a name can be enough to c
 with the index only when the employee chooses that project, by its name in full, shortened or \
 misspelled.
 
+To choose is to point at a project of the list. Test it: put the full name of the project where its \
+word stands. The answer must still make sense and say the same. "The cellar one" and "cellar" point at \
+the project "Cellar Fit-out". "It's a tour of their cellar" and "a cellar is all we need to see" tell \
+about the trip, and only use the word: null. An answer that says what the employee needs, will do or \
+will see there does not choose, even when one project is about the same thing.
+
 Answer null when the answer fits several of them equally well, or none. Answer null when it rules \
 the project out, is not sure, leaves the choice to someone else, or is about a project or a client \
 that is not in the list. Answer null when the word is there for something else, such as a person, a \
@@ -218,7 +224,7 @@ def project_input(words: str, projects: Sequence[Sequence[str]]) -> str:
 
 
 def shortened_input(work: str, week: Sequence[tuple[str, int]], projects: Sequence[Sequence[str]]) -> str:
-    """`week` is other work of the week, each with the index of the project that its full name gave."""
+    """`week` is other work of the week, each with the index of the project that code matched it to."""
     named = "\n".join(f'{index}: "{quote}"' for quote, index in week)
     listed = f"<projects>\n{_each_name(projects)}\n</projects>"
     return f"<work>\n{work}\n</work>\n<week>\n{named}\n</week>\n{listed}"

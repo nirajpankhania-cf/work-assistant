@@ -40,10 +40,14 @@ class Desk:
         projects: tuple[str, ...] = ("Alder",),
         answer: str | None = None,
         reply: int | None = None,
+        former: dict[str, str] | None = None,
     ) -> Any:
         self.models = ScriptedModel(ChoiceReading(index=reply))
         with store_with(self._folder, projects=projects, requests=service.requests) as graph:
             leave(graph, "T-7", found)
+            for project_id, name in (former or {}).items():
+                node = graph.node(project_id)
+                graph.put_node(Node(id=node.id, type=node.type, props={**node.props, "aliases": [name]}))
             if answer is not None:
                 graph.put_node(Node(id="ANS-1", type="Answer", raw=answer))
                 about = answer_pointer(c.About(type="task", id="T-7"))
@@ -182,8 +186,26 @@ def test_specialist_answer_in_short_is_read_beside_the_projects_of_the_question(
     assert '0: "Alder-Bridge", "Orrery Glass"\n1: "Alder-Tunnel", "Orrery Glass"' in call.input
 
 
-def test_specialist_answer_that_fits_two_projects_is_not_put_to_the_model(desk: Desk) -> None:
-    desk.propose(Service(options=(CHEAP,)), projects=("Alder-Bridge", "Alder-Tunnel"), answer="Alder")
+@pytest.mark.parametrize(
+    ("projects", "answer"),
+    [(("Alder-Bridge", "Alder-Tunnel"), "Alder"), (("Orrery-Bridge", "Alder-Tunnel"), "The Orrery one.")],
+    ids=["a word of both names", "the client of both, in one name"],
+)
+def test_specialist_answer_that_fits_two_projects_is_not_put_to_the_model(
+    desk: Desk, projects: tuple[str, ...], answer: str
+) -> None:
+    desk.propose(Service(options=(CHEAP,)), projects=projects, answer=answer)
+
+    assert desk.models.calls == []
+
+
+def test_specialist_answer_that_fits_a_former_name_too_is_not_put_to_the_model(desk: Desk) -> None:
+    desk.propose(
+        Service(options=(CHEAP,)),
+        projects=("Alder-Bridge", "Alder-Tunnel"),
+        answer="The tunnel one.",
+        former={"PRJ-Alder-Bridge": "Tunnel count"},
+    )
 
     assert desk.models.calls == []
 

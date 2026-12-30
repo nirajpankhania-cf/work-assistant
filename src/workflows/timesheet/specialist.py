@@ -176,10 +176,13 @@ class _Work:
         index = pick_project(self._graph, self._models, words, names)
         if index is not None:
             return self._projects[index].project_id
-        known = [Known(each.project_id, (each.name, *each.aliases)) for each in self._projects]
+        known = [
+            Known(each.project_id, (each.name, *each.aliases), client=self._client_name(each))
+            for each in self._projects
+        ]
 
         def read_again() -> int | None:
-            week = self._named_in_full()
+            week = self._matched_by_code()
             return pick_shortened(self._graph, self._models, claim.span.quote, week=week, projects=names)
 
         return agreed(words, known, read_again)
@@ -193,8 +196,8 @@ class _Work:
         clients = [self._client_name(each) for each in self._projects]
         return named_project(words, self._projects) or shortened_project(words, self._projects, clients)
 
-    def _named_in_full(self) -> list[tuple[str, int]]:
-        """The noted work of the week that code found a project for. It shows how the employee writes."""
+    def _matched_by_code(self) -> list[tuple[str, int]]:
+        """The project work of the week that code matched by its name, whole or in two words or more of it."""
         position = {each.project_id: index for index, each in enumerate(self._projects)}
         noted = [self._node(each, WorkClaim) for each in self._found.claim_ids]
         found = [

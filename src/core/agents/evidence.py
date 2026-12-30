@@ -228,7 +228,7 @@ def pick_shortened(
     week: Sequence[tuple[str, int]],
     projects: Sequence[Sequence[str]],
 ) -> int | None:
-    """M6. The project a sentence names in short, read beside the work of the week that names one in full."""
+    """M6. The project a sentence names in short, read beside the work that code matched."""
     return _pick(graph, models, M6_SHORTENED_VERSION, shortened_input(work, week, projects), len(projects))
 
 

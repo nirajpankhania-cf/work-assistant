@@ -20,14 +20,20 @@ class Known:
 
     record_id: Id
     names: tuple[str, ...]  # the one it has now, and every former one
+    client: str = ""  # the client's name, for a project
 
 
 def best_fit(words: str, records: Iterable[Known]) -> Id | None:
-    """The one record with more of the words in one of its names than any other record has. None: a tie."""
-    held = sorted(((_held(words, each), each.record_id) for each in records), reverse=True)
-    if not held or held[0][0] == 0 or (len(held) > 1 and held[1][0] == held[0][0]):
+    """The one record with more of the words in one of its names than any other record has. None: a tie.
+
+    A client's name counts for each project of that client, so it can break no tie between them. Alone it
+    chooses none, not even the only one: the work may be a new job for that client.
+    """
+    ranked = sorted(records, key=lambda each: _held(words, each), reverse=True)
+    if not ranked or (len(ranked) > 1 and _held(words, ranked[1]) == _held(words, ranked[0])):
         return None
-    return held[0][1]
+    first = ranked[0]
+    return first.record_id if _held(words, first) > _count(words, first.client) else None
 
 
 def agreed(words: str, records: Sequence[Known], pick: Callable[[], int | None]) -> Id | None:
@@ -41,8 +47,11 @@ def agreed(words: str, records: Sequence[Known], pick: Callable[[], int | None])
 
 
 def _held(words: str, record: Known) -> int:
-    said = _words(words)
-    return max(sum(_stands_in(word, _words(name)) for word in said) for name in record.names)
+    return max(_count(words, f"{name} {record.client}") for name in record.names)
+
+
+def _count(words: str, name: str) -> int:
+    return sum(_stands_in(word, _words(name)) for word in _words(words))
 
 
 def _stands_in(word: str, name: frozenset[str]) -> bool:
@@ -50,5 +59,6 @@ def _stands_in(word: str, name: frozenset[str]) -> bool:
 
 
 def _words(text: str) -> frozenset[str]:
-    """ "Laurel's" stays one word, so that a person's own thing is not taken for the record "Laurel ..."."""
+    """ "Laurel's" stays one word, so it does not count for the record "Laurel Drive". The word beside it
+    can: for "Laurel's drive" the model must see that the drive is a person's own."""
     return frozenset(re.findall(r"[\w'\u2019]+", text.casefold()))
