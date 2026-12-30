@@ -190,7 +190,7 @@ def test_specialist_project_in_other_words_is_picked_from_the_list(desk: Desk) -
 def test_specialist_list_for_the_model_gives_each_project_with_its_client(desk: Desk) -> None:
     desk.states("N-1", "3h on the canal job, drawings", 180, project_mention="the canal job")
 
-    desk.proposes(NONE_OF_THEM)
+    desk.proposes(ChoiceReading(index=1))
 
     assert '1: "Canal Works", "Port Office"' in desk.models.calls[0].input
 
@@ -206,6 +206,38 @@ def test_specialist_project_nobody_can_tell_is_never_guessed(desk: Desk, reply: 
     proposal = desk.proposes(reply)
 
     assert (proposal.draft, proposal.blockers, _entries(proposal)) == (None, ("unallocated_time",), [])
+
+
+def _week_with_a_project_in_short(desk: Desk) -> None:
+    desk.states("N-1", "2h Canal Works, gates", 120, project_mention="Canal Works")
+    desk.states("N-2", "Canal: 3h of drawings", 180, project_mention="Canal", day=TUESDAY)
+
+
+def test_specialist_project_in_short_is_read_again_beside_the_work_that_names_one_in_full(desk: Desk) -> None:
+    _week_with_a_project_in_short(desk)
+
+    proposal = desk.proposes(NONE_OF_THEM, ChoiceReading(index=1))
+
+    assert _entries(proposal) == [("P-2-CODE", 120), ("P-2-CODE", 180)]
+    assert '<week>\n1: "2h Canal Works, gates"\n</week>' in desk.models.calls[1].input
+
+
+def test_specialist_second_reading_that_picks_a_project_with_fewer_of_the_words_is_not_used(
+    desk: Desk,
+) -> None:
+    _week_with_a_project_in_short(desk)
+
+    proposal = desk.proposes(NONE_OF_THEM, ChoiceReading(index=0))
+
+    assert (proposal.draft, proposal.blockers) == (None, ("unallocated_time",))
+
+
+def test_specialist_words_that_fit_two_projects_are_not_read_a_second_time(desk: Desk) -> None:
+    desk.states("N-1", "3h, canal or harbour", 180, project_mention="canal or harbour")
+
+    proposal = desk.proposes(NONE_OF_THEM)
+
+    assert (_entries(proposal), len(desk.models.calls)) == ([], 1)
 
 
 def test_specialist_mention_that_the_source_does_not_hold_is_not_used(desk: Desk) -> None:

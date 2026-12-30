@@ -404,8 +404,8 @@ new = '''                pass'''
 [[mutation]]
 name = "a mention that is not in the source names the project"
 file = "../../../src/workflows/timesheet/specialist.py"
-old = '''words = said if is_quoted_from(said, self._kept.text(claim.span.source_id)) else claim.span.quote'''
-new = '''words = said or claim.span.quote'''
+old = '''return said if is_quoted_from(said, self._kept.text(claim.span.source_id)) else claim.span.quote'''
+new = '''return said or claim.span.quote'''
 
 # ---------- the specialist and what it leaves in the graph ----------
 [[mutation]]
@@ -494,3 +494,15 @@ name = "a short name that fits two projects is charged to one of them"
 file = "../../../src/workflows/timesheet/link.py"
 old = '''return fits.pop() if len(fits) == 1 else None'''
 new = '''return fits.pop() if fits else None'''
+
+[[mutation]]
+name = "the second reading of a short name is charged unchecked"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''return agreed(words, known, read_again)'''
+new = '''return None if (index := read_again()) is None else known[index].record_id'''
+
+[[mutation]]
+name = "a short name is read without the week it was written in"
+file = "../../../src/workflows/timesheet/specialist.py"
+old = '''week = self._named_in_full()'''
+new = '''week: list[tuple[str, int]] = []'''
