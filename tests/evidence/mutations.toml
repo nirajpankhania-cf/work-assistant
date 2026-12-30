@@ -158,11 +158,91 @@ new = '''    second = _read_again(graph, models, call, M11_WORK_VERSION, WorkRea
 [[mutation]]
 name = "a second reading is not held to the span rule"
 file = "../../src/core/agents/evidence.py"
-old = '''    if not all(is_quoted_from(quote, text) for quote, _ in (*first, *second)):'''
-new = '''    if not all(is_quoted_from(quote, text) for quote, _ in first):'''
+old = '''    if any(each.first < 0 for each in (*first, *second)):'''
+new = '''    if any(each.first < 0 for each in first):'''
 
 [[mutation]]
 name = "a second reading may state another amount for a note"
 file = "../../src/core/agents/evidence.py"
-old = '''        [(each.quote, (each.minutes, each.category, each.another_day)) for each in second.claims],'''
-new = '''        [(each.quote, (each.minutes, each.category, each.another_day)) for each in read.claims],'''
+old = '''        [_work_piece(text, each) for each in second.claims],'''
+new = '''        [_work_piece(text, each) for each in read.claims],'''
+
+[[mutation]]
+name = "a joined piece of work may add up to another amount"
+file = "../../src/core/agents/evidence.py"
+old = ''' and sum(amounts) == whole.minutes:'''
+new = ''':'''
+
+[[mutation]]
+name = "work of two kinds is joined into one"
+file = "../../src/core/agents/evidence.py"
+old = '''all(each.kind == whole.kind and each.project'''
+new = '''all(each.project'''
+
+[[mutation]]
+name = "work on another project than that of the whole is joined"
+file = "../../src/core/agents/evidence.py"
+old = ''' and each.project == whole.project for each in parts)'''
+new = ''' for each in parts)'''
+
+[[mutation]]
+name = "work quoted from elsewhere in the text is joined"
+file = "../../src/core/agents/evidence.py"
+old = '''if whole.first <= each.first and each.last <= whole.last]'''
+new = ''']'''
+
+[[mutation]]
+name = "2 to 3 hours is read as three hours"
+file = "../../src/core/agents/evidence.py"
+old = '''    if _UP_TO.search(quote[: part.start()]):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "a joined piece of work may have no amount"
+file = "../../src/core/agents/evidence.py"
+old = ''' and len(amounts) == len(parts)'''
+new = ''''''
+
+[[mutation]]
+name = "2 - 3 hours is read as three hours"
+file = "../../src/core/agents/evidence.py"
+old = '''|\s*[\N{{EN DASH}}\N{{EM DASH}}-]\s*)$'''
+new = ''')$'''
+
+[[mutation]]
+name = "the last part of a date is read as a first amount"
+file = "../../src/core/agents/evidence.py"
+old = '''(?<![\w:/.-])(?:{_DIGITS}|{_WORD})('''
+new = '''(?<!\w)(?:{_DIGITS}|{_WORD})('''
+
+[[mutation]]
+name = "after a join, a line may name another project"
+file = "../../src/core/agents/evidence.py"
+old = '''    joined = [[(each.minutes, each.kind, each.project) for each in read] for read in (one, other)]'''
+new = '''    joined = [[(each.minutes, each.kind) for each in read] for read in (one, other)]'''
+
+[[mutation]]
+name = "readings that agree as they stand are joined all the same"
+file = "../../src/core/agents/evidence.py"
+old = '''    if as_read[0] == as_read[1]:
+        return True'''
+new = '''    if as_read[0] == as_read[1]:
+        pass'''
+
+[[mutation]]
+name = "readings that differ only in an amount agree as they stand"
+file = "../../src/core/agents/evidence.py"
+old = '''    as_read = [[(each.minutes, each.kind) for each in _in_order(read)] for read in (first, second)]'''
+new = '''    as_read = [[each.kind for each in _in_order(read)] for read in (first, second)]'''
+
+[[mutation]]
+name = "readings that differ only in a kind agree as they stand"
+file = "../../src/core/agents/evidence.py"
+old = '''    as_read = [[(each.minutes, each.kind) for each in _in_order(read)] for read in (first, second)]'''
+new = '''    as_read = [[each.minutes for each in _in_order(read)] for read in (first, second)]'''
+
+[[mutation]]
+name = "the order in which a reader lists work counts, not the order of the text"
+file = "../../src/core/agents/evidence.py"
+old = '''    return sorted(read, key=lambda each: each.first)'''
+new = '''    return list(read)'''

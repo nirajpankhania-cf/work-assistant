@@ -105,3 +105,31 @@ def test_minutes_stated_a_fraction_it_does_not_know_gives_none(quote: str) -> No
 
 def test_minutes_stated_spaced_minutes_before_a_verb_are_added() -> None:
     assert minutes_stated("2h 30 drawing up the survey") == 150
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "2 to 3 hours of filing",
+        "2-3 hours of filing",
+        "2\N{EN DASH}3 hours of filing",
+        "2 - 3 hours of filing",
+        "2 or 3 hours of filing",
+        "two till three hours of filing",
+        "two until three hours of filing",
+        "1.5 to 2 hours of filing",
+        "1 1/2 to 2 hours of filing",
+    ],
+    ids=["to", "hyphen", "en dash", "spaced hyphen", "or", "till", "until", "a dot", "a fraction"],
+)
+def test_minutes_stated_an_amount_between_two_numbers_gives_none(quote: str) -> None:
+    assert minutes_stated(quote) is None
+
+
+@pytest.mark.parametrize(
+    "quote",
+    ["9:00 - 2 hours of filing", "2031-07-08 - 2 hours of filing", "7/8 - 2 hours of filing"],
+    ids=["a time", "an ISO date", "a date with a stroke"],
+)
+def test_minutes_stated_an_amount_after_a_time_or_a_date_and_a_dash_is_read(quote: str) -> None:
+    assert minutes_stated(quote) == 120
