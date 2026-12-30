@@ -19,6 +19,7 @@ import pytest
 
 from core.agents.router import Framed, Unframed, frame_request
 from core.contracts import RequestFrame, Shape
+from core.gateway.airlock import WITHHELD, Register, cut_text
 from core.gateway.client import read_queue
 from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
@@ -87,9 +88,10 @@ def _preferences(model: ModelPort, text: str) -> tuple[bool, Limits] | None:
     if read is None:
         return None
     limits: Limits = [
-        (each.kind, f"{each.time:%H:%M}" if each.time else "", each.span.quote) for each in read.constraints
+        (each.kind, f"{each.time:%H:%M}" if each.time else "", each.span.quote)
+        for each in read.preferences.constraints
     ]
-    return read.prefer_refundable, limits
+    return read.preferences.prefer_refundable, limits
 
 
 def _history(model: ModelPort, mention: str, texts: list[str]) -> tuple[str, str, str]:
@@ -107,6 +109,19 @@ def test_real_reader_reads_an_invented_preference(model: ModelPort, text: dict[s
     assert read is not None
     refundable, limits = read
     assert (refundable, sorted([kind, at] for kind, at, _ in limits)) == (text["refundable"], text["limits"])
+
+
+@pytest.mark.parametrize("text", INVENTED["cut_preference"], ids=lambda text: text["id"])
+def test_real_reader_gives_words_to_cite_only_if_no_piece_of_a_secret_is_left(
+    model: ModelPort, text: dict[str, Any]
+) -> None:
+    cut = cut_text(text["text"], Register())
+    assert WITHHELD in cut
+
+    read = preference_reader(model)(PreferenceNote(source_id="PREF-7", employee_id="E-7", text=cut))
+
+    assert read is not None
+    assert (read.citable == ()) == text["secret_left"]
 
 
 @pytest.mark.parametrize("text", INVENTED["history"], ids=lambda text: text["id"])
@@ -230,7 +245,7 @@ class Joined:
             policy=travel.POLICY.model_copy(update={"service_desk_queue": it.DESK}),
             models=models,
             evidence={
-                "it": it_evidence(read_history),
+                "it": it_evidence(read_history, models),
                 "travel": travel_evidence(preference_reader(models)),
             },
             estimate=estimate,

@@ -1,5 +1,6 @@
 """The Travel agent over a real graph store and an invented fare engine."""
 
+import json
 from datetime import time
 from pathlib import Path
 from typing import Any
@@ -7,12 +8,14 @@ from typing import Any
 import pytest
 
 from core import contracts as c
+from core.llm.readings import ChoiceReading
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import Node, TaskCitations, TaskGraph
 from core.ports.service import ServiceFailure
 from core.router.decide import decide
-from tests.workflows.travel.world import POLICY, Service, frame, option, request, store_with
+from tests.evidence.world import ScriptedModel
+from tests.workflows.travel.world import NOTE, POLICY, Service, frame, option, request, store_with
 from workflows.travel.evidence import Found, leave
 from workflows.travel.rows import ROWS
 from workflows.travel.specialist import specialist
@@ -37,9 +40,19 @@ class Desk:
         found: Found = FOUND,
         projects: tuple[str, ...] = ("Alder",),
         answer: str | None = None,
+        note: str | None = None,
+        reply: int | None = None,
+        former: dict[str, str] | None = None,
     ) -> Any:
+        self.models = ScriptedModel(ChoiceReading(index=reply))
         with store_with(self._folder, projects=projects, requests=service.requests) as graph:
+            if note is not None:
+                raw = json.dumps({**NOTE, "text": note})
+                graph.put_node(Node(id="PREF-7", type="Preference", raw=raw))
             leave(graph, "T-7", found)
+            for project_id, name in (former or {}).items():
+                node = graph.node(project_id)
+                graph.put_node(Node(id=node.id, type=node.type, props={**node.props, "aliases": [name]}))
             if answer is not None:
                 graph.put_node(Node(id="ANS-1", type="Answer", raw=answer))
                 about = answer_pointer(c.About(type="task", id="T-7"))
@@ -49,10 +62,11 @@ class Desk:
                 "policy": POLICY,
                 "graph": graph,
                 "service": service,
-                "models": None,
+                "models": self.models,
             }
             made = specialist(("POL-NOW", "POL-OLD"), self.waits.append)(SpecialistInput(**given))
-            self.cited = {row.source_id for row in graph.query(TaskCitations())}
+            self.quoted = {row.source_id: row.quote for row in graph.query(TaskCitations())}
+            self.cited = set(self.quoted)
         return made
 
 
@@ -135,6 +149,25 @@ def test_specialist_change_cites_its_request(desk: Desk) -> None:
     assert "TR-1" in desk.cited
 
 
+def test_specialist_preferences_with_a_cut_are_cited_by_the_words_that_may_be_cited(desk: Desk) -> None:
+    found = FOUND.model_copy(update={"citable": ("Direct flights only", "I like fares I can cancel")})
+    text = "I like fares I can cancel. Direct flights only. My PIN is [withheld]."
+
+    desk.propose(Service(options=(CHEAP,)), found, note=text)
+
+    assert desk.quoted["PREF-7"] == "Direct flights only"
+
+
+def test_specialist_answer_with_a_cut_is_not_cited_by_the_name_in_it(desk: Desk) -> None:
+    # The name can be a piece of the secret, and code cannot tell. With no words, the check drops the answer.
+    projects = ("Alder Harbour Survey", "Birch")
+    answer = "My passphrase is [withheld] then alder harbour survey."
+
+    desk.propose(Service(options=(CHEAP,)), projects=projects, answer=answer)
+
+    assert (desk.quoted["ANS-1"], "ANS-1" in desk.cited) == (None, True)
+
+
 # ---------- the charge code ----------
 def test_specialist_several_projects_become_one_question_that_names_them(desk: Desk) -> None:
     proposal = desk.propose(Service(options=(CHEAP,)), projects=("Alder", "Birch"))
@@ -148,6 +181,58 @@ def test_specialist_answer_that_names_a_project_gives_its_code(desk: Desk) -> No
 
     assert proposal.draft.charge_code == "CODE-Birch"
     assert "ANS-1" in desk.cited
+
+
+@pytest.mark.parametrize(
+    ("reply", "code"),
+    [(1, "CODE-Alder-Tunnel"), (0, ""), (None, "")],
+    ids=["the one that fits best", "another one", "no pick"],
+)
+def test_specialist_answer_in_short_gives_the_code_of_the_pick_when_no_other_project_fits_as_well(
+    desk: Desk, reply: int | None, code: str
+) -> None:
+    proposal = desk.propose(
+        Service(options=(CHEAP,)),
+        projects=("Alder-Bridge", "Alder-Tunnel"),
+        answer="The tunnel one.",
+        reply=reply,
+    )
+
+    assert proposal.facts.charge_code == code
+
+
+def test_specialist_answer_in_short_is_read_beside_the_projects_of_the_question(desk: Desk) -> None:
+    desk.propose(
+        Service(options=(CHEAP,)), projects=("Alder-Bridge", "Alder-Tunnel"), answer="The tunnel one."
+    )
+
+    [call] = desk.models.calls
+    assert "The tunnel one." in call.input
+    assert '0: "Alder-Bridge", "Orrery Glass"\n1: "Alder-Tunnel", "Orrery Glass"' in call.input
+
+
+@pytest.mark.parametrize(
+    ("projects", "answer"),
+    [(("Alder-Bridge", "Alder-Tunnel"), "Alder"), (("Orrery-Bridge", "Alder-Tunnel"), "The Orrery one.")],
+    ids=["a word of both names", "the client of both, in one name"],
+)
+def test_specialist_answer_that_fits_two_projects_is_not_put_to_the_model(
+    desk: Desk, projects: tuple[str, ...], answer: str
+) -> None:
+    desk.propose(Service(options=(CHEAP,)), projects=projects, answer=answer)
+
+    assert desk.models.calls == []
+
+
+def test_specialist_answer_that_fits_a_former_name_too_is_not_put_to_the_model(desk: Desk) -> None:
+    desk.propose(
+        Service(options=(CHEAP,)),
+        projects=("Alder-Bridge", "Alder-Tunnel"),
+        answer="The tunnel one.",
+        former={"PRJ-Alder-Bridge": "Tunnel count"},
+    )
+
+    assert desk.models.calls == []
 
 
 def test_specialist_trip_for_no_project_of_the_employee_misses_its_code(desk: Desk) -> None:

@@ -68,8 +68,8 @@ new = '''            None,
 [[mutation]]
 name = "the reference load is given no day, so a policy not yet in force is read as in force"
 file = "../../src/core/run/task.py"
-old = '''self._builder.load_reference(self._on)'''
-new = '''self._builder.load_reference(None)'''
+old = '''_read(self._builder.load_reference(self._on))'''
+new = '''_read(self._builder.load_reference(None))'''
 
 [[mutation]]
 name = "the reference load reads policies through the Evidence agent's handle"
@@ -195,3 +195,78 @@ name = "route does not ask the journal whether the write landed"
 file = "../../src/core/run/task.py"
 old = '''        stopped = self._landed() or self._stopped'''
 new = '''        stopped = self._stopped'''
+
+# ---------- a request that the pilot does not cover (D-74) ----------
+[[mutation]]
+name = "a request outside the pilot cites no policy"
+file = "../../src/core/run/task.py"
+old = "                    self._cite_policies()"
+new = "                    pass"
+
+[[mutation]]
+name = "the first request of a run cites policies that nobody has loaded"
+file = "../../src/core/run/task.py"
+old = "        self._builder.load_reference(self._on)\n        props"
+new = "        props"
+
+[[mutation]]
+name = "a request refused for another reason names the policies of one outside the pilot"
+file = "../../src/core/run/task.py"
+old = """if frame.unsupported == "out_of_scope":"""
+new = "if True:"
+
+[[mutation]]
+name = "a policy that cannot be cited turns a request that is not covered into a clarify"
+file = "../../src/core/run/task.py"
+old = "with suppress(Exception):  # with no policy named"
+new = "with suppress():  # with no policy named"
+
+[[mutation]]
+name = "a covered request cites the policies of one that is not"
+file = "../../src/core/run/task.py"
+old = "        if frame.unsupported is not None:"
+new = "        self._cite_policies()\n        if frame.unsupported is not None:"
+
+[[mutation]]
+name = "the policy that rules a request out is named with no policy for every request"
+file = "../../src/core/run/task.py"
+old = """if not (served.for_every_request and served.ruling):"""
+new = """if not served.ruling:"""
+
+[[mutation]]
+name = "the reader is asked to pick from no policy"
+file = "../../src/core/run/task.py"
+old = """if not (served.for_every_request and served.ruling):"""
+new = """if not served.for_every_request:"""
+
+[[mutation]]
+name = "the policy for every request is left out of a request that is not covered"
+file = "../../src/core/run/task.py"
+old = """(served.ruling[pick].policy_id, *served.for_every_request)"""
+new = """(served.ruling[pick].policy_id,)"""
+
+[[mutation]]
+name = "a step run again picks a second policy beside the first"
+file = "../../src/core/run/task.py"
+old = """            return  # an earlier process picked."""
+new = """            pass  # an earlier process picked."""
+
+[[mutation]]
+name = "a reader is asked for a policy after the deadline"
+file = "../../src/core/run/task.py"
+old = """listed, self._models)"""
+new = """listed, self._agents.models)"""
+
+[[mutation]]
+name = "the policy for every request is cited before the one that rules the request out"
+file = "../../src/core/run/task.py"
+old = """(served.ruling[pick].policy_id, *served.for_every_request)"""
+new = """(*served.for_every_request, served.ruling[pick].policy_id)"""
+
+[[mutation]]
+name = "an answer of none is stored, so a step run again never asks again"
+file = "../../src/core/run/task.py"
+old = """        if pick is None:
+            return
+"""
+new = ""

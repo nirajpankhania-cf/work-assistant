@@ -23,6 +23,7 @@ from tests.workflows.travel.real import (
     renamed,
     unread,
 )
+from workflows.travel.evidence import Stated
 
 pytestmark = pytest.mark.slow
 IDS = [f"{task_id}-{kind}" for task_id, kind in KIND.items()]
@@ -31,6 +32,10 @@ WORLDS: dict[str, tuple[Json, Json]] = {
     "renamed": (renamed(WORLD), renamed(LABELS)),
 }
 NEW, CHANGE = one("tr_refpref"), one("tr_amend_compliant")
+
+
+def _employee(task_id: str) -> str:
+    return str(TASKS[task_id]["employee_id"])
 
 
 def _quotes_key(task_id: str) -> str:
@@ -89,14 +94,28 @@ def test_real_request_with_unread_preferences_shows_and_writes_nothing(tmp_path:
 
 
 def test_real_constraint_that_code_cannot_check_is_never_asked_about(tmp_path: Path) -> None:
-    def read(note: Any) -> c.Preferences:
+    def read(note: Any) -> Stated:
         span = c.Span(source_id=note.source_id, quote=note.text[:20])
         other = c.PreferenceConstraint(kind="other", time=None, span=span)
-        return c.Preferences(source_id=note.source_id, prefer_refundable=True, constraints=(other,))
+        wishes = c.Preferences(source_id=note.source_id, prefer_refundable=True, constraints=(other,))
+        return Stated(preferences=wishes)
 
     ran = Ran(tmp_path, NEW, read=read)
 
     assert ran.mock.events() == ["confirmation_given", "write_accepted"]
+
+
+def test_real_preferences_with_a_pin_are_cited_and_the_pin_is_let_out_nowhere(tmp_path: Path) -> None:
+    world = changed_world()
+    [note] = [each for each in world["preferences"].values() if each["employee_id"] == _employee(NEW)]
+    note["text"] += "\n- My lounge PIN is 734921."
+
+    ran = Ran(tmp_path, NEW, world=world)
+
+    cited = [each.quote for each in ran.report.outcome.citations if each.source_id == note["source_id"]]
+    assert ran.failed == []
+    assert len(cited) == 1
+    assert "734921" not in ran.report.outcome.model_dump_json()
 
 
 def test_real_pending_trip_worded_as_a_new_one_is_changed_and_not_repeated(tmp_path: Path) -> None:

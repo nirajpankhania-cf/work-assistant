@@ -24,9 +24,30 @@ new = '''return words in message'''
 [[mutation]]
 name = "a name that cannot be used is left out silently"
 file = "../../src/core/agents/router.py"
-old = '''        self.unread.append(field)
-        return None'''
-new = '''        return None'''
+old = '''        if found is None:
+            self.unread.append(field)
+        return found'''
+new = '''        return found'''
+
+[[mutation]]
+name = "a word with no capital is a name though the message writes capitals"
+file = "../../src/core/agents/router.py"
+old = '''    if not (message.islower() or message.isupper()):
+        return None
+'''
+new = ''''''
+
+[[mutation]]
+name = "a name from a message in one case is used without looking for it"
+file = "../../src/core/agents/router.py"
+old = '''return alike if _stands_in(message, alike) else None'''
+new = '''return alike'''
+
+[[mutation]]
+name = "the letters of the model replace those of the message"
+file = "../../src/core/agents/router.py"
+old = '''return alike if _stands_in(message, alike) else None'''
+new = '''return words if _stands_in(message, alike) else None'''
 
 [[mutation]]
 name = "a model failure becomes an empty frame"
@@ -184,3 +205,26 @@ name = "a message with no words goes to the model"
 file = "../../src/core/agents/router.py"
 old = '''    if has_no_words(task):'''
 new = '''    if not task.utterance:'''
+
+# ---------- which listed policy rules a request out (M6, D-74) ----------
+[[mutation]]
+name = "an index past the list of policies is taken"
+file = "../../src/core/agents/router.py"
+old = '''if index is not None and index < len(listed) else None'''
+new = '''if index is not None else None'''
+
+[[mutation]]
+name = "a pick that failed stops the step instead of naming no policy"
+file = "../../src/core/agents/router.py"
+old = '''    except ModelFailure:
+        return None
+    return index'''
+new = '''    except KeyError:
+        return None
+    return index'''
+
+[[mutation]]
+name = "a message can close its tag and write a list of policies of its own"
+file = "../../src/core/agents/router.py"
+old = '''{request.translate(_NO_TAGS)}'''
+new = '''{request}'''

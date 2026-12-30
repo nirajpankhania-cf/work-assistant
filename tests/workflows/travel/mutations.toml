@@ -280,3 +280,89 @@ name = "the limits are not passed on"
 file = "../../../src/workflows/travel/preferences.py"
 old = '''constraints=limits'''
 new = '''constraints=()'''
+
+# ---------- an answer that names a project in short (D-72) ----------
+[[mutation]]
+name = "a project that the model picks is charged unchecked"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''return agreed(answer, known, read)'''
+new = '''return None if (index := read()) is None else projects[index].project_id'''
+
+[[mutation]]
+name = "a former name of another project is no rival for an answer in short"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''Known(p.project_id, (p.name, *p.aliases), client'''
+new = '''Known(p.project_id, (p.name,), client'''
+
+[[mutation]]
+name = "an answer that is only the client's name chooses the project that carries it"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''*p.aliases), client=str(graph.node(p.client_id).props["name"]))'''
+new = '''*p.aliases))'''
+
+# ---------- a source with a cut in it ----------
+[[mutation]]
+name = "words are cited where a piece of the secret may be left"
+file = "../../../src/workflows/travel/preferences.py"
+old = ''' or reading.secret_left:'''
+new = ''':'''
+
+[[mutation]]
+name = "a note with a cut in it is read as one without"
+file = "../../../src/workflows/travel/preferences.py"
+old = '''is_cut = WITHHELD in note.text'''
+new = '''is_cut = False'''
+
+[[mutation]]
+name = "a note with no cut is read with the longer prompt"
+file = "../../../src/workflows/travel/preferences.py"
+old = '''PROMPT_WITH_A_CUT if is_cut else PROMPT'''
+new = '''PROMPT_WITH_A_CUT'''
+
+[[mutation]]
+name = "a limit that no code can check is cited before the refundable wish"
+file = "../../../src/workflows/travel/preferences.py"
+old = '''(*timed, *filter(None, [reading.refundable_quote]), *other)'''
+new = '''(*timed, *other, *filter(None, [reading.refundable_quote]))'''
+
+[[mutation]]
+name = "a limit that was applied is cited last"
+file = "../../../src/workflows/travel/preferences.py"
+old = '''(*timed, *filter(None, [reading.refundable_quote]), *other)'''
+new = '''(*filter(None, [reading.refundable_quote]), *other, *timed)'''
+
+[[mutation]]
+name = "a source with no cut is cited by a few words"
+file = "../../../src/workflows/travel/cite.py"
+old = '''    if WITHHELD not in raw:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "words too short for the checker are cited"
+file = "../../../src/workflows/travel/cite.py"
+old = '''len(each.strip()) >= MIN_QUOTE and '''
+new = ''''''
+
+[[mutation]]
+name = "words beside a cut are chosen, and the source is then dropped"
+file = "../../../src/workflows/travel/cite.py"
+old = ''' and stands_clear(each, raw)'''
+new = ''''''
+
+[[mutation]]
+name = "words of a record with a line break in them are not found in its JSON text"
+file = "../../../src/workflows/travel/cite.py"
+old = '''(each, json.dumps(each, ensure_ascii=False)[1:-1])'''
+new = '''(each,)'''
+
+[[mutation]]
+name = "the words that may be cited are not handed over"
+file = "../../../src/workflows/travel/evidence.py"
+old = '''citable=stated.citable if stated else ()'''
+new = '''citable=()'''
+
+[[mutation]]
+name = "the preferences are cited whole where something was cut from them"
+file = "../../../src/workflows/travel/specialist.py"
+old = '''{found.preference_id: found.citable} if found.preference_id else {}'''
+new = '''{}'''

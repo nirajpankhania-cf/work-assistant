@@ -6,7 +6,7 @@ from datetime import date
 
 from pydantic import JsonValue
 
-from core.agents.evidence import is_quoted_from, pick_project, pick_session, read_answer
+from core.agents.evidence import is_quoted_from, pick_project, pick_session, pick_shortened, read_answer
 from core.contracts import (
     About,
     AnswerFact,
@@ -21,6 +21,7 @@ from core.contracts import (
     TimesheetIntent,
     WorkClaim,
 )
+from core.names import Known, agreed
 from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput
 from core.ports.graph_store import (
@@ -168,16 +169,43 @@ class _Work:
 
     def _project_meant(self, claim: WorkClaim) -> Id | None:
         """A name or alias by code, whole or in short, or else M6. None is never a guess."""
-        # A mention the source does not hold is a reader's own word for it.
-        said = claim.project_mention or ""
-        words = said if is_quoted_from(said, self._kept.text(claim.span.source_id)) else claim.span.quote
-        clients = [self._client_name(each) for each in self._projects]
-        named = named_project(words, self._projects) or shortened_project(words, self._projects, clients)
-        if named:
+        words = self._words_for(claim)
+        if named := self._named(words):
             return named
         names = [(each.name, *each.aliases, self._client_name(each)) for each in self._projects]
         index = pick_project(self._graph, self._models, words, names)
-        return None if index is None else self._projects[index].project_id
+        if index is not None:
+            return self._projects[index].project_id
+        known = [
+            Known(each.project_id, (each.name, *each.aliases), client=self._client_name(each))
+            for each in self._projects
+        ]
+
+        def read_again() -> int | None:
+            week = self._matched_by_code()
+            return pick_shortened(self._graph, self._models, claim.span.quote, week=week, projects=names)
+
+        return agreed(words, known, read_again)
+
+    def _words_for(self, claim: WorkClaim) -> str:
+        # A mention the source does not hold is a reader's own word for it.
+        said = claim.project_mention or ""
+        return said if is_quoted_from(said, self._kept.text(claim.span.source_id)) else claim.span.quote
+
+    def _named(self, words: str) -> Id | None:
+        clients = [self._client_name(each) for each in self._projects]
+        return named_project(words, self._projects) or shortened_project(words, self._projects, clients)
+
+    def _matched_by_code(self) -> list[tuple[str, int]]:
+        """The project work of the week that code matched by its name, whole or in two words or more of it."""
+        position = {each.project_id: index for index, each in enumerate(self._projects)}
+        noted = [self._node(each, WorkClaim) for each in self._found.claim_ids]
+        found = [
+            (claim.span.quote, self._named(self._words_for(claim)))
+            for claim in noted
+            if claim.category == "project"
+        ]
+        return [(quote, position[project_id]) for quote, project_id in found if project_id]
 
     def _client_name(self, project: Project) -> str:
         return str(self._graph.node(project.client_id).props["name"])

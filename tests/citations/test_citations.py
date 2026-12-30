@@ -1,6 +1,7 @@
 """The local citation rule (ARCHITECTURE.md §6.2) on hand-built nodes. Every ID and text here is invented."""
 
 import json
+from collections.abc import Callable
 
 import pytest
 
@@ -276,6 +277,79 @@ def test_check_policy_clause_about_passwords_is_still_cited() -> None:
     checked = _checked_with("Quillfern Lattice", _row("POL-3", None))
 
     assert [c.source_id for c in checked.citations] == ["POL-3"]
+
+
+# ---------- a source with a cut in it ----------
+def _note(text: str) -> Node:
+    return Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))
+
+
+def _preference(text: str) -> Node:
+    record = {"source_id": "PREF-9", "employee_id": EMPLOYEE, "text": text}
+    return Node(id="PREF-9", type="Preference", props=dict(record), raw=json.dumps(record, sort_keys=True))
+
+
+@pytest.mark.parametrize(
+    "node",
+    [_note("I like rail. PIN [withheld]."), _preference("I like rail. PIN [withheld].")],
+    ids=["note", "record"],
+)
+def test_check_source_with_a_cut_and_no_quote_that_a_reader_picked_is_dropped(node: Node) -> None:
+    checked = _check([_row(node.id, None)], node)
+
+    assert (checked.citations, [d.reason for d in checked.dropped]) == ((), ["not_in_source"])
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "code [withheld]. I filed for six hours",
+        "I was at the pier, code [withheld",
+        "ithheld]. I filed for six hours",
+    ],
+    ids=["across_the_marker", "ends_in_the_marker", "starts_in_the_marker"],
+)
+def test_check_quote_with_any_part_of_a_marker_is_dropped(quote: str) -> None:
+    # The checker holds the text as it was written, so it finds no part of the marker in it.
+    note = _note("I was at the pier, code [withheld]. I filed for six hours.")
+
+    assert _check([_row("NOTE-8", quote)], note).citations == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "quote"),
+    [
+        ("My passphrase is [withheld] harbour lantern of the sea", "harbour lantern of the sea"),
+        ("Blue harbour lantern [withheld] is my password", "Blue harbour lantern"),
+        ("My passphrase is [withheld]\nharbour lantern of the sea", "harbour lantern of the sea"),
+    ],
+    ids=["after_a_cut", "before_a_cut", "on_the_line_after_a_cut"],
+)
+@pytest.mark.parametrize("source", [_note, _preference], ids=["note", "record"])
+def test_check_quote_that_touches_a_cut_is_dropped(
+    text: str, quote: str, source: Callable[[str], Node]
+) -> None:
+    # What stands right beside a cut is most often the rest of the secret.
+    node = source(text)
+
+    assert _check([_row(node.id, quote)], node).citations == ()
+
+
+@pytest.mark.parametrize("source", [_note, _preference], ids=["note", "record"])
+def test_check_quote_that_a_reader_picked_away_from_a_cut_is_kept(source: Callable[[str], Node]) -> None:
+    node = source("No flights before 07:00.\nMy PIN is [withheld].")
+
+    checked = _check([_row(node.id, "No flights before 07:00")], node)
+
+    assert [c.quote for c in checked.citations] == ["No flights before 07:00"]
+
+
+def test_check_quote_that_stands_once_beside_a_cut_and_once_away_from_it_is_kept() -> None:
+    note = _note("3h of filing today [withheld]. On Friday: 3h of filing today, and post.")
+
+    checked = _check([_row("NOTE-8", "3h of filing today")], note)
+
+    assert [c.quote for c in checked.citations] == ["3h of filing today"]
 
 
 # ---------- required evidence ----------

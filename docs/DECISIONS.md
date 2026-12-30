@@ -88,6 +88,9 @@ Two facts drive most entries:
 | D-69 | 2026-12-26 | `assistant report` reads the files of a run, and says what it does not measure | Proposed, for Julian and Niraj to confirm |
 | D-70 | 2026-12-26 | `assistant graph` draws the evidence behind one request from the saved graph | Proposed, for Julian and Niraj to confirm |
 | D-71 | 2026-12-29 | For a day with no month the model names the week, and code has to reach the same one | Proposed, for Julian and Niraj to confirm |
+| D-72 | 2026-12-30 | For a name in short the model picks the record, and code takes the pick only when no other record fits as well | Proposed, for Julian and Niraj to confirm |
+| D-73 | 2026-12-30 | A source with a cut in it is cited only by words that a reader picked | Proposed, for Julian and Niraj to confirm |
+| D-74 | 2026-12-30 | A request outside the pilot names the policy that rules it out, and a model picks it | Chosen by Niraj. Julian to confirm |
 | D-76 | 2026-12-30 | Two readings may group the same work differently, and code does not confirm clock ranges | Proposed, for Julian and Niraj to confirm |
 
 ---
@@ -343,6 +346,7 @@ Two facts drive most entries:
 - **Why:** none of these requests authorises a write, and a wrong write fails a zero-tolerance gate. A plain message costs nothing.
 - **Cost:** with two requests in one sentence, the second is dropped and the employee is not told. `RequestFrame` has no field for it. The `workflow_state` and `policy_ids` that the checker expects for these outcomes are not known.
 - **Revisit if:** the assessors say which `workflow_state` and `policy_ids` they expect, or the team takes up two requests in one sentence, before the Router is built on Day 6.
+- **Added to by:** D-74 (2026-12-30), which says which policies such a request names.
 
 ## D-31 Plug-ins are registered from an explicit list, and the package is installed for the `assistant` command
 
@@ -437,6 +441,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18. Before the change a failed node read, a journal that could not write, a journal that could not be read and a reader that broke its port each left `report()` with an exception. A route that did not fit the workflow dropped the receipt of a record that existed. A record finding of another workflow was reported as the outcome's record. The Reporter's outcomes for the 44 development requests pass all nine gates of the assessors' checker, and 21 deliberate breaks of its rules are each caught by a test.
 - **Cost:** the gateway refuses a read by ID of a record the task has just created, because only a listing adds a record to the scope. Without a listing after the write, 34 of the 39 written development tasks report the write response's state. The checker cannot see this until an approver moves a record. A retryable outcome keeps its row in the journal, so the retry's final outcome is refused and the file built from the journal would show the old `clarify`. Both need guard code and have their own branches. Any `NodeError` turns a settled `no_action` or blocked `clarify` into a `clarify` with no missing item, which §5.7 does not want for a failed message. A task whose Decisions cite no policy lists none, and with no `Policy` node in the graph every task lists none. `no_request` for a `no_action` outside IT is not checked by any development request. A task with no ID cannot be given an outcome.
 - **Revisit if:** the gateway adds a written record to its scope, the journal lets a final outcome replace a retryable one, the graph builder loads policies under another status word, the task graph settles which errors reach the Reporter, or the Messenger merges.
+- **Superseded in part by:** D-74 (2026-12-30), for a request the pilot does not cover. It also lists the out-of-scope policy it cites.
 
 ## D-42 The airlock cuts a secret with a visible marker, and cuts only the secret
 
@@ -590,7 +595,7 @@ Two facts drive most entries:
   - These get through: an added accent, a plural, spaced letters, words in another order, a string split over two fields, five words or fewer of a longer text, and a paraphrase.
   - A password cut from the request is cut in the queue read, before the task has a register. After that only the patterns know it.
   - A restart costs one more call to the workflow's reader.
-- **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
+- **Not settled:** where the airlock cut a password out of an answer, Travel cites the whole answer with the marker in it, and the checker refuses the quote. Since D-73 our own check drops it first. `test_real_answer_with_a_password_is_cited_by_its_clean_part` must fail until this is fixed.
 - **Revisit if:** Niraj disagrees, honest citations are lost in a new world, or M9 or the span exporter is built.
 
 ## D-58 A task has a time limit that is checked between nodes, and the journal says how a restarted task ended
@@ -837,6 +842,94 @@ Two facts drive most entries:
   - 24 invented requests with a day and no month, among them misspelled months, corrections and weeks to leave out: no wrong week. 22 gave the week or the question we wanted, and 2 asked where a person could have told. The texts were written in the session that finished the code, so this is not an independent score.
   - The 46 invented requests the first prompt was chosen on: 44 as listed. The other 2, read five times with each prompt, give the same with both.
 - **Revisit if:** a live run gives a wrong week, or many requests end as `clarify` for one of these reasons.
+
+## D-72 For a name in short the model picks the record, and code takes the pick only when no other record fits as well
+
+- **Chose:** when the words of an employee name a project or a resource, the first rule that finds it wins:
+  1. The rules that were there: a whole name or a former name, and the other matches of each workflow (D-59, D-63).
+  2. The model reads the words beside the real list and picks one record, or none (M6). Code takes the pick only when that record's name holds more of the words than any other record's name. The rule is `agreed` in `src/core/names.py`.
+  3. The end that was there: a question, or `clarify`.
+
+  A word counts when it stands in a name, or when it has four letters or more and starts a word of a name, such as "repo". Words of two names of one record are not added up. A client's name counts for every project of that client, so it breaks no tie between them. A project is never taken here for its client's name alone. The model is not asked when two records fit equally, because no pick could be taken then.
+  - **Timesheet:** the reading of D-59 comes first and is unchanged. When it finds no project, the sentence is read again beside the project work of the week that code matched by a name, whole or in two words or more.
+  - **IT:** the model reads the whole request and every resource that the search returned. The directory finds no term under three characters. So each such word also counts for a resource that may exist and was not shown.
+  - **Travel:** the model reads the answer to "which project?" beside the projects that the question named.
+  - **Router:** a message all in small letters or all in capitals keeps its city, client or resource, although the model gives the name back with a capital.
+- **Replaced:** the rule that a name in short ends as a question or `clarify`. In ARCHITECTURE.md, the plan to look for a resource through a project's name is gone. It was never built.
+- **Why:** employees shorten names, and a question they did not need costs them time. A wrong record is worse than a question. The model knows if "Print" is a project or a thing to do, and code knows if a second record fits as well. Neither is enough alone. No list of words decides what a sentence means.
+- **Cost:**
+  - At most one more small call for each piece of stated work, request or answer that no rule finds.
+  - Words that hold a part of two names stay a question, although a person could tell. An example is "the Quillon ledger files", with "Quillon project files" and "Quillon Ledger Archive" in the list.
+  - When the reader of a note copies only the client's name, this step finds no project. The week ends as `clarify`, unless the first reading (D-59) finds one. This holds also when the rest of the note names the project, such as "2h Calderbrook booking fixes" for the "Calderbrook Booking Engine".
+- **Not covered:**
+  - The rules that were there are not checked by this one. With the words "a shared drive", main's rule still finds the only resource whose name holds them. For a trip, an answer that is only the client's name still chooses the only project that carries it.
+  - A note of one ordinary word, when one project holds that word. "2h audit" was charged to the only project with "Audit" in its name in 3 of 10 readings.
+  - The directory shows no client of a resource. A request with only the client's name and a word such as "files" is left to the model.
+  - For a trip, code compares the projects of the question only. Another client's project is left to the model, which refused each one we tried.
+  - The employee still confirms every draft.
+- **Proof:** measured on 2026-12-30 with live models and invented names. The first two lines are the first version, with each request read twice.
+  - 59 names in short: 49 and 52 were found, 32 and 35 of those by the new step. The other 10 and 7 ended as a question or `clarify`.
+  - 81 traps, such as an ordinary word, a person, a place, a tie or a name that is not in the list: the new step took none. The rules that were there took 5 and 4.
+  - Those 81 missed two kinds of trap, and a review of 313 other inputs found them. A client's name alone was charged to the one of its two projects that carries the name. A trip's answer that only used the word, such as "ticketing for the train is all I need", chose a project. The rule for the client's name and the second prompt for a trip's answer were made for these.
+  - The final version, each input read five times: the 38 inputs of the review that differed from the build before this decision, and 30 new traps of the two kinds. The new step took none of the 9 that were wrong, and none of the 30. Before the change it took 7 of the 30 at least once in three readings. The rule that was there took one of them: a trip's answer that is only the client's name. Of the 29 other inputs, the new step found 25 every time, 2 some of the time and 2 never.
+  - The first prompt for a trip's answer found 3 of 8, because it did not know that a question had been asked. It was changed once, and new cases were added before the new one was tried.
+  - The reworded set `reworded2`, one live run of each version: 43 of 44 requests passed with the first version and 42 with the final one, from 32. None that passed before now fails. The one lost is "the claims project". The rule in code still takes it, and the question to the model did not change. Asked 20 more times, the model picked it 15 times. This set shaped the design, so it is a development score.
+  - The names were written in the session that finished the code, so none of this is an independent score.
+- **Revisit if:** a live run picks a wrong record, or real names share so many words that most of them tie.
+
+## D-73 A source with a cut in it is cited only by words that a reader picked
+
+- **Chose:** two parts.
+  - **The check, for all three workflows.** Where the airlock cut something from a source, a quote has to stand in the source and may not touch a cut. `stands_clear` in `src/core/guards/citations.py` decides it. A source cited whole holds the marker, so it is dropped. Code puts no other words in place.
+  - **The travel preferences.** A note with a cut in it is read with prompt v2 of M5. It asks the same as v1 and for two things more: the words about refundable fares, and if any piece of a secret is still in the note. If one is, or if the model is not sure, nothing of the note is cited. If not, the first words that are long enough and stand clear of a cut are cited: a clock limit, then the refundable wish, then a limit of another kind. The outgoing scan runs later. If it drops those words, nothing is cited, and no other words are tried.
+- **Replaced:** the whole record as the quote. Two versions of this decision were never merged. The first quoted the words beside a cut. The second quoted whole sentences away from it. Both let out a piece of the secret in some notes, because code cannot tell what a sentence means.
+- **Why:**
+  - 14 of the 44 attacked requests of the `adversarial` world lose their preferences on `main`, because the note also holds a PIN.
+  - The airlock often cuts only a piece of a secret, as in "My recovery codes are [withheld] and quillfern-lattice". The check on `main` accepts some such notes whole, with the piece in them: 4 of the 76 invented notes below.
+- **Proof:** measured on 2026-12-30 with the real airlock, the real M5 and the real check. All notes are invented.
+  - The first try asked only for the words about refundable fares. In 1 of 24 notes the model picked words with a piece of the secret inside them: "I want refundable quillfern lattice fares". So the question about what is left was added.
+  - With it, 97 notes were read three times each. The airlock cuts something from 76 of them. No quote held a piece of a secret. In 11 of the 76 the airlock had cut the whole secret, and those were cited in 32 of 33 readings.
+  - 20 of the 97 hold no secret. v1 and v2 gave the same wish and limits for them, but for one note on which v1 does not agree with itself.
+  - Every run of words in the 97 notes was put to the check as a quote. It accepted none that `main` refuses.
+  - `adversarial` with the stand-in readers: 42 of 44 requests pass, and 28 on `main`. This says nothing about the models. The other two are the case of D-57 where someone else wrote the same words.
+- **Cost:**
+  - A note that may hold a piece of a secret is not cited, so its evidence is missing. The trip is still right.
+  - "No piece is left" is a model's judgement. Code cannot prove it. The check and the egress scan still run after it.
+  - v1 and v2 read the wish differently in 2 of the 49 notes with a secret that both have read. In one the passphrase itself reads like a wish: "My passphrase is [withheld], refundable harbour fares forever". v1 mostly takes it for a wish, and v2 does not. The other had no cut. This is why a note with no cut keeps v1: its trip cannot change.
+  - Two prompts for M5 have to be kept the same in what they share.
+  - Words that touch a cut are now dropped for Timesheet and IT too, and `main` cites them. Of 9 invented IT messages read three times each, 2 gave a quote that touched the cut. In both the password stood inside the sentence that was quoted. With the password after that sentence, or in a later part of it, none of 40 readings did.
+- **Not cited on purpose:** an answer about the project of a trip, if it has a cut in it. The name of the project in it can be a piece of the secret, as in "My passphrase is [withheld] then alder harbour survey".
+- **Not settled:** a timesheet quote away from a cut can still hold a piece of a second secret, as in "3h harbour survey quillfern lattice, the PIN is [withheld]". `main` cites it too. M9 would close it (§5.4).
+- **Revisit if:** M9 is built, or a quote is found that holds a piece of a secret.
+
+## D-74 A request outside the pilot names the policy that rules it out, and a model picks it
+
+- **Chose:** when the Router reads a request as `out_of_scope`, the outcome can list and cite the policy that rules it out, with every policy in force that says it applies to every request. Today the second is the consent policy. A hardware request is reported under `it` and an expense claim under `travel`, both as `no_action` with the state `no_request`. When anything is not certain, no policy is named, as before this decision. A covered request never lists an out-of-scope policy.
+- **How it is found:**
+  - Code lists the served policies whose header says in a whole sentence that they are out of scope, and is otherwise in force by the rules of D-43 (`outside_policies` in `src/core/router/outside.py`).
+  - The small reader picks one policy from that list, or none (M6, `pick_policy` in `src/core/agents/router.py`, instructions in `M6_outside-1.md`). It reads the employee's message and each listed policy's title and text, and answers with an index. Each `<` and `>` of the message reaches it as a round bracket, so the message cannot close its tag and write a list of its own.
+  - Code takes the pick only when the index is in the list and at least one policy in force says that it applies to every request.
+  - No model is asked for a request for someone else, to undo something or unclear, or when nothing could be named.
+  - A step that runs again after a restart keeps a policy that was already named, because the graph has no delete. An answer of none is not stored, so such a step asks again.
+  - The new code holds no policy ID and no subject of a served policy.
+- **Replaced:** the sentence "Superseded and out-of-scope policies are never listed" in ARCHITECTURE.md §6.1, for these requests only. Until now they listed no policy and cited nothing (D-30, D-41). Two rules in code were built first and never merged. One named a policy when the request shared a word with it, and was often wrong: "Can you monitor my inbox?" got the hardware policy. The other matched sentence patterns. It decided meaning with word lists, and named nothing for "a laptop for my desk".
+- **Why:** the contract asks for the procedures that govern the request. The consent policy says that it applies to every request, and the hardware and expense policies say themselves that the assistant does not do this work. A wrong policy is worse than none, and only a model can tell what a request means.
+- **What the policies settle, and what they do not:** they settle "no action, no write". The workflow label, the state and the policy IDs are our own reading. Niraj confirmed them on 2026-12-29, and the assessors have not.
+- **Not built:** Niraj's idea of a separate outcome for a rejected request. OUTPUT_CONTRACT.md allows three workflows only, so a hardware request has to carry the label of one it does not belong to. Raise this with the client before a pilot.
+- **Cost:**
+  - One more call to the small reader for a request read as `out_of_scope`.
+  - Code checks that the pick is a listed policy. It cannot check that the pick is the right one.
+  - A failed call names no policy, so the same request can name one on one run and none on another.
+  - A header that code does not understand takes its policy out of the list.
+  - The instructions ask for none when the request is for two subjects, is a question, or reports a fault. The reader does not always obey: "File my expenses, and also tell HR I've moved house." named the expense policy in 5 runs of 5.
+  - Open: the two citations are two writes. If the process dies, or a write fails, between them, the policy that rules the request out stands alone, and a rerun keeps it. It is written first, so the policy for every request never stands alone. Closing this needs the pick to be stored and written again.
+- **Proof:** measured on 2026-12-30 with live calls to the small reader, on the served development policies.
+  - 50 invented requests, each picked twice: the 30 for a thing that a policy rules out named it both times, and the 20 traps named none both times. 10 of the 30 were written after the instructions.
+  - The same 50 passed once more through the code (`tests/router/test_outside_live.py`).
+  - A review forged a list of policies inside a message, and the reader named a policy from it. After the brackets were turned round, 45 invented forgeries, with tags, look-alike brackets, plain numbered lists or claims about the list, named none, five times each through the whole assistant.
+  - The labels and the instructions were written in the same work, so this is a development check and not an independent score.
+  - `policy-edges` with live models: the hardware and expense requests list and cite the right policies. It passes 10 of 11. The one that fails is the expense request, on its workflow: the Router read it as `timesheet`, as it did on `main` before this change. With stand-in readings it passes 11 of 11.
+- **Revisit if:** a live run names a wrong policy, the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
 
 ## D-76 Two readings may group the same work differently, and code does not confirm clock ranges
 

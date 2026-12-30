@@ -75,10 +75,12 @@ WORLDS: dict[str, tuple[Json, Json]] = {
 
 
 def _history(kind: str) -> HistoryReader:
-    """What M14 would say, on the newest message, quoted up to anything the airlock cut."""
+    """What M14 would say, on the newest message, quoted up to the sentence with a cut in it."""
 
     def read(_mention: str, said: tuple[Said, ...]) -> c.HistoryClaim | None:
-        quote = said[-1].text.split("[withheld]")[0]
+        before, cut, _ = said[-1].text.partition("[withheld]")
+        # M14 does not quote "My PIN is" when the secret is in another sentence. In the same one, it can.
+        quote = before.rpartition(". ")[0] if cut else before
         span = c.Span(source_id=said[-1].source_id, quote=quote)
         return c.HistoryClaim(history=HISTORY.get(kind, "unknown"), span=span)
 
@@ -121,7 +123,7 @@ class Ran:
             specs={"it": it_spec(GOVERNING, reader)},
             policy=POLICY,
             models=NoModel(),
-            evidence={"it": evidence(reader)},
+            evidence={"it": evidence(reader, NoModel())},
         )
         [task] = [each for each in world["tasks"] if each["task_id"] == task_id]
         with serving(folder / "mock.sqlite", folder / "world") as mock:

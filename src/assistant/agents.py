@@ -56,7 +56,7 @@ class PlugIn:
 
 def _it(policies: PolicyReading, models: ModelPort, _wait: Wait) -> PlugIn:
     read = history_reader(models)
-    return PlugIn(it_spec(policies.governing["it"], read), it_evidence(read))
+    return PlugIn(it_spec(policies.governing["it"], read), it_evidence(read, models))
 
 
 def _timesheet(policies: PolicyReading, models: ModelPort, _wait: Wait) -> PlugIn:
@@ -101,6 +101,7 @@ def agents_for(models: ModelPort, on: date, policies: Mapping[str, str], wait: W
         models=models,
         evidence={name: each.evidence for name, each in made.items()},
         estimate=next((each.estimate for each in made.values() if each.estimate), None),
+        served_policies=policies,
     )
 
 

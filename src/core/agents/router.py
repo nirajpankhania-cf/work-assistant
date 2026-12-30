@@ -6,18 +6,23 @@ and listed in `unread`, and a model that gives no answer is an `Unframed` and no
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
 from core.contracts import ITIntent, NodeError, RequestFrame, TimesheetIntent, TravelIntent, Workflow
 from core.gateway.airlock import WITHHELD
+from core.llm.readings import ChoiceReading
 from core.llm.schemas import RequestReading
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
 from core.records import Task
 from core.router.week import confirmed_monday, monday_of
 
 PROMPT = "v2"
+OUTSIDE_PROMPT = "outside-1"  # of M6 here: which policy rules a request out (D-74)
+# M6 shows the message beside the list of policies, so it must not close its tag and write a list of its own.
+_NO_TAGS = str.maketrans("<>", "()")
 Intent = TimesheetIntent | TravelIntent | ITIntent
 Unsupported = Literal["out_of_scope", "for_someone_else", "undo", "unclear"]
 
@@ -82,6 +87,21 @@ def frame_request(task: Task, as_of: date, models: ModelPort) -> Framed | Unfram
     return Framed(frame, tuple(said.unread), reading.more_than_one)
 
 
+def pick_policy(request: str, listed: Sequence[tuple[str, str]], models: ModelPort) -> int | None:
+    """M6. Which listed policy, by its title and text, rules out what the message asks for.
+
+    None: none for certain. A failed reading and a wrong index are both none, because nobody guesses (§2.2).
+    """
+    block = "\n".join(f"{index}: {title}\n{text}" for index, (title, text) in enumerate(listed))
+    asked = f"<policies>\n{block}\n</policies>\n<request>\n{request.translate(_NO_TAGS)}\n</request>"
+    call = ModelCall(call_id="M6", role="reader.small", prompt_version=OUTSIDE_PROMPT, input=asked)
+    try:
+        index = models.ask(call, ChoiceReading).output.index
+    except ModelFailure:
+        return None
+    return index if index is not None and index < len(listed) else None
+
+
 def _frame(task: Task, as_of: date, intent: Intent, unsupported: Unsupported | None = None) -> RequestFrame:
     return RequestFrame(
         task_id=task.task_id,
@@ -94,7 +114,7 @@ def _frame(task: Task, as_of: date, intent: Intent, unsupported: Unsupported | N
 
 
 class _Said:
-    """Keeps the words that stand in the message, exactly as copied, and lists the fields of the others."""
+    """Keeps the words that stand in the message, and lists the fields of the others."""
 
     def __init__(self, message: str) -> None:
         self._message, self.unread = message, list[str]()
@@ -102,8 +122,10 @@ class _Said:
     def words(self, field: str, copied: str | None) -> str | None:
         if copied is None or (copied.strip() and _stands_in(self._message, copied)):
             return copied
-        self.unread.append(field)
-        return None
+        found = _in_one_case(self._message, copied) if copied.strip() else None
+        if found is None:
+            self.unread.append(field)
+        return found
 
     def monday(self, reading: RequestReading, said_on: date) -> date | None:
         copied, kind = reading.week_words, reading.week_is
@@ -119,6 +141,18 @@ class _Said:
 def _stands_in(message: str, words: str) -> bool:
     """Whole words only: "TR-77" would otherwise be found in "TR-7741", and name another record."""
     return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", message) is not None
+
+
+def _in_one_case(message: str, words: str) -> str | None:
+    """The words in the letters of a message that is all small letters or all capitals (D-72).
+
+    A model gives "quillon" back as "Quillon". In any other message a word with no capital is not a name: the
+    employee writes "Quillon" there, and "stile" is not the town of Stile.
+    """
+    if not (message.islower() or message.isupper()):
+        return None
+    alike = words.lower() if message.islower() else words.upper()
+    return alike if _stands_in(message, alike) else None
 
 
 def _intent(reading: RequestReading, said: _Said, said_on: date) -> Intent:
