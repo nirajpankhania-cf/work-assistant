@@ -220,3 +220,41 @@ def test_ask_through_the_liaison_leaves_no_secret_in_the_journal_files(
     journal.close()
 
     assert (b"[withheld]" in saved, SECRET.encode() in saved) == (True, False)
+
+
+# ---------- whether the employee is told to change a secret ----------
+def test_ask_with_a_secret_in_the_answer_says_the_employees_secret_was_cut(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    service.reply(f"{OWN_PATH}/questions", body={"answer_id": "ANS-1", "text": TOLD})
+
+    gateway.channel().ask(About(type="task", id=TASK_ID), "Was it project work?")
+
+    assert gateway.register.own_secret_was_cut is True
+
+
+def test_confirm_with_a_secret_in_the_decline_says_the_employees_secret_was_cut(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    service.reply("/v1/confirmations", status=409, body={"status": "declined", "comment": TOLD})
+
+    gateway.channel().confirm(DRAFT)
+
+    assert gateway.register.own_secret_was_cut is True
+
+
+def test_organizer_text_with_a_secret_does_not_say_the_employees_secret_was_cut(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    organizer = "lee@client.example"
+    event = {**PRIVATE_EVENT, "private": False, "title": "Harbour review", "organizer": organizer}
+    theirs = {**OWN_MESSAGE, "employee_id": EMPLOYEE_ID, "from": organizer, "text": TOLD}
+    service.reply(f"{OWN_PATH}/calendar", body={"events": [event]})
+    service.reply(f"{OWN_PATH}/messages", body={"messages": [theirs]})
+    evidence = gateway.client("evidence")
+    evidence.read(ServiceRead(route=CALENDAR, query=WEEK))
+    evidence.read(ServiceRead(route=MESSAGES, query=WEEK))
+
+    text = evidence.organizer_text("MSG-1")  # type: ignore[attr-defined]
+
+    assert (text, gateway.register.own_secret_was_cut) == (CLEAN, False)

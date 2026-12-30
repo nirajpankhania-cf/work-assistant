@@ -102,7 +102,8 @@ def test_main_with_a_submission_returns_the_checkers_exit_code(tmp_path: Path) -
 # reports the worked example's outcome. Its exit code is its last argument.
 STAND_IN = """
 import json, sys, urllib.request
-url, out, outcome, code = sys.argv[1:]
+url, out, outcome, code, *given = sys.argv[1:]
+open(out + "/given.txt", "w").write(" ".join(given))
 urllib.request.urlopen(url + "/health").read()
 if outcome != "none":
     open(out + "/submissions.json", "w").write(outcome)
@@ -157,6 +158,29 @@ def test_assistant_command_runs_assistant_run_against_the_mock_into_the_folder(
         "--out", str(Path("runs/x")),
         *expected_tail,
     ]  # fmt: skip
+
+
+def test_main_with_a_task_has_the_assistant_work_only_that_request(tmp_path: Path) -> None:
+    _, folder = _run_a_stand_in(tmp_path, json.dumps([WORKED["submission"]]))
+
+    assert (folder / "given.txt").read_text(encoding="utf-8") == "--task WA-D002"
+
+
+def test_main_with_two_tasks_runs_and_scores_each_on_its_own(tmp_path: Path) -> None:
+    script = tmp_path / "stand_in.py"
+    script.write_text(STAND_IN, encoding="utf-8")
+
+    def stand_in(url: str, folder: Path, replay: Path | None) -> list[str]:
+        return [sys.executable, str(script), url, str(folder), "[]", "0"]
+
+    argv = ["--world", "dev", "--task", "WA-D002", "--task", "WA-D003", "--out", str(tmp_path / "runs")]
+    run.main(argv, now=lambda: NOW, assistant=stand_in)
+
+    runs = sorted((tmp_path / "runs").iterdir())
+    assert [(_record(folder)["tasks"], (folder / "given.txt").read_text()) for folder in runs] == [
+        (["WA-D002"], "--task WA-D002"),
+        (["WA-D003"], "--task WA-D003"),
+    ]
 
 
 # ---------- the run record ----------

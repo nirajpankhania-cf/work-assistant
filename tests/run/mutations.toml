@@ -206,8 +206,8 @@ new = "                    pass"
 [[mutation]]
 name = "the first request of a run cites policies that nobody has loaded"
 file = "../../src/core/run/task.py"
-old = "        self._builder.load_reference(self._on)\n        props"
-new = "        props"
+old = "        self._builder.load_reference(self._on)\n        decision"
+new = "        decision"
 
 [[mutation]]
 name = "a request refused for another reason names the policies of one outside the pilot"
@@ -242,14 +242,14 @@ new = """if not served.for_every_request:"""
 [[mutation]]
 name = "the policy for every request is left out of a request that is not covered"
 file = "../../src/core/run/task.py"
-old = """(served.ruling[pick].policy_id, *served.for_every_request)"""
-new = """(served.ruling[pick].policy_id,)"""
+old = """[served.ruling[pick].policy_id, *served.for_every_request]"""
+new = """[served.ruling[pick].policy_id]"""
 
 [[mutation]]
-name = "a step run again picks a second policy beside the first"
+name = "a step run again asks for a second pick beside the saved one"
 file = "../../src/core/run/task.py"
-old = """            return  # an earlier process picked."""
-new = """            pass  # an earlier process picked."""
+old = """            return picked if still.issuperset(picked) else []"""
+new = """            pass"""
 
 [[mutation]]
 name = "a reader is asked for a policy after the deadline"
@@ -260,14 +260,24 @@ new = """listed, self._agents.models)"""
 [[mutation]]
 name = "the policy for every request is cited before the one that rules the request out"
 file = "../../src/core/run/task.py"
-old = """(served.ruling[pick].policy_id, *served.for_every_request)"""
-new = """(*served.for_every_request, served.ruling[pick].policy_id)"""
+old = """[served.ruling[pick].policy_id, *served.for_every_request]"""
+new = """[*served.for_every_request, served.ruling[pick].policy_id]"""
 
 [[mutation]]
 name = "an answer of none is stored, so a step run again never asks again"
 file = "../../src/core/run/task.py"
 old = """        if pick is None:
-            return
+            return []
+"""
+new = """        if pick is None:
+            self._graph.put_node(Node(id=saved, type="Finding", props={"policy_ids": []}))
+            return []
+"""
+
+[[mutation]]
+name = "the pick is not saved, so a citation that stopped part way is never finished as it began"
+file = "../../src/core/run/task.py"
+old = """        self._graph.put_node(Node(id=saved, type="Finding", props={"policy_ids": list(policy_ids)}))
 """
 new = ""
 
@@ -321,3 +331,34 @@ old = '''            if spec is not None or unclear
 '''
 new = '''            if spec is not None
 '''
+
+[[mutation]]
+name = "a saved pick is cited after one of its policies left the served list"
+file = "../../src/core/run/task.py"
+old = """if still.issuperset(picked) else []"""
+new = """if picked else []"""
+
+# ---------- the notice about a cut secret (§5.7) ----------
+[[mutation]]
+name = "the marker in the request is not looked at"
+file = "../../src/core/run/queue.py"
+old = 'return WITHHELD in str(task.get("utterance", ""))'
+new = "return False"
+
+[[mutation]]
+name = "the Reporter is not told of the cut in the request"
+file = "../../src/core/run/task.py"
+old = "request_was_cut=has_a_cut(task)"
+new = "request_was_cut=False"
+
+[[mutation]]
+name = "the notice hides an outage from the run"
+file = "../../src/core/run/runner.py"
+old = "for cut in (False, True)]"
+new = "for cut in (False,)]"
+
+[[mutation]]
+name = "a record that moved loses the notice"
+file = "../../src/core/run/receipts.py"
+old = "is_secret_cut=was_told)"
+new = "is_secret_cut=False)"

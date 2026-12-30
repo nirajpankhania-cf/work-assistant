@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 import pytest
 
+from assistant.agents import agents_for
 from core import contracts as c
 from core.gateway.client import TaskGateway
 from core.graph.sqlite_store import SqliteGraphStore
@@ -23,8 +24,10 @@ from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
 from core.report.message import UNCLEAR_REQUEST
 from core.run.deadline import Deadline
 from core.run.task import GRAPH_FILE, Settings, run_task, task_run
+from tests.contracts.support import WORLD
 from tests.run.conftest import NOW
 from tests.run.standins import ON, TASK, agents, frame
+from tests.workflows.reader_model import Model
 
 POLICIES = {
     "ZP-1": "# ZP-1 Records\nEffective 2026-01-01. Applies to every request.\n\n1. Keep a record of each.",
@@ -33,19 +36,32 @@ POLICIES = {
 }
 ASKED = "Could you sort me a space for the car?"
 PARKING = 1  # the place of ZP-8 among the policies out of scope
+# What M1 says of a message that asks for two items, neither of which the pilot covers.
+TWO_ITEMS = {
+    **dict.fromkeys(["week_words", "week_is", "week_monday", "travel_kind", "client", "city", "request_ref"]),
+    **dict.fromkeys(["resource", "level", "history"]),
+    "workflow": "it",
+    "coverage": "out_of_scope",
+    "more_than_one": True,
+}
 Work = Callable[..., c.Outcome]
-# The graph file takes one citation of a decision and refuses the next one.
-ONE_CITATION = """
-CREATE TRIGGER one_citation BEFORE INSERT ON edges
-WHEN (SELECT count(*) FROM edges WHERE type='SUPPORTED_BY') > 0
-BEGIN SELECT RAISE(ABORT, 'no room'); END
-"""
+# Where the writes of a citation can stop: the rows that the graph file then refuses.
+NO_DECISION = "nodes WHEN NEW.type='Decision'"
+NO_CITATION = "edges WHEN NEW.type='SUPPORTED_BY'"
+ONE_CITATION = "edges WHEN (SELECT count(*) FROM edges WHERE type='SUPPORTED_BY') > 0"
 
 
-def _refuse_a_second_citation(path: Path) -> None:
+def _graph_file(path: Path, statement: str) -> None:
     SqliteGraphStore(path).close()  # makes the tables
     with closing(sqlite3.connect(path)) as db, db:
-        db.execute(ONE_CITATION)
+        db.execute(statement)
+
+
+def _refuse(path: Path, rows: str) -> None:
+    table, when = rows.split(" ", 1)
+    _graph_file(
+        path, f"CREATE TRIGGER full BEFORE INSERT ON {table} {when} BEGIN SELECT RAISE(ABORT, 'full'); END"
+    )
 
 
 class Picks:
@@ -96,8 +112,10 @@ def work(tmp_path: Path, posted: list[str]) -> Work:
         policies: Mapping[str, str] = POLICIES,
         framing_takes: float = 0,  # seconds of the 60 that the task has
         framed_before: bool = False,  # by a process that died before the step was saved
-        second_citation_fails: bool = False,
         plug_ins: bool = True,  # False: the policy of every workflow could not be read (D-62)
+        refused: str | None = None,  # the writes the graph file refuses, until the first process dies
+        framed_by: Callable[..., Any] | None = None,  # in place of the scripted frame
+        served_later: Mapping[str, str] | None = None,  # the list the second process is handed
     ) -> c.Outcome:
         clock = [0.0]
 
@@ -114,12 +132,17 @@ def work(tmp_path: Path, posted: list[str]) -> Work:
         given = replace(agents(framer=framer), served_policies=policies, models=models or Picks(PARKING))
         if not plug_ins:
             given = replace(given, specs={})
+        if framed_by:
+            given = replace(given, frame=framed_by)
         task = {**TASK, "utterance": ASKED}
-        if second_citation_fails:
-            _refuse_a_second_citation(tmp_path / GRAPH_FILE)
+        if refused:
+            _refuse(tmp_path / GRAPH_FILE, refused)
         if framed_before:
             with task_run(task, given, settings) as died:
                 died.bodies().frame(TaskState(task_id="T", employee_id="E", run_attempt=1))
+            _graph_file(tmp_path / GRAPH_FILE, "DROP TRIGGER IF EXISTS full")
+        if served_later:
+            given = replace(given, served_policies=served_later)
         return run_task(task, given, settings).outcome
 
     return work_it
@@ -194,6 +217,15 @@ def test_run_task_not_covered_with_no_sure_pick_takes_no_action_and_names_no_pol
     assert (outcome.action, outcome.workflow_state, outcome.policy_ids) == ("no_action", "no_request", ())
 
 
+def test_run_task_not_covered_read_as_two_requests_still_names_the_picked_policy(work: Work) -> None:
+    reader = Model(TWO_ITEMS)
+    assembled = agents_for(reader, ON, WORLD["policies"], wait=lambda _: None)  # M1 as the assistant runs it
+
+    outcome = work(framed_by=assembled.frame)
+
+    assert outcome.policy_ids == ("ZP-1", "ZP-8")
+
+
 NOTHING_TO_NAME = {"no policy for every request": "ZP-1", "no policy out of scope": "ZP-7 ZP-8"}
 
 
@@ -252,7 +284,7 @@ def test_run_task_frame_run_again_keeps_the_policies_of_the_first_reading(work: 
 def test_run_task_not_covered_with_a_failed_second_write_keeps_the_picked_policy_not_the_general_one(
     work: Work,
 ) -> None:
-    outcome = work(second_citation_fails=True)
+    outcome = work(refused=ONE_CITATION)
 
     assert outcome.policy_ids == ("ZP-8",)
 
@@ -263,3 +295,32 @@ def test_run_task_frame_run_again_after_no_pick_asks_again(work: Work) -> None:
     outcome = work(models=models, framed_before=True)
 
     assert outcome.policy_ids == ("ZP-1", "ZP-8")
+
+
+STOPPED_AFTER = {"the pick": NO_DECISION, "the decision": NO_CITATION, "the first citation": ONE_CITATION}
+
+
+@pytest.mark.parametrize("refused", STOPPED_AFTER.values(), ids=STOPPED_AFTER)
+def test_run_task_frame_run_again_after_a_stopped_write_finishes_both_citations_and_asks_once(
+    work: Work, refused: str
+) -> None:
+    models = Picks(PARKING, 0)  # a second reading that would name another policy
+
+    outcome = work(models=models, refused=refused, framed_before=True)
+
+    cited = sorted(each.source_id for each in outcome.citations)
+    assert (cited, outcome.policy_ids, len(models.calls)) == (["ZP-1", "ZP-8"], ("ZP-1", "ZP-8"), 1)
+
+
+GONE = {"the one that rules it out": "ZP-8", "the one for every request": "ZP-1"}
+
+
+@pytest.mark.parametrize("gone", GONE.values(), ids=GONE)
+def test_run_task_frame_run_again_with_a_saved_policy_no_longer_served_names_none(
+    work: Work, gone: str
+) -> None:
+    served = {i: text for i, text in POLICIES.items() if i != gone}
+
+    outcome = work(refused=NO_DECISION, framed_before=True, served_later=served)
+
+    assert outcome.policy_ids == ()

@@ -98,6 +98,9 @@ Two facts drive most entries:
 | D-79 | 2026-12-30 | Part of a resource's name is taken only after the whole request is read | Chosen by Niraj. Julian to confirm |
 | D-80 | 2026-12-30 | The employee message says names, days and hours, and falls back to IDs | Chosen by Niraj. Julian to confirm |
 | D-81 | 2026-12-30 | The secret scan remembers a secret inside a login, and finds a login after a dash or after "login name" | Chosen by Niraj. Julian to confirm |
+| D-82 | 2026-12-30 | The picked policy is saved before it is cited | Chosen by Niraj. Julian to confirm |
+| D-83 | 2026-12-30 | The employee is told to change a secret that the assistant cut | Chosen by Niraj. Julian to confirm |
+| D-84 | 2026-12-30 | `assistant run --task` works one request, in a folder where none was started | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -939,6 +942,7 @@ Two facts drive most entries:
   - The labels and the instructions were written in the same work, so this is a development check and not an independent score.
   - `policy-edges` with live models: the hardware and expense requests list and cite the right policies. It passes 10 of 11. The one that fails is the expense request, on its workflow: the Router read it as `timesheet`, as it did on `main` before this change. With stand-in readings it passes 11 of 11.
 - **Revisit if:** a live run names a wrong policy, the assessors say what they expect for these requests, or the output contract gets an outcome for a rejected request.
+- **Added to by:** D-82 (2026-12-30). The pick is saved before it is cited, so a rerun finishes the same citation.
 
 ## D-75 Two readings may group the same work differently, and code does not confirm clock ranges
 
@@ -1066,6 +1070,48 @@ Two facts drive most entries:
   - Speed: 3,000 fragments, each repeated 100 times in three texts. 84.1 seconds on `main` and 84.7 here. The largest difference for one text is 0.02 seconds.
   - Julian has not reviewed it.
 - **Revisit if:** an IT request loses an error code that matters, or M9 is built.
+
+## D-82 The picked policy is saved before it is cited
+
+- **Adds to:** D-74. It replaces the line of D-74's cost list that begins "Open: the two citations are two writes".
+- **Chose:**
+  - The picked policy IDs, the ruling one first, are saved as a `Finding` node of the task (`<task>:frame:pick`) before the Decision and its edges. A step that runs again reads them, asks no reader and writes the same Decision and edges. An answer of none is not saved, so a step that runs again asks again.
+  - A saved pick is dropped when one of its policies is no longer served. No reader is asked then, so no second pick can stand beside citations already written.
+- **Tried and dropped:** naming no policy when M1 set `more_than_one`. M1 also sets it for one request that names two items. A request for a new laptop and a second monitor lost its correct policies 6 times of 6, and the policy-edges world fell from 10 to 9 of 11.
+- **Replaced:** a rerun returned as soon as it saw the Decision, so a citation that stopped part way stayed half done.
+- **Why:** the citation is a Decision and two edges, written one by one. With the pick saved first, a rerun can write the rest without a second reading, which might pick another policy.
+- **Cost:**
+  - A message with two requests can still be answered with the policy for one of them, as before.
+  - A write that is refused while the process goes on is swallowed and the outcome is final. Only a step that runs again finishes it.
+  - A dropped pick names nothing, even when another pick would now be right.
+- **Proof:** offline, `tests/run/test_not_covered.py` stops the write after the pick, after the Decision and after the first edge. Each rerun ends with both citations and one call to the reader.
+- **Revisit if:** the service's policies can change while a task is being worked.
+
+## D-83 The employee is told to change a secret that the assistant cut
+
+- **Review:** Julian has not reviewed the guard code.
+- **Chose:** when the airlock cut something that looks like a secret from the employee's own words, one fixed sentence follows the last message: "Something that looks like a password or a code was removed before I read what you wrote, so please change it if it was a real one."
+  - It is shown when the task's register says that such a secret was cut, or when the request holds the marker `[withheld]`. The queue is read before any task has a register, so only the marker shows a cut in the request.
+  - The register gives a yes or a no. It gives no value, no count and no length.
+  - The employee's own words are the request, notes, messages, preferences, answers and decline comments. An organizer's message, an open calendar entry and a saved record pass the same cut, but another person may have written them, so they do not count.
+  - The sentence is added after the message is chosen and scanned. It never decides which message is sent. It also follows the last resort, the text for a request the pilot does not cover, and the outcome of a request that no run finished. It stays when a record moved and its message is written again.
+- **Replaced:** cutting the secret and saying nothing.
+- **Why:** a secret in a request stays in the company's own systems, whatever the assistant cuts. Only the employee can change it, and nothing told them to.
+- **Cost:**
+  - The scan can be wrong, so an employee may be told about something that was no secret. The sentence says "looks like" and "if it was a real one" for this reason. In the development data 1 of 240 texts by employees gives the notice, and that one is a real password.
+  - The sentence does not say where the text stood. The employee has to look for it.
+  - After a restart the register knows only what was read again. A secret that stood only in an answer or a decline comment before the restart gives no notice. It is still cut.
+  - A secret in the title of a calendar entry that the employee made gives no notice.
+  - An employee who types `[withheld]` in a request gets the notice.
+- **Revisit if:** M9 is built, or the notice is seen for ordinary work text.
+
+## D-84 `assistant run --task` works one request, in a folder where none was started
+
+- **Chose:** `assistant run --task <ID>` works only that request and writes one outcome. An ID that is not in the queue stops the run with exit code 2. A state folder where any request was started is refused. `evals.run --task` given several times makes one run for each, on its own fresh service and state.
+- **Replaced:** `evals.run --task` working the whole queue and cutting only the scoring.
+- **Why:** the live demo shows one request. An old outcome in a used folder would pass for a new one. One run for each task keeps `--task` of the assistant to a single ID.
+- **Cost:** a `--task` run that was stopped cannot go on with the same command. A request that builds on an earlier one in the queue is worked without it.
+- **State:** the code and its tests are in.
 
 ## Open decisions
 
