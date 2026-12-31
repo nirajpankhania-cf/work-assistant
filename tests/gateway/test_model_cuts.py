@@ -97,6 +97,32 @@ def test_read_note_with_a_quote_of_two_characters_registers_it(
     assert gateway.register.found_in("It is 4k.")
 
 
+ADDRESS = "wren.moss@fernby.example"
+
+
+def test_read_note_that_is_only_a_mail_address_is_read_without_a_call(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = "timeout"
+
+    given = _notes(service, gateway, ADDRESS)
+
+    assert (given, models.read, gateway.register.is_unread(ADDRESS)) == ([ADDRESS], [], False)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [f"Ask {ADDRESS}", f"{ADDRESS} {ADDRESS}", "juniper@moss", "moss!@#fern.wren"],
+    ids=["in_a_text", "two", "no_domain", "other_marks"],
+)
+def test_read_note_that_is_more_or_less_than_a_mail_address_is_sent(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets, text: str
+) -> None:
+    _notes(service, gateway, text)
+
+    assert models.read == [text]
+
+
 TWO_DOORS = "The side door opens with juniper, the shed with moss."
 TWO_DOORS_CUT = "The side door opens with [withheld], the shed with [withheld]."
 LANTERN = "The lantern hangs by the gate, the word is moss."

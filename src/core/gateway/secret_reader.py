@@ -65,6 +65,7 @@ _VALUES = (_whole(_ID), *(f"(?i:{_whole(f'(?:{kind})(?:{_RANGE_TO}(?:{kind}))?')
 _ENDINGS = r"(?i:['\u2019]s|-led)(?!\w)"
 _MARKER = re.escape(WITHHELD)
 _OF_ONE_TEXT: frozenset[FailureKind] = frozenset({"content_filter", "bad_schema"})
+_ADDRESS = re.compile(r"[\w.+'-]+@(?:[\w-]+\.)+[A-Za-z]{2,}")
 _NO_BLANK_ENDS = re.compile(r"\S(?:.*\S)?", re.S)
 
 
@@ -139,8 +140,9 @@ class SecretReader:
         return tuple(self._reading(text) for text in texts)
 
     def _reading(self, text: str) -> TextReading:
-        has_no_word = not _has_a_word(text.replace(WITHHELD, ""))
-        return self._readings.get(text, TextReading((), was_read=has_no_word))
+        # An attendee's address names a person and holds no secret, so no model is given it.
+        has_nothing = not _has_a_word(text.replace(WITHHELD, "")) or _ADDRESS.fullmatch(text.strip())
+        return self._readings.get(text, TextReading((), was_read=bool(has_nothing)))
 
     def cut(self, value: Any, register: Register, names: Collection[str], *, by_employee: bool) -> Any:
         """The value with a marker in place of each secret that M9 finds in its texts. `by_employee`: the

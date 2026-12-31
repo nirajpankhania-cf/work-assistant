@@ -52,7 +52,7 @@ new = '''
 name = "a failed call reads as nothing found"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-was_read=has_no_word'''
+was_read=bool(has_nothing)'''
 new = '''
 was_read=True'''
 
@@ -108,9 +108,9 @@ for text in texts:'''
 name = "a text with nothing left in it is sent"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-not _has_a_word(text.replace(WITHHELD, ""))'''
+not _has_a_word(text.replace(WITHHELD, "")) or '''
 new = '''
-False'''
+'''
 
 [[mutation]]
 name = "all texts are sent as one"
@@ -919,6 +919,30 @@ old = '''
 marked(each, register.secrets_in(each)) == text'''
 new = '''
 each == text'''
+
+[[mutation]]
+name = "a text that is only a mail address is sent"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ or _ADDRESS.fullmatch(text.strip())'''
+new = '''
+'''
+
+[[mutation]]
+name = "a text with a mail address in it is not sent"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+_ADDRESS.fullmatch('''
+new = '''
+_ADDRESS.search('''
+
+[[mutation]]
+name = "a password with an @ in it is taken for a mail address"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:[\w-]+\.)+[A-Za-z]{2,}'''
+new = '''
+[\w.-]+'''
 
 [[mutation]]
 name = "one letter goes into the register"
