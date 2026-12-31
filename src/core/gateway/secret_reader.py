@@ -10,6 +10,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from itertools import chain
 from typing import Any, NoReturn
+from unicodedata import normalize
 
 from pydantic import Field
 
@@ -19,7 +20,10 @@ from core.gateway.secret_scan import Span
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
 from core.ports.service import GetRoute
 
-_DAY, _MONTH = r"(?:0?[1-9]|[12]\d|3[01])", r"(?:0?[1-9]|1[0-2])"
+# ---------- what work depends on, so no model may have it cut ----------
+_DASH = r"[-\u2013\u2014]"
+_TO = rf"\s?{_DASH}\s?"
+_DAY, _MONTH, _YEAR = r"(?:0?[1-9]|[12]\d|3[01])", r"(?:0?[1-9]|1[0-2])", r"(?:19|20)\d{2}"
 _NTH = rf"{_DAY}(?:st|nd|rd|th)?"
 # Whole names and their usual short forms, so that "sunflower" and "marble 42" are no date.
 _MONTH_NAME = (
@@ -27,24 +31,39 @@ _MONTH_NAME = (
     r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
 )
 _WEEKDAY = r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)"
-# What work depends on, so no model may have it cut. 12-24-36 opens a padlock, so it is no date here.
-_ID = r"[A-Z]{1,6}(?:-[A-Z]{1,6})*-[A-Z]{0,3}\d{1,8}"  # in capitals only: wren-wolf-42 is a password
+_CLOCK_OF_DATE = r"[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?"
+_FEW, _MANY = r"\d{1,3}(?:[.,]\d+)?", r"\d(?:[\d.,]{0,12}\d)?[km]?"
+_PER = r"(?:/(?:hour|day|night|week|month))?"
+# Parts in capitals only, one of them with a number: wren-wolf-42 and WREN-WOLF-MOSS are passwords.
+_PART = r"(?:[A-Z]+|[A-Z]{0,3}\d{1,8})"
+_ID = rf"(?=[A-Z][A-Z-]*\d){_PART}(?:-{_PART})+"
+# 12-24-36 opens a padlock, so it is no date here.
 _WORK_VALUE = "|".join(
     (
-        rf"\d{{4}}-{_MONTH}-{_DAY}",
-        rf"{_DAY}[/.]{_DAY}[/.](?:\d{{4}}|\d{{2}})",
-        rf"{_DAY}-{_DAY}-\d{{4}}",
-        rf"{_NTH}\s+{_MONTH_NAME}(?:\s+\d{{4}})?",
-        rf"{_MONTH_NAME}\s+{_NTH}(?:,?\s+\d{{4}})?",
+        rf"{_YEAR}[-/]{_MONTH}[-/]{_DAY}(?:{_CLOCK_OF_DATE})?",
+        rf"{_DAY}[/.]{_DAY}[/.](?:{_YEAR}|\d{{2}})",
+        rf"{_DAY}/{_MONTH}",  # not 3/14: a card that ends in 04/29 looks the same
+        rf"{_DAY}-{_DAY}-{_YEAR}",
+        rf"{_NTH}(?:{_TO}{_NTH})?(?:\s+(?:of\s+)?|-){_MONTH_NAME}(?:(?:,?\s+|-){_YEAR})?",
+        rf"{_MONTH_NAME}\s+{_NTH}(?:{_DASH}{_NTH})?(?:,?\s+{_YEAR})?",
+        rf"{_MONTH_NAME}\s+{_YEAR}",
         _WEEKDAY,
         r"\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?",
-        r"\d{1,2}\s?[ap]\.?m\.?",
-        r"\d{1,3}(?:\.\d+)?\s?(?:h|hrs?|hours?|m|mins?|minutes?|days?|%)",
-        r"[$\u20ac\u00a3]\s?\d[\d,]{0,11}(?:\.\d+)?",
-        r"\d[\d,]{0,11}(?:\.\d+)?\s?(?:USD|EUR|GBP)",
+        rf"\d{{1,2}}(?:{_TO}\d{{1,2}})?\s?[ap]\.?m\.?",
+        r"\d{1,2}h\d{2}m?",
+        rf"{_FEW}(?:{_TO}{_FEW})?[\s-]?(?:h|hrs?|hours?|m|mins?|minutes?|days?|weeks?|months?|%){_PER}",
+        rf"(?:(?:US)?[$\u20ac\u00a3]|USD|EUR|GBP)\s?{_MANY}(?:{_DASH}{_MANY})?{_PER}",
+        rf"{_MANY}(?:{_TO}{_MANY})?\s?(?:[$\u20ac\u00a3]|USD|EUR|GBP|dollars?|euros?|pounds?){_PER}",
     )
 )
-_KEPT = re.compile(rf"(?<![^\s(,;:\"'])(?:{_ID}|(?i:{_WORK_VALUE}))(?=[\s.,;:!?)\"']|$)")
+# It ends at a space or a bracket. It ends at a mark only if the word does: "2 days!left" is a password.
+_GAP = r"\s()\[\]{}<>\u201c\u201d\u2018"
+_MARKS = r"[.,;:!?\u2026\"'\u2019\u2013\u2014-]*+"
+_END = rf"(?:['\u2019]s)?(?={_MARKS}(?:[{_GAP}]|$))"
+_JOINER = rf"(?:{_TO}|[/,])"
+# (?>...) takes each value once, so a long row of near misses is read once.
+_VALUE = rf"(?>(?:{_ID}|(?i:{_WORK_VALUE}))(?={_END}|{_JOINER}\S))"
+_KEPT = re.compile(rf"(?<![^{_GAP}]){_MARKS}(?P<kept>{_VALUE}(?:{_JOINER}{_VALUE})*{_END})")
 _OF_ONE_TEXT: frozenset[FailureKind] = frozenset({"content_filter", "bad_schema"})
 _NO_BLANK_ENDS = re.compile(r"\S(?:.*\S)?", re.S)
 
@@ -99,25 +118,28 @@ class TextReading:
 class SecretReader:
     """M9 for one task, in memory only. It holds the task's texts, so two tasks never share one."""
 
-    __slots__ = ("_answers", "_models")
+    __slots__ = ("_models", "_quotes", "_were_read")
 
     def __init__(self, models: ModelPort) -> None:
         self._models = models
-        self._answers: dict[str, tuple[Cut, ...]] = {}  # the valid ones, by text
+        self._quotes: dict[str, set[str]] = {}  # what was found in each text, by any answer
+        self._were_read: set[str] = set()  # the texts with a valid answer
 
     def read(self, texts: Sequence[str], names: Collection[str]) -> tuple[TextReading, ...]:
         """One reading for each text, in order. `names`: known names, which are kept in any capitals."""
-        found = {text: self._known(text) for text in texts}
-        for text in [text for text, answer in found.items() if answer is None]:
+        for text in [text for text in dict.fromkeys(texts) if not self._is_known(text)]:
             try:
-                found[text] = self._ask(text)
+                self._ask(text)
             except ContractError:
                 continue  # no call can hold this text
             except ModelFailure as failed:
                 if failed.kind not in _OF_ONE_TEXT:
                     break  # the readers are down, and each text would wait for them again
-        readings = {text: self._judge(text, answer, names) for text, answer in found.items()}
+        readings = {text: self._reading(text, names) for text in dict.fromkeys(texts)}
         return tuple(readings[text] for text in texts)
+
+    def _reading(self, text: str, names: Collection[str]) -> TextReading:
+        return TextReading(_cuts(self._quotes.get(text, set()), text, names), self._is_known(text))
 
     def cut(self, value: Any, register: Register, names: Collection[str], *, by_employee: bool) -> Any:
         """The value with a marker in place of each secret that M9 finds in its texts. `by_employee`: the
@@ -137,37 +159,33 @@ class SecretReader:
 
         return each_text(value, cleaned)
 
-    def _known(self, text: str) -> tuple[Cut, ...] | None:
-        return self._answers.get(text) if any(map(str.isalnum, text.replace(WITHHELD, ""))) else ()
+    def _is_known(self, text: str) -> bool:
+        return text in self._were_read or not any(map(str.isalnum, text.replace(WITHHELD, "")))
 
-    def _judge(self, text: str, found: tuple[Cut, ...] | None, names: Collection[str]) -> TextReading:
-        if found is None:
-            return TextReading((), was_read=False)
-        reading = _judged(found, text, names)
-        if reading.was_read:
-            self._answers[text] = found
-        return reading
-
-    def _ask(self, text: str) -> tuple[Cut, ...]:
+    def _ask(self, text: str) -> None:
+        """What an answer finds joins what was found before, so no later answer takes a cut back."""
         # One text in each call: measured, an odd text in the same call moved what was cut in another.
         given = json.dumps([{"number": 1, "text": text}], ensure_ascii=False, indent=1)
         call = ModelCall(call_id="M9", role="reader.mid", prompt_version="v1", input=given)
-        return self._models.ask(call, Cuts).output.secrets
+        found = self._models.ask(call, Cuts).output.secrets
+        quotes = {cut.quote.strip() for cut in found}
+        placed = {quote for quote in quotes if _places(quote, text)}
+        self._quotes.setdefault(text, set()).update(placed)
+        if placed == quotes and all(cut.text == 1 for cut in found):
+            self._were_read.add(text)
 
     def __repr__(self) -> str:
-        return f"<SecretReader: {len(self._answers)} read>"
+        return f"<SecretReader: {len(self._were_read)} read>"
 
     def __reduce__(self) -> NoReturn:
         raise TypeError("what the secret reader holds is never saved")
 
 
-def _judged(found: tuple[Cut, ...], text: str, names: Collection[str]) -> TextReading:
-    if not found:
-        return TextReading((), was_read=True)
-    placed = {cut.quote.strip(): _places(cut.quote.strip(), text) for cut in found}
-    is_valid = all(placed.values()) and all(cut.text == 1 for cut in found)
-    named = [span for quote, spans in placed.items() if not _is_short_for(quote, names) for span in spans]
-    return TextReading(_without(named, _kept(text, names), text), is_valid)
+def _cuts(quotes: Collection[str], text: str, names: Collection[str]) -> tuple[Span, ...]:
+    if not quotes:
+        return ()
+    named = [span for quote in quotes if not _is_short_for(quote, names) for span in _places(quote, text)]
+    return _without(named, _kept(text, names), text)
 
 
 def _places(quote: str, text: str) -> list[Span]:
@@ -179,23 +197,41 @@ def _places(quote: str, text: str) -> list[Span]:
 
 def _is_short_for(quote: str, names: Collection[str]) -> bool:
     """Whether its words stand in a row inside one known name. Nobody shortens a name to a number."""
-    said = f" {' '.join(quote.casefold().split())} "
+    plain = _plain(quote)
+    said = {plain, plain.removesuffix("'s"), plain.removesuffix("-led")}
     return any(map(str.isalpha, quote)) and any(
-        said in f" {' '.join(name.casefold().split())} " for name in names
+        f" {each} " in f" {_plain(name)} " for name in names for each in said
     )
+
+
+def _plain(words: str) -> str:
+    return " ".join(normalize("NFC", words).replace("\u2019", "'").casefold().split())
+
+
+def _spelled(name: str) -> str:
+    """A pattern for the name in each way it is written. The text is not changed, so places in it hold."""
+    words = r"\s+".join("".join(map(_letter, word)) for word in normalize("NFC", name).split())
+    return rf"(?<![\w-]){words}(?:-led|['\u2019]s)?(?![\w-])"
+
+
+def _letter(letter: str) -> str:
+    if letter in "'\u2019":
+        return r"['\u2019]"
+    whole, apart = re.escape(letter), re.escape(normalize("NFD", letter))
+    return whole if whole == apart else f"(?:{whole}|{apart})"
 
 
 def _kept(text: str, names: Collection[str]) -> list[Span]:
     marks = re.finditer(re.escape(WITHHELD), text)
-    whole = [r"\s+".join(map(re.escape, name.split())) for name in names]
-    found = [re.finditer(rf"(?<![\w-]){name}(?![\w-])", text, re.I) for name in whole if name]
-    return [each.span() for each in (*marks, *_KEPT.finditer(text), *chain.from_iterable(found))]
+    found = [re.finditer(_spelled(name), text, re.I) for name in names if name.strip()]
+    values = [value.span("kept") for value in _KEPT.finditer(text)]
+    return values + [each.span() for each in (*marks, *chain.from_iterable(found))]
 
 
 def _without(spans: list[Span], kept: list[Span], text: str) -> tuple[Span, ...]:
-    """What the spans cover and `kept` does not, in order, with no blank at an end."""
+    """What the spans cover and `kept` does not, in order. Marks alone beside a kept value are no secret."""
     gone = {at for start, end in spans for at in range(start, end)}
     gone -= {at for start, end in kept for at in range(start, end)}
     runs = re.finditer("x+", "".join("x" if at in gone else " " for at in range(len(text))))
-    trimmed = [_NO_BLANK_ENDS.search(text, *run.span()) for run in runs]
-    return tuple(run.span() for run in trimmed if run)
+    trimmed = [run.span() for each in runs if (run := _NO_BLANK_ENDS.search(text, *each.span()))]
+    return tuple(run for run in trimmed if any(map(str.isalnum, text[slice(*run)])) or run in spans)

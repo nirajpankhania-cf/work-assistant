@@ -3,6 +3,7 @@
 import copy
 import json
 import pickle
+import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import get_args
 
@@ -68,7 +69,9 @@ def test_read_quote_that_stands_in_the_text_is_cut_everywhere() -> None:
 
 
 def test_read_quote_inside_a_longer_word_is_not_cut_there() -> None:
-    assert _left("Say fern at the desk, not fernery.", "fern") == "Say [withheld] at the desk, not fernery."
+    text = "Say fern at the desk, not fernery or tree-malfern."
+
+    assert _left(text, "fern") == "Say [withheld] at the desk, not fernery or tree-malfern."
 
 
 def test_read_quote_with_a_space_at_its_end_is_cut_without_it() -> None:
@@ -225,6 +228,18 @@ def test_read_text_that_was_not_read_is_asked_for_again(first: Answer) -> None:
     assert again.was_read
 
 
+@pytest.mark.parametrize(
+    "later", ["timeout", [], [(1, "nowhere")]], ids=["failure", "empty", "not_in_the_text"]
+)
+def test_read_cut_once_made_is_not_undone_by_a_later_answer(later: Answer) -> None:
+    reader = SecretReader(ScriptedModel({DOOR: [[(1, "juniper"), (1, "jasmine")], later]}))
+    first = reader.read([DOOR], ())
+
+    again = reader.read([DOOR], ())
+
+    assert [reading.spans for reading in again] == [reading.spans for reading in first] == [((25, 32),)]
+
+
 def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> None:
     models = ScriptedModel({DOOR: ["timeout"]})
 
@@ -239,12 +254,34 @@ def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> N
 @pytest.mark.parametrize(
     "value",
     [
-        *("KES-42", "FR-KES-7", "KES-T1204"),
+        *("KES-42", "FR-KES-7", "KES-T1204", "QX-VOYAGES-3141", "RZK-2031-004", "VX-KE-T031-LOD", "KES-42's"),
         *("2031-03-14", "14/03/2031", "3/14/31", "14.3.31", "14-03-2031"),
         *("14 March", "14th Mar 2031", "March 14", "sept 3rd, 2031", "Thursday", "Mondays", "weds"),
         *("09:30", "9.30", "5 pm", "9:30 p.m."),
         *("7.5h", "3 hours", "45 mins", "2 days", "80%"),
         *("$400", "\N{EURO SIGN}1,250.50", "300 GBP"),
+        *("2031-03-14T09:30", "2031-03-14 09:30", "2031-03-14T09:30:15.250Z", "2031-03-14T09:30+01:00"),
+        *("14/03", "2031/03/14", "14th of March", "14-Mar-2031", "14-mar", "March 2031", "Friday's"),
+        *("17h00", "7h30m", "2 weeks", "7,5 hours", "3h/day", "2-day", "3 months"),
+        *("USD 1,200", "EUR1,200", "1,200 dollars", "1250\u20ac", "$5k", "\u00a32.5m", "US$400", "$50/day"),
+        *("\u20ac1.250,50", "20 pounds"),
+        *("09:00-17:00", "9am-5pm", "9-5pm", "9:30 a.m. - 5 p.m.", "Mon-Fri", "Mon/Wed/Fri", "7.5h-8h"),
+        *(
+            "2-3 hours",
+            "$400-$500",
+            "\u00a3400\u2013500",
+            "10-15 USD",
+            "14/03-18/03",
+            "2031-03-14/2031-03-18",
+        ),
+        *(
+            "14\u201318 March",
+            "March 14-18",
+            "14 - 18 March",
+            "14 March\u20132 April 2031",
+            "KES-42/KES-43",
+            "KES-42\u2019s",
+        ),
     ],
     ids=str,
 )
@@ -278,12 +315,75 @@ def test_read_spans_of_quotes_that_overlap_are_joined() -> None:
             "42 marbles",
             "march 88",
         ),
+        *("march 4417", "14-moss-2031", "12-24-36 h", "mon-moss-fri", "Mon-Fri-9", "KES-42/wren", "7h302"),
+        *("WREN-WOLF-MOSS", "KESTREL42-OWL", "42-19", "6-28-14"),
         *("wren-wolf-42", "Kes-42", "12-24-36", "2031-44-91", "88/71/2031", "4417m", "5520 h"),
     ],
     ids=str,
 )
 def test_read_quoted_secret_that_only_looks_like_a_work_value_is_cut(secret: str) -> None:
     assert _left(f"Say {secret} at the desk.", secret) == "Say [withheld] at the desk."
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        *("Sunday.Best9", "sat;nav88", "$400!moon", "2 days!left", "12:34:56:78", "owl,monday"),
+        *("Friday!2024", "KES-42!wren", "14.03.31!moss", "5pm?owl", 'fri"day9', "mon'key22", "owl.5pm"),
+    ],
+    ids=str,
+)
+def test_read_quoted_secret_that_goes_on_after_punctuation_is_cut_whole(secret: str) -> None:
+    assert _left(f"Say {secret} at the desk.", secret) == "Say [withheld] at the desk."
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "(KES-42)",
+        "[KES-42]",
+        "\u201cKES-42\u201d",
+        "'KES-42'",
+        '"KES-42".',
+        "(KES-42),",
+        "KES-42?!",
+        "KES-42...",
+    ],
+    ids=str,
+)
+def test_read_work_value_between_marks_is_kept(written: str) -> None:
+    left = _left(f"fern {written} moss", f"fern {written} moss")
+
+    assert "KES-42" in left
+
+
+@pytest.mark.parametrize("quote", ["Friday!", "Thursday, 14 March", "(09:30)"], ids=str)
+def test_read_marks_left_over_beside_a_work_value_are_not_cut(quote: str) -> None:
+    # The register would look for a cut "," in all that goes out, and stop every text that has one.
+    text = f"Put {quote} on the sheet."
+
+    assert _left(text, quote) == text
+
+
+def test_read_quote_of_marks_only_is_cut() -> None:
+    assert _left("Say *#*# at the desk.", "*#*#") == "Say [withheld] at the desk."
+
+
+def test_read_quoted_end_date_of_a_card_is_cut() -> None:
+    # Month and year. With the day first, no year after 2012 can pass for a month.
+    assert _left("The card runs to 04/29, thanks.", "04/29") == "The card runs to [withheld], thanks."
+
+
+@pytest.mark.parametrize(
+    "unit", ["A-1-", "mon-", "1/1-", "1 - 1 - ", "$1,", "march 14, ", "mon!", "7h-"], ids=str
+)
+def test_read_long_text_of_near_misses_is_judged_in_a_moment(unit: str) -> None:
+    text = (unit * 100_000)[:100_000] + "fern"
+    began = time.process_time()  # this process only, so a busy machine changes nothing
+
+    _reading(text, text)
+
+    assert time.process_time() - began < 1
 
 
 NAMES = ("Orla Quillfern", "Tidewell", "Marsh Lane 7731", "")
@@ -305,11 +405,69 @@ def test_read_quote_that_is_part_of_a_known_name_is_kept(short: str) -> None:
 
 @pytest.mark.parametrize(
     "secret",
-    ["quill", "orla-quillfern", "Lane Marsh", "Tidewell-moss-9", "Orla fern", "7731"],
-    ids=["part_of_a_word", "joined", "other_order", "in_a_longer_word", "with_another_word", "only_a_number"],
+    [
+        "quill",
+        "orla-quillfern",
+        "Lane Marsh",
+        "Tidewell-moss-9",
+        "Orla fern",
+        "7731",
+        "Tidewell-ledger",
+        "oldtidewell",
+    ],
+    ids=[
+        "part_of_a_word",
+        "joined",
+        "other_order",
+        "in_a_longer_word",
+        "with_another_word",
+        "only_a_number",
+        "led_by_more",
+        "at_the_end_of_a_word",
+    ],
 )
 def test_read_quote_that_only_resembles_a_known_name_is_cut(secret: str) -> None:
     assert _left(f"Say {secret} at the desk.", secret, names=NAMES) == "Say [withheld] at the desk."
+
+
+@pytest.mark.parametrize(
+    ("name", "written"),
+    [
+        ("Dana O'Fern", "Dana O\u2019Fern"),
+        ("Dana O\u2019Fern", "Dana O'Fern"),
+        ("Jos\u00e9 Moss", "Jose\u0301 Moss"),
+        ("Jose\u0301 Moss", "Jos\u00e9 Moss"),
+        ("Tidewell", "Tidewell-led"),
+        ("Tidewell", "Tidewell\u2019s"),
+        ("Fernby (UK) & Co.", "Fernby (UK) & Co."),
+    ],
+    ids=["curly", "straight", "decomposed", "composed", "led", "possessive", "marks"],
+)
+def test_read_known_name_in_another_spelling_is_kept(name: str, written: str) -> None:
+    text = f"Say fern {written} moss."
+
+    assert _left(text, text.removesuffix("."), names=[name]) == f"[withheld] {written} [withheld]."
+
+
+@pytest.mark.parametrize(
+    ("name", "short"),
+    [
+        ("Dana O'Fern", "O\u2019Fern"),
+        ("Jos\u00e9 Moss", "Jose\u0301"),
+        ("Orla Quill", "Orla's"),
+        ("Orla Quill", "Quill-led"),
+    ],
+    ids=["curly", "decomposed", "possessive", "led"],
+)
+def test_read_quote_of_part_of_a_name_in_another_spelling_is_kept(name: str, short: str) -> None:
+    text = f"Ask {short} at the desk."
+
+    assert _left(text, short, names=[name]) == text
+
+
+def test_read_word_that_a_mark_in_a_name_would_match_is_cut() -> None:
+    # As a pattern, the dot in the name stands for any letter.
+    assert _left("Say fernxmoss.", "fernxmoss", names=["fern.moss"]) == "Say [withheld]."
 
 
 def test_read_name_that_is_known_later_is_kept_without_a_second_call() -> None:
