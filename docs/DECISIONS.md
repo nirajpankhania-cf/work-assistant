@@ -1210,14 +1210,14 @@ Two facts drive most entries:
 
 ## D-92 A model reads the employee's texts for the secrets that the patterns miss
 
-- **Chose:** six things (§2.4, §5.4).
+- **Chose:** seven things (§2.4, §5.4).
   - **What M9 reads:** after the patterns, the gateway gives M9 each text of the employee's own that the Evidence agent is about to get, and each answer and decline comment. M9 returns quotes. Code cuts a quote only where it stands in the text.
   - **One call for one text.**
   - **What is never cut:** an ID, a date, a clock time, an amount of time or money, a range of these, and a known name, each in its usual forms. They are kept only if they cover every letter and digit between two spaces: two reviews showed that the mark behind a value does not tell where it ends, and `Tidewell!2024` was half cut. A model can still have a rarer form cut: a time in words, "14 to 18 March", `3/14`, a clock time with seconds, or another currency than dollars, euros and pounds. `3/14` is left out because a card that ends in `04/29` looks the same. The names come from the lists of clients, projects, codes, cities and resources that the gateway passes on, and from the employee's own record. No new service call is made for them.
   - **When M9 fails:** the patterns' cuts stand, and no part of a record that holds the text is quoted (reason `not_read`). After a failure that is about the service, the other texts of that reply are not asked about.
   - **Where it does not read:** the Router, the Submitter, the Reporter and the plug-ins get no M9 call, so none stands on the write path. The request text is not read by M9 yet.
   - **The register's rules are unchanged:** the outbound scan treats M9's cut as it treats a pattern's cut. A find with fewer than two letters or digits is cut in its text and not registered, because it would stop nearly every outbound text.
-  - **A cut stays for the task,** also when a later answer is empty or fails, when its word turns out to be a known name, and when the source is read again. That is the safe side.
+  - **A cut normally stays for the task,** also when a later answer is empty or fails, when its word turns out to be a known name, and when the source is read again. That is the safe side. The known gap is under Cost.
 - **Replaced:** the words "until then the patterns work alone" in D-42. The rest of D-42 stands, with its rule that a text M9 gives no valid answer for is not quoted.
 - **Why:**
   - **It finds more:** on two lists that nobody had read, the patterns missed 95 of 153 secrets. M9 found 88 of the 95 whole. As built it is 90 whole and 1 in part, after faults in our own rule were fixed. It lost none of 1,165 work details. The replies for the first list came from batches. The second list gives the same count in batches and with one call per text.
@@ -1229,6 +1229,7 @@ Two facts drive most entries:
   - **An outage costs citations.** With only M9 down, evidence coverage falls to 0.6 to 0.7, and its gate is 0.85. It was 0.69 and 0.72 in the probe and 0.60 in a run of the built code with stand-in readers.
   - **Time and tokens:** that run made 390 calls, before texts of events and saved records that are only a mail address were left out. Those were 66 of 439 calls in a later run. A request had 8.5 calls, 5.8 seconds and 7,357 tokens in at the median, and 20 calls, 20.0 seconds and 17,437 tokens at the most.
   - **A cut common word can stop an outcome,** because the outbound scan looks for it everywhere. Measured with the 137 words M9 cut from the invented lists against the 44 finished requests: none stops an outcome, one ("725") would stop one draft that asks for 725 USD, and two ("31" and "725") would turn three employee messages into the fixed text.
+  - **A cut can show again on a later read.** This known gap was found in review and accepted by Niraj. When a secret learned later overlaps an earlier cut, a short cut from M9 can come back in that text. If M9 is down, the text is marked as not read and is not quoted. If M9 answers and finds nothing, the text counts as read and can be quoted. It happened in 14 of 15,000 random sequences. No secret that `main` kept in before this change gets out. The planned replacement is a gateway that keeps the first result of each source.
   - **Cuts are held in memory.** After a restart the texts are read again and the second reading may differ. Until then, a cut that the earlier process made is not known. An answer is not read again, so an answer that was not read before a restart can be quoted after it.
   - **An answer is journaled later.** It is saved only after M9 has read it, which can take up to 60 seconds. If the process is killed in that time, the assistant asks the question or shows the draft again. A decline comment is the same.
   - **The proof is thin.** A model wrote the example texts, so real employees' texts may score lower. Julian has not reviewed this.
