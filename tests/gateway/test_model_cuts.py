@@ -122,6 +122,14 @@ def test_checked_request_that_names_no_employee_asks_no_model(
     assert models.read == []
 
 
+def test_checked_request_with_a_secret_cuts_it_from_the_employees_other_texts(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    gateway.checked_request(QUEUED)
+
+    assert _notes(service, gateway, "Planted a juniper by the pier.") == ["Planted a [withheld] by the pier."]
+
+
 # An earlier process kept the text with its cuts, and the reader is down when this one starts.
 def test_checked_request_keeps_the_cuts_of_the_saved_text_when_the_reader_fails(
     gateway: TaskGateway, models: FindsSecrets

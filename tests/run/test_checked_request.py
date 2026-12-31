@@ -40,7 +40,9 @@ def reader() -> FindsSecrets:
 def work(tmp_path: Path, reader: FindsSecrets) -> Work:
     """Works the one request in a process of its own, on the same state folder each time."""
 
-    def work_it(framer: Callable[[Received], RequestFrame] = standins.frame, **changed: Any) -> Outcome:
+    def work_it(
+        framer: Callable[[Received], RequestFrame] = standins.frame, attempt: int = 1, **changed: Any
+    ) -> Outcome:
         tracing = Tracing()
         connect = partial(
             TaskGateway, transport=httpx.MockTransport(Service()), models=TracedModels(reader, tracing)
@@ -54,6 +56,7 @@ def work(tmp_path: Path, reader: FindsSecrets) -> Work:
             lambda _: None,
             connect=connect,
             tracing=tracing,
+            run_attempt=attempt,
         )
         given = replace(standins.agents(framer=framer), **changed)
         return run_task({**QUEUED, "utterance": TOLD}, given, settings).outcome
@@ -118,7 +121,7 @@ def test_run_task_again_with_the_reader_down_does_not_save_the_secret(
     work()
     reader.fails = "timeout"
 
-    work()
+    work(attempt=2)
 
     assert _files_with(tmp_path, SECRET) == []
 
