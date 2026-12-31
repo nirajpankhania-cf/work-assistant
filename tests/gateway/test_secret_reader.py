@@ -190,6 +190,18 @@ def test_read_text_that_was_not_read_is_asked_for_again(first: Answer) -> None:
     assert again.was_read
 
 
+@pytest.mark.parametrize(
+    "later", ["timeout", [], [(1, "nowhere")]], ids=["failure", "empty", "not_in_the_text"]
+)
+def test_read_cut_once_made_is_not_undone_by_a_later_answer(later: Answer) -> None:
+    reader = SecretReader(ScriptedModel({DOOR: [[(1, "juniper"), (1, "jasmine")], later]}))
+    first = reader.read([DOOR], ())
+
+    again = reader.read([DOOR], ())
+
+    assert [reading.spans for reading in again] == [reading.spans for reading in first] == [((25, 32),)]
+
+
 def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> None:
     models = ScriptedModel({DOOR: ["timeout"]})
 

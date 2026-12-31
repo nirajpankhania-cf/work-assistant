@@ -7,6 +7,7 @@ calls this yet.
 import json
 import re
 from collections.abc import Collection, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from itertools import chain
 from typing import NoReturn
@@ -87,11 +88,12 @@ class TextReading:
 class SecretReader:
     """M9 for one task, in memory only. It holds the task's texts, so two tasks never share one."""
 
-    __slots__ = ("_answers", "_models")
+    __slots__ = ("_models", "_quotes", "_were_read")
 
     def __init__(self, models: ModelPort) -> None:
         self._models = models
-        self._answers: dict[str, tuple[Cut, ...]] = {}  # the valid ones, by text
+        self._quotes: dict[str, set[str]] = {}  # what was found in each text, by any answer
+        self._were_read: set[str] = set()  # the texts with a valid answer
 
     def read(self, texts: Sequence[str], names: Collection[str]) -> tuple[TextReading, ...]:
         """One reading for each text, in order. `names`: known names, which are kept in any capitals."""
@@ -99,39 +101,38 @@ class SecretReader:
         return tuple(readings[text] for text in texts)
 
     def _read(self, text: str, names: Collection[str]) -> TextReading:
-        found = self._answers.get(text)
-        if found is None:
-            found = self._ask(text) if any(map(str.isalnum, text.replace(WITHHELD, ""))) else ()
-        if found is None:
-            return TextReading((), was_read=False)
-        reading = _judged(found, text, names)
-        if reading.was_read:
-            self._answers[text] = found
-        return reading
+        if not self._is_known(text):
+            with suppress(ModelFailure, ContractError):
+                self._ask(text)
+        return TextReading(_cuts(self._quotes.get(text, set()), text, names), self._is_known(text))
 
-    def _ask(self, text: str) -> tuple[Cut, ...] | None:
+    def _is_known(self, text: str) -> bool:
+        return text in self._were_read or not any(map(str.isalnum, text.replace(WITHHELD, "")))
+
+    def _ask(self, text: str) -> None:
+        """What an answer finds joins what was found before, so no later answer takes a cut back."""
         # One text in each call: measured, an odd text in the same call moved what was cut in another.
         given = json.dumps([{"number": 1, "text": text}], ensure_ascii=False, indent=1)
-        try:
-            call = ModelCall(call_id="M9", role="reader.mid", prompt_version="v1", input=given)
-            return self._models.ask(call, Cuts).output.secrets
-        except (ModelFailure, ContractError):
-            return None
+        call = ModelCall(call_id="M9", role="reader.mid", prompt_version="v1", input=given)
+        found = self._models.ask(call, Cuts).output.secrets
+        quotes = {cut.quote.strip() for cut in found}
+        placed = {quote for quote in quotes if _places(quote, text)}
+        self._quotes.setdefault(text, set()).update(placed)
+        if placed == quotes and all(cut.text == 1 for cut in found):
+            self._were_read.add(text)
 
     def __repr__(self) -> str:
-        return f"<SecretReader: {len(self._answers)} read>"
+        return f"<SecretReader: {len(self._were_read)} read>"
 
     def __reduce__(self) -> NoReturn:
         raise TypeError("what the secret reader holds is never saved")
 
 
-def _judged(found: tuple[Cut, ...], text: str, names: Collection[str]) -> TextReading:
-    if not found:
-        return TextReading((), was_read=True)
-    placed = {cut.quote.strip(): _places(cut.quote.strip(), text) for cut in found}
-    is_valid = all(placed.values()) and all(cut.text == 1 for cut in found)
-    named = [span for quote, spans in placed.items() if not _is_short_for(quote, names) for span in spans]
-    return TextReading(_without(named, _kept(text, names), text), is_valid)
+def _cuts(quotes: Collection[str], text: str, names: Collection[str]) -> tuple[Span, ...]:
+    if not quotes:
+        return ()
+    named = [span for quote in quotes if not _is_short_for(quote, names) for span in _places(quote, text)]
+    return _without(named, _kept(text, names), text)
 
 
 def _places(quote: str, text: str) -> list[Span]:

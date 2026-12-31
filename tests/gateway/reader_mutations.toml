@@ -26,9 +26,9 @@ rf"{re.escape(quote)}'''
 name = "a quote that is not in the text counts as read"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-is_valid = all(placed.values()) and '''
+if placed == quotes and '''
 new = '''
-is_valid = '''
+if '''
 
 [[mutation]]
 name = "a quote with a wrong number counts as read"
@@ -52,37 +52,49 @@ new = '''
 name = "a failed call reads as nothing found"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-return TextReading((), was_read=False)'''
+names), self._is_known(text))'''
 new = '''
-return TextReading((), was_read=True)'''
+names), was_read=True)'''
 
 [[mutation]]
 name = "a text that cannot be sent stops the task"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-except (ModelFailure, ContractError):'''
+suppress(ModelFailure, ContractError)'''
 new = '''
-except ModelFailure:'''
+suppress(ModelFailure)'''
 
 [[mutation]]
 name = "an answer that is not valid is remembered"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-        if reading.was_read:
-            self._answers'''
+if placed == quotes and all(cut.text == 1 for cut in found):'''
 new = '''
-        if True:
-            self._answers'''
+if True:'''
 
 [[mutation]]
 name = "a valid answer is not remembered"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-            self._answers[text] = found
-'''
+        if not self._is_known(text):'''
 new = '''
-            pass
-'''
+        if True:'''
+
+[[mutation]]
+name = "a later answer takes a cut back"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+self._quotes.setdefault(text, set()).update(placed)'''
+new = '''
+self._quotes[text] = placed'''
+
+[[mutation]]
+name = "what was found is lost when the answer is partly wrong"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+setdefault(text, set()).update(placed)'''
+new = '''
+setdefault(text, set()).update(placed if placed == quotes else ())'''
 
 [[mutation]]
 name = "a repeated text is asked for again in the same read"
@@ -97,9 +109,9 @@ return tuple(self._read(text, names) for text in texts)'''
 name = "a text with nothing left in it is sent"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-self._ask(text) if any(map(str.isalnum, text.replace(WITHHELD, ""))) else ()'''
+ or not any(map(str.isalnum, text.replace(WITHHELD, "")))'''
 new = '''
-self._ask(text)'''
+'''
 
 [[mutation]]
 name = "all texts are sent as one"
@@ -659,9 +671,9 @@ quote: Text'''
 name = "the reader shows the texts it holds"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-{len(self._answers)} read'''
+{len(self._were_read)} read'''
 new = '''
-{self._answers} read'''
+{self._were_read} read'''
 
 [[mutation]]
 name = "the reader can be saved"
@@ -675,7 +687,7 @@ return object.__reduce_ex__(self, 4)'''
 name = "the reader can be read as a dictionary"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-    __slots__ = ("_answers", "_models")
+    __slots__ = ("_models", "_quotes", "_were_read")
 
 '''
 new = '''
