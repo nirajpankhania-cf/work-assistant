@@ -127,6 +127,22 @@ uv run python tools/evaluate.py --data data/dev --labels feedback/dev_labels.jso
   --submission runs/dev/submissions.json --state .state/dev.sqlite --report dev-report.json
 ```
 
+## Look at a finished run in Phoenix
+
+Phoenix is a dashboard for traces. It runs on this machine only and needs no account. Start it in a second terminal. The first start downloads it, which takes about 650 MB on disk:
+
+```sh
+scripts/phoenix.sh
+```
+
+Then send it a finished run, and open <http://127.0.0.1:6006>:
+
+```sh
+uv run assistant trace replay --out runs/dev
+```
+
+Each request is one trace in the project `assistant`. The same command again adds nothing twice.
+
 ## When it does not start
 
 | It says | Do this |
