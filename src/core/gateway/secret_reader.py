@@ -27,22 +27,22 @@ _NTH = rf"{_DAY}(?:st|nd|rd|th)?"
 # Whole names and their usual short forms, so that "sunflower" and "marble 42" are no date.
 _MONTH_NAME = (
     r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?"
-    r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+    r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
 )
 _WEEKDAY = r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)"
 _CLOCK_OF_DATE = r"[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?"
 _FEW, _MANY = r"\d{1,3}(?:[.,]\d+)?", r"\d(?:[\d.,]{0,12}\d)?[km]?"
 _PER = r"(?:/(?:hour|day|night|week|month))?"
 # Parts in capitals only, one of them with a number: wren-wolf-42 and WREN-WOLF-MOSS are passwords.
-_PART = r"(?:[A-Z]+|[A-Z]{0,3}\d{1,8})"
-_ID = rf"(?<![A-Z\d]-)(?=[A-Z]+\d*-)(?:[A-Z]+-)*[A-Z]{{0,3}}\d{{1,8}}(?:-{_PART})*"
+_NUMBERED = r"[A-Z]{0,3}\d{1,8}"
+_ID = rf"(?<![A-Z\d]-)(?=[A-Z]+\d*-)(?:[A-Z]+-)*{_NUMBERED}(?:-(?:[A-Z]+|{_NUMBERED}))*"
 # 12-24-36 opens a padlock, so it is no date here.
 _KINDS = (
-    rf"{_YEAR}[-/]{_MONTH}[-/]{_DAY}(?:{_CLOCK_OF_DATE})?",
+    rf"{_YEAR}[-/.]{_MONTH}[-/.]{_DAY}(?:{_CLOCK_OF_DATE})?",
     rf"{_DAY}[/.]{_DAY}[/.](?:{_YEAR}|\d{{2}})",
     rf"{_DAY}/{_MONTH}",  # not 3/14: a card that ends in 04/29 looks the same
-    rf"{_DAY}-{_DAY}-{_YEAR}",
-    rf"{_NTH}(?:{_TO}{_NTH})?(?:\s+(?:of\s+)?|-){_MONTH_NAME}(?:(?:,?\s+|-){_YEAR})?",
+    rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_MONTH}-\d{{2}})",  # with a short year, a real month
+    rf"{_NTH}(?:{_TO}{_NTH})?(?:\s+(?:of\s+)?|-){_MONTH_NAME}(?:(?:,?\s+|-)(?:{_YEAR}|['\u2019]\d{{2}}))?",
     rf"{_MONTH_NAME}\s+{_NTH}(?:{_DASH}{_NTH})?(?:,?\s+{_YEAR})?",
     rf"{_MONTH_NAME}\s+{_YEAR}",
     _WEEKDAY,

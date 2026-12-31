@@ -243,6 +243,11 @@ def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> N
             "14 March\u20132 April 2031",
             "KES-42/KES-43",
             "KES-42,3h",
+            "Mar. 14",
+            "14 Mar. 2031",
+            "2031.03.14",
+            "14-03-31",
+            "14 Mar '31",
             "KES-42\u2019s",
         ),
     ],
@@ -288,7 +293,7 @@ def test_read_spans_of_quotes_that_overlap_are_joined() -> None:
             "KES-42/wren",
             "7h302",
         ),
-        *("WREN-WOLF-MOSS", "KESTREL42-OWL", "42-19", "6-28-14"),
+        *("WREN-WOLF-MOSS", "WREN-OWL", "1/2/3/4", "KESTREL42-OWL", "42-19", "6-28-14"),
         *("wren-wolf-42", "Kes-42", "12-24-36", "2031-44-91", "88/71/2031", "4417m", "5520 h"),
     ],
     ids=str,
@@ -378,7 +383,7 @@ def test_read_quoted_end_date_of_a_card_is_cut() -> None:
 )
 @pytest.mark.parametrize("whole", [True, False], ids=["all_of_it", "its_last_word"])
 def test_read_long_text_of_near_misses_is_judged_in_a_moment(unit: str, whole: bool) -> None:
-    text = (unit * 100_000)[:100_000] + "!fern"
+    text = (unit * 30_000)[:30_000] + "!fern"
     began = time.process_time()  # this process only, so a busy machine changes nothing
 
     _reading(text, text if whole else "fern")

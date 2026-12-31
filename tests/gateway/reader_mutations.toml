@@ -141,7 +141,7 @@ new = '''
 name = "an ISO date is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-rf"{_YEAR}[-/]{_MONTH}[-/]{_DAY}(?:{_CLOCK_OF_DATE})?"'''
+rf"{_YEAR}[-/.]{_MONTH}[-/.]{_DAY}(?:{_CLOCK_OF_DATE})?"'''
 new = '''
 r"(?!)"'''
 
@@ -157,9 +157,9 @@ new = '''
 name = "an ISO date is cut when it has slashes"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-{_YEAR}[-/]{_MONTH}'''
+{_YEAR}[-/.]{_MONTH}'''
 new = '''
-{_YEAR}-{_MONTH}'''
+{_YEAR}[-.]{_MONTH}'''
 
 [[mutation]]
 name = "a date in numbers is cut"
@@ -189,17 +189,17 @@ rf"{_DAY}/{_DAY}"'''
 name = "a date in numbers with dashes is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-rf"{_DAY}-{_DAY}-{_YEAR}"'''
+rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_MONTH}-\d{{2}})"'''
 new = '''
-r"(?!)"'''
+rf"{_DAY}-{_MONTH}-\d{{2}}"'''
 
 [[mutation]]
 name = "a combination with dashes is a date"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-rf"{_DAY}-{_DAY}-{_YEAR}"'''
+rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_MONTH}-\d{{2}})"'''
 new = '''
-rf"{_DAY}-{_DAY}-\d{{2,4}}"'''
+rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_DAY}-\d{{2}})"'''
 
 [[mutation]]
 name = "a range of days is cut"
@@ -390,9 +390,9 @@ new = '''
 name = "words in capitals with no number are a charge code"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-[A-Z]{{0,3}}\d{{1,8}}(?:-{_PART})*'''
+(?:[A-Z]+-)*{_NUMBERED}(?:-(?:[A-Z]+|{_NUMBERED}))*'''
 new = '''
-[A-Z]{{0,3}}\d{{0,8}}(?:-{_PART})*'''
+(?:[A-Z]+-)*(?:[A-Z]+|{_NUMBERED})(?:-(?:[A-Z]+|{_NUMBERED}))*'''
 
 [[mutation]]
 name = "numbers joined by dashes are a charge code"
@@ -406,17 +406,17 @@ new = '''
 name = "a long word with a number behind it is part of a charge code"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-[A-Z]{0,3}\d{1,8})'''
+_NUMBERED = r"[A-Z]{0,3}'''
 new = '''
-[A-Z]*\d{1,8})'''
+_NUMBERED = r"[A-Z]*'''
 
 [[mutation]]
 name = "a charge code with words behind its number is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-\d{{1,8}}(?:-{_PART})*'''
+(?:[A-Z]+-)*{_NUMBERED}(?:-(?:[A-Z]+|{_NUMBERED}))*'''
 new = '''
-\d{{1,8}}'''
+(?:[A-Z]+-)*{_NUMBERED}'''
 
 [[mutation]]
 name = "a word that starts like a month is a date"
@@ -651,3 +651,35 @@ old = '''
 re.sub(rf"{_ENDINGS}$", "", quote)'''
 new = '''
 quote'''
+
+[[mutation]]
+name = "an ISO date is cut when it has dots"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{_YEAR}[-/.]{_MONTH}'''
+new = '''
+{_YEAR}[-/]{_MONTH}'''
+
+[[mutation]]
+name = "a date with dashes and a short year is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_MONTH}-\d{{2}})"'''
+new = '''
+rf"{_DAY}-{_DAY}-{_YEAR}"'''
+
+[[mutation]]
+name = "a year behind an apostrophe is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:{_YEAR}|['\u2019]\d{{2}})'''
+new = '''
+{_YEAR}'''
+
+[[mutation]]
+name = "a month's short form with a dot is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+|dec(?:ember)?)\.?"'''
+new = '''
+|dec(?:ember)?)"'''
