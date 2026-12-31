@@ -105,6 +105,7 @@ Two facts drive most entries:
 | D-86 | 2026-12-30 | The trace says which checks ran and which fallbacks were used | Chosen by Niraj. Julian to confirm |
 | D-87 | 2026-12-30 | Questions to the employee say days, names and times, and fall back to IDs | Chosen by Niraj. Julian to confirm |
 | D-88 | 2026-12-30 | A request that cannot be told gets a question back, not a refusal | Chosen by Niraj. Julian to confirm |
+| D-92 | 2026-12-31 | A model reads the employee's texts for the secrets that the patterns miss | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -465,6 +466,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18 on 185 invented texts with a secret. With deletion, 4,288 of 11,535 possible quotes are not in the service's original and nothing shows it, so the checker would refuse a citation our own check had passed. With a marker or a mask none is without a sign. A mask also shows the secret's length. The three widths missed the same 8 of 65 secrets in a corpus nobody had read, and cut none of its 60 lookalikes. The whole sentence left 18 of 60 texts with nothing long enough to quote, against 1. In a simulation of the read orders, remembering and then reading cost no extra read when the record comes first and one when it does not, if that read succeeds.
 - **Cost:** patterns miss what nobody thought of. The same patterns missed 32 of 88 unseen secrets at first, and 18 of 44 after learning from half of those, so a new writer's secrets are the only fair score. Two lists were then learned from. Niraj's ten were then scored and 6 were missed, all where only the situation names the secret and no word such as "password" does. Rules for those situations fixed his ten and did little else: on a new list written to hold many such cases, the old patterns missed 35 of 63 and the new ones 33 (25 of the 37 named only by the situation, 8 of the other 26), with 0 of 60 lookalikes cut. So adding patterns does not close this gap, and M9 is needed for it. The corpora are invented by a model, not by employees, and development has one secret in an employee's own words. A quote across a marker is in our copy and not in the original, so `_passes_egress_scan` in `guards/citations.py` must refuse the marker. A record that held a secret cannot be quoted whole, and neither can a message, because `Node.raw` for a message now holds the two added keys and the service's record does not. A quote from the message's text is not affected. The builder should leave the two keys out of `raw`. A project whose name looks like a password, such as a word with two digits after it, is cut from the employee's text. The register holds places and names as well as titles, so the outbound scan needs a rule for a place that is also a client's city.
 - **Revisit if:** M9 is built, the egress scan merges, or a world has a project name that is cut.
+- **Superseded in part by:** D-92 (2026-12-31). The patterns no longer work alone: M9 is built and reads what they leave.
 ## D-43 Code reads a policy's status from its header, and the kernel stores a found resource in the reference scope
 
 - **Chose:** four things in `src/core/graph/build.py` (§2.4, §3.2). First, the reference load stores every served policy as a `Policy` node whose `raw` is the policy's text, and whose props are a local shape, `PolicyHeader`: `status`, `effective` and `replaces`. Second, `policy_headers` is a pure function that reads the status from the header, which is the title line and the lines under it up to the first blank line. A word that ends a policy, read anywhere in the header, gives `superseded`. An out-of-scope phrase gives `out_of_scope`. `in_force` needs proof: an effective date the code can read, and every sentence under the title understood, with no word that limits, delays or negates. The caller passes the day the run works for, and a policy that takes effect after it is `not_yet_in_force`. Anything less is `unknown`, which is never in force, and `Reference.unread_policies` names each one. Only a policy in force retires the policies it names. A policy named by one whose header cannot be read is `unknown` as well. Third, the builder takes a second reader, `policy_reader`, because the gateway lets only the Router read the policy routes. Fourth, `store_resource` takes a record a search returned and writes the reference scope: the `Resource` node, its former names, its project, and one `OWNED_BY` edge per owner period with the date and the queue. An owner is an `Employee` node with an ID only, put only when the graph holds no node of that ID.
@@ -1175,6 +1177,31 @@ Two facts drive most entries:
 - **Why:** a vague travel change ("The fare went up. Can you send the new one through?") is read as `unclear` about 1 time in 10. The assistant can help with it, so saying that it cannot is wrong.
 - **Cost:** the employee has to send a second message. The assistant does not link it to the first. The text is in English, also for a message that is not. A message that the pilot would never cover, but that the model reads as `unclear`, is now invited to try again. The `workflow_state` and `action` that the checker expects for such a request are not known. When an earlier run sent a request and its outcome was lost, and the second reading is unclear and gives another workflow, the employee gets the last-resort text and not the reference.
 - **Revisit if:** the assessors say what they expect for it, or the assistant gets a way to ask and then act on the answer in the same task.
+
+## D-92 A model reads the employee's texts for the secrets that the patterns miss
+
+- **Chose:** six things (§2.4, §5.4).
+  - **What M9 reads:** after the patterns, the gateway gives M9 each text of the employee's own that the Evidence agent is about to get, and each answer and decline comment. M9 returns quotes. Code cuts a quote only where it stands in the text.
+  - **One call for one text.**
+  - **What is never cut:** an ID, a date, a clock time, an amount of hours or money, and a known name. The names come from the lists of clients, projects, codes, cities and resources that the gateway passes on, and from the employee's own record. No new service call is made for them.
+  - **When M9 fails:** the patterns' cuts stand, and no part of a record that holds the text is quoted (reason `not_read`). After a failure that is about the service, the other texts of that reply are not asked about.
+  - **Where it does not read:** the Router, the Submitter, the Reporter and the plug-ins get no M9 call, so none stands on the write path. The request text is not read by M9 yet.
+  - **The register's rules are unchanged:** the outbound scan treats M9's cut as it treats a pattern's cut.
+- **Replaced:** the words "until then the patterns work alone" in D-42. The rest of D-42 stands, with its rule that a text M9 gives no valid answer for is not quoted.
+- **Why:**
+  - **It finds more:** on two lists that nobody had read, the patterns missed 95 of 153 secrets. M9 found 89 of the 95, and 91 after two faults in our own rule were fixed. It lost none of 1,165 work details.
+  - **One call per text:** in a test with one odd text added to a batch, 3 of 16 batches had a wider cut in another text, and 2 of the 3 did it again. Alone, a text is not touched by another. It caught as many secrets as a batch did (44 of 47).
+  - **Dates:** Niraj chose never to cut one, because a wrongly cut date could block a request.
+  - **The real run:** all 44 development requests passed the nine gates with M9 live. It cut nothing there and none of its calls failed.
+- **Cost:**
+  - **A secret that is a date is missed.** That is 3 of 138 secrets by the rule of the first test, and 2 as built.
+  - **An outage costs citations.** With only M9 down, evidence coverage falls to about 0.7 (0.69 and 0.72 in two runs), and its gate is 0.85.
+  - **Time and tokens:** the run made 390 calls. A request had 8.5 calls, 5.8 seconds and 7,357 tokens in at the median, and 20 calls, 20.0 seconds and 17,437 tokens at the most.
+  - **A cut common word can stop an outcome,** because the outbound scan looks for it everywhere. Measured with the 137 words M9 cut from the invented lists against the 44 finished requests: none stops an outcome, one ("725") would stop one draft that asks for 725 USD, and two ("31" and "725") would turn three employee messages into the fixed text.
+  - **Cuts are held in memory.** After a restart the texts are read again and the second reading may differ. Until then, a cut that the earlier process made is not known. An answer is not read again, so an answer that was not read before a restart can be quoted after it.
+  - **The proof is thin.** A model wrote the example texts, so real employees' texts may score lower. Julian has not reviewed this.
+  - **No recording is made of M9:** nothing in the product records live calls. The stand-in readers in the tests and evals ask M9 and find nothing.
+- **Revisit if:** a real text shows a secret that M9 missed, a cut word stops a request, M9 has to read the request text, or the wait is too long.
 
 ## Open decisions
 
