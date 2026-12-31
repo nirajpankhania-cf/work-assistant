@@ -5,7 +5,8 @@ is a function in this process. `gather`, `preflight` and `submit` only leave wha
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -24,8 +25,10 @@ from core.orchestration.handover import answer_pointer
 from core.orchestration.registry import SpecialistInput, WorkflowSpec
 from core.orchestration.state import TaskState
 from core.ports.graph_store import TaskGraph, UnknownNode
+from core.ports.telemetry import Span
 from core.report.outcome import Report
 from core.run.task import Agents, Settings, in_state, task_run
+from core.telemetry.spans import SpanKind
 from core.telemetry.tracing import Tracing
 from tests.router.rows import (
     IT_ROWS,
@@ -265,3 +268,57 @@ def test_request_for_access_that_is_held_is_recorded_as_changed_also_after_an_an
         "assistant.route_after": "no_action",
         "assistant.finding_id": "F-2",
     }
+
+
+# ---------- a record for the trace never costs the request ----------
+LONG_TASK = "T" * 60  # with it, the state still holds every ID but the finding's
+NO_ENTRIES = c.TimesheetFacts(week_start=None, entries=(), confirmed_minutes=0, open_items=())
+
+
+def _changed_by(finding_id: str, kind: str) -> AnyProposal:
+    """A proposal that this finding turned from the first action."""
+    found = (finding(kind, finding_id),)
+    if kind == "existing_timesheet":
+        return c.Proposal[Any, Any](facts=NO_ENTRIES, findings=found)
+    return trip("P-1", findings=found) if kind == "pending_trip_request" else nothing_drafted(findings=found)
+
+
+@pytest.mark.parametrize(
+    ("task_id", "intent", "kind", "unfit", "ends"),
+    [
+        (LONG_TASK, NEW_TRIP, "pending_trip_request", f"{LONG_TASK}:trip:pending_trip_request", "amend"),
+        (
+            TASK,
+            c.TimesheetIntent(week_start=None),
+            "existing_timesheet",
+            "existing_timesheet:X/1",
+            "no_action",
+        ),
+        (TASK, NEEDS_ACCESS, "holds_access", "F 2", "no_action"),
+    ],
+    ids=["long task ID", "record ID with a slash", "ID with a space"],
+)
+def test_request_whose_finding_id_does_not_fit_the_state_ends_as_with_one_that_fits(
+    tmp_path: Path, task_id: str, intent: Any, kind: str, unfit: str, ends: str
+) -> None:
+    fits = _work(tmp_path / "fits", intent, _changed_by("F-2", kind), task_id=task_id)
+
+    ended = _work(tmp_path / "unfit", intent, _changed_by(unfit, kind), task_id=task_id)
+
+    assert (ended.outcome, ended.outcome.action) == (fits.outcome, ends)
+    assert recorded_changes(tmp_path / "unfit", task_id) == []
+
+
+class _FailsOnADecision(Tracing):
+    @contextmanager
+    def span(self, kind: SpanKind, name: str) -> Iterator[Span]:
+        if kind == "decision":
+            raise OSError
+        with super().span(kind, name) as span:
+            yield span
+
+
+def test_incident_whose_line_cannot_be_written_is_sent_all_the_same(tmp_path: Path) -> None:
+    ended = _work(tmp_path, NEEDS_ACCESS, BROKEN_ACCESS, tracing=_FailsOnADecision())
+
+    assert (ended.outcome.action, ended.outcome.receipt_ref) == ("submit", "K-1")

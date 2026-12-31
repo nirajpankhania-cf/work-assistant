@@ -17,7 +17,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
-from pydantic import JsonValue
+from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from core.agents.liaison import Liaison
 from core.agents.router import nearest_workflow, pick_policy
@@ -47,7 +47,7 @@ from core.journal import Journal, NotConfirmed, open_journal
 from core.orchestration.graph import Bodies, TaskGraphBuilder, Update, run_to_end, task_graph
 from core.orchestration.handover import Evidence, answer_pointer
 from core.orchestration.registry import EvidenceRead, SpecialistInput, WorkflowSpec
-from core.orchestration.state import TaskState
+from core.orchestration.state import StateId, TaskState
 from core.ports.employee_channel import Confirmed, DeclineReply, EmployeeChannel
 from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import ModelPort
@@ -68,6 +68,7 @@ Received = Mapping[str, Any]
 GRAPH_FILE = "graph.sqlite"
 # Where the graph is. The journal says what the world was told (rule 9).
 CHECKPOINT_FILE = "checkpoints.sqlite"
+_STATE_ID: TypeAdapter[str] = TypeAdapter(StateId)
 # The agent whose handle a plug-in's specialist reads through (§2.3).
 _SPECIALISTS: Mapping[Workflow, Agent] = {"timesheet": "timesheet", "travel": "travel", "it": "access"}
 _SOURCES: Mapping[GetRoute, Source] = {
@@ -381,10 +382,11 @@ class TaskRun:
         first = None
         # Only on the pass before any stop: after one, the end is not a finding's doing.
         if stopped is None and proposal is not None:
-            frame = self._frame_of(state)
-            first = first_action(frame)
-            if finding_id := became_incident(frame, proposal, answered=self._is_answered()):
-                guard_spans.became_incident(self._tracing, finding_id)
+            with suppress(Exception):  # what is kept for the trace never costs the request
+                frame = self._frame_of(state)
+                first = first_action(frame)
+                if finding_id := became_incident(frame, proposal, answered=self._is_answered()):
+                    guard_spans.became_incident(self._tracing, finding_id)
         return routed(decide(rows, proposal, stopped, first), stopped)
 
     def _preflight(self, state: TaskState) -> Update:
@@ -575,17 +577,30 @@ def _nothing_yet(_state: TaskState) -> Update:
 
 def routed(decision: RouteDecision, stopped: Event) -> Update:
     """What `route` writes. The write's status is written here too, so the edge out of `route` reads only
-    what this update holds (D-48)."""
+    what this update holds (D-48).
+
+    A change is kept for the trace alone. One whose finding has an ID the state does not take is left out,
+    because the state would refuse the whole update, and the request with it (D-89).
+    """
     write = stopped.result if isinstance(stopped, WriteEnded) else None
+    kept = _fits_the_state(decision.changed_by_finding)
     return {
         "action": decision.action,
         "reason": decision.reason,
         "missing": decision.missing,
-        "changed_from": decision.changed_from,
-        "changed_by_finding": decision.changed_by_finding,
+        "changed_from": decision.changed_from if kept else None,
+        "changed_by_finding": decision.changed_by_finding if kept else None,
         "write_status": write.status if write is not None else None,
         "receipt_ref": write.record_id if write is not None else None,
     }
+
+
+def _fits_the_state(an_id: str | None) -> bool:
+    try:
+        _STATE_ID.validate_python(an_id)
+    except ValidationError:
+        return False
+    return True
 
 
 def _said_by_frame(state: TaskState) -> NotCovered | None:
