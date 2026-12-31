@@ -18,12 +18,13 @@ CALENDAR: GetRoute = "/v1/employees/{id}/calendar"
 NOTES: GetRoute = "/v1/employees/{id}/notes"
 SECRET = "juniper"
 TOLD = "The side door opens with juniper after six."
+TOLD_TWICE = f"{TOLD} So does the gate."  # the model also quotes a word that is not in it
 CUT = "The side door opens with [withheld] after six."
 
 
 @pytest.fixture
 def models() -> FindsSecrets:
-    return FindsSecrets({TOLD: SECRET})
+    return FindsSecrets({TOLD: [SECRET], TOLD_TWICE: [SECRET, "jasmine"]})
 
 
 @pytest.fixture
@@ -280,6 +281,14 @@ def test_read_note_when_the_reader_fails_marks_the_text_as_not_read(
     [given] = _notes(service, gateway, "My password is Heron42lake.")
 
     assert gateway.register.is_unread(str(given))
+
+
+def test_read_note_when_a_quote_is_not_in_it_cuts_the_others_and_marks_what_is_left(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    [given] = _notes(service, gateway, TOLD_TWICE)
+
+    assert (given, gateway.register.is_unread(str(given))) == (f"{CUT} So does the gate.", True)
 
 
 def test_read_note_that_was_read_is_not_marked(service: RecordingService, gateway: TaskGateway) -> None:
