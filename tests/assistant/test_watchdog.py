@@ -479,3 +479,48 @@ def test_watch_with_too_many_asks_affected_names_no_request(
 
     kept = [(out.parent / name).read_text("utf-8") for name in _alert_files(out)]
     assert [text for text in ("T-77", "M1", "timeout") if text in f"{said}{kept}{machine.shown}"] == []
+
+
+# ---------- the text of an exception ----------
+SECRET = "Heron42lake"
+
+
+def _spoil_the_journal(state: Path) -> None:
+    _change(state.parent, f"UPDATE runs SET started = '{SECRET}'")
+
+
+def _spoil_a_line(state: Path) -> None:
+    _damage_an_ask(state, "2031-", SECRET)
+
+
+@pytest.mark.parametrize(
+    ("spoil", "told"),
+    [
+        (_spoil_the_journal, "the journal cannot be read"),
+        (_spoil_a_line, "they cannot be read: 1 trace line"),
+    ],
+    ids=["the journal", "a trace line"],
+)
+def test_watch_tells_that_something_cannot_be_read_without_the_text_of_the_exception(
+    out: Path, run: RunJournal, machine: Machine, spoil: Callable[[Path], None], told: str
+) -> None:
+    leave_asks(out / "state", *[FAILED] * 4, task_id="T-1", started=_ago(1))
+    spoil(out / "state")
+
+    _, said = machine.watch(out)
+
+    kept = [(out.parent / name).read_text("utf-8") for name in _alert_files(out)]
+    everything = f"{said}{kept}{machine.shown}"
+    assert (told in everything, SECRET in everything) == (True, False)
+
+
+def test_watch_of_a_trace_folder_it_cannot_list_does_not_show_the_text_of_the_exception(
+    out: Path, tmp_path: Path, machine: Machine
+) -> None:
+    state = tmp_path / SECRET  # the exception names the folder
+    state.mkdir()
+    (state / FOLDER).write_text("", encoding="utf-8")
+
+    _, said = watch(out, state, DAY, machine.notify, now=lambda: machine.now, wait=machine.wait)
+
+    assert ("the trace files cannot be read" in said, SECRET in f"{said}{machine.shown}") == (True, False)

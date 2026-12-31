@@ -179,3 +179,13 @@ name = "a missed run is lost when another alert does not stand"
 file = "../../src/assistant/watchdog.py"
 old = "return max(missed, affected)"
 new = "return affected"
+
+[[mutation]]
+name = "the text of an exception from the journal is in the alert"
+file = "../../src/assistant/watchdog.py"
+old = '''    except Exception:  # whatever is wrong with it, the operator must hear of it
+        return State.UNREAD, ""
+'''
+new = '''    except Exception as raised:
+        return State.UNREAD, f"{raised}\n"
+'''
