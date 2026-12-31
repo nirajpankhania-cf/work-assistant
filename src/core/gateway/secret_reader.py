@@ -145,20 +145,27 @@ class SecretReader:
     def cut(self, value: Any, register: Register, names: Collection[str], *, by_employee: bool) -> Any:
         """The value with a marker in place of each secret that M9 finds in its texts. `by_employee`: the
         employee wrote them. A secret of another person's text is not carried into the employee's."""
-        texts = texts_in(value)
-        readings = dict(zip(texts, self.read(texts, names), strict=True))
+        first = {text: self._as_first_given(text, register) for text in texts_in(value)}
+        readings = dict(zip(first.values(), self.read(tuple(first.values()), names), strict=True))
         found = [text[slice(*span)] for text, reading in readings.items() for span in reading.spans]
         for secret in found:
             register.add_secret(secret) if by_employee else register.add(secret)
         if found and by_employee:
             register.mark_own_secret()
 
-        def cleaned(text: str) -> str:
+        def cleaned(given: str) -> str:
+            text = first[given]
             after = marked(text, [*readings[text].spans, *register.secrets_in(text)])
             register.mark_reading(after, was_read=readings[text].was_read)
             return after
 
         return each_text(value, cleaned)
+
+    def _as_first_given(self, text: str, register: Register) -> str:
+        """A source read again comes with the secrets cut that the register has learned since. That is still
+        the text that was read, so what was cut from it stays cut and no model is asked again."""
+        known = (each for each in self._readings if marked(each, register.secrets_in(each)) == text)
+        return next(known, text)
 
     def _ask(self, text: str, names: Collection[str], before: Collection[Span]) -> TextReading:
         # One text in each call: measured, an odd text in the same call moved what was cut in another.

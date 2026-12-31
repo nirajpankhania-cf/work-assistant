@@ -903,3 +903,19 @@ old = '''
 SecretReader(models) if models is not None else None'''
 new = '''
 None'''
+
+[[mutation]]
+name = "a source read again is a new text"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+return next(known, text)'''
+new = '''
+return text'''
+
+[[mutation]]
+name = "a source read again is known only while the register is the same"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+marked(each, register.secrets_in(each)) == text'''
+new = '''
+each == text'''
