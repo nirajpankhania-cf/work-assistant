@@ -1,7 +1,9 @@
-"""Every test is cut off from the network and from real settings, unless it is marked `live`."""
+"""Every test is cut off from the network and from real settings, unless it is marked `live`. None shows a
+notification."""
 
 import os
 import socket
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -18,6 +20,8 @@ def _require_loopback(host: object) -> None:
 
 @pytest.fixture(autouse=True)
 def _isolation(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Also for a live test: no test shows a real notification on the machine that runs it.
+    monkeypatch.setattr("assistant.alert.OSASCRIPT", Path("/no/notification/in/a/test"))
     if request.node.get_closest_marker("live"):
         return
     for name in list(os.environ):
