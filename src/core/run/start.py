@@ -67,12 +67,15 @@ def served_policies(router: ServiceReader) -> dict[str, str]:
         raise RunStopped("the policies cannot be read") from None
 
 
-def check_readers(tasks: Sequence[Received], on: date, models: ModelPort) -> None:
-    """Has the first request with words read once. The reader tries every model before it gives up (§8.1)."""
+def check_readers(
+    tasks: Sequence[Received], on: date, models: ModelPort, checked: Callable[[Received], Received]
+) -> None:
+    """Has the first request with words read once. The reader tries every model before it gives up (§8.1).
+    `checked` gives a request as any model may read it, so M9 has read it first (§5.4)."""
     for task in tasks:
         try:
-            typed = Task.model_validate_json(json.dumps(task))
-        except ContractError:
+            typed = Task.model_validate_json(json.dumps(checked(task)))
+        except (ContractError, ServiceFailure):  # the second: IDs that the gateway refuses
             continue  # it ends as `clarify` when its turn comes
         if has_no_words(typed):
             continue

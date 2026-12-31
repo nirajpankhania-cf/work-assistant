@@ -5,7 +5,7 @@ import os
 import sys
 import time
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
 from functools import partial
@@ -16,6 +16,7 @@ from assistant.lease import Busy, held
 from core.contracts import Outcome
 from core.gateway.client import ScopeRefused, TaskGateway, read_queue
 from core.journal import RunJournal
+from core.ports.model import ModelPort
 from core.ports.service import ServiceFailure
 from core.run.alarm import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
@@ -208,7 +209,7 @@ def _work_the_queue(
             with no_longer_than(options.request_seconds):
                 day_of_the_run(_router(url, tasks))
                 models = models_for(url, options.replay, settings)
-                check_readers(_open(tasks, setup.state_folder), setup.on, models)
+                check_readers(_open(tasks, setup.state_folder), setup.on, models, _checked(url, models))
         except TimeUp:
             raise RunStopped("the service or the readers do not answer in time") from None
 
@@ -271,7 +272,7 @@ def _prepared(
         return None
     router = _router(url, (*tasks, *queued))  # the chosen one first
     on = day_of_the_run(router)
-    check_readers(_open(tasks, state_folder), on, models)
+    check_readers(_open(tasks, state_folder), on, models, _checked(url, models))
     if not writes_enabled:
         (state_folder / WRITES_OFF).touch()
         _say("warning: writes are off, so nothing will be sent")
@@ -311,6 +312,16 @@ def _router(url: str, tasks: Sequence[Received]) -> Patient:
             gateway = TaskGateway(url, task["task_id"], str(task.get("employee_id")))
             return Patient(gateway.client("router"), time.sleep)
     raise RunStopped("no request in the queue has IDs that can be used")
+
+
+def _checked(url: str, models: ModelPort) -> Callable[[Received], Received]:
+    """Each request in a gateway of its own, so that no two share what M9 found."""
+
+    def checked(task: Received) -> Received:
+        gateway = TaskGateway(url, task["task_id"], str(task.get("employee_id")), models=models)
+        return gateway.checked_request(task)
+
+    return checked
 
 
 def _queue(url: str) -> Received:
