@@ -256,6 +256,7 @@ SENTENCES: dict[str, Case] = {
     ),
     "preferences": _by_span(_model("M5"), sentence="Read the travel preferences."),
     "a name": _by_span(_model("M6"), sentence="Matched the words to a company list."),
+    "texts read for secrets": _by_span(_model("M9"), sentence="Looked for secrets in the employee's texts."),
     "a second reading": _by_span(_model("M11"), sentence="Read it a second time, to be sure of the hours."),
     "a history of access": _by_span(
         _model("M14"), sentence="Read in the messages if the access ever worked."
