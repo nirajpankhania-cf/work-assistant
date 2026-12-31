@@ -307,7 +307,7 @@ def _asks_for_access(history: Any = "unknown") -> RequestFrame:
 def test_became_incident_names_the_finding_that_the_access_is_held(history: Any) -> None:
     proposal = ticket(ticket_type="incident", findings=(finding("open_ticket"), *HELD))
 
-    assert became_incident(_asks_for_access(history), proposal) == "F-2"
+    assert became_incident(_asks_for_access(history), proposal, answered=False) == "F-2"
 
 
 @pytest.mark.parametrize(
@@ -334,4 +334,10 @@ def test_became_incident_names_the_finding_that_the_access_is_held(history: Any)
 def test_became_incident_when_no_evidence_made_it_one_names_nothing(
     frame: RequestFrame, proposal: AnyProposal
 ) -> None:
-    assert became_incident(frame, proposal) is None
+    assert became_incident(frame, proposal, answered=False) is None
+
+
+def test_became_incident_after_the_employee_answered_names_nothing() -> None:
+    proposal = ticket(ticket_type="incident", findings=HELD)
+
+    assert became_incident(_asks_for_access(), proposal, answered=True) is None

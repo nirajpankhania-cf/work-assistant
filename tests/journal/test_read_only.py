@@ -54,6 +54,18 @@ def test_last_beat_is_the_heartbeat_of_the_run_that_holds_the_lease(tmp_path: Pa
         assert reader.last_beat() == NOON
 
 
+def test_last_beat_of_a_run_that_beat_again_is_the_later_time(tmp_path: Path) -> None:
+    lasts, later = timedelta(minutes=1), NOON + timedelta(minutes=5)
+    journal = open_journal(tmp_path)
+    run = journal.for_run("run-1")
+    run.take_lease(NOON, lasts)
+    run.beat(later, lasts)
+    journal.close()
+
+    with only_reading(tmp_path) as reader:
+        assert reader.last_beat() == later
+
+
 def test_last_beat_is_none_when_the_run_let_go_of_the_lease(tmp_path: Path) -> None:
     _worked(tmp_path)
 

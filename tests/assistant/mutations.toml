@@ -41,6 +41,12 @@ old = '"DELETE FROM lease WHERE run_id = ?", (self._run_id,)'
 new = '"DELETE FROM lease"'
 
 [[mutation]]
+name = "the last heartbeat is the time when the run started"
+file = "../../src/core/journal.py"
+old = '"SELECT heartbeat FROM lease").fetchall()]'
+new = '"SELECT started FROM runs JOIN lease USING (run_id)").fetchall()]'
+
+[[mutation]]
 name = "a run waits for a live one and never says that it is busy"
 file = "../../src/assistant/lease.py"
 old = "if beat != first:"

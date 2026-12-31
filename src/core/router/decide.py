@@ -84,13 +84,17 @@ def first_action(frame: RequestFrame) -> Action:
     return "amend" if asks_for_a_change else "submit"
 
 
-def became_incident(frame: RequestFrame, proposal: Proposal[Any, Any]) -> Id | None:
+def became_incident(frame: RequestFrame, proposal: Proposal[Any, Any], *, answered: bool) -> Id | None:
     """The finding that turned a request for access into the report of a fault. None: nothing did.
 
     The ticket itself is still sent as `submit`, so the action does not show this change.
+    `answered`: the employee has answered a question about the request. It was asked because the records left
+    the ticket open, so the answer is the cause and no finding is.
     """
     intent, ticket = frame.intent, proposal.draft
     if not isinstance(ticket, ITDraft) or ticket.ticket_type != "incident":
+        return None
+    if answered:
         return None
     if not isinstance(intent, ITIntent) or intent.history == "worked_before":  # the request says so itself
         return None
