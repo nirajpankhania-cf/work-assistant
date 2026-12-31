@@ -56,11 +56,13 @@ def _cut_off(phoenix: str, sent: list[int], tasks: int) -> str:
 
 def _left_out(every: list[Found], tasks: int) -> list[str]:
     skipped, running = sum(found.skipped for found in every), sum(found.running for found in every)
-    ownerless, untraced = sum(found.no_request for found in every), tasks - len(every)
+    ownerless = sum(found.no_request for found in every)
+    # Its file cannot be read, or is empty, or has no line that can be read.
+    untraced = tasks - sum(bool(found.spans or found.running or found.no_request) for found in every)
     return [
         text
         for number, text in (
-            (skipped, f"skipped: {count(skipped, 'line')} that cannot be read"),
+            (skipped, f"skipped: {count(skipped, 'line')}, damaged or there twice"),
             (running, f"not sent: {count(running, 'request')} with no end yet, because the run is at work"),
             (ownerless, f"not sent: {count(ownerless, 'start')} of a request whose own lines are lost"),
             (untraced, f"not sent: {count(untraced, 'request')} with no trace that can be read"),

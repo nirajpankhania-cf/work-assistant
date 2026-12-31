@@ -104,7 +104,7 @@ class Found:
     """What the trace file of one request gives."""
 
     spans: tuple[ReadableSpan, ...]
-    skipped: int = 0  # lines that cannot be read
+    skipped: int = 0  # lines that cannot be read or are there twice
     running: int = 0  # 1 when the request is being worked now. That start is held back
     no_request: int = 0  # starts held back, because both lines of the request itself are lost
 
@@ -134,8 +134,9 @@ def _spans(start: _Start, task_id: str, session: str) -> Iterator[ReadableSpan]:
 
 
 def _starts_in(path: Path) -> tuple[list[_Start], int]:
-    """Each start of the request, in order, and how many lines cannot be read."""
+    """Each start of the request, in order, and how many lines cannot be read or are there twice."""
     starts: list[_Start] = []
+    seen: set[tuple[str, datetime, str]] = set()
     skipped = 0
     for raw in path.read_bytes().splitlines():
         try:
@@ -143,15 +144,21 @@ def _starts_in(path: Path) -> tuple[list[_Start], int]:
         except ContractError:
             skipped += 1
             continue
+        if (key := (line.id, line.started, line.state)) in seen:
+            skipped += 1
+            continue
+        seen.add(key)
         number = line.id.split(".")[0]
-        if line.state == "started" or not starts or starts[-1].number != number:
-            starts.append(_Start(number))
+        start = next((start for start in reversed(starts) if start.number == number), None)
+        if start is None or line.state == "started":
+            start = _Start(number)
+            starts.append(start)
         if line.state == "started":
-            starts[-1].begun = line
-        elif line.id in starts[-1].ended:
+            start.begun = line
+        elif line.id in start.ended:
             skipped += 1
         else:
-            starts[-1].ended[line.id] = line
+            start.ended[line.id] = line
     return starts, skipped
 
 

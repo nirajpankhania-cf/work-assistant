@@ -47,12 +47,12 @@ def _ended(start: int = 1, after: int = 0, **more: Any) -> dict[str, Any]:
     return _line(f"{start}.1", None, "task", after, **{"ms": 9000, **more})
 
 
-def _found(folder: Path, *lines: dict[str, Any] | str, at_work: bool = False) -> Found:
-    path = folder / "traces" / "T-1.jsonl"
+def _found(folder: Path, *lines: dict[str, Any] | str, at_work: bool = False, task_id: str = "T-1") -> Found:
+    path = folder / "traces" / f"{task_id}.jsonl"
     path.parent.mkdir(exist_ok=True)
     text = "\n".join(line if isinstance(line, str) else json.dumps(line) for line in lines)
     path.write_text(f"{text}\n", encoding="utf-8")
-    return spans_of(folder, "T-1", "run-1", at_work=at_work)
+    return spans_of(folder, task_id, "run-1", at_work=at_work)
 
 
 def _parents(found: Found) -> dict[str, str | None]:
@@ -143,6 +143,13 @@ def test_request_that_started_again_has_a_trace_for_each_start(tmp_path: Path) -
     assert len({trace for trace, _ in _ids(found)}) == 2
 
 
+def test_two_requests_that_started_together_share_no_ids(tmp_path: Path) -> None:
+    first = _found(tmp_path, _begun(), _ended())
+    second = _found(tmp_path, _begun(), _ended(), task_id="T-2")
+
+    assert set(_ids(first)) & set(_ids(second)) == set()
+
+
 def test_same_request_in_another_run_has_other_ids(tmp_path: Path) -> None:
     first = _found(tmp_path, _begun(), _ended())
     second = _found(tmp_path, _begun(after=60), _ended(after=60))
@@ -170,6 +177,7 @@ WRONG: dict[str, str | dict[str, Any]] = {
     "a step with no parent": _line("1.3", None),
     "a step that only started": _line("1.3", "1.1", state="started"),
     "a span that is there already": _line("1.2", "1.1"),
+    "another span with an ID that is there already": _line("1.2", "1.1", after=3),
 }
 
 
@@ -178,6 +186,20 @@ def test_line_that_cannot_be_read_is_skipped_and_counted(tmp_path: Path, wrong: 
     found = _found(tmp_path, _begun(), _line("1.2", "1.1"), wrong, _ended())
 
     assert (sorted(_parents(found)), found.skipped) == (["step 1.1", "step 1.2"], 1)
+
+
+def test_request_line_that_is_there_twice_is_one_request(tmp_path: Path) -> None:
+    found = _found(tmp_path, _begun(), _begun(), _ended())
+
+    assert (_status(found), len(found.spans), found.skipped) == ({"step 1.1": ("OK", None)}, 1, 1)
+
+
+def test_trace_that_is_there_twice_gives_every_span_once(tmp_path: Path) -> None:
+    lines = [_begun(), _ended(), _begun(2, after=60), _line("2.2", "2.1", after=61), _ended(2, after=60)]
+
+    found = _found(tmp_path, *lines, *lines)
+
+    assert (len(_ids(found)), len(set(_ids(found))), found.skipped) == (3, 3, 5)
 
 
 def test_number_that_no_span_can_hold_does_not_stop_the_others(tmp_path: Path) -> None:
@@ -241,6 +263,13 @@ def test_ended_request_of_a_run_at_work_is_given(tmp_path: Path) -> None:
     found = _found(tmp_path, _begun(), _ended(), at_work=True)
 
     assert (sorted(_parents(found)), found.running) == (["step 1.1"], 0)
+
+
+def test_line_that_comes_after_the_next_start_goes_to_its_own_start(tmp_path: Path) -> None:
+    # A run that lost its lease may still write the last line of its request.
+    found = _found(tmp_path, _begun(), _begun(2, after=60), _ended(), _ended(2, after=60))
+
+    assert (len(found.spans), _status(found)) == (2, {"step 1.1": ("OK", None), "step 2.1": ("OK", None)})
 
 
 def test_two_starts_with_one_number_stay_apart(tmp_path: Path) -> None:

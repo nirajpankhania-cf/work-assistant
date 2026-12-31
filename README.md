@@ -141,7 +141,7 @@ Then send it a finished run, and open <http://127.0.0.1:6006>:
 uv run assistant trace replay --out runs/dev
 ```
 
-Each request is one trace in the project `assistant`. The same command again adds nothing twice.
+Each start of a request is one trace in the project `assistant`, so a request that was started again has more than one. The same command again adds nothing twice.
 
 ## Know when no run finished
 
