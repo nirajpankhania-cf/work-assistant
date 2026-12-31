@@ -30,8 +30,13 @@ _UPDATED = "I updated the travel request you already had for {trip}. It now has 
 _UNCHANGED = (
     "You did not confirm the new terms for {trip}, so I left the request you already have as it was. "
 )
-_STILL_MANAGER = "It is still waiting for your manager to decide. Nothing is approved or booked yet."
-_STILL_EXCEPTION = "It is still waiting for exception approval. Nothing is approved or booked yet."
+_STILL_MANAGER = (
+    "When I last checked, it was still waiting for your manager to decide, and nothing was approved or "
+    "booked."
+)
+_STILL_EXCEPTION = (
+    "When I last checked, it was still waiting for exception approval, and nothing was approved or booked."
+)
 TEMPLATES: Mapping[tuple[Action, str], str] = {
     ("submit", "pending_manager"): _SENT + _MANAGER_NEXT,
     ("submit", "pending_exception_approval"): _SENT + _EXCEPTION_NEXT,
