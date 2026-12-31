@@ -17,7 +17,8 @@ from core.llm.schemas import RequestReading
 from core.ports.model import ModelCall, ModelFailure, ModelPort, ModelReply
 from core.ports.service import ServiceFailure
 from core.run.worker import RunStopped
-from tests.contracts.support import WORLD
+from tests.command.readings import Readings
+from tests.contracts.support import LABELS, WORLD
 from tests.joined.mock import serving
 from tests.llm.fakes import ENDPOINT, Clock, Tokens, Wire, reply
 from tests.run.standins import TASK as QUEUED
@@ -171,7 +172,7 @@ def test_start_with_a_call_that_was_not_recorded_stops_the_run(tmp_path: Path, r
         replay=recording,
     )
 
-    with pytest.raises(RunStopped, match="no reply recorded for M1"):
+    with pytest.raises(RunStopped, match="no reply recorded for M9"):
         start(setup)(TASK, 1)
 
 
@@ -211,5 +212,53 @@ def test_start_puts_a_fallback_of_the_models_in_the_trace(
     text = (tmp_path / "state" / "traces" / f"{QUEUED['task_id']}.jsonl").read_text("utf-8")
     lines = [json.loads(line) for line in text.splitlines()]
     assert [line["attributes"] for line in lines if line["kind"] == "fallback"] == [
-        {"assistant.fallback_id": "M1", "assistant.rung": 3}
+        {"assistant.fallback_id": "M9", "assistant.rung": 3},  # M9 reads the request before M1 does
+        {"assistant.fallback_id": "M1", "assistant.rung": 3},
     ]
+
+
+# ---------- the secrets that no pattern knows (M9, §5.4) ----------
+SECRET = "juniper"
+PLANTED = f" The side door opens with {SECRET}."
+
+
+class _FindsTheSecret(Readings):
+    """The stand-in readings, and an M9 that quotes the planted secret wherever it stands."""
+
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        if call.call_id != "M9":
+            return super().ask(call, output)
+        found = [{"text": 1, "quote": SECRET}] if SECRET in call.input else []
+        read = output.model_validate_json(json.dumps({"secrets": found}))
+        return ModelReply[OutputT](output=read, model="stand-in", input_tokens=1, output_tokens=1)
+
+
+@pytest.fixture
+def worked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """The state folder after one timesheet request was worked by the parts that `start` builds. Each note of
+    the employee's holds the secret."""
+    world = json.loads(json.dumps(WORLD))
+    task = next(each for each in world["tasks"] if LABELS[each["task_id"]]["workflow"] == "timesheet")
+    for note in world["notes"].values():
+        if note["employee_id"] == task["employee_id"]:
+            note["text"] += PLANTED
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "dataset.json").write_text(json.dumps(world), "utf-8")
+    monkeypatch.setattr("assistant.agents.models_for", lambda *_: _FindsTheSecret())
+    with serving(tmp_path / "mock.sqlite", tmp_path / "data") as mock:
+        start(Setup(mock.url, tmp_path / "state", ON, WORLD["policies"], False, None))(task, 1)
+    return tmp_path / "state"
+
+
+def test_start_gives_the_gateway_models_so_a_secret_no_pattern_knows_is_kept_nowhere(worked: Path) -> None:
+    files = {file.name: file.read_bytes() for file in worked.rglob("*") if file.is_file()}
+
+    assert [name for name, held in files.items() if SECRET.encode() in held] == []
+    assert b"The side door opens with [withheld]" in files["graph.sqlite"]  # so the note was read and kept
+
+
+def test_start_gives_the_gateway_models_that_leave_a_span_for_each_text(worked: Path) -> None:
+    [trace] = (worked / "traces").glob("*.jsonl")
+    lines = [json.loads(line) for line in trace.read_text("utf-8").splitlines()]
+
+    assert "M9" in {line["name"] for line in lines if line["kind"] == "model"}

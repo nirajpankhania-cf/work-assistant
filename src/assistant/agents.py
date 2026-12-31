@@ -16,6 +16,7 @@ from typing import Any, Literal
 from assistant.reviewed import reviewed_policies
 from core.agents.router import Unframed, frame_request
 from core.contracts import Outcome, RequestFrame, Shape, Workflow
+from core.gateway.client import TaskGateway
 from core.guards.preflight import Estimate
 from core.llm.fallback import Ladder
 from core.llm.instructions import instructions
@@ -118,7 +119,7 @@ class Watched:
         try:
             return self._models.ask(call, output)
         except ReplayError as miss:
-            self.missed = str(miss)
+            self.missed = self.missed or str(miss)  # the first, because M9 goes on without its reply
             raise RunStopped(self.missed) from None
 
 
@@ -163,7 +164,8 @@ def start(setup: Setup) -> Callable[[Received, int], Outcome]:
     tracing = Tracing()
     fell_back = partial(note_fallback, tracing)
     models = Watched(models_for(setup.service_url, setup.replay, os.environ, fell_back))
-    agents = agents_for(TracedModels(models, tracing), setup.on, setup.policies, wait=sleep)
+    traced = TracedModels(models, tracing)
+    agents = agents_for(traced, setup.on, setup.policies, wait=sleep)
     settings = Settings(
         service_url=setup.service_url,
         state_folder=setup.state_folder,
@@ -171,6 +173,7 @@ def start(setup: Setup) -> Callable[[Received, int], Outcome]:
         writes_enabled=setup.writes_enabled,
         now=lambda: datetime.now(UTC),
         wait=sleep,
+        connect=partial(TaskGateway, models=traced),  # without the models, no text is read for secrets (M9)
         tracing=tracing,
     )
 

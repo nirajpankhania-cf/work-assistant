@@ -127,6 +127,79 @@ uv run python tools/evaluate.py --data data/dev --labels feedback/dev_labels.jso
   --submission runs/dev/submissions.json --state .state/dev.sqlite --report dev-report.json
 ```
 
+## Look at a finished run in Phoenix
+
+Phoenix is a dashboard for traces. It runs on this machine only and needs no account. Start it in a second terminal. The first start downloads it, which takes about 650 MB on disk:
+
+```sh
+scripts/phoenix.sh
+```
+
+Then send it a finished run, and open <http://127.0.0.1:6006>:
+
+```sh
+uv run assistant trace replay --out runs/dev
+```
+
+Each start of a request is one trace in the project `assistant`, so a request that was started again has more than one. The same command again adds nothing twice.
+
+Phoenix opens on the last 7 days, so choose a longer time range on the page to see an older run.
+
+## Know when no run finished, or when the models did badly
+
+For runs on a schedule. This says what became of the last run in that folder, and how many model asks needed a fallback:
+
+```sh
+uv run assistant watchdog --out runs/dev
+```
+
+It raises one alert when no run finished in the last 26 hours and none that started in that time is still at work. It raises another when more than 10% of the model asks that started in those hours, and at least 3 of them, needed a fallback or failed. Each stands by itself. It never starts a run and changes nothing in the run folder. If `ASSISTANT_STATE_DIR` is set for the run, set it here too.
+
+**What it does not tell you at once:** a run that dies after another run finished in the window raises no alert until the window has passed since that finish. So set the window with `--window-hours` to a little more than the time between two runs, and run the check more often than runs are due.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | A run finished in the window, also when it was late, or a run is at work. Few model asks needed a fallback |
+| 3 | At least one alert. A file for each says why: `runs/dev.watchdog.alert.txt` for a missed run, `runs/dev.fallbacks.alert.txt` for the model asks. A Mac shows a notification for each |
+| 1, 2 or 130 | The watchdog itself did not work: an error, a wrong option or Ctrl-C |
+
+Each file is there only while its alert stands. Until then every check raises the alert again and shows its notification again. There is one exception. While a trace file or the trace folder cannot be read, an earlier alert on the model asks only stands, unless the asks that can be read raise it by themselves. The exit code is then 3 and the output says `ALERT: the earlier one on the model asks stands until every trace file can be read`, but no notification is shown. Make the files readable and check again. The next check that finds that part well removes it. The alert on the model asks goes away when enough later asks go well, or when the bad ones are older than the window. If the file or the notification fails, the output says so and the exit code is still 3.
+
+| The alert says | Do this |
+| --- | --- |
+| `no run has ever started` or `no run started in the window` | Look at the schedule of the run, then give the run command by hand |
+| `a run died midway` or `a run stopped before the end of the queue` | Give the same run command again. It goes on where it stopped |
+| `a run has been at work for longer than the window` | Look at that run. If it hangs, stop it and give the same command again |
+| `the journal cannot be read` | Give the same run command again. A run that was killed while it wrote leaves this, and the next one repairs it. If the alert stays, the file is damaged |
+| `too many model asks needed a fallback or failed` | Run `uv run assistant report --out runs/dev` and look at `Model asks` on its page: that is the number the alert is about. The failed calls of each model count only the asks that got no answer in the end, so they can be 0 when a fallback saved every one. Then look at the model service: its quota, your sign-in and any outage. A request that ended as `clarify` because the models were down is tried once more by the next run |
+
+The output also says when trace files or lines cannot be read. Their asks are not counted.
+
+Nothing is put on a schedule for you. To check every hour on a Mac, save this as `~/Library/LaunchAgents/assistant.watchdog.plist`, with your own path in place of `/path/to/work-assistant`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>assistant.watchdog</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/path/to/work-assistant/.venv/bin/assistant</string>
+    <string>watchdog</string>
+    <string>--out</string><string>runs/dev</string>
+    <string>--window-hours</string><string>26</string>
+  </array>
+  <key>WorkingDirectory</key><string>/path/to/work-assistant</string>
+  <key>StartInterval</key><integer>3600</integer>
+  <key>StandardOutPath</key><string>/tmp/assistant-watchdog.log</string>
+  <key>StandardErrorPath</key><string>/tmp/assistant-watchdog.log</string>
+</dict>
+</plist>
+```
+
+Then start it with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/assistant.watchdog.plist`, and stop it with `launchctl bootout gui/$(id -u)/assistant.watchdog`. Give it a schedule entry of its own, apart from the run. If no notification appears, look at System Settings, Notifications, Script Editor.
+
 ## When it does not start
 
 | It says | Do this |

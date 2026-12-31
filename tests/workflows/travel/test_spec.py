@@ -8,6 +8,7 @@ import pytest
 from core import contracts as c
 from core.router.decide import decide
 from workflows.travel.declines import Declines
+from workflows.travel.match import PENDING
 from workflows.travel.proposal import TravelProposal
 from workflows.travel.rows import ROWS
 from workflows.travel.spec import TEMPLATES, travel_spec
@@ -97,3 +98,27 @@ def test_submitted_message_writes_a_large_estimate_with_a_comma() -> None:
     dear = FACTS.model_copy(update={"estimate_usd": 1240})
 
     assert "an estimate of USD 1,240" in _told(dear, "submit", "pending_manager")
+
+
+def test_message_about_refused_terms_dates_the_wait_for_the_manager() -> None:
+    text = _told(FACTS, "no_action", "pending_manager")
+
+    assert "When I last checked, it was still waiting for your manager to decide" in text
+
+
+def test_message_about_refused_terms_dates_the_wait_for_exception_approval() -> None:
+    text = _told(FACTS, "no_action", "pending_exception_approval")
+
+    assert "When I last checked, it was still waiting for exception approval" in text
+
+
+@pytest.mark.parametrize("state", PENDING)
+def test_message_about_refused_terms_says_in_the_dated_sentence_that_nothing_was_approved(state: str) -> None:
+    dated = _told(FACTS, "no_action", state).partition("When I last checked, ")[2]
+
+    assert dated.endswith(", and nothing was approved or booked.")
+
+
+@pytest.mark.parametrize("state", PENDING)
+def test_message_about_refused_terms_does_not_give_the_refused_estimate(state: str) -> None:
+    assert "USD" not in _told(FACTS, "no_action", state)

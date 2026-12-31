@@ -15,14 +15,12 @@ from pathlib import Path
 
 from assistant.agents import agents_for
 from core.contracts import Shape
-from core.gateway.client import read_queue
 from core.llm.instructions import instructions
 from core.llm.recording import Recorder
 from core.llm.roles import deployments
 from core.ports.model import ModelCall, ModelReply
-from core.run.task import run_task
 from evals.worlds.names import Json, Names
-from tests.command.readings import Readings, request_in
+from tests.command.readings import Readings, request_in, work_all
 from tests.contracts.support import WORLD
 from tests.joined.mock import serving
 from tests.workflows.travel.real import settings
@@ -57,7 +55,6 @@ def record(world: Json, data: Path, names: Names, folder: Path) -> Path:
     models = Recorder(reader, path, deployments({}), instructions())
     agents = agents_for(models, date.fromisoformat(world["as_of"]), world["policies"], wait=lambda _: None)
     with serving(folder / "mock.sqlite", data) as mock:
-        for task in read_queue(mock.url)["tasks"]:
-            run_task(task, agents, settings(mock, folder / "state", world))
+        work_all(mock, agents, settings(mock, folder / "state", world, models))
     (folder / "sent.json").write_text(json.dumps(reader.sent, ensure_ascii=False), encoding="utf-8")
     return path

@@ -91,6 +91,7 @@ _READERS = {  # by the ID of the model call (§2.4)
     "M3": "Checked if a message cancels an entry.",
     "M5": "Read the travel preferences.",
     "M6": "Matched the words to a company list.",
+    "M9": "Looked for secrets in the employee's texts.",
     "M11": "Read it a second time, to be sure of the hours.",
     "M14": "Read in the messages if the access ever worked.",
 }

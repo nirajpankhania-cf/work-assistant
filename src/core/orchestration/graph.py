@@ -4,6 +4,7 @@ Each node's body is an argument. The graph owns the order and the wrapper around
 """
 
 from collections.abc import Callable, Mapping
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -15,7 +16,7 @@ from core.contracts import ContractError, NodeError
 from core.orchestration.state import TaskState
 from core.ports.model import ModelFailure
 from core.ports.service import ServiceFailure
-from core.ports.telemetry import Telemetry, Value
+from core.ports.telemetry import Span, Telemetry, Value
 from core.telemetry.tracing import Tracing
 
 Update = Mapping[str, object]
@@ -162,23 +163,36 @@ def _wrapped(name: str, body: Body, is_late: Callable[[], bool]) -> _Node:
 
 
 def _traced(name: str, inner: _Node, telemetry: Telemetry) -> _Node:
-    """The node with its span (§7.2). It stands outside `_wrapped`, so a step that failed has its kind."""
+    """The node with its span (§7.2). It stands outside `_wrapped`, so a step that failed has its kind.
+
+    A span that cannot be opened or filled never costs the request (D-89). What the node returns or raises
+    is passed on as it is.
+    """
 
     def node(state: TaskState) -> dict[str, object]:
-        with telemetry.span("node", name) as span:
+        with ExitStack() as opened:
+            span = None
+            with suppress(Exception):
+                span = opened.enter_context(telemetry.span("node", name))
             update = inner(state)
-            seen: dict[str, Value] = {"assistant.node": name}
-            if update.get("error_kind"):
-                seen["assistant.error_kind"] = str(update["error_kind"])
-            if update.get("changed_from"):
-                seen["assistant.route_before"] = str(update["changed_from"])
-                seen["assistant.route_after"] = str(update["action"])
-                seen["assistant.finding_id"] = str(update["changed_by_finding"])
-                span.event("route_changed", {})
-            span.set(seen)
+            if span is not None:
+                with suppress(Exception):
+                    _record(span, name, update)
             return update
 
     return node
+
+
+def _record(span: Span, name: str, update: Update) -> None:
+    seen: dict[str, Value] = {"assistant.node": name}
+    if update.get("error_kind"):
+        seen["assistant.error_kind"] = str(update["error_kind"])
+    if update.get("changed_from"):
+        seen["assistant.route_before"] = str(update["changed_from"])
+        seen["assistant.route_after"] = str(update["action"])
+        seen["assistant.finding_id"] = str(update["changed_by_finding"])
+        span.event("route_changed", {})
+    span.set(seen)
 
 
 def _unfit_field(state: TaskState, update: Mapping[str, object]) -> str | None:

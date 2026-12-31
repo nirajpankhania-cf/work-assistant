@@ -6,7 +6,8 @@ from typing import Any
 
 from core.contracts import Monday, Shape, Text
 from core.llm.fallback import Ladder
-from core.llm.providers.azure_foundry import AzureFoundry, HttpAnswer, NoAnswer
+from core.llm.instructions import instructions
+from core.llm.providers.azure_foundry import Answer, AzureFoundry, Failed, HttpAnswer, NoAnswer, Prompt
 from core.ports.model import CallId, ModelCall, Role
 
 ENDPOINT = "https://planted-endpoint.invalid"
@@ -15,6 +16,7 @@ ROLES: dict[Role, str] = {"reader.small": "small", "reader.mid": "mid", "reader.
 PROMPTS: dict[tuple[CallId, str], str] = {
     ("M2", "v1"): "Read the note.",
     ("M2", "v2"): "Read the note again.",
+    ("M9", "v1"): "Find the secrets.",
 }
 CALL = ModelCall(call_id="M2", role="reader.small", prompt_version="v1", input=f"90 minutes at the {CANARY}")
 
@@ -90,6 +92,21 @@ class Wire:
     @property
     def deployments(self) -> list[str]:
         return [body["model"] for body in self.sent]
+
+
+class OnlySmallAnswers:
+    """A provider whose two larger models, which M9 uses, have no service."""
+
+    def __init__(self, reading: dict[str, Any]) -> None:
+        self._text, self.asked = json.dumps(reading), list[str]()
+
+    def send(self, prompt: Prompt, _deadline: float) -> Answer | Failed:
+        self.asked.append(prompt.deployment)
+        return Answer(self._text, 1, 1) if prompt.deployment == "small" else Failed("server_error", "retry")
+
+    def ladder(self) -> Ladder:
+        clock = Clock()
+        return Ladder(self, ROLES, instructions(), clock, clock.sleep)
 
 
 class _Token:

@@ -5,9 +5,9 @@ import os
 import sys
 import time
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from assistant.lease import Busy, held
 from core.contracts import Outcome
 from core.gateway.client import ScopeRefused, TaskGateway, read_queue
 from core.journal import RunJournal
+from core.ports.model import ModelPort
 from core.ports.service import ServiceFailure
 from core.run.alarm import TimeUp, no_longer_than
 from core.run.queue import Received, by_time, usable
@@ -35,6 +36,7 @@ from core.run.worker import RunStopped, Worker
 from core.telemetry.tracing import trace_file
 
 A_DAY = 86_400
+A_YEAR = 8784  # in hours
 # A new folder knows nothing of a write sent from the old one, so it would report that nothing was sent.
 NEW_FOLDER = (
     "With --task, use a new folder only if nothing was sent. "
@@ -50,6 +52,16 @@ def _seconds(given: str) -> float:
     if not 0 < seconds <= A_DAY:  # also true of "nan". The system's own timers refuse very long times.
         raise argparse.ArgumentTypeError("not a number of seconds up to a day")
     return seconds
+
+
+def _hours(given: str) -> float:
+    try:
+        hours = float(given)
+    except ValueError:
+        hours = 0
+    if not 0 < hours <= A_YEAR:
+        raise argparse.ArgumentTypeError("not a number of hours up to a year")
+    return hours
 
 
 class _Once(argparse.Action):
@@ -100,11 +112,38 @@ def parser() -> argparse.ArgumentParser:
     graph.add_argument("--task", required=True, help="the ID of the request")
     show = named.add_parser("show", help="write show.html, to watch one request of a finished run")
     show.add_argument("--out", type=Path, required=True, help="the output folder of that run")
+    trace = named.add_parser("trace", help="look at the traces of a finished run in Phoenix")
+    replay = trace.add_subparsers(dest="verb", required=True).add_parser(
+        "replay", help="send the traces of a finished run to a Phoenix on this machine"
+    )
+    replay.add_argument("--out", type=Path, required=True, help="the output folder of that run")
+    replay.add_argument(
+        "--phoenix-url",
+        default="http://127.0.0.1:6006",
+        help="where scripts/phoenix.sh says it is. This machine only. Default: %(default)s",
+    )
+    watchdog = named.add_parser(
+        "watchdog",
+        help="raise an alert when no run finished in time, or when too many model asks needed a fallback",
+        description="Says what became of the last run, and raises an alert when no run finished in the"
+        " window. A run that dies after another run finished in the window raises no alert until the window"
+        " has passed since that finish. So set the window to a little more than the time between two runs,"
+        " and run this check more often than runs are due. It also raises an alert when too many"
+        " of the model asks that started in the window needed a fallback or failed.",
+    )
+    watchdog.add_argument("--out", type=Path, required=True, help="the output folder of the runs")
+    watchdog.add_argument(
+        "--window-hours",
+        type=_hours,
+        default="26",  # for one run a day
+        help="the longest time between two finished runs. Default: %(default)s",
+    )
     return commands
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Exit 0: the file is complete. 1: it is not. 2: the run did not start or cannot go on. 130: Ctrl-C."""
+    """Exit 0: the file is complete. 1: it is not. 2: the run did not start or cannot go on. 130: Ctrl-C.
+    3: `watchdog` raised an alert."""
     options = parser().parse_args(argv)
     try:
         if options.command == "report":
@@ -113,6 +152,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _graph(options, os.environ)
         if options.command == "show":
             return _show(options, os.environ)
+        if options.command == "trace":
+            return _trace_replay(options, os.environ)
+        if options.command == "watchdog":
+            return _watchdog(options, os.environ)
         return run(options, os.environ)
     except RunStopped as stopped:
         return _failed(2, str(stopped))
@@ -146,6 +189,24 @@ def _show(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
     state_folder = _state_folder(options, settings)
     _say(show(options.out, state_folder, state_folder / "graph.sqlite"))
     return 0
+
+
+def _trace_replay(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    from assistant.trace_replay import replay
+
+    _say(replay(_state_folder(options, settings), options.phoenix_url, datetime.now(UTC)))
+    return 0
+
+
+def _watchdog(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    from assistant import alert
+    from assistant.watchdog import watch
+
+    show = partial(alert.notify, alert.OSASCRIPT)
+    window = timedelta(hours=options.window_hours)
+    exit_code, said = watch(options.out, _state_folder(options, settings), window, show)
+    _say(said)
+    return exit_code
 
 
 def _state_folder(options: argparse.Namespace, settings: Mapping[str, str]) -> Path:
@@ -189,6 +250,8 @@ def _work_the_queue(
         raise RunStopped("the start checks did not end in time") from None
     if prepared is None:
         write_submission(options.out, ())
+        with suppress(Exception):  # the file is complete, and a lease nobody lets go runs out by itself
+            journal.release(datetime.now(UTC), finished=True)
         return 0
     tasks, setup = prepared
 
@@ -208,7 +271,7 @@ def _work_the_queue(
             with no_longer_than(options.request_seconds):
                 day_of_the_run(_router(url, tasks))
                 models = models_for(url, options.replay, settings)
-                check_readers(_open(tasks, setup.state_folder), setup.on, models)
+                check_readers(_open(tasks, setup.state_folder), setup.on, models, _checked(url, models))
         except TimeUp:
             raise RunStopped("the service or the readers do not answer in time") from None
 
@@ -271,7 +334,7 @@ def _prepared(
         return None
     router = _router(url, (*tasks, *queued))  # the chosen one first
     on = day_of_the_run(router)
-    check_readers(_open(tasks, state_folder), on, models)
+    check_readers(_open(tasks, state_folder), on, models, _checked(url, models))
     if not writes_enabled:
         (state_folder / WRITES_OFF).touch()
         _say("warning: writes are off, so nothing will be sent")
@@ -311,6 +374,16 @@ def _router(url: str, tasks: Sequence[Received]) -> Patient:
             gateway = TaskGateway(url, task["task_id"], str(task.get("employee_id")))
             return Patient(gateway.client("router"), time.sleep)
     raise RunStopped("no request in the queue has IDs that can be used")
+
+
+def _checked(url: str, models: ModelPort) -> Callable[[Received], Received]:
+    """Each request in a gateway of its own, so that no two share what M9 found."""
+
+    def checked(task: Received) -> Received:
+        gateway = TaskGateway(url, task["task_id"], str(task.get("employee_id")), models=models)
+        return gateway.checked_request(task)
+
+    return checked
 
 
 def _queue(url: str) -> Received:

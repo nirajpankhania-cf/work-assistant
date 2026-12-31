@@ -73,6 +73,13 @@ def test_told_written_request_gives_the_filled_template_of_its_state_and_the_ref
     )
 
 
+@pytest.mark.parametrize("state", ["approved", "rejected", "canceled", "booked", "draft", "no_request"])
+def test_told_refused_change_to_a_request_that_no_longer_waits_gives_none(state: str) -> None:
+    withheld = c.RouteDecision(action="no_action", reason="withheld")
+
+    assert _told(withheld, _outcome("no_action", state)) is None
+
+
 def test_told_outcome_without_a_record_names_no_reference() -> None:
     assert "reference" not in str(_told(_clarify("record_unresolved"), CLARIFIED))
 

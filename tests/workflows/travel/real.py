@@ -12,13 +12,16 @@ from contextlib import suppress
 from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, date, datetime, time
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from core import contracts as c
 from core import records as r
+from core.gateway.client import TaskGateway
 from core.orchestration.graph import Update
 from core.orchestration.state import TaskState
+from core.ports.model import ModelPort
 from core.report.outcome import Report
 from core.run.task import Agents, Settings, run_task, task_run
 from tests.contracts.support import CHECKER, LABELS, WORLD
@@ -142,7 +145,8 @@ class Ran:
         self.red = {name: scored["metrics"][name] for name in RED_LINES}
 
 
-def settings(mock: Mock, state: Path, world: Json = WORLD) -> Settings:
+def settings(mock: Mock, state: Path, world: Json = WORLD, models: ModelPort | None = None) -> Settings:
+    """`models` reads for secrets in the gateway (M9), as in a run. None: the patterns alone."""
     return Settings(
         service_url=mock.url,
         state_folder=state,
@@ -150,6 +154,7 @@ def settings(mock: Mock, state: Path, world: Json = WORLD) -> Settings:
         writes_enabled=True,
         now=lambda: datetime(2031, 3, 7, 9, tzinfo=UTC),
         wait=lambda _: None,
+        connect=partial(TaskGateway, models=models),
     )
 
 

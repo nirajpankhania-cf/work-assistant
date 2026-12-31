@@ -1,0 +1,1076 @@
+# M9's guard (§5.4). Each entry breaks one rule of it, and a fast test must fail.
+# Run: PYTHONDONTWRITEBYTECODE=1 uv run python scripts/mutation_check.py tests/gateway/reader_mutations.toml
+test_command = [
+    "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
+    "test_secret_reader.py", "test_model_cuts.py",
+]
+timeout_seconds = 30  # one mutation never ends
+
+[[mutation]]
+name = "a quote at the start of a longer word is cut there"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{re.escape(quote)}(?!\w)"'''
+new = '''
+{re.escape(quote)}"'''
+
+[[mutation]]
+name = "a quote at the end of a longer word is cut there"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"(?<!\w){re.escape(quote)}'''
+new = '''
+rf"{re.escape(quote)}'''
+
+[[mutation]]
+name = "a quote that is not in the text counts as read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+placed == quotes and '''
+new = '''
+'''
+
+[[mutation]]
+name = "a quote with a wrong number counts as read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ and all(cut.text == 1 for cut in found)'''
+new = '''
+'''
+
+[[mutation]]
+name = "a blank quote is placed everywhere"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+    if not quote:
+        return []
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "a failed call reads as nothing found"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+was_read=has_nothing'''
+new = '''
+was_read=True'''
+
+[[mutation]]
+name = "a text that cannot be sent stops the task"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+except ContractError:'''
+new = '''
+except NotImplementedError:'''
+
+[[mutation]]
+name = "an answer that is not valid is remembered"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+placed == quotes and all(cut.text == 1 for cut in found)'''
+new = '''
+True'''
+
+[[mutation]]
+name = "a valid answer is not remembered"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+if not before.was_read:'''
+new = '''
+if True:'''
+
+[[mutation]]
+name = "a later answer takes a cut back"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ | held'''
+new = '''
+'''
+
+[[mutation]]
+name = "what was found is lost when the answer is partly wrong"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+_cuts(placed, text, names, before)'''
+new = '''
+_cuts(placed if was_read else set(), text, names, before)'''
+
+[[mutation]]
+name = "a repeated text is asked for again in the same read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+for text in dict.fromkeys(texts):'''
+new = '''
+for text in texts:'''
+
+[[mutation]]
+name = "a text with nothing left in it is sent"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+has_nothing = not _has_a_word(text.replace(WITHHELD, ""))'''
+new = '''
+has_nothing = False'''
+
+[[mutation]]
+name = "all texts are sent as one"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+json.dumps([{"number": 1, "text": text}]'''
+new = '''
+json.dumps([{"number": 1, "text": text}] * 2'''
+
+[[mutation]]
+name = "a charge code is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(_whole(_ID), *('''
+new = '''
+(*('''
+
+[[mutation]]
+name = "a charge code in any capitals is kept"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(_whole(_ID), *('''
+new = '''
+(f"(?i:{_whole(_ID)})", *('''
+
+[[mutation]]
+name = "an ISO date is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_YEAR}[-/.]{_MONTH}[-/.]{_DAY}(?:{_CLOCK_OF_DATE})?"'''
+new = '''
+r"(?!)"'''
+
+[[mutation]]
+name = "an ISO date is cut when a time follows it"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:{_CLOCK_OF_DATE})?'''
+new = '''
+'''
+
+[[mutation]]
+name = "an ISO date is cut when it has slashes"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{_YEAR}[-/.]{_MONTH}'''
+new = '''
+{_YEAR}[-.]{_MONTH}'''
+
+[[mutation]]
+name = "a date in numbers is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_DAY}[/.]{_DAY}[/.](?:{_YEAR}|\d{{2}})"'''
+new = '''
+r"(?!)"'''
+
+[[mutation]]
+name = "a day and a month in numbers are cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_DAY}/{_MONTH}"'''
+new = '''
+r"(?!)"'''
+
+[[mutation]]
+name = "the end date of a card is kept"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_DAY}/{_MONTH}"'''
+new = '''
+rf"{_DAY}/{_DAY}"'''
+
+[[mutation]]
+name = "a date in numbers with dashes is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_MONTH}-\d{{2}})"'''
+new = '''
+rf"{_DAY}-{_MONTH}-\d{{2}}"'''
+
+[[mutation]]
+name = "a combination with dashes is a date"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_MONTH}-\d{{2}})"'''
+new = '''
+rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_DAY}-\d{{2}})"'''
+
+[[mutation]]
+name = "a range of days is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{_NTH}(?:{_TO}{_NTH})?'''
+new = '''
+{_NTH}'''
+
+[[mutation]]
+name = "a range of days behind the month is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:{_DASH}{_NTH})?'''
+new = '''
+'''
+
+[[mutation]]
+name = "a date with 'of' in it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:\s+(?:of\s+)?|-)'''
+new = '''
+(?:\s+|-)'''
+
+[[mutation]]
+name = "a date with dashes and a month's name is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:\s+(?:of\s+)?|-)'''
+new = '''
+\s+(?:of\s+)?'''
+
+[[mutation]]
+name = "a date with the month first is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_MONTH_NAME}\s+{_NTH}(?:{_DASH}{_NTH})?(?:,?\s+{_YEAR})?"'''
+new = '''
+r"(?!)"'''
+
+[[mutation]]
+name = "a month with its year is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_MONTH_NAME}\s+{_YEAR}"'''
+new = '''
+r"(?!)"'''
+
+[[mutation]]
+name = "a month with any number is a date"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_MONTH_NAME}\s+{_YEAR}"'''
+new = '''
+rf"{_MONTH_NAME}\s+\d+"'''
+
+[[mutation]]
+name = "a weekday is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+    _WEEKDAY,
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "a clock time is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+r"\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?"'''
+new = '''
+r"(?!)"'''
+
+[[mutation]]
+name = "a full hour is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"\d{{1,2}}(?:{_TO}\d{{1,2}})?\s?[ap]\.?m\.?"'''
+new = '''
+r"(?!)"'''
+
+[[mutation]]
+name = "a range of full hours is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:{_TO}\d{{1,2}})?'''
+new = '''
+'''
+
+[[mutation]]
+name = "a time or a duration with h in the middle is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+r"\d{1,2}h\d{2}m?"'''
+new = '''
+r"(?!)"'''
+
+[[mutation]]
+name = "a number too large to be hours is kept"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+r"\d{1,3}(?:[.,]\d+)?"'''
+new = '''
+r"\d+(?:[.,]\d+)?"'''
+
+[[mutation]]
+name = "a number of hours with a comma is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+r"\d{1,3}(?:[.,]\d+)?"'''
+new = '''
+r"\d{1,3}(?:\.\d+)?"'''
+
+[[mutation]]
+name = "a range of hours is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{_FEW}(?:{_TO}{_FEW})?'''
+new = '''
+{_FEW}'''
+
+[[mutation]]
+name = "hours for each day are cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+|%){_PER}'''
+new = '''
+|%)'''
+
+[[mutation]]
+name = "an amount with a money sign is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:(?:US)?[$\u20ac\u00a3]|USD|EUR|GBP)\s?'''
+new = '''
+(?:USD|EUR|GBP)\s?'''
+
+[[mutation]]
+name = "an amount with a currency before it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:(?:US)?[$\u20ac\u00a3]|USD|EUR|GBP)\s?'''
+new = '''
+(?:(?:US)?[$\u20ac\u00a3])\s?'''
+
+[[mutation]]
+name = "an amount with a currency after it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_MANY}(?:{_TO}{_MANY})?\s?(?:[$\u20ac\u00a3]|USD|EUR|GBP|dollars?|euros?|pounds?){_PER}"'''
+new = '''
+r"(?!)"'''
+
+[[mutation]]
+name = "an amount in thousands is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+\d)?[km]?'''
+new = '''
+\d)?'''
+
+[[mutation]]
+name = "two values joined are cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:{_RANGE_TO}(?:{kind}))?'''
+new = '''
+'''
+
+[[mutation]]
+name = "a value joined to a secret is kept"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ if not _has_a_word(run[0])]'''
+new = '''
+]'''
+
+[[mutation]]
+name = "a value with 's behind it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?i:['\u2019]s|-led)'''
+new = '''
+(?i:-led)'''
+
+[[mutation]]
+name = "words in capitals with no number are a charge code"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:[A-Z]+-)*{_NUMBERED}(?:-(?:[A-Z]+|{_NUMBERED}))*'''
+new = '''
+(?:[A-Z]+-)*(?:[A-Z]+|{_NUMBERED})(?:-(?:[A-Z]+|{_NUMBERED}))*'''
+
+[[mutation]]
+name = "numbers joined by dashes are a charge code"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?=[A-Z]+\d*-)'''
+new = '''
+(?=\w+-)'''
+
+[[mutation]]
+name = "a long word with a number behind it is part of a charge code"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+_NUMBERED = r"[A-Z]{0,3}'''
+new = '''
+_NUMBERED = r"[A-Z]*'''
+
+[[mutation]]
+name = "a charge code with words behind its number is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:[A-Z]+-)*{_NUMBERED}(?:-(?:[A-Z]+|{_NUMBERED}))*'''
+new = '''
+(?:[A-Z]+-)*{_NUMBERED}'''
+
+[[mutation]]
+name = "a word that starts like a month is a date"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+mar(?:ch)?'''
+new = '''
+mar[a-z]*'''
+
+[[mutation]]
+name = "a word that starts like a weekday is a date"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:rs?)?|fri|sat|sun)'''
+new = '''
+(?:rs?)?|fri|sat|sun[a-z]*)'''
+
+[[mutation]]
+name = "a mark left over beside a value is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ if _has_a_word(text[slice(*run)]) or run in sure)'''
+new = '''
+)'''
+
+[[mutation]]
+name = "a secret of marks only is not cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ or run in sure)'''
+new = '''
+)'''
+
+[[mutation]]
+name = "a value that must stay is cut with the words around it"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+_at(named) - _at(_kept(text, [*names, *parts]))'''
+new = '''
+_at(named)'''
+
+[[mutation]]
+name = "the marker is cut again"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+return markers + ['''
+new = '''
+return ['''
+
+[[mutation]]
+name = "a known name inside a quote is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+, *(_spelled(name) for name in names)'''
+new = '''
+'''
+
+[[mutation]]
+name = "a known name is kept in its own capitals only"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+f"(?i:{_whole(words)})"'''
+new = '''
+_whole(words)'''
+
+[[mutation]]
+name = "a known name with -led behind it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?i:['\u2019]s|-led)'''
+new = '''
+(?i:['\u2019]s)'''
+
+[[mutation]]
+name = "a mark in a known name stands for any letter"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+whole, apart = re.escape(letter), re.escape(normalize("NFD", letter))'''
+new = '''
+whole, apart = letter, normalize("NFD", letter)'''
+
+[[mutation]]
+name = "a known name with the other apostrophe is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+return r"['\u2019]"'''
+new = '''
+return re.escape(letter)'''
+
+[[mutation]]
+name = "a known name with its accents apart is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+f"(?:{whole}|{apart})"'''
+new = '''
+whole'''
+
+[[mutation]]
+name = "a known name given with its accents apart is kept in that form only"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+for word in normalize("NFC", name).split()'''
+new = '''
+for word in name.split()'''
+
+[[mutation]]
+name = "part of a known name is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+[*names, *parts]'''
+new = '''
+names'''
+
+[[mutation]]
+name = "half a word is part of a known name"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+re.search(short, name)'''
+new = '''
+quote.casefold() in name.casefold()'''
+
+[[mutation]]
+name = "a number is part of a known name"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+any(map(str.isalpha, quote)) and '''
+new = '''
+'''
+
+[[mutation]]
+name = "a quote of the model is shown"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+quote: Text = Field(repr=False)'''
+new = '''
+quote: Text'''
+
+[[mutation]]
+name = "the reader shows the texts it holds"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{sum(each.was_read for each in self._readings.values())} read'''
+new = '''
+{self._readings} read'''
+
+[[mutation]]
+name = "the reader can be saved"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+raise TypeError("what the secret reader holds is never saved")'''
+new = '''
+return object.__reduce_ex__(self, 4)'''
+
+[[mutation]]
+name = "the reader can be read as a dictionary"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+    __slots__ = ("_models", "_readings")
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "a value ends inside a longer row of digits"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?!\w|(?<=\d)[-\u2013\u2014:./]\d)'''
+new = '''
+(?!\w)'''
+
+[[mutation]]
+name = "a value ends inside a word"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?!\w|(?<=\d)['''
+new = '''
+(?!(?<=\d)['''
+
+[[mutation]]
+name = "a long row of near misses is read again and again"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?<![A-Z\d]-)'''
+new = '''
+'''
+
+[[mutation]]
+name = "a range of dates with a slash is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+|/(?=\d{{4}}-))'''
+new = '''
+)'''
+
+[[mutation]]
+name = "any two values with a slash between them are one row"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+/(?=\d{{4}}-)'''
+new = '''
+/'''
+
+[[mutation]]
+name = "a value of two words is kept in half"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+"." if at in covered else'''
+new = '''
+"." if at in covered and not letter.isspace() else'''
+
+[[mutation]]
+name = "a run with a marker in it is not covered"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+_ENDINGS, _MARKER, *'''
+new = '''
+_ENDINGS, *'''
+
+[[mutation]]
+name = "marks that stand alone are kept in a secret"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ if _has_a_word(text[slice(*run)])]'''
+new = '''
+]'''
+
+[[mutation]]
+name = "part of a known name with 's or -led behind it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+re.sub(rf"{_ENDINGS}$", "", quote)'''
+new = '''
+quote'''
+
+[[mutation]]
+name = "an ISO date is cut when it has dots"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{_YEAR}[-/.]{_MONTH}'''
+new = '''
+{_YEAR}[-/]{_MONTH}'''
+
+[[mutation]]
+name = "a date with dashes and a short year is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_MONTH}-\d{{2}})"'''
+new = '''
+rf"{_DAY}-{_DAY}-{_YEAR}"'''
+
+[[mutation]]
+name = "a year behind an apostrophe is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:{_YEAR}|['\u2019]\d{{2}})'''
+new = '''
+{_YEAR}'''
+
+[[mutation]]
+name = "a month's short form with a dot is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+|dec(?:ember)?)\.?"'''
+new = '''
+|dec(?:ember)?)"'''
+
+[[mutation]]
+name = "a quote with a wrong number beside a right one counts as read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+all(cut.text == 1 for cut in found)'''
+new = '''
+any(cut.text == 1 for cut in found) | (not found)'''
+
+[[mutation]]
+name = "a cut of marks is taken back by a later answer"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ or not held.isdisjoint(range(*run))'''
+new = '''
+'''
+
+[[mutation]]
+name = "a text that cannot be sent leaves the texts after it not read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+                continue  # no call can hold this text'''
+new = '''
+                break'''
+
+[[mutation]]
+name = "each text waits again for readers that are down"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+                    break  # the readers'''
+new = '''
+                    continue  # the readers'''
+
+[[mutation]]
+name = "a failure of one text leaves the texts after it not read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+                if failed.kind not in _OF_ONE_TEXT:'''
+new = '''
+                if True:'''
+
+[[mutation]]
+name = "a secret of the employee's is not carried into their other texts"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+register.add_secret(secret) if by_employee else register.add(secret)'''
+new = '''
+register.add(secret)'''
+
+[[mutation]]
+name = "another person's secret is cut from the employee's texts"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+register.add_secret(secret) if by_employee else register.add(secret)'''
+new = '''
+register.add_secret(secret)'''
+
+[[mutation]]
+name = "another person's secret is not registered"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+register.add_secret(secret) if by_employee else register.add(secret)'''
+new = '''
+register.add_secret(secret) if by_employee else None'''
+
+[[mutation]]
+name = "the employee is not told of a secret of theirs"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+        if found and by_employee:'''
+new = '''
+        if False:'''
+
+[[mutation]]
+name = "the employee is told of another person's secret"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+        if found and by_employee:'''
+new = '''
+        if found:'''
+
+[[mutation]]
+name = "the employee is told of a secret when none was found"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+        if found and by_employee:'''
+new = '''
+        if by_employee:'''
+
+[[mutation]]
+name = "a secret stays in the text before the one that told it"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+marked(text, [*reading.spans, *register.secrets_in(text)])'''
+new = '''
+marked(text, reading.spans)'''
+
+[[mutation]]
+name = "a text that was not read is not marked"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+                register.mark_reading(after, was_read=reading.was_read)
+'''
+new = '''
+                pass
+'''
+
+[[mutation]]
+name = "the mark is on the text before its cuts"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+register.mark_reading(after,'''
+new = '''
+register.mark_reading(text,'''
+
+[[mutation]]
+name = "a mark is never taken away"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+            self._unread.discard(text)'''
+new = '''
+            pass'''
+
+[[mutation]]
+name = "no list gives a name"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+pending = [body] if route in _NAMING else []'''
+new = '''
+pending = []'''
+
+[[mutation]]
+name = "any record gives a name"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+pending = [body] if route in _NAMING else []'''
+new = '''
+pending = [body]'''
+
+[[mutation]]
+name = "any field of a company list gives a name"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+                if field in _NAMES:'''
+new = '''
+                if True:'''
+
+[[mutation]]
+name = "another name of a thing is not known"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+"name", "aliases", "city"'''
+new = '''
+"name", "city"'''
+
+[[mutation]]
+name = "a name that is no text is taken"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+for each in _listed(given) if isinstance(each, str)'''
+new = '''
+for each in _listed(given)'''
+
+[[mutation]]
+name = "a model reads for the write path"
+file = "../../src/core/gateway/client.py"
+old = '''
+        if agent == "evidence":
+            self._organizers'''
+new = '''
+        if True:
+            self._organizers'''
+
+[[mutation]]
+name = "a model reads the company's records"
+file = "../../src/core/gateway/client.py"
+old = '''
+            if route not in UNSCANNED:'''
+new = '''
+            if True:'''
+
+[[mutation]]
+name = "no model reads the employee's records"
+file = "../../src/core/gateway/client.py"
+old = '''
+            if route not in UNSCANNED:'''
+new = '''
+            if False:'''
+
+[[mutation]]
+name = "no model reads what the employee says back"
+file = "../../src/core/gateway/client.py"
+old = '''
+return self._read_for_secrets(cut_text(text, self.register, by_employee=True), by_employee=True)'''
+new = '''
+return cut_text(text, self.register, by_employee=True)'''
+
+[[mutation]]
+name = "a title counts as the employee's own words"
+file = "../../src/core/gateway/client.py"
+old = '''
+by_employee=route in OWN_WORDS)'''
+new = '''
+by_employee=True)'''
+
+[[mutation]]
+name = "the names of the lists are forgotten"
+file = "../../src/core/gateway/client.py"
+old = '''
+            self._names |= names_in(route, body)
+'''
+new = '''
+            pass
+'''
+
+[[mutation]]
+name = "models that were given are not used"
+file = "../../src/core/gateway/client.py"
+old = '''
+SecretReader(models) if models is not None else None'''
+new = '''
+None'''
+
+[[mutation]]
+name = "a source read again is a new text"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+        self._join_readings(texts, register)
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "the cuts of a text that reads alike take the place of its own"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{*known.spans, *_moved(reading, before, cut)}'''
+new = '''
+{*_moved(reading, before, cut)}'''
+
+[[mutation]]
+name = "a text loses the cuts of an earlier one that reads alike"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{*known.spans, *_moved(reading, before, cut)}'''
+new = '''
+{*known.spans}'''
+
+[[mutation]]
+name = "a text that reads alike and was read counts for nothing"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+known.was_read or reading.was_read'''
+new = '''
+known.was_read'''
+
+[[mutation]]
+name = "a carried cut stands where it stood before the register grew"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+*_moved(reading, before, cut)}'''
+new = '''
+*reading.spans}'''
+
+[[mutation]]
+name = "a carried cut leaves out the marker beside it"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"(?:{_MARKER})*x(?:x|{_MARKER})*"'''
+new = '''
+"x+"'''
+
+[[mutation]]
+name = "a cut with a marker in it goes into the register"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ and WITHHELD not in secret'''
+new = '''
+'''
+
+[[mutation]]
+name = "an attendee's mail address is sent"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+if not by_employee and _ADDRESS.fullmatch(text.strip())'''
+new = '''
+if False'''
+
+[[mutation]]
+name = "the employee's own text that is only a mail address is not sent"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+if not by_employee and _ADDRESS'''
+new = '''
+if _ADDRESS'''
+
+[[mutation]]
+name = "a skipped address takes the mark from a note that was not read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+            if text not in skipped:'''
+new = '''
+            if True:'''
+
+[[mutation]]
+name = "a quote that stands thousands of times is looked up in a list"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+named = {span for quote in quotes for span in _places(quote, text)}'''
+new = '''
+named = [span for quote in quotes for span in _places(quote, text)]'''
+
+[[mutation]]
+name = "a text with a mail address in it is not sent"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+_ADDRESS.fullmatch('''
+new = '''
+_ADDRESS.search('''
+
+[[mutation]]
+name = "a password with an @ in it is taken for a mail address"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:[\w-]+\.)+[A-Za-z]{2,}'''
+new = '''
+[\w.-]+'''
+
+[[mutation]]
+name = "one letter goes into the register"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+if sum(map(str.isalnum, secret)) > 1 and '''
+new = '''
+if '''
+
+[[mutation]]
+name = "two letters do not go into the register"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+isalnum, secret)) > 1 and '''
+new = '''
+isalnum, secret)) > 2 and '''
+
+[[mutation]]
+name = "a fault of the reader ends the request"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+            except Exception:  # a fault in our code. Its text may hold what was read, so it is not kept.
+                break
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "no model reads the request"
+file = "../../src/core/gateway/client.py"
+old = '''
+task = {**task, "utterance": self._read_for_secrets(text, by_employee=True)}'''
+new = '''
+task = {**task, "utterance": text}'''
+
+[[mutation]]
+name = "a secret in the request is not the employee's own"
+file = "../../src/core/gateway/client.py"
+old = '''
+task = {**task, "utterance": self._read_for_secrets(text, by_employee=True)}'''
+new = '''
+task = {**task, "utterance": self._read_for_secrets(text, by_employee=False)}'''
+
+[[mutation]]
+name = "a request that names no employee is read"
+file = "../../src/core/gateway/client.py"
+old = '''
+        if not self._is_bound_employee(task.get("employee_id")):'''
+new = '''
+        if False:'''
+
+[[mutation]]
+name = "the cuts of the saved request are lost"
+file = "../../src/core/gateway/client.py"
+old = '''
+for each in (task.get("utterance"), saved) if'''
+new = '''
+for each in (task.get("utterance"),) if'''
+
+[[mutation]]
+name = "the request of the queue is not read when one is saved"
+file = "../../src/core/gateway/client.py"
+old = '''
+for each in (task.get("utterance"), saved) if'''
+new = '''
+for each in (saved or task.get("utterance"),) if'''

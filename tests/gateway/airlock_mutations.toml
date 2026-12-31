@@ -77,13 +77,13 @@ new = 'return body'
 [[mutation]]
 name = "the cut on answer text is removed"
 file = "../../src/core/gateway/client.py"
-old = 'return answer.model_copy(update={"text": cut_text(answer.text, self.register, by_employee=True)})'
+old = 'return answer.model_copy(update={"text": self._said(answer.text)})'
 new = "return answer"
 
 [[mutation]]
 name = "the cut on a decline is removed"
 file = "../../src/core/gateway/client.py"
-old = 'DeclineReply(comment=cut_text(comment, self.register, by_employee=True))'
+old = 'DeclineReply(comment=self._said(comment))'
 new = 'DeclineReply(comment=comment)'
 
 # ---------- the register ----------
@@ -131,8 +131,8 @@ new = "(plain if len(plain) == 1 else char)"
 [[mutation]]
 name = "a secret seen in one source is not cut from another"
 file = "../../src/core/gateway/airlock.py"
-old = "sorted([*secrets, *told_before])"
-new = "secrets"
+old = "marked(text, [*secrets, *told_before])"
+new = "marked(text, secrets)"
 
 [[mutation]]
 name = "text in an ID field is not scanned"
@@ -554,7 +554,7 @@ new = "    if by_employee:"
 [[mutation]]
 name = "a secret in an open event or a saved record counts as the employee's"
 file = "../../src/core/gateway/airlock.py"
-old = "by_employee=route in _OWN_WORDS)"
+old = "by_employee=route in OWN_WORDS)"
 new = "by_employee=True)"
 
 [[mutation]]
@@ -564,16 +564,10 @@ old = "        return self._own_secret_was_cut"
 new = "        return self._own_secret_was_cut or self._is_lost"
 
 [[mutation]]
-name = "a secret in an answer does not count as the employee's"
+name = "a secret in what the employee says back does not count as theirs"
 file = "../../src/core/gateway/client.py"
-old = "cut_text(answer.text, self.register, by_employee=True)"
-new = "cut_text(answer.text, self.register)"
-
-[[mutation]]
-name = "a secret in a decline does not count as the employee's"
-file = "../../src/core/gateway/client.py"
-old = "cut_text(comment, self.register, by_employee=True)"
-new = "cut_text(comment, self.register)"
+old = "cut_text(text, self.register, by_employee=True)"
+new = "cut_text(text, self.register)"
 
 [[mutation]]
 name = "a secret named straight after a login word is not registered alone"

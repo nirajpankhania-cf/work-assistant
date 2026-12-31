@@ -172,3 +172,53 @@ name = "a workflow with an unread policy is worked"
 file = "../../src/assistant/agents.py"
 old = ''' if name not in read.unread}'''
 new = ''' if name in read.governing or name == "travel"}'''
+
+[[mutation]]
+name = "the gateway gets no models, so no text is read for secrets"
+file = "../../src/assistant/agents.py"
+old = '''        connect=partial(TaskGateway, models=traced),'''
+new = '''        connect=TaskGateway,'''
+
+[[mutation]]
+name = "the gateway's model calls leave no trace"
+file = "../../src/assistant/agents.py"
+old = '''        connect=partial(TaskGateway, models=traced),'''
+new = '''        connect=partial(TaskGateway, models=models),'''
+
+[[mutation]]
+name = "the task works on the request that M9 has not read"
+file = "../../src/core/run/task.py"
+old = '''
+            checked = gateway.checked_request(task, saved)
+'''
+new = '''
+            checked = task
+'''
+
+[[mutation]]
+name = "a restart saves what the first process had cut"
+file = "../../src/core/run/task.py"
+old = '''
+            checked = gateway.checked_request(task, saved)
+'''
+new = '''
+            checked = gateway.checked_request(task)
+'''
+
+[[mutation]]
+name = "the start check gives M1 a request that M9 has not read"
+file = "../../src/core/run/start.py"
+old = '''
+            typed = Task.model_validate_json(json.dumps(checked(task)))
+'''
+new = '''
+            typed = Task.model_validate_json(json.dumps(task))
+'''
+
+[[mutation]]
+name = "the run checks the readers with a gateway that has no M9"
+file = "../../src/assistant/cli.py"
+old = '''
+str(task.get("employee_id")), models=models)'''
+new = '''
+str(task.get("employee_id")))'''

@@ -279,6 +279,65 @@ def test_check_policy_clause_about_passwords_is_still_cited() -> None:
     assert [c.source_id for c in checked.citations] == ["POL-3"]
 
 
+# ---------- a source that M9 did not read ----------
+UNREAD_TEXT = (
+    'Four hours at the pier,\nthen "filing" for two.'  # a record's JSON escapes the quotes and the line
+)
+
+
+def _holding(kind: NodeType, props: tuple[str, ...], **fields: object) -> Node:
+    """A record as the builder stores it: all of it in the raw text, and in the props what the shape keeps."""
+    record = {"id": "SRC-1", "employee_id": EMPLOYEE, **fields}
+    kept = {name: record[name] for name in props}
+    return Node(id="SRC-1", type=kind, props=kept, raw=json.dumps(record, sort_keys=True))  # type: ignore[arg-type]
+
+
+UNREAD_SOURCES = {
+    "a note": _holding("Note", ("text",), text=UNREAD_TEXT),
+    "an own message": _holding(
+        "Message", ("text", "author_role"), text=UNREAD_TEXT, subject="Pier hours", author_role="employee"
+    ),
+    "the subject of a message": _holding(
+        "Message",
+        ("text", "author_role"),
+        text="At the pier for hours.",
+        subject=UNREAD_TEXT,
+        author_role="employee",
+    ),
+    "a preference": _holding("Preference", ("text",), text=UNREAD_TEXT),
+    "the title of an event": _holding("CalendarEvent", ("title",), title=UNREAD_TEXT, private=False),
+    "a comment on a ticket": _holding("Ticket", (), updates=[{"text": UNREAD_TEXT}]),
+    "an answer": Node(id="SRC-1", type="Answer", props={"text": UNREAD_TEXT}, raw=UNREAD_TEXT),
+}
+UNREAD_QUOTES = {
+    "the whole record": None,
+    "words of the text": "Four hours at the pier",
+    "words of the record": '"SRC-1", "',
+}
+
+
+def _check_unread(node: Node, quote: str | None, unread: str = UNREAD_TEXT) -> Checked:
+    register = Register()
+    register.mark_reading(unread, was_read=False)
+    row = _row(node.id, quote)
+    return check([row], {node.id: node}, task_id=TASK, employee_id=EMPLOYEE, required=(), register=register)
+
+
+@pytest.mark.parametrize("quote", UNREAD_QUOTES.values(), ids=UNREAD_QUOTES)
+@pytest.mark.parametrize("node", UNREAD_SOURCES.values(), ids=UNREAD_SOURCES)
+def test_check_source_with_a_text_that_was_not_read_is_dropped(node: Node, quote: str | None) -> None:
+    checked = _check_unread(node, quote)
+
+    assert (checked.citations, [d.reason for d in checked.dropped]) == ((), ["not_read"])
+
+
+@pytest.mark.parametrize("node", UNREAD_SOURCES.values(), ids=UNREAD_SOURCES)
+def test_check_source_whose_texts_were_all_read_is_kept(node: Node) -> None:
+    checked = _check_unread(node, None, unread="Lunch at noon.")
+
+    assert [c.source_id for c in checked.citations] == ["SRC-1"]
+
+
 # ---------- a source with a cut in it ----------
 def _note(text: str) -> Node:
     return Node(id="NOTE-8", type="Note", props={"text": text}, raw=json.dumps({"text": text}))

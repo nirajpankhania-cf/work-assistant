@@ -118,3 +118,21 @@ name = "a changed first reading names no finding"
 file = "../../src/core/router/decide.py"
 old = '''reason=decided.reason, changed_from=first, changed_by_finding=cause'''
 new = '''reason=decided.reason'''
+
+[[mutation]]
+name = "a change the employee asked for is recorded as one that a finding made"
+file = "../../src/core/router/decide.py"
+old = '''return "amend" if asks_for_a_change else "submit"'''
+new = '''return "submit"'''
+
+[[mutation]]
+name = "a fault the employee reported is recorded as one that a finding showed"
+file = "../../src/core/router/decide.py"
+old = ''' or intent.history == "worked_before"'''
+new = ""
+
+[[mutation]]
+name = "a fault that the employee's answer showed is recorded as one that a finding showed"
+file = "../../src/core/router/decide.py"
+old = '''    if answered:'''
+new = '''    if False:'''

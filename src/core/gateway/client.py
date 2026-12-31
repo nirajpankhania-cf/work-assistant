@@ -24,8 +24,10 @@ from core.contracts import (
     TravelDraft,
     WriteKind,
 )
-from core.gateway.airlock import OrganizerTexts, Register, admit, cut_text
+from core.gateway.airlock import OWN_WORDS, UNSCANNED, OrganizerTexts, Register, admit, cut_text
+from core.gateway.secret_reader import SecretReader, names_in
 from core.ports.employee_channel import ChannelClosed, Confirmed, DeclineReply
+from core.ports.model import ModelPort
 from core.ports.service import (
     GET_ROUTES,
     WRITE_ROUTES,
@@ -331,7 +333,9 @@ class TaskGateway:
         employee_id: str,
         *,
         transport: httpx.BaseTransport | None = None,
+        models: ModelPort | None = None,
     ) -> None:
+        """`models` reads for the secrets that no pattern knows (M9). Without it the patterns work alone."""
         if not (_is_plain_segment(task_id) and _is_plain_segment(employee_id)):
             raise ScopeRefused
         self._task_id = task_id
@@ -340,6 +344,8 @@ class TaskGateway:
         self._own_address: str | None = None
         self._organizers = OrganizerTexts(employee_id)
         self.register = Register()  # what the airlock cut for this task, for the outbound scan
+        self._names: set[str] = set()  # what the company lists call things, which M9 may not have cut
+        self._reader = SecretReader(models) if models is not None else None
         self.telemetry: Telemetry = Tracing()  # keeps nothing, until the task puts its own here
         self._http = httpx.Client(
             base_url=service_url, transport=transport, timeout=TIMEOUT_SECONDS, headers={"X-Task-Id": task_id}
@@ -352,6 +358,19 @@ class TaskGateway:
         return (
             EvidenceClient(read, self._organizer_text) if agent == "evidence" else GatewayClient(agent, read)
         )
+
+    def checked_request(self, task: Mapping[str, Any], saved: object = None) -> Mapping[str, Any]:
+        """The queue's record of this task, with its text as any model may read it. The patterns have read it
+        in `read_queue`, which has no register, and M9 reads it here.
+
+        `saved`: the text as an earlier process kept it. It takes the place of the queue's, so no cut is lost
+        when M9 is down now. The queue's is read first all the same, for what it adds to the register.
+        """
+        if not self._is_bound_employee(task.get("employee_id")):
+            return task  # it names no employee, so it is never framed and no model gets it
+        for text in dict.fromkeys(each for each in (task.get("utterance"), saved) if isinstance(each, str)):
+            task = {**task, "utterance": self._read_for_secrets(text, by_employee=True)}
+        return task
 
     def _organizer_text(self, msg_id: str) -> str | None:
         text = self._organizers.text(msg_id)
@@ -372,8 +391,12 @@ class TaskGateway:
         reply = _answered(_QUESTIONS_ROUTE, self._post("liaison", _QUESTIONS_ROUTE, path, body))
         answer = _valid(Answer, reply.body) if reply.status == 200 else None
         if answer is not None:
-            return answer.model_copy(update={"text": cut_text(answer.text, self.register, by_employee=True)})
+            return answer.model_copy(update={"text": self._said(answer.text)})
         raise ServiceError(_QUESTIONS_ROUTE, reply.status, method="POST")
+
+    def _said(self, text: str) -> str:
+        """What the employee said back, without its secrets."""
+        return self._read_for_secrets(cut_text(text, self.register, by_employee=True), by_employee=True)
 
     def _confirm(self, draft: Draft) -> Confirmed | DeclineReply:
         if not self._is_own_draft(draft):
@@ -386,7 +409,7 @@ class TaskGateway:
             comment = reply.body.get("comment")
             if type(comment) is not str:
                 return DeclineReply(comment="")
-            return DeclineReply(comment=cut_text(comment, self.register, by_employee=True))
+            return DeclineReply(comment=self._said(comment))
         if reply.status == 201 and reply.body is not None:
             found = {
                 "confirmation_id": reply.body.get("confirmation_id"),
@@ -485,7 +508,18 @@ class TaskGateway:
         admitted = admit(route, body, self.register, self._own_address)
         if agent == "evidence":
             self._organizers.keep(route, body, admitted)
+            self._names |= names_in(route, body)
+            if route not in UNSCANNED:
+                admitted = self._read_for_secrets(admitted, by_employee=route in OWN_WORDS)
         return admitted
+
+    def _read_for_secrets[ValueT](self, value: ValueT, *, by_employee: bool) -> ValueT:
+        """M9, on what the patterns left. Never for a handle of the write path: there a record is compared
+        with the draft after a lost reply (D-07)."""
+        if self._reader is None:
+            return value
+        cut: ValueT = self._reader.cut(value, self.register, self._names, by_employee=by_employee)
+        return cut
 
     def _read(self, agent: Agent, route: GetRoute, path: str, params: Mapping[str, str]) -> JsonObject:
         """The read, with its span. The path and the query hold IDs, so the span names the route."""
