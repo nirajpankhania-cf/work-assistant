@@ -929,6 +929,14 @@ new = '''
 '''
 
 [[mutation]]
+name = "a quote that stands thousands of times is looked up in a list"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+named = {span for quote in quotes for span in _places(quote, text)}'''
+new = '''
+named = [span for quote in quotes for span in _places(quote, text)]'''
+
+[[mutation]]
 name = "a text with a mail address in it is not sent"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''

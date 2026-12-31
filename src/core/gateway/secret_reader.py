@@ -194,12 +194,12 @@ def _cuts(
 
     What was cut `before` stays cut, whatever is quoted or known now."""
     held = _at(before)
-    named = [span for quote in quotes for span in _places(quote, text)]
+    named = {span for quote in quotes for span in _places(quote, text)}
     parts = [quote for quote in quotes if _is_short_for(quote, names)]
     gone = _at(named) - _at(_kept(text, [*names, *parts])) | held
     runs = re.finditer("x+", "".join("x" if at in gone else " " for at in range(len(text))))
     trimmed = [run.span() for each in runs if (run := _NO_BLANK_ENDS.search(text, *each.span()))]
-    sure = [run for run in trimmed if run in named or not held.isdisjoint(range(*run))]
+    sure = {run for run in trimmed if run in named or not held.isdisjoint(range(*run))}
     return tuple(run for run in trimmed if _has_a_word(text[slice(*run)]) or run in sure)
 
 
