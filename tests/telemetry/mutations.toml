@@ -1,4 +1,4 @@
-# The trace file (§7.2, D-67). Each entry breaks one guard on purpose, and a trace test must fail for every one.
+# The trace file (§7.2, D-67) and its way to Phoenix (D-90). Each entry breaks one guard on purpose, and a trace test must fail for every one.
 # Run: PYTHONDONTWRITEBYTECODE=1 uv run python scripts/mutation_check.py tests/telemetry/mutations.toml
 test_command = [
     "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider", ".",
@@ -29,3 +29,45 @@ name = "the trace is scanned before the step has read what is private"
 file = "../../src/core/telemetry/tracing.py"
 old = """_Request(path, _starts(path) + 1, attempt, register)"""
 new = """_Request(path, _starts(path) + 1, attempt, __import__("copy").deepcopy(register))"""
+
+[[mutation]]
+name = "traces may go to another machine"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'or not host.is_loopback:'
+new = ':'
+
+[[mutation]]
+name = "an address may hide its machine behind a user name"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'parts.username is not None or parts.path'
+new = 'parts.path'
+
+[[mutation]]
+name = "traces go through a proxy"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'session.trust_env = False'
+new = 'session.trust_env = True'
+
+[[mutation]]
+name = "a redirect counts as sent"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'if not 200 <= answer.status_code < 300:'
+new = 'if answer.status_code >= 400:'
+
+[[mutation]]
+name = "a header from the settings goes with the traces"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'if name.lower() not in HEADERS]'
+new = 'if False]'
+
+[[mutation]]
+name = "a replayed span keeps an attribute that its kind does not allow"
+file = "../../src/core/telemetry/replay.py"
+old = 'for name, value in attributes.items() if name in ALLOWED[line.kind]}'
+new = 'for name, value in attributes.items()}'
+
+[[mutation]]
+name = "a request that is being worked is sent as killed"
+file = "../../src/core/telemetry/replay.py"
+old = 'running = at_work and'
+new = 'running = False and'
