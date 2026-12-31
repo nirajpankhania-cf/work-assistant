@@ -161,6 +161,22 @@ def test_read_note_again_keeps_its_cuts_when_an_earlier_note_has_come_to_read_al
     assert _notes(service, gateway, FERN_SUNFLOWER) == ["Door word [withheld], shed [withheld]."]
 
 
+def test_read_note_again_keeps_its_own_cut_when_an_earlier_note_without_one_has_come_to_read_alike(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    # The second note is read with "sunflower" cut, and the first comes to that same text later.
+    later = "Door word [withheld], shed moss."
+    models.secrets |= {"Say sunflower.": ["sunflower"], later: ["moss"], "Say jacaranda.": ["jacaranda"]}
+    _notes(service, gateway, "Say sunflower.")
+    _notes(service, gateway, "Door word jacaranda, shed moss.")
+    _notes(service, gateway, "Door word sunflower, shed moss.")
+    _notes(service, gateway, "Say jacaranda.")
+
+    given = _notes(service, gateway, "Door word sunflower, shed moss.")
+
+    assert given == ["Door word [withheld], shed [withheld]."]
+
+
 def test_read_note_again_when_a_text_that_reads_alike_was_read_counts_as_read(
     service: RecordingService, gateway: TaskGateway, models: FindsSecrets
 ) -> None:
