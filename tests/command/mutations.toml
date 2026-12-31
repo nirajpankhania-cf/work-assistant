@@ -172,3 +172,15 @@ name = "a workflow with an unread policy is worked"
 file = "../../src/assistant/agents.py"
 old = ''' if name not in read.unread}'''
 new = ''' if name in read.governing or name == "travel"}'''
+
+[[mutation]]
+name = "the gateway gets no models, so no text is read for secrets"
+file = "../../src/assistant/agents.py"
+old = '''        connect=partial(TaskGateway, models=traced),'''
+new = '''        connect=TaskGateway,'''
+
+[[mutation]]
+name = "the gateway's model calls leave no trace"
+file = "../../src/assistant/agents.py"
+old = '''        connect=partial(TaskGateway, models=traced),'''
+new = '''        connect=partial(TaskGateway, models=models),'''
