@@ -249,7 +249,7 @@ def test_read_cut_once_made_is_not_undone_by_a_later_answer(later: Answer) -> No
 
 
 def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> None:
-    models = ScriptedModel({DOOR: ["timeout"]})
+    models = ScriptedModel({DOOR: ["content_filter"]})  # a failure that lets the read go on
 
     SecretReader(models).read([DOOR, DOOR], ())
 
