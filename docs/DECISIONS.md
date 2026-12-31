@@ -1194,7 +1194,7 @@ Two facts drive most entries:
   - **One call for one text.**
   - **What is never cut:** an ID, a date, a clock time, an amount of time or money, a range of these, and a known name, each in its usual forms. A model can still have a rarer form cut: a time in words, "14 to 18 March", `3/14`, a clock time with seconds, or another currency than dollars, euros and pounds. `3/14` is left out because a card that ends in `04/29` looks the same. The names come from the lists of clients, projects, codes, cities and resources that the gateway passes on, and from the employee's own record. No new service call is made for them.
   - **When M9 fails:** the patterns' cuts stand, and no part of a record that holds the text is quoted (reason `not_read`). After a failure that is about the service, the other texts of that reply are not asked about.
-  - **Where it does not read:** the Router, the Submitter, the Reporter and the plug-ins get no M9 call, so none stands on the write path. The request text is not read by M9 yet.
+  - **Where it does not read:** the Router, the Submitter, the Reporter and the plug-ins get no M9 call, so none stands on the write path. The request text goes to M9 in each task's own gateway, before M1 reads it.
   - **The register's rules are unchanged:** the outbound scan treats M9's cut as it treats a pattern's cut.
 - **Replaced:** the words "until then the patterns work alone" in D-42. The rest of D-42 stands, with its rule that a text M9 gives no valid answer for is not quoted.
 - **Why:**
@@ -1210,7 +1210,7 @@ Two facts drive most entries:
   - **Cuts are held in memory.** After a restart the texts are read again and the second reading may differ. Until then, a cut that the earlier process made is not known. An answer is not read again, so an answer that was not read before a restart can be quoted after it.
   - **The proof is thin.** A model wrote the example texts, so real employees' texts may score lower. Julian has not reviewed this.
   - **No recording is made of M9:** nothing in the product records live calls. The stand-in readers in the tests and evals ask M9 and find nothing.
-- **Revisit if:** a real text shows a secret that M9 missed, a cut word stops a request, M9 has to read the request text, or the wait is too long.
+- **Revisit if:** a real text shows a secret that M9 missed, a cut word stops a request, or the wait is too long.
 
 ## Open decisions
 
