@@ -140,6 +140,19 @@ def test_replay_counts_a_request_that_left_no_trace(
     assert "not sent: 1 request with no trace that can be read" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("left", ["", '{"half\n'], ids=["nothing", "no line that can be read"])
+def test_replay_counts_a_request_whose_trace_gives_nothing(
+    left: str, out: Path, phoenix: Collector, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trace_file(out / "state", "T-1").write_text(left, encoding="utf-8")
+
+    _replay(out, phoenix.url)
+
+    said = capsys.readouterr().out
+    assert "sent 2 spans of 1 request" in said
+    assert "not sent: 1 request with no trace that can be read" in said
+
+
 def _left_open(out: Path, *, beat: datetime) -> None:
     """Another run started a third request, and its last heartbeat was then."""
     state = out / "state"
