@@ -161,7 +161,7 @@ It raises one alert when no run finished in the last 26 hours and none that star
 | 3 | At least one alert. A file for each says why: `runs/dev.watchdog.alert.txt` for a missed run, `runs/dev.fallbacks.alert.txt` for the model asks. A Mac shows a notification for each |
 | 1, 2 or 130 | The watchdog itself did not work: an error, a wrong option or Ctrl-C |
 
-Each file is there only while its alert stands. Until then every check raises the alert again and shows its notification again. The next check that finds that part well removes it. The alert on the model asks goes away when enough later asks go well, or when the bad ones are older than the window. If the file or the notification fails, the output says so and the exit code is still 3.
+Each file is there only while its alert stands. Until then every check raises the alert again and shows its notification again. There is one exception. While a trace file or the trace folder cannot be read, an earlier alert on the model asks only stands, unless the asks that can be read raise it by themselves. The exit code is then 3 and the output says `ALERT: the earlier one on the model asks stands until every trace file can be read`, but no notification is shown. Make the files readable and check again. The next check that finds that part well removes it. The alert on the model asks goes away when enough later asks go well, or when the bad ones are older than the window. If the file or the notification fails, the output says so and the exit code is still 3.
 
 | The alert says | Do this |
 | --- | --- |
@@ -169,7 +169,7 @@ Each file is there only while its alert stands. Until then every check raises th
 | `a run died midway` or `a run stopped before the end of the queue` | Give the same run command again. It goes on where it stopped |
 | `a run has been at work for longer than the window` | Look at that run. If it hangs, stop it and give the same command again |
 | `the journal cannot be read` | Give the same run command again. A run that was killed while it wrote leaves this, and the next one repairs it. If the alert stays, the file is damaged |
-| `too many model asks needed a fallback or failed` | Run `uv run assistant report --out runs/dev` and look at the failed calls of each model. Then look at the model service: its quota, your sign-in and any outage. A request that ended as `clarify` because the models were down is tried once more by the next run |
+| `too many model asks needed a fallback or failed` | Run `uv run assistant report --out runs/dev` and look at `Model asks` on its page: that is the number the alert is about. The failed calls of each model count only the asks that got no answer in the end, so they can be 0 when a fallback saved every one. Then look at the model service: its quota, your sign-in and any outage. A request that ended as `clarify` because the models were down is tried once more by the next run |
 
 The output also says when trace files or lines cannot be read. Their asks are not counted.
 
