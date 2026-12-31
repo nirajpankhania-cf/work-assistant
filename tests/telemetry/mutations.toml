@@ -51,14 +51,38 @@ new = 'session.trust_env = True'
 [[mutation]]
 name = "a redirect counts as sent"
 file = "../../src/core/telemetry/phoenix.py"
-old = 'if not 200 <= answer.status_code < 300:'
-new = 'if answer.status_code >= 400:'
+old = '200 <= answer.status_code < 300'
+new = '200 <= answer.status_code < 400'
 
 [[mutation]]
 name = "a header from the settings goes with the traces"
 file = "../../src/core/telemetry/phoenix.py"
-old = 'if name.lower() not in HEADERS]'
-new = 'if False]'
+old = 'headers=HEADERS,'
+new = 'headers={**HEADERS, "User-Agent": __import__("os").environ.get("OTEL_EXPORTER_OTLP_HEADERS", "x")},'
+
+[[mutation]]
+name = "the traces follow a redirect"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'allow_redirects=False'
+new = 'allow_redirects=True'
+
+[[mutation]]
+name = "a Phoenix that never answers is waited for without an end"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'timeout=patience, '
+new = ''
+
+[[mutation]]
+name = "a Phoenix that is down ends the command with an error of the program"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'except (requests.RequestException, ValueError):'
+new = 'except ValueError:'
+
+[[mutation]]
+name = "a redirect to what is no address ends the command with an error of the program"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'except (requests.RequestException, ValueError):'
+new = 'except requests.RequestException:'
 
 [[mutation]]
 name = "a replayed span keeps an attribute that its kind does not allow"

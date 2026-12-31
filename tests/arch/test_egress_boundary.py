@@ -82,7 +82,7 @@ WAYS_OUT = {
     "core/telemetry/tracing.py": {"self._models.ask"},
     # The spans of a finished run, to a Phoenix on this machine and nowhere else (D-90). They hold what the
     # trace file holds, which was scanned as it was written, and pass the allowlist again.
-    "core/telemetry/phoenix.py": {"exporter.export", "super().send"},
+    "core/telemetry/phoenix.py": {"session.post"},
     "assistant/trace_replay.py": {"send"},
 }
 
