@@ -52,6 +52,18 @@ def test_replay_sends_every_request_and_says_how_much(
     assert capsys.readouterr().out == f"sent 4 spans of 2 requests to {phoenix.url}\n"
 
 
+def test_replay_names_the_run_by_when_it_first_started(out: Path, phoenix: Collector) -> None:
+    _replay(out, phoenix.url)
+
+    sessions = {
+        attribute.value.string_value
+        for span in phoenix.spans()
+        for attribute in span.attributes
+        if attribute.key == "session.id"
+    }
+    assert sessions == {NOON.isoformat()}
+
+
 # ---------- what is not sent ----------
 def test_replay_to_another_machine_is_refused_and_sends_nothing(
     out: Path, capsys: pytest.CaptureFixture[str]

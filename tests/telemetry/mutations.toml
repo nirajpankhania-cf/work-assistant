@@ -107,3 +107,9 @@ name = "a line that comes after the next start gives a request of its own"
 file = "../../src/core/telemetry/replay.py"
 old = 'in reversed(starts) if'
 new = 'in starts[-1:] if'
+
+[[mutation]]
+name = "two requests that started together share their IDs"
+file = "../../src/core/telemetry/replay.py"
+old = 'f"{self.task_id} {self.request.id} '
+new = 'f"{self.request.id} '

@@ -47,12 +47,12 @@ def _ended(start: int = 1, after: int = 0, **more: Any) -> dict[str, Any]:
     return _line(f"{start}.1", None, "task", after, **{"ms": 9000, **more})
 
 
-def _found(folder: Path, *lines: dict[str, Any] | str, at_work: bool = False) -> Found:
-    path = folder / "traces" / "T-1.jsonl"
+def _found(folder: Path, *lines: dict[str, Any] | str, at_work: bool = False, task_id: str = "T-1") -> Found:
+    path = folder / "traces" / f"{task_id}.jsonl"
     path.parent.mkdir(exist_ok=True)
     text = "\n".join(line if isinstance(line, str) else json.dumps(line) for line in lines)
     path.write_text(f"{text}\n", encoding="utf-8")
-    return spans_of(folder, "T-1", "run-1", at_work=at_work)
+    return spans_of(folder, task_id, "run-1", at_work=at_work)
 
 
 def _parents(found: Found) -> dict[str, str | None]:
@@ -141,6 +141,13 @@ def test_request_that_started_again_has_a_trace_for_each_start(tmp_path: Path) -
     found = _found(tmp_path, _begun(), _ended(), _begun(2, after=60), _ended(2, after=60))
 
     assert len({trace for trace, _ in _ids(found)}) == 2
+
+
+def test_two_requests_that_started_together_share_no_ids(tmp_path: Path) -> None:
+    first = _found(tmp_path, _begun(), _ended())
+    second = _found(tmp_path, _begun(), _ended(), task_id="T-2")
+
+    assert set(_ids(first)) & set(_ids(second)) == set()
 
 
 def test_same_request_in_another_run_has_other_ids(tmp_path: Path) -> None:
