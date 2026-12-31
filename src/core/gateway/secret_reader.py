@@ -1,23 +1,23 @@
 """M9: a model names the secrets the patterns miss, and code decides what is cut (ARCHITECTURE.md §5.4).
 
-The model gives quotes. Only what stands in the text is cut, and never a value that work depends on. Nothing
-calls this yet.
+The model gives quotes. Only what stands in the text is cut, and never a value that work depends on. The
+gateway asks it for the Evidence agent and for what the employee says back, after the patterns.
 """
 
 import json
 import re
 from collections.abc import Collection, Iterable, Sequence
-from contextlib import suppress
 from dataclasses import dataclass
-from typing import NoReturn
+from typing import Any, NoReturn
 from unicodedata import normalize
 
 from pydantic import Field
 
 from core.contracts import ContractError, Count, Shape, Text
-from core.gateway.airlock import WITHHELD
+from core.gateway.airlock import WITHHELD, Register, each_text, marked, texts_in
 from core.gateway.secret_scan import Span
-from core.ports.model import ModelCall, ModelFailure, ModelPort
+from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
+from core.ports.service import GetRoute
 
 # ---------- what work depends on, so no model may have it cut ----------
 _DASH = r"[-\u2013\u2014]"
@@ -64,7 +64,38 @@ _RANGE_TO = rf"(?:{_TO}|/(?=\d{{4}}-))"
 _VALUES = (_whole(_ID), *(f"(?i:{_whole(f'(?:{kind})(?:{_RANGE_TO}(?:{kind}))?')})" for kind in _KINDS))
 _ENDINGS = r"(?i:['\u2019]s|-led)(?!\w)"
 _MARKER = re.escape(WITHHELD)
+_OF_ONE_TEXT: frozenset[FailureKind] = frozenset({"content_filter", "bad_schema"})
+_ADDRESS = re.compile(r"[\w.+'-]+@(?:[\w-]+\.)+[A-Za-z]{2,}")
 _NO_BLANK_ENDS = re.compile(r"\S(?:.*\S)?", re.S)
+
+
+# Where the company and the employee's own record say what things are called, and the fields that say it.
+_NAMING: frozenset[GetRoute] = frozenset(
+    {"/v1/clients", "/v1/projects", "/v1/codes", "/v1/cities", "/v1/resources", "/v1/employees/{id}"}
+)
+_NAMES = frozenset({"name", "aliases", "city", "home_office", "code"}) | {
+    f"{each}_id" for each in ("client", "project", "city", "resource", "employee")
+}
+
+
+def names_in(route: GetRoute, body: object) -> set[str]:
+    """The names and IDs in a reply that says what things are called. M9 may never have one cut."""
+    names: set[str] = set()
+    pending = [body] if route in _NAMING else []
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            for field, given in value.items():
+                if field in _NAMES:
+                    names.update(each for each in _listed(given) if isinstance(each, str))
+                pending.append(given)
+        elif isinstance(value, list):
+            pending.extend(value)
+    return names
+
+
+def _listed(value: object) -> list[object]:
+    return value if isinstance(value, list) else [value]
 
 
 # The shape M9 answers in. A docstring would be sent to the model as part of the schema.
@@ -92,20 +123,62 @@ class SecretReader:
 
     def __init__(self, models: ModelPort) -> None:
         self._models = models
-        self._readings: dict[str, TextReading] = {}  # each text that an answer came back for
+        self._readings: dict[str, TextReading] = {}  # what is known of each text
 
     def read(self, texts: Sequence[str], names: Collection[str]) -> tuple[TextReading, ...]:
         """One reading for each text, in order. `names`: known names, which are kept in any capitals."""
-        readings = {text: self._read(text, names) for text in dict.fromkeys(texts)}
-        return tuple(readings[text] for text in texts)
+        for text in dict.fromkeys(texts):
+            before = self._reading(text)
+            try:
+                if not before.was_read:
+                    self._readings[text] = self._ask(text, names, before.spans)
+            except ContractError:
+                continue  # no call can hold this text
+            except ModelFailure as failed:
+                if failed.kind not in _OF_ONE_TEXT:
+                    break  # the readers are down, and each text would wait for them again
+        return tuple(self._reading(text) for text in texts)
 
-    def _read(self, text: str, names: Collection[str]) -> TextReading:
-        has_no_word = not _has_a_word(text.replace(WITHHELD, ""))
-        before = self._readings.get(text, TextReading((), was_read=has_no_word))
-        if not before.was_read:
-            with suppress(ModelFailure, ContractError):
-                self._readings[text] = self._ask(text, names, before.spans)
-        return self._readings.get(text, before)
+    def _reading(self, text: str) -> TextReading:
+        has_nothing = not _has_a_word(text.replace(WITHHELD, ""))
+        return self._readings.get(text, TextReading((), was_read=has_nothing))
+
+    def cut(self, value: Any, register: Register, names: Collection[str], *, by_employee: bool) -> Any:
+        """The value with a marker in place of each secret that M9 finds in its texts. `by_employee`: the
+        employee wrote them. A secret of another person's text is not carried into the employee's."""
+        texts = dict.fromkeys(texts_in(value))
+        self._join_readings(texts, register)
+        # An attendee's address names a person, so no model is given it. The employee's own can be a secret.
+        skipped = {text for text in texts if not by_employee and _ADDRESS.fullmatch(text.strip())}
+        self.read([text for text in texts if text not in skipped], names)
+        found = [text[slice(*span)] for text in texts for span in self._reading(text).spans]
+        for secret in found:
+            # A lone letter or mark is in nearly every text that goes out, and would stop them all. A cut
+            # with a marker in it was registered when it was made.
+            if sum(map(str.isalnum, secret)) > 1 and WITHHELD not in secret:
+                register.add_secret(secret) if by_employee else register.add(secret)
+        if found and by_employee:
+            register.mark_own_secret()
+
+        def cleaned(text: str) -> str:
+            reading = self._reading(text)
+            after = marked(text, [*reading.spans, *register.secrets_in(text)])
+            if text not in skipped:
+                register.mark_reading(after, was_read=reading.was_read)
+            return after
+
+        return each_text(value, cleaned)
+
+    def _join_readings(self, texts: Collection[str], register: Register) -> None:
+        """Gives each text the cuts of every text read before that is now the same. A source read again comes
+        with the secrets cut that the register has learned since, and two sources can come to read alike."""
+        for before, reading in tuple(self._readings.items()):
+            cut = register.secrets_in(before)
+            now = marked(before, cut)
+            if cut and now in texts:
+                known = self._reading(now)
+                spans = {*known.spans, *_moved(reading, before, cut)}
+                self._readings[now] = TextReading(tuple(sorted(spans)), known.was_read or reading.was_read)
 
     def _ask(self, text: str, names: Collection[str], before: Collection[Span]) -> TextReading:
         # One text in each call: measured, an odd text in the same call moved what was cut in another.
@@ -131,13 +204,19 @@ def _cuts(
 
     What was cut `before` stays cut, whatever is quoted or known now."""
     held = _at(before)
-    named = [span for quote in quotes for span in _places(quote, text)]
+    named = {span for quote in quotes for span in _places(quote, text)}
     parts = [quote for quote in quotes if _is_short_for(quote, names)]
     gone = _at(named) - _at(_kept(text, [*names, *parts])) | held
-    runs = re.finditer("x+", "".join("x" if at in gone else " " for at in range(len(text))))
+    runs = re.finditer("x+", _drawn(gone, text))
     trimmed = [run.span() for each in runs if (run := _NO_BLANK_ENDS.search(text, *each.span()))]
-    sure = [run for run in trimmed if run in named or not held.isdisjoint(range(*run))]
+    sure = {run for run in trimmed if run in named or not held.isdisjoint(range(*run))}
     return tuple(run for run in trimmed if _has_a_word(text[slice(*run)]) or run in sure)
+
+
+def _moved(reading: TextReading, text: str, cut: Collection[Span]) -> list[Span]:
+    """Where the reading's cuts stand once `cut` is marked in its text. One beside a marker takes it in."""
+    drawn = marked(_drawn(_at(reading.spans), text), cut)
+    return [run.span() for run in re.finditer(rf"(?:{_MARKER})*x(?:x|{_MARKER})*", drawn)]
 
 
 def _places(quote: str, text: str) -> list[Span]:
@@ -181,6 +260,11 @@ def _kept(text: str, names: Collection[str]) -> list[Span]:
 
 def _at(spans: Iterable[Span]) -> set[int]:
     return {at for span in spans for at in range(*span)}
+
+
+def _drawn(places: Collection[int], text: str) -> str:
+    """An x at each of the places in the text, and a space at each other."""
+    return "".join("x" if at in places else " " for at in range(len(text)))
 
 
 def _has_a_word(text: str) -> bool:

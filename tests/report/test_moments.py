@@ -256,6 +256,7 @@ SENTENCES: dict[str, Case] = {
     ),
     "preferences": _by_span(_model("M5"), sentence="Read the travel preferences."),
     "a name": _by_span(_model("M6"), sentence="Matched the words to a company list."),
+    "texts read for secrets": _by_span(_model("M9"), sentence="Looked for secrets in the employee's texts."),
     "a second reading": _by_span(_model("M11"), sentence="Read it a second time, to be sure of the hours."),
     "a history of access": _by_span(
         _model("M14"), sentence="Read in the messages if the access ever worked."
@@ -479,6 +480,7 @@ SENTENCES: dict[str, Case] = {
         for reason, sentence in {
             "unreachable": "Left out a quote: its source is not one of the records of this request.",
             "never_quoted": "Left out a quote that may not be repeated, such as the words of somebody else.",
+            "not_read": "Left out a quote: its source was not checked for secrets.",
             "empty_claim": "Left out a quote: nothing said what it was for.",
             "short_quote": "Left out a quote: it was too short.",
             "not_in_source": (

@@ -1,7 +1,8 @@
 """The local copy of the checker's citation rule (§6.2). A failing row is dropped and reported, never raised.
 
-Stricter than the checker in two places, by design: a private event and a third-party message are never quoted
-(§5.4), and a record written during the run is quoted as the graph holds it, not as any stored version.
+Stricter than the checker in three places, by design: a private event and a third-party message are never
+quoted (§5.4), nor is a record with a text that M9 could not read (D-92), and a record written during the run
+is quoted as the graph holds it, not as any stored version.
 
 Where the airlock cut something from a source, only words that a reader picked are cited (D-73). The whole
 record holds the marker, so a row with no quote falls to the same rule. No other words are ever put in place.
@@ -13,11 +14,11 @@ from collections.abc import Iterable, Mapping
 from typing import Literal
 
 from core.contracts import Citation, Id, Shape
-from core.gateway.airlock import WITHHELD, Register
+from core.gateway.airlock import WITHHELD, Register, texts_in
 from core.gateway.egress import scan
 from core.ports.graph_store import CitationRow, Node, NodeType
 
-Reason = Literal["unreachable", "never_quoted", "empty_claim", "short_quote", "not_in_source"]
+Reason = Literal["unreachable", "never_quoted", "not_read", "empty_claim", "short_quote", "not_in_source"]
 MIN_QUOTE = 15  # the checker's MIN_QUOTE
 _TEXT_TYPES: frozenset[NodeType] = frozenset({"Note", "Message", "Answer"})
 # The record types the checker offers as sources. Not a task, an alias, or a node we derived.
@@ -93,6 +94,8 @@ def _verdict(
     raw = node.raw
     if raw is None or _never_quoted(node):
         return "never_quoted"
+    if _is_unread(node, raw, register):
+        return "not_read"
     quote = raw if row.quote is None else row.quote
     if not row.claim.strip():
         return "empty_claim"
@@ -130,6 +133,12 @@ def _never_quoted(node: Node) -> bool:
     if node.type == "Message":
         return node.props.get("author_role") != "employee"  # fails closed when the author is not marked
     return node.type == "CalendarEvent" and bool(node.props.get("private"))
+
+
+def _is_unread(node: Node, raw: str, register: Register) -> bool:
+    """Whether M9 could not read a text of this record. Then nothing of it is quoted: a quote can cross from
+    one text to the next. The raw JSON holds a text escaped, so each is looked up as M9 was given it."""
+    return any(register.is_unread(text) for text in (*_texts(node, raw), *texts_in(_owner(raw))))
 
 
 def _owner(raw: str | None) -> dict[str, object]:
