@@ -10,13 +10,15 @@ from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
 class FindsSecrets:
     def __init__(self, secrets: Mapping[str, Sequence[str]]) -> None:
         self._secrets = secrets  # quotes, by text
-        self.fails: FailureKind | None = None
+        self.fails: FailureKind | Exception | None = None
         self.read: list[str] = []  # each text it was asked about
 
     def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
         assert call.call_id == "M9"
         [sent] = json.loads(call.input)
         self.read.append(sent["text"])
+        if isinstance(self.fails, Exception):
+            raise self.fails
         if self.fails is not None:
             raise ModelFailure(call.call_id, self.fails)
         found = [{"text": 1, "quote": quote} for quote in self._secrets.get(sent["text"], ())]

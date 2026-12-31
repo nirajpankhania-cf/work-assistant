@@ -900,6 +900,16 @@ new = '''
 None'''
 
 [[mutation]]
+name = "a fault of the reader ends the request"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+            except Exception:  # a fault in our code. Its text may hold what was read, so it is not kept.
+                break
+'''
+new = '''
+'''
+
+[[mutation]]
 name = "no model reads the request"
 file = "../../src/core/gateway/client.py"
 old = '''

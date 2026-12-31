@@ -336,6 +336,16 @@ def test_read_note_when_the_reader_fails_marks_the_text_as_not_read(
     assert gateway.register.is_unread(str(given))
 
 
+def test_checked_request_when_the_reader_breaks_marks_the_text_as_not_read(
+    gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = RuntimeError("a fault")
+
+    gateway.checked_request(QUEUED)
+
+    assert gateway.register.is_unread(TOLD)
+
+
 def test_read_note_when_a_quote_is_not_in_it_cuts_the_others_and_marks_what_is_left(
     service: RecordingService, gateway: TaskGateway
 ) -> None:

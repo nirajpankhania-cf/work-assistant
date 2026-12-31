@@ -121,6 +121,22 @@ def test_run_task_when_the_reader_fails_frames_the_request_as_the_patterns_left_
     assert [task["utterance"] for task in framed] == [TOLD]
 
 
+def test_run_task_when_the_reader_breaks_frames_the_request_as_the_patterns_left_it(
+    work: Work, reader: FindsSecrets, tmp_path: Path
+) -> None:
+    framed: list[Received] = []
+    reader.fails = RuntimeError("the words of a fault")
+
+    def framer(task: Received) -> RequestFrame:
+        framed.append(task)
+        return standins.frame(task)
+
+    work(framer)
+
+    assert [task["utterance"] for task in framed] == [TOLD]
+    assert _files_with(tmp_path, "the words of a fault") == []
+
+
 def test_run_task_with_only_the_models_of_m9_down_has_m1_read_the_request(work: Work) -> None:
     provider = OnlySmallAnswers(TWO_ITEMS)
     models = provider.ladder()

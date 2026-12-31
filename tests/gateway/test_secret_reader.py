@@ -34,7 +34,7 @@ class ScriptedModel:
         (sent,) = json.loads(call.input)
         answers = self._script.get(sent["text"])
         if not answers:
-            raise AssertionError("one call more than the test scripted")
+            pytest.fail("one call more than the test scripted")  # no Exception, which the reader would catch
         answer = answers.pop(0)
         if isinstance(answer, str):
             raise ModelFailure(call.call_id, answer)

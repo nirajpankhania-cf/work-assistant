@@ -135,6 +135,8 @@ class SecretReader:
             except ModelFailure as failed:
                 if failed.kind not in _OF_ONE_TEXT:
                     break  # the readers are down, and each text would wait for them again
+            except Exception:  # a fault in our code. Its text may hold what was read, so it is not kept.
+                break
         readings = {text: self._reading(text, names) for text in dict.fromkeys(texts)}
         return tuple(readings[text] for text in texts)
 
