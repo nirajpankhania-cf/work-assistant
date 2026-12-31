@@ -97,30 +97,12 @@ def test_read_note_with_a_quote_of_two_characters_registers_it(
     assert gateway.register.found_in("It is 4k.")
 
 
-ADDRESS = "wren.moss@fernby.example"
-
-
-def test_read_note_that_is_only_a_mail_address_is_read_without_a_call(
+def test_read_note_that_is_only_a_secret_like_a_mail_address_loses_it(
     service: RecordingService, gateway: TaskGateway, models: FindsSecrets
 ) -> None:
-    models.fails = "timeout"
+    models.secrets["Summer@2024.pw"] = ["Summer@2024.pw"]
 
-    given = _notes(service, gateway, ADDRESS)
-
-    assert (given, models.read, gateway.register.is_unread(ADDRESS)) == ([ADDRESS], [], False)
-
-
-@pytest.mark.parametrize(
-    "text",
-    [f"Ask {ADDRESS}", f"{ADDRESS} {ADDRESS}", "juniper@moss", "moss!@#fern.wren"],
-    ids=["in_a_text", "two", "no_domain", "other_marks"],
-)
-def test_read_note_that_is_more_or_less_than_a_mail_address_is_sent(
-    service: RecordingService, gateway: TaskGateway, models: FindsSecrets, text: str
-) -> None:
-    _notes(service, gateway, text)
-
-    assert models.read == [text]
+    assert _notes(service, gateway, "Summer@2024.pw") == ["[withheld]"]
 
 
 TWO_DOORS = "The side door opens with juniper, the shed with moss."
@@ -211,6 +193,14 @@ def test_ask_returns_the_answer_without_a_secret_no_pattern_knows(
     assert _answer(service, gateway, TOLD) == Answer(answer_id="ANS-1", text=CUT)
 
 
+def test_ask_returns_the_answer_without_a_secret_that_is_like_a_mail_address(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.secrets["Summer@2024.pw"] = ["Summer@2024.pw"]
+
+    assert _answer(service, gateway, "Summer@2024.pw").text == "[withheld]"
+
+
 def test_confirm_returns_a_decline_without_a_secret_no_pattern_knows(
     service: RecordingService, gateway: TaskGateway
 ) -> None:
@@ -285,6 +275,50 @@ def test_read_event_title_with_a_secret_does_not_say_the_employees_secret_was_cu
     _title(service, gateway, TOLD)
 
     assert not gateway.register.own_secret_was_cut
+
+
+ADDRESS = "wren.moss@fernby.example"
+
+
+def test_read_event_title_that_is_only_a_mail_address_asks_no_model(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    given = _title(service, gateway, ADDRESS)
+
+    assert (given, models.read, gateway.register.is_unread(ADDRESS)) == (ADDRESS, [], False)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [f"Ask {ADDRESS}", f"{ADDRESS} {ADDRESS}", "juniper@moss", "moss!@#fern.wren"],
+    ids=["in_a_text", "two", "no_domain", "other_marks"],
+)
+def test_read_event_title_that_is_more_or_less_than_a_mail_address_is_sent(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets, text: str
+) -> None:
+    _title(service, gateway, text)
+
+    assert models.read == [text]
+
+
+def test_read_event_title_like_a_note_that_was_not_read_leaves_the_note_marked(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = "timeout"
+    _notes(service, gateway, ADDRESS)
+
+    _title(service, gateway, ADDRESS)
+
+    assert gateway.register.is_unread(ADDRESS)
+
+
+def test_read_event_title_like_a_note_that_was_cut_keeps_the_cut(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.secrets[ADDRESS] = ["moss"]  # too short to be cut from other texts
+    _notes(service, gateway, ADDRESS)
+
+    assert _title(service, gateway, ADDRESS) == "wren.[withheld]@fernby.example"
 
 
 # ---------- which texts are read, and for whom ----------

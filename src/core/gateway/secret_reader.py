@@ -140,16 +140,17 @@ class SecretReader:
         return tuple(self._reading(text) for text in texts)
 
     def _reading(self, text: str) -> TextReading:
-        # An attendee's address names a person and holds no secret, so no model is given it.
-        has_nothing = not _has_a_word(text.replace(WITHHELD, "")) or _ADDRESS.fullmatch(text.strip())
-        return self._readings.get(text, TextReading((), was_read=bool(has_nothing)))
+        has_nothing = not _has_a_word(text.replace(WITHHELD, ""))
+        return self._readings.get(text, TextReading((), was_read=has_nothing))
 
     def cut(self, value: Any, register: Register, names: Collection[str], *, by_employee: bool) -> Any:
         """The value with a marker in place of each secret that M9 finds in its texts. `by_employee`: the
         employee wrote them. A secret of another person's text is not carried into the employee's."""
         texts = dict.fromkeys(texts_in(value))
         self._join_readings(texts, register)
-        self.read(tuple(texts), names)
+        # An attendee's address names a person, so no model is given it. The employee's own can be a secret.
+        skipped = {text for text in texts if not by_employee and _ADDRESS.fullmatch(text.strip())}
+        self.read([text for text in texts if text not in skipped], names)
         found = [text[slice(*span)] for text in texts for span in self._reading(text).spans]
         for secret in found:
             # A lone letter or mark is in nearly every text that goes out, and would stop them all. A cut
@@ -162,7 +163,8 @@ class SecretReader:
         def cleaned(text: str) -> str:
             reading = self._reading(text)
             after = marked(text, [*reading.spans, *register.secrets_in(text)])
-            register.mark_reading(after, was_read=reading.was_read)
+            if text not in skipped:
+                register.mark_reading(after, was_read=reading.was_read)
             return after
 
         return each_text(value, cleaned)

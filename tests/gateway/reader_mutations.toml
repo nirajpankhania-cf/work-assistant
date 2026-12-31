@@ -52,7 +52,7 @@ new = '''
 name = "a failed call reads as nothing found"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-was_read=bool(has_nothing)'''
+was_read=has_nothing'''
 new = '''
 was_read=True'''
 
@@ -108,9 +108,9 @@ for text in texts:'''
 name = "a text with nothing left in it is sent"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-not _has_a_word(text.replace(WITHHELD, "")) or '''
+has_nothing = not _has_a_word(text.replace(WITHHELD, ""))'''
 new = '''
-'''
+has_nothing = False'''
 
 [[mutation]]
 name = "all texts are sent as one"
@@ -782,10 +782,10 @@ marked(text, reading.spans)'''
 name = "a text that was not read is not marked"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-            register.mark_reading(after, was_read=reading.was_read)
+                register.mark_reading(after, was_read=reading.was_read)
 '''
 new = '''
-            pass
+                pass
 '''
 
 [[mutation]]
@@ -962,12 +962,28 @@ new = '''
 '''
 
 [[mutation]]
-name = "a text that is only a mail address is sent"
+name = "an attendee's mail address is sent"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
- or _ADDRESS.fullmatch(text.strip())'''
+if not by_employee and _ADDRESS.fullmatch(text.strip())'''
 new = '''
-'''
+if False'''
+
+[[mutation]]
+name = "the employee's own text that is only a mail address is not sent"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+if not by_employee and _ADDRESS'''
+new = '''
+if _ADDRESS'''
+
+[[mutation]]
+name = "a skipped address takes the mark from a note that was not read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+            if text not in skipped:'''
+new = '''
+            if True:'''
 
 [[mutation]]
 name = "a quote that stands thousands of times is looked up in a list"
