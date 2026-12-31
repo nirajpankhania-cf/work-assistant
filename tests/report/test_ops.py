@@ -12,9 +12,10 @@ import pytest
 from core.contracts import Declined, WriteResult
 from core.gateway.airlock import Register
 from core.journal import JOURNAL_FILE, JournalUnread, open_journal
-from core.report.ops import Metrics, Price, metrics_of, spread
+from core.report.ops import Asks, Metrics, Price, metrics_of, spread
 from core.telemetry.tracing import Tracing, trace_file
 from tests.journal.rows import ABOUT, ANSWER, CONFIRMATION, INTENT, MISMATCH, OUTCOME, SEALED, TASK
+from tests.report.asked import CLEAN, FAILED, FOUR_FALLBACKS, ONE_FALLBACK, leave_asks
 
 NOON = datetime(2031, 3, 4, 12, tzinfo=UTC)
 RECEIPT = WriteResult(status="written", record_id="TS-3", state="submitted")
@@ -274,3 +275,16 @@ def test_metrics_hold_no_text_of_the_employee_or_the_draft(tmp_path: Path) -> No
 
     private = (ANSWER.text, "E-1042", "PRJ-1", OUTCOME.outcome.employee_message)
     assert [text for text in private if text in written] == []
+
+
+# ---------- the model asks of the whole run ----------
+def test_metrics_give_the_asks_that_needed_a_fallback_or_failed_apart_from_the_alerts_of_requests(
+    tmp_path: Path,
+) -> None:
+    _journal(tmp_path, "ended")
+    leave_asks(tmp_path, FOUR_FALLBACKS, FAILED, ONE_FALLBACK, CLEAN)
+
+    found = _measured(tmp_path)
+
+    assert found.asks == Asks(total=4, affected=3, share=0.75, too_many=True)
+    assert found.alerts == {}

@@ -5,7 +5,7 @@ a request, a draft, an answer or a message.
 """
 
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from math import ceil
 from pathlib import Path
@@ -19,6 +19,10 @@ from core.journal import JournalReader, only_reading
 from core.telemetry.tracing import trace_file
 
 A_MILLION = 1_000_000
+# Too many model asks needed a fallback or failed when both of these are passed (D-91).
+MOST_SHARE = 0.10  # of the asks. Exactly this much is not too many
+LEAST_AFFECTED = 3  # asks, and this many is enough
+TOO_MANY = "too many model asks needed a fallback or failed"
 Usd = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
@@ -64,6 +68,18 @@ class Request(Shape):
     alerts: tuple[str, ...]
 
 
+class Asks(Shape):
+    """One ask is one `model` line. One ask can leave several `fallback` lines, so those are never counted."""
+
+    total: int
+    affected: int  # needed a fallback or failed
+    share: float  # of the asks that are affected
+    too_many: bool
+
+    def counted(self) -> str:
+        return f"{self.affected} of {self.total} ({self.share:.1%})"
+
+
 class RunTimes(Shape):
     started: datetime
     finished: datetime | None
@@ -85,7 +101,8 @@ class Metrics(Shape):
     no_price: tuple[str, ...]
     models: tuple[ModelUse, ...]
     failed_calls: dict[str, int]
-    alerts: dict[str, int]
+    alerts: dict[str, int]  # of the requests
+    asks: Asks  # of the whole run, so `too_many` is in no request's alerts
     requests: tuple[Request, ...]
 
 
@@ -140,6 +157,21 @@ def trace_of(state_folder: Path, task_id: str) -> Trace:
         except ContractError:  # a process that was killed may leave half a line
             unread += 1
     return Trace(lines=tuple(line for line in lines if line.state == "ended"), unread=unread, found=True)
+
+
+# ---------- the model asks ----------
+def asks_in(files: Iterable[Iterable[Line]], wanted: Callable[[Line], bool] = lambda _: True) -> Asks:
+    """`files` holds the lines of each trace file, and `wanted` picks the asks that count."""
+    total = affected = 0
+    for file in files:
+        lines = list(file)  # an ID names one line in its own file only
+        fell_back = {line.parent for line in lines if line.kind == "fallback"}
+        asks = [line for line in lines if line.kind == "model" and wanted(line)]
+        total += len(asks)
+        affected += sum(ask.failed or ask.id in fell_back for ask in asks)
+    share = affected / total if total else 0.0
+    too_many = affected >= LEAST_AFFECTED and share > MOST_SHARE
+    return Asks(total=total, affected=affected, share=share, too_many=too_many)
 
 
 # ---------- one request ----------
@@ -268,10 +300,10 @@ def _spreads(requests: Sequence[Request], value: Literal["seconds", "cost_usd"])
 def metrics_of(state_folder: Path, prices: Mapping[str, Price]) -> Metrics:
     """Raises JournalUnread when no run left a journal in the folder."""
     with only_reading(state_folder) as journal:
-        runs = journal.runs()
+        runs, tasks = journal.runs(), journal.started_tasks()
+        traces = {task_id: trace_of(state_folder, task_id) for task_id in tasks}
         requests = tuple(
-            _request(journal, task_id, starts, trace_of(state_folder, task_id), prices)
-            for task_id, starts in journal.started_tasks().items()
+            _request(journal, task_id, starts, traces[task_id], prices) for task_id, starts in tasks.items()
         )
     ended = [request for request in requests if request.action]
     asked = [request for request in requests if request.drafts]
@@ -298,5 +330,6 @@ def metrics_of(state_folder: Path, prices: Mapping[str, Price]) -> Metrics:
         models=models,
         failed_calls=dict(Counter(call for request in requests for call in request.failed_calls)),
         alerts=dict(Counter(alert for request in requests for alert in request.alerts)),
+        asks=asks_in(trace.lines for trace in traces.values()),
         requests=requests,
     )
