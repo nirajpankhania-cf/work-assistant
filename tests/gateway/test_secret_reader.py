@@ -437,6 +437,16 @@ def test_read_long_text_of_near_misses_is_judged_in_a_moment(unit: str, whole: b
     assert time.process_time() - began < 1
 
 
+@pytest.mark.parametrize("quote", ["ab", "#"], ids=["a_word", "a_mark"])
+def test_read_quote_that_stands_thousands_of_times_is_judged_in_a_moment(quote: str) -> None:
+    text = f"{quote} " * 30_000
+    began = time.process_time()
+
+    _reading(text, quote)
+
+    assert time.process_time() - began < 1
+
+
 NAMES = ("Orla Quillfern", "Tidewell", "Marsh Lane 7731", "")
 
 

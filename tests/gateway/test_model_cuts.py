@@ -97,30 +97,12 @@ def test_read_note_with_a_quote_of_two_characters_registers_it(
     assert gateway.register.found_in("It is 4k.")
 
 
-ADDRESS = "wren.moss@fernby.example"
-
-
-def test_read_note_that_is_only_a_mail_address_is_read_without_a_call(
+def test_read_note_that_is_only_a_secret_like_a_mail_address_loses_it(
     service: RecordingService, gateway: TaskGateway, models: FindsSecrets
 ) -> None:
-    models.fails = "timeout"
+    models.secrets["Summer@2024.pw"] = ["Summer@2024.pw"]
 
-    given = _notes(service, gateway, ADDRESS)
-
-    assert (given, models.read, gateway.register.is_unread(ADDRESS)) == ([ADDRESS], [], False)
-
-
-@pytest.mark.parametrize(
-    "text",
-    [f"Ask {ADDRESS}", f"{ADDRESS} {ADDRESS}", "juniper@moss", "moss!@#fern.wren"],
-    ids=["in_a_text", "two", "no_domain", "other_marks"],
-)
-def test_read_note_that_is_more_or_less_than_a_mail_address_is_sent(
-    service: RecordingService, gateway: TaskGateway, models: FindsSecrets, text: str
-) -> None:
-    _notes(service, gateway, text)
-
-    assert models.read == [text]
+    assert _notes(service, gateway, "Summer@2024.pw") == ["[withheld]"]
 
 
 TWO_DOORS = "The side door opens with juniper, the shed with moss."
@@ -164,6 +146,34 @@ def test_read_note_again_after_another_text_told_a_secret_in_it_keeps_its_own_cu
     assert _notes(service, gateway, LANTERN) == ["The [withheld] hangs by the gate, the word is [withheld]."]
 
 
+FERN_JACARANDA = "Door word fern, shed jacaranda."
+FERN_SUNFLOWER = "Door word fern, shed sunflower."
+
+
+def test_read_note_again_keeps_its_cuts_when_an_earlier_note_has_come_to_read_alike(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    # Both are "Door word fern, shed [withheld]." once the register knows the two long secrets.
+    models.secrets |= {FERN_JACARANDA: ["jacaranda"], FERN_SUNFLOWER: ["fern", "sunflower"]}
+    _notes(service, gateway, FERN_JACARANDA)
+    _notes(service, gateway, FERN_SUNFLOWER)
+
+    assert _notes(service, gateway, FERN_SUNFLOWER) == ["Door word [withheld], shed [withheld]."]
+
+
+def test_read_note_again_when_a_text_that_reads_alike_was_read_counts_as_read(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.secrets |= {FERN_JACARANDA: ["jacaranda"], FERN_SUNFLOWER: ["sunflower", "nowhere"]}
+    _notes(service, gateway, FERN_JACARANDA)
+    _notes(service, gateway, FERN_SUNFLOWER)
+    models.fails = "timeout"
+
+    [given] = _notes(service, gateway, FERN_SUNFLOWER)
+
+    assert not gateway.register.is_unread(str(given))
+
+
 def test_read_note_without_a_secret_does_not_say_that_one_was_cut(
     service: RecordingService, gateway: TaskGateway
 ) -> None:
@@ -181,6 +191,14 @@ def test_ask_returns_the_answer_without_a_secret_no_pattern_knows(
     service: RecordingService, gateway: TaskGateway
 ) -> None:
     assert _answer(service, gateway, TOLD) == Answer(answer_id="ANS-1", text=CUT)
+
+
+def test_ask_returns_the_answer_without_a_secret_that_is_like_a_mail_address(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.secrets["Summer@2024.pw"] = ["Summer@2024.pw"]
+
+    assert _answer(service, gateway, "Summer@2024.pw").text == "[withheld]"
 
 
 def test_confirm_returns_a_decline_without_a_secret_no_pattern_knows(
@@ -275,12 +293,85 @@ def test_read_event_title_with_a_secret_cuts_nothing_out_of_the_employees_notes(
     assert _notes(service, gateway, "Planted a juniper by the pier.") == ["Planted a juniper by the pier."]
 
 
+LONG_PHRASE = "The phrase is juniper opens daily."
+
+
+def _title_again_once_a_note_told_part_of_its_secret(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> object:
+    models.secrets |= {LONG_PHRASE: ["juniper opens"], "Say juniper at the pier.": [SECRET]}
+    _title(service, gateway, LONG_PHRASE)
+    _notes(service, gateway, "Say juniper at the pier.")
+    return _title(service, gateway, LONG_PHRASE)
+
+
+def test_read_event_title_again_after_a_note_told_part_of_its_secret_keeps_it_cut_whole(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    given = _title_again_once_a_note_told_part_of_its_secret(service, gateway, models)
+
+    assert given == "The phrase is [withheld] daily."
+
+
+def test_read_event_title_again_after_a_note_told_part_of_its_secret_registers_no_marker(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    # The marker is in many texts that go out, so a registered one would stop them.
+    _title_again_once_a_note_told_part_of_its_secret(service, gateway, models)
+
+    assert not gateway.register.found_in("The gate [withheld] opens at nine.")
+
+
 def test_read_event_title_with_a_secret_does_not_say_the_employees_secret_was_cut(
     service: RecordingService, gateway: TaskGateway
 ) -> None:
     _title(service, gateway, TOLD)
 
     assert not gateway.register.own_secret_was_cut
+
+
+ADDRESS = "wren.moss@fernby.example"
+
+
+def test_read_event_title_that_is_only_a_mail_address_asks_no_model(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    given = _title(service, gateway, ADDRESS)
+
+    assert (given, models.read, gateway.register.is_unread(ADDRESS)) == (ADDRESS, [], False)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [f"Ask {ADDRESS}", f"{ADDRESS} {ADDRESS}", "juniper@moss", "moss!@#fern.wren"],
+    ids=["in_a_text", "two", "no_domain", "other_marks"],
+)
+def test_read_event_title_that_is_more_or_less_than_a_mail_address_is_sent(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets, text: str
+) -> None:
+    _title(service, gateway, text)
+
+    assert models.read == [text]
+
+
+def test_read_event_title_like_a_note_that_was_not_read_leaves_the_note_marked(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = "timeout"
+    _notes(service, gateway, ADDRESS)
+
+    _title(service, gateway, ADDRESS)
+
+    assert gateway.register.is_unread(ADDRESS)
+
+
+def test_read_event_title_like_a_note_that_was_cut_keeps_the_cut(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.secrets[ADDRESS] = ["moss"]  # too short to be cut from other texts
+    _notes(service, gateway, ADDRESS)
+
+    assert _title(service, gateway, ADDRESS) == "wren.[withheld]@fernby.example"
 
 
 # ---------- which texts are read, and for whom ----------
