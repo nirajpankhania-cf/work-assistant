@@ -78,7 +78,18 @@ def test_replay_with_nobody_there_says_so_in_one_line(out: Path, capsys: pytest.
 
     said = capsys.readouterr()
     assert (exit_code, said.out, said.err.count("\n")) == (2, "", 1)
-    assert "Nothing was sent" in said.err
+    assert "scripts/phoenix.sh starts one" in said.err
+
+
+def test_replay_whose_first_request_got_no_yes_does_not_say_that_nothing_was_sent(
+    out: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with listening(takes=0) as phoenix:  # it was given the request, and may have kept it
+        _replay(out, phoenix.url)
+
+    said = capsys.readouterr().err
+    assert (phoenix.names(), "Nothing was sent" in said) == (["step of T-1", "T-1"], False)
+    assert "The same command again adds nothing twice" in said
 
 
 def test_replay_that_is_cut_off_says_how_much_was_sent(out: Path, capsys: pytest.CaptureFixture[str]) -> None:

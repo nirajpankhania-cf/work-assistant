@@ -47,7 +47,10 @@ def _send_all(state_folder: Path, phoenix: str, send: Sender, now: datetime) -> 
 
 def _cut_off(phoenix: str, sent: list[int], tasks: int) -> str:
     if not sent:
-        return f"no Phoenix takes traces at {phoenix}. Nothing was sent. scripts/phoenix.sh starts one"
+        return (
+            f"no Phoenix at {phoenix} said that it took the first request. scripts/phoenix.sh starts one. "
+            "The same command again adds nothing twice"
+        )
     return (
         f"Phoenix at {phoenix} stopped taking traces. Only {count(sum(sent), 'span')} of {len(sent)} of "
         f"{count(tasks, 'request')} were sent. The same command again adds only what is missing"
