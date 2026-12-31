@@ -4,6 +4,7 @@ import copy
 import json
 import pickle
 from collections.abc import Callable, Collection, Mapping, Sequence
+from typing import get_args
 
 import pytest
 
@@ -150,21 +151,58 @@ def test_read_answer_that_is_partly_wrong_is_still_cut_where_it_is_right() -> No
     assert _left(DOOR, "jasmine", "juniper") == "The side door opens with [withheld] after six."
 
 
-def test_read_failed_call_leaves_only_its_own_text_not_read() -> None:
-    models = ScriptedModel({DOOR: ["timeout"], "Lunch at noon.": [[]]})
+OUTAGES = ("timeout", "throttled", "server_error", "not_configured", "skipped")
+TEXT_FAILURES = ("content_filter", "bad_schema")
+
+
+@pytest.mark.parametrize("kind", OUTAGES, ids=str)
+def test_read_after_the_service_fails_asks_for_no_other_text(kind: FailureKind) -> None:
+    # Each failure can take a minute, and a request has about 16 texts.
+    models = ScriptedModel({DOOR: [kind]})
+
+    readings = SecretReader(models).read([DOOR, "Lunch at noon.", "Home at six."], ())
+
+    assert readings == (TextReading((), was_read=False),) * 3
+
+
+@pytest.mark.parametrize("kind", TEXT_FAILURES, ids=str)
+def test_read_after_a_failure_of_one_text_asks_for_the_next(kind: FailureKind) -> None:
+    models = ScriptedModel({DOOR: [kind], "Lunch at noon.": [[]]})
 
     readings = SecretReader(models).read([DOOR, "Lunch at noon."], ())
 
-    assert readings == (TextReading((), was_read=False), TextReading((), was_read=True))
+    assert [reading.was_read for reading in readings] == [False, True]
 
 
-def test_read_text_no_model_call_can_hold_is_not_read() -> None:
+def test_failures_of_the_service_and_of_a_text_are_all_the_failures_there_are() -> None:
+    assert {*OUTAGES, *TEXT_FAILURES} == set(get_args(FailureKind))
+
+
+def test_read_after_the_service_fails_still_reads_what_needs_no_call() -> None:
+    reader = SecretReader(ScriptedModel({"Say fern.": [[(1, "fern")]], DOOR: ["timeout"]}))
+    reader.read(["Say fern."], ())
+
+    readings = reader.read([DOOR, "Say fern.", "[withheld]"], ())
+
+    assert [reading.was_read for reading in readings] == [False, True, True]
+
+
+def test_read_after_the_service_failed_in_an_earlier_read_asks_again() -> None:
+    reader = SecretReader(ScriptedModel({DOOR: ["timeout"], "Lunch at noon.": [[]]}))
+    reader.read([DOOR], ())
+
+    (reading,) = reader.read(["Lunch at noon."], ())
+
+    assert reading.was_read
+
+
+def test_read_text_no_model_call_can_hold_is_the_only_one_not_read() -> None:
     # The service can send half of a surrogate pair, which no request can carry.
     broken = "The door \ud800 opens."
 
-    (reading,) = SecretReader(ScriptedModel({})).read([broken], ())
+    readings = SecretReader(ScriptedModel({DOOR: [[]]})).read([broken, DOOR], ())
 
-    assert not reading.was_read
+    assert [reading.was_read for reading in readings] == [False, True]
 
 
 # ---------- what is remembered ----------

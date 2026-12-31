@@ -52,9 +52,33 @@ return TextReading((), was_read=True)'''
 name = "a text that cannot be sent stops the task"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-except (ModelFailure, ContractError):'''
+                continue  # no call can hold this text'''
 new = '''
-except ModelFailure:'''
+                raise'''
+
+[[mutation]]
+name = "a text that cannot be sent leaves the texts after it not read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+                continue  # no call can hold this text'''
+new = '''
+                break'''
+
+[[mutation]]
+name = "each text waits again for readers that are down"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+                    break  # the readers'''
+new = '''
+                    continue  # the readers'''
+
+[[mutation]]
+name = "a failure of one text leaves the texts after it not read"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+                if failed.kind not in _OF_ONE_TEXT:'''
+new = '''
+                if True:'''
 
 [[mutation]]
 name = "an answer that is not valid is remembered"
@@ -80,18 +104,17 @@ new = '''
 name = "a repeated text is asked for again in the same read"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-readings = {text: self._read(text, names) for text in dict.fromkeys(texts)}
-        return tuple(readings[text] for text in texts)'''
+in [text for text, answer in found.items() if answer is None]:'''
 new = '''
-return tuple(self._read(text, names) for text in texts)'''
+in [text for text in texts if found[text] is None]:'''
 
 [[mutation]]
 name = "a text with nothing left in it is sent"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-self._ask(text) if any(map(str.isalnum, text.replace(WITHHELD, ""))) else ()'''
+self._answers.get(text) if any(map(str.isalnum, text.replace(WITHHELD, ""))) else ()'''
 new = '''
-self._ask(text)'''
+self._answers.get(text)'''
 
 [[mutation]]
 name = "all texts are sent as one"

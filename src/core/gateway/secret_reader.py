@@ -16,7 +16,7 @@ from pydantic import Field
 from core.contracts import ContractError, Count, Shape, Text
 from core.gateway.airlock import WITHHELD
 from core.gateway.secret_scan import Span
-from core.ports.model import ModelCall, ModelFailure, ModelPort
+from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
 
 _DAY, _MONTH = r"(?:0?[1-9]|[12]\d|3[01])", r"(?:0?[1-9]|1[0-2])"
 _NTH = rf"{_DAY}(?:st|nd|rd|th)?"
@@ -44,6 +44,7 @@ _WORK_VALUE = "|".join(
     )
 )
 _KEPT = re.compile(rf"(?<![^\s(,;:\"'])(?:{_ID}|(?i:{_WORK_VALUE}))(?=[\s.,;:!?)\"']|$)")
+_OF_ONE_TEXT: frozenset[FailureKind] = frozenset({"content_filter", "bad_schema"})
 _NO_BLANK_ENDS = re.compile(r"\S(?:.*\S)?", re.S)
 
 
@@ -76,13 +77,22 @@ class SecretReader:
 
     def read(self, texts: Sequence[str], names: Collection[str]) -> tuple[TextReading, ...]:
         """One reading for each text, in order. `names`: known names, which are kept in any capitals."""
-        readings = {text: self._read(text, names) for text in dict.fromkeys(texts)}
+        found = {text: self._known(text) for text in texts}
+        for text in [text for text, answer in found.items() if answer is None]:
+            try:
+                found[text] = self._ask(text)
+            except ContractError:
+                continue  # no call can hold this text
+            except ModelFailure as failed:
+                if failed.kind not in _OF_ONE_TEXT:
+                    break  # the readers are down, and each text would wait for them again
+        readings = {text: self._judge(text, answer, names) for text, answer in found.items()}
         return tuple(readings[text] for text in texts)
 
-    def _read(self, text: str, names: Collection[str]) -> TextReading:
-        found = self._answers.get(text)
-        if found is None:
-            found = self._ask(text) if any(map(str.isalnum, text.replace(WITHHELD, ""))) else ()
+    def _known(self, text: str) -> tuple[Cut, ...] | None:
+        return self._answers.get(text) if any(map(str.isalnum, text.replace(WITHHELD, ""))) else ()
+
+    def _judge(self, text: str, found: tuple[Cut, ...] | None, names: Collection[str]) -> TextReading:
         if found is None:
             return TextReading((), was_read=False)
         reading = _judged(found, text, names)
@@ -90,14 +100,11 @@ class SecretReader:
             self._answers[text] = found
         return reading
 
-    def _ask(self, text: str) -> tuple[Cut, ...] | None:
+    def _ask(self, text: str) -> tuple[Cut, ...]:
         # One text in each call: measured, an odd text in the same call moved what was cut in another.
         given = json.dumps([{"number": 1, "text": text}], ensure_ascii=False, indent=1)
-        try:
-            call = ModelCall(call_id="M9", role="reader.mid", prompt_version="v1", input=given)
-            return self._models.ask(call, Cuts).output.secrets
-        except (ModelFailure, ContractError):
-            return None
+        call = ModelCall(call_id="M9", role="reader.mid", prompt_version="v1", input=given)
+        return self._models.ask(call, Cuts).output.secrets
 
     def __repr__(self) -> str:
         return f"<SecretReader: {len(self._answers)} read>"
