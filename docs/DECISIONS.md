@@ -106,6 +106,7 @@ Two facts drive most entries:
 | D-87 | 2026-12-30 | Questions to the employee say days, names and times, and fall back to IDs | Chosen by Niraj. Julian to confirm |
 | D-88 | 2026-12-30 | A request that cannot be told gets a question back, not a refusal | Chosen by Niraj. Julian to confirm |
 | D-89 | 2026-12-31 | The trace records when the evidence changes the route | Chosen by Niraj. Julian to confirm |
+| D-90 | 2026-12-31 | A finished run can be opened in Phoenix, on this machine only | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -806,6 +807,7 @@ Two facts drive most entries:
   - The reads of the run itself, before the first request, are in no trace.
   - A model span names the deployment. The files stay out of the repository until someone has looked at that.
 - **Revisit if:** the assessors want OpenTelemetry format.
+- **Changed by:** D-90 (2026-12-31). The trace file stays the record. A finished run can now be sent to a local Phoenix as OpenTelemetry spans.
 - **Added to by:** D-86 (2026-12-30). The trace also holds the guard decisions and the fallbacks.
 
 ## D-68 The `policy-edges` answers come from two sheets, and an unanswered situation is not run
@@ -1184,6 +1186,14 @@ Two facts drive most entries:
 - **Why:** a change of plan caused by a record is the handoff the brief asks to see, and no trace showed one. The first action was tried offline on 444 saved runs with 6,275 decided requests. The action and the reason never differed with it. Passing it on every pass would have named `pending_trip_request` as the cause of 182 changes that the employee withheld, which is wrong: the employee's no was the cause. A confirmed change would also have been recorded twice, because `route` runs again after the write.
 - **Cost:** the incident rule rests on thin evidence. In the saved runs all 282 incidents came from requests that reported the fault themselves, so none tests it. One hand-made request does. The page of `assistant show` has a sentence for a changed action and none for a changed ticket type, which is only in its details. A request that a killed run started again can have the line once for each start. A trip change that ends as something else than `amend` is recorded only when a finding of a known kind led to it. A task ID of 55 characters or more hides a changed trip, and a timesheet record ID with a slash hides that the week was already recorded. A question is known to be about the history only because it is the one question an access request can have that leads to an incident. The outcome that the checker reads does not change.
 - **Revisit if:** an access request gets a second question, the assessors want the change named in the outcome or in the message, or a real run shows an incident that is marked wrongly.
+
+## D-90 A finished run can be opened in Phoenix, on this machine only
+
+- **Chose:** `assistant trace replay --out <run folder>` makes OpenTelemetry spans from the trace files and sends them to a Phoenix at a loopback address. `scripts/phoenix.sh` starts Phoenix 23.5.0 through `uvx`, with a clean environment, as a tool of its own. The span IDs come from the trace, so a second replay adds nothing. The run itself does not know Phoenix.
+- **Replaced:** the part of D-67 that has no Phoenix and no OpenTelemetry format. The part of D-18 that sends spans while a run works stays out.
+- **Why:** the client asked for a dashboard for traces. Sending after the run gives the same picture and cannot slow or stop a request. It was tried on one run of 44 requests: its 2,196 lines all arrived, with the right parent, times, model, tokens, status and events, read back from Phoenix's own database. A second replay added none. `PHOENIX_TELEMETRY_ENABLED=false` alone was not enough: Phoenix still connected to GitHub and to a documentation host when it started. With `PHOENIX_ALLOW_EXTERNAL_RESOURCES=false` as well, no connection left loopback. This was seen in the probe, by a run under a system rule that blocks everything but loopback, a look at the open sockets and the browser's request log. No test in this repository checks it. The probe did not see that `uvx` itself asks pypi.org at a start when its index is more than 10 minutes old. So the script starts Phoenix with `uvx --offline`, and it goes online only when uv says that a part of Phoenix is not on the machine. It says so first. Both of its ports listen on 127.0.0.1 only. A script starts it and not a command, because that is a few lines of shell and the code under `src/` then starts no other program.
+- **Cost:** the picture comes after the run and not during it. The first start downloads Phoenix, which takes about 650 MB on disk. Phoenix has no login, so anyone who uses this machine can read the traces, as they can read the files. An event has the time when its span ended, because the file does not say when it happened. A request whose first and last lines are both lost is not sent, and the command counts it. The journal's reader has one new method, `last_beat`, which tells a request that is being worked from one that was killed. The exporter of OpenTelemetry is not used, because it reads settings of its own: a header set there went out with the traces, and a missing certificate file made a Phoenix that works look down. The spans are encoded by OpenTelemetry's encoder and posted with `requests`, which one file imports.
+- **Revisit if:** a run must be watched while it works, or Phoenix must be on another machine. That needs a login and a retention period first.
 
 ## Open decisions
 

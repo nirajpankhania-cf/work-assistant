@@ -100,6 +100,16 @@ def parser() -> argparse.ArgumentParser:
     graph.add_argument("--task", required=True, help="the ID of the request")
     show = named.add_parser("show", help="write show.html, to watch one request of a finished run")
     show.add_argument("--out", type=Path, required=True, help="the output folder of that run")
+    trace = named.add_parser("trace", help="look at the traces of a finished run in Phoenix")
+    replay = trace.add_subparsers(dest="verb", required=True).add_parser(
+        "replay", help="send the traces of a finished run to a Phoenix on this machine"
+    )
+    replay.add_argument("--out", type=Path, required=True, help="the output folder of that run")
+    replay.add_argument(
+        "--phoenix-url",
+        default="http://127.0.0.1:6006",
+        help="where scripts/phoenix.sh says it is. This machine only. Default: %(default)s",
+    )
     return commands
 
 
@@ -113,6 +123,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _graph(options, os.environ)
         if options.command == "show":
             return _show(options, os.environ)
+        if options.command == "trace":
+            return _trace_replay(options, os.environ)
         return run(options, os.environ)
     except RunStopped as stopped:
         return _failed(2, str(stopped))
@@ -145,6 +157,13 @@ def _show(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
 
     state_folder = _state_folder(options, settings)
     _say(show(options.out, state_folder, state_folder / "graph.sqlite"))
+    return 0
+
+
+def _trace_replay(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    from assistant.trace_replay import replay
+
+    _say(replay(_state_folder(options, settings), options.phoenix_url, datetime.now(UTC)))
     return 0
 
 

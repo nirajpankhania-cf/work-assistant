@@ -42,7 +42,7 @@ def test_a_caller_that_forgets_the_register_is_seen(call: str) -> None:
 
 
 # ---------- every way out ----------
-SENDS = {"ask", "confirm", "post", "_post", "send", "record_outcome", "record_sealed_draft"}
+SENDS = {"ask", "confirm", "post", "_post", "send", "export", "record_outcome", "record_sealed_draft"}
 # Every call in src/ that sends or keeps text. Before you add one, decide what scans it.
 WAYS_OUT = {
     # Scanned: the question by the Liaison, the draft and its extras by preflight before the seal.
@@ -80,6 +80,10 @@ WAYS_OUT = {
     "core/run/deadline.py": {"self._models.ask"},
     # Passes on the call of a reader above. Its span holds IDs and token counts, scanned as it is written.
     "core/telemetry/tracing.py": {"self._models.ask"},
+    # The spans of a finished run, to a Phoenix on this machine and nowhere else (D-90). They hold what the
+    # trace file holds, which was scanned as it was written, and pass the allowlist again.
+    "core/telemetry/phoenix.py": {"session.post"},
+    "assistant/trace_replay.py": {"send"},
 }
 
 
@@ -90,6 +94,11 @@ def _ways_out(source: str) -> set[str]:
 
 def test_no_way_out_of_src_is_missing_from_the_list() -> None:
     assert {file: found for file, text in _files().items() if (found := _ways_out(text))} == WAYS_OUT
+
+
+@pytest.mark.parametrize("way", ["exporter.export", "self._exporter.export", "export"])
+def test_a_planted_call_of_an_exporter_is_seen(way: str) -> None:
+    assert _ways_out(f"def close(spans):\n    return {way}(spans)") == {way}
 
 
 def test_only_the_command_prints_and_nothing_logs_text() -> None:
