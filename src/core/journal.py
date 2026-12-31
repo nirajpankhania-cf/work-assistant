@@ -236,6 +236,11 @@ class JournalReader:
             for started, finished in rows
         )
 
+    def last_beat(self) -> datetime | None:
+        """The last heartbeat of the run that holds the lease. None: no run holds it."""
+        beats = [beat for (beat,) in self._connection.execute("SELECT heartbeat FROM lease").fetchall()]
+        return datetime.fromisoformat(beats[0]) if beats else None
+
 
 class DraftJournal(JournalReader):
     def record_sealed_draft(self, draft: SealedDraft) -> None:

@@ -13,7 +13,7 @@ import pytest
 from assistant.cli import main
 from assistant.lease import held
 from core.contracts import Shape
-from core.journal import JOURNAL_FILE, open_journal
+from core.journal import JOURNAL_FILE, only_reading, open_journal
 from core.ports.model import ModelCall, ModelFailure, ModelReply
 from tests.contracts.support import WORLD
 from tests.gateway.finds import FindsSecrets
@@ -100,6 +100,26 @@ def test_run_with_an_empty_queue_writes_an_empty_file_with_a_warning(
 
     written = (tmp_path / "out" / "submissions.json").read_text(encoding="utf-8")
     assert (exit_code, written, "warning: the queue is empty" in capsys.readouterr().out) == (0, "[]", True)
+
+
+def test_run_with_an_empty_queue_is_a_finished_run(tmp_path: Path, recording: Path) -> None:
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[])) as mock:
+        _run(mock.url, tmp_path / "out", recording)
+
+    with only_reading(tmp_path / "out" / "state") as journal:
+        assert [finish is not None for _, finish in journal.runs()] == [True]
+
+
+def test_run_with_an_empty_queue_whose_file_cannot_be_written_is_not_a_finished_run(
+    tmp_path: Path, recording: Path
+) -> None:
+    (tmp_path / "out" / "submissions.json").mkdir(parents=True)
+
+    with serving(tmp_path / "mock.sqlite", _world(tmp_path / "world", tasks=[])) as mock:
+        exit_code = _run(mock.url, tmp_path / "out", recording)
+
+    with only_reading(tmp_path / "out" / "state") as journal:
+        assert (exit_code, [finish for _, finish in journal.runs()]) == (1, [None])
 
 
 def test_run_whose_only_request_names_no_employee_still_writes_the_file(

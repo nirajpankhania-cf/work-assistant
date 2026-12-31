@@ -6,9 +6,8 @@ gateway asks it for the Evidence agent and for what the employee says back, afte
 
 import json
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
-from itertools import chain
 from typing import Any, NoReturn
 from unicodedata import normalize
 
@@ -28,43 +27,45 @@ _NTH = rf"{_DAY}(?:st|nd|rd|th)?"
 # Whole names and their usual short forms, so that "sunflower" and "marble 42" are no date.
 _MONTH_NAME = (
     r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?"
-    r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+    r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
 )
 _WEEKDAY = r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)"
 _CLOCK_OF_DATE = r"[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?"
 _FEW, _MANY = r"\d{1,3}(?:[.,]\d+)?", r"\d(?:[\d.,]{0,12}\d)?[km]?"
 _PER = r"(?:/(?:hour|day|night|week|month))?"
 # Parts in capitals only, one of them with a number: wren-wolf-42 and WREN-WOLF-MOSS are passwords.
-_PART = r"(?:[A-Z]+|[A-Z]{0,3}\d{1,8})"
-_ID = rf"(?=[A-Z][A-Z-]*\d){_PART}(?:-{_PART})+"
+_NUMBERED = r"[A-Z]{0,3}\d{1,8}"
+_ID = rf"(?<![A-Z\d]-)(?=[A-Z]+\d*-)(?:[A-Z]+-)*{_NUMBERED}(?:-(?:[A-Z]+|{_NUMBERED}))*"
 # 12-24-36 opens a padlock, so it is no date here.
-_WORK_VALUE = "|".join(
-    (
-        rf"{_YEAR}[-/]{_MONTH}[-/]{_DAY}(?:{_CLOCK_OF_DATE})?",
-        rf"{_DAY}[/.]{_DAY}[/.](?:{_YEAR}|\d{{2}})",
-        rf"{_DAY}/{_MONTH}",  # not 3/14: a card that ends in 04/29 looks the same
-        rf"{_DAY}-{_DAY}-{_YEAR}",
-        rf"{_NTH}(?:{_TO}{_NTH})?(?:\s+(?:of\s+)?|-){_MONTH_NAME}(?:(?:,?\s+|-){_YEAR})?",
-        rf"{_MONTH_NAME}\s+{_NTH}(?:{_DASH}{_NTH})?(?:,?\s+{_YEAR})?",
-        rf"{_MONTH_NAME}\s+{_YEAR}",
-        _WEEKDAY,
-        r"\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?",
-        rf"\d{{1,2}}(?:{_TO}\d{{1,2}})?\s?[ap]\.?m\.?",
-        r"\d{1,2}h\d{2}m?",
-        rf"{_FEW}(?:{_TO}{_FEW})?[\s-]?(?:h|hrs?|hours?|m|mins?|minutes?|days?|weeks?|months?|%){_PER}",
-        rf"(?:(?:US)?[$\u20ac\u00a3]|USD|EUR|GBP)\s?{_MANY}(?:{_DASH}{_MANY})?{_PER}",
-        rf"{_MANY}(?:{_TO}{_MANY})?\s?(?:[$\u20ac\u00a3]|USD|EUR|GBP|dollars?|euros?|pounds?){_PER}",
-    )
+_KINDS = (
+    rf"{_YEAR}[-/.]{_MONTH}[-/.]{_DAY}(?:{_CLOCK_OF_DATE})?",
+    rf"{_DAY}[/.]{_DAY}[/.](?:{_YEAR}|\d{{2}})",
+    rf"{_DAY}/{_MONTH}",  # not 3/14: a card that ends in 04/29 looks the same
+    rf"{_DAY}-(?:{_DAY}-{_YEAR}|{_MONTH}-\d{{2}})",  # with a short year, a real month
+    rf"{_NTH}(?:{_TO}{_NTH})?(?:\s+(?:of\s+)?|-){_MONTH_NAME}(?:(?:,?\s+|-)(?:{_YEAR}|['\u2019]\d{{2}}))?",
+    rf"{_MONTH_NAME}\s+{_NTH}(?:{_DASH}{_NTH})?(?:,?\s+{_YEAR})?",
+    rf"{_MONTH_NAME}\s+{_YEAR}",
+    _WEEKDAY,
+    r"\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?",
+    rf"\d{{1,2}}(?:{_TO}\d{{1,2}})?\s?[ap]\.?m\.?",
+    r"\d{1,2}h\d{2}m?",
+    rf"{_FEW}(?:{_TO}{_FEW})?[\s-]?(?:h|hrs?|hours?|m|mins?|minutes?|days?|weeks?|months?|%){_PER}",
+    rf"(?:(?:US)?[$\u20ac\u00a3]|USD|EUR|GBP)\s?{_MANY}(?:{_DASH}{_MANY})?{_PER}",
+    rf"{_MANY}(?:{_TO}{_MANY})?\s?(?:[$\u20ac\u00a3]|USD|EUR|GBP|dollars?|euros?|pounds?){_PER}",
 )
-# It ends at a space or a bracket. It ends at a mark only if the word does: "2 days!left" is a password.
-_GAP = r"\s()\[\]{}<>\u201c\u201d\u2018"
-_MARKS = r"[.,;:!?\u2026\"'\u2019\u2013\u2014-]*+"
-_END = rf"(?:['\u2019]s)?(?={_MARKS}(?:[{_GAP}]|$))"
-_JOINER = rf"(?:{_TO}|[/,])"
-# (?>...) takes each value once, so a long row of near misses is read once.
-_VALUE = rf"(?>(?:{_ID}|(?i:{_WORK_VALUE}))(?={_END}|{_JOINER}\S))"
-_KEPT = re.compile(rf"(?<![^{_GAP}]){_MARKS}(?P<kept>{_VALUE}(?:{_JOINER}{_VALUE})*{_END})")
+
+
+def _whole(pattern: str) -> str:
+    """It ends with a word, and not inside a longer row of digits: 12:34 is no time in 12:34:56:78."""
+    return rf"(?<!\w)(?:{pattern})(?!\w|(?<=\d)[-\u2013\u2014:./]\d)"
+
+
+_RANGE_TO = rf"(?:{_TO}|/(?=\d{{4}}-))"
+_VALUES = (_whole(_ID), *(f"(?i:{_whole(f'(?:{kind})(?:{_RANGE_TO}(?:{kind}))?')})" for kind in _KINDS))
+_ENDINGS = r"(?i:['\u2019]s|-led)(?!\w)"
+_MARKER = re.escape(WITHHELD)
 _OF_ONE_TEXT: frozenset[FailureKind] = frozenset({"content_filter", "bad_schema"})
+_ADDRESS = re.compile(r"[\w.+'-]+@(?:[\w-]+\.)+[A-Za-z]{2,}")
 _NO_BLANK_ENDS = re.compile(r"\S(?:.*\S)?", re.S)
 
 
@@ -118,18 +119,19 @@ class TextReading:
 class SecretReader:
     """M9 for one task, in memory only. It holds the task's texts, so two tasks never share one."""
 
-    __slots__ = ("_models", "_quotes", "_were_read")
+    __slots__ = ("_models", "_readings")
 
     def __init__(self, models: ModelPort) -> None:
         self._models = models
-        self._quotes: dict[str, set[str]] = {}  # what was found in each text, by any answer
-        self._were_read: set[str] = set()  # the texts with a valid answer
+        self._readings: dict[str, TextReading] = {}  # each text that an answer came back for
 
     def read(self, texts: Sequence[str], names: Collection[str]) -> tuple[TextReading, ...]:
         """One reading for each text, in order. `names`: known names, which are kept in any capitals."""
-        for text in [text for text in dict.fromkeys(texts) if not self._is_known(text)]:
+        for text in dict.fromkeys(texts):
+            before = self._reading(text)
             try:
-                self._ask(text)
+                if not before.was_read:
+                    self._readings[text] = self._ask(text, names, before.spans)
             except ContractError:
                 continue  # no call can hold this text
             except ModelFailure as failed:
@@ -137,57 +139,70 @@ class SecretReader:
                     break  # the readers are down, and each text would wait for them again
             except Exception:  # a fault in our code. Its text may hold what was read, so it is not kept.
                 break
-        readings = {text: self._reading(text, names) for text in dict.fromkeys(texts)}
-        return tuple(readings[text] for text in texts)
+        return tuple(self._reading(text) for text in texts)
 
-    def _reading(self, text: str, names: Collection[str]) -> TextReading:
-        return TextReading(_cuts(self._quotes.get(text, set()), text, names), self._is_known(text))
+    def _reading(self, text: str) -> TextReading:
+        # An attendee's address names a person and holds no secret, so no model is given it.
+        has_nothing = not _has_a_word(text.replace(WITHHELD, "")) or _ADDRESS.fullmatch(text.strip())
+        return self._readings.get(text, TextReading((), was_read=bool(has_nothing)))
 
     def cut(self, value: Any, register: Register, names: Collection[str], *, by_employee: bool) -> Any:
         """The value with a marker in place of each secret that M9 finds in its texts. `by_employee`: the
         employee wrote them. A secret of another person's text is not carried into the employee's."""
-        texts = texts_in(value)
-        readings = dict(zip(texts, self.read(texts, names), strict=True))
+        first = {text: self._as_first_given(text, register) for text in texts_in(value)}
+        readings = dict(zip(first.values(), self.read(tuple(first.values()), names), strict=True))
         found = [text[slice(*span)] for text, reading in readings.items() for span in reading.spans]
-        for secret in found:
+        for secret in (each for each in found if sum(map(str.isalnum, each)) > 1):
+            # A lone letter or mark is in nearly every text that goes out, and would stop them all.
             register.add_secret(secret) if by_employee else register.add(secret)
         if found and by_employee:
             register.mark_own_secret()
 
-        def cleaned(text: str) -> str:
+        def cleaned(given: str) -> str:
+            text = first[given]
             after = marked(text, [*readings[text].spans, *register.secrets_in(text)])
             register.mark_reading(after, was_read=readings[text].was_read)
             return after
 
         return each_text(value, cleaned)
 
-    def _is_known(self, text: str) -> bool:
-        return text in self._were_read or not any(map(str.isalnum, text.replace(WITHHELD, "")))
+    def _as_first_given(self, text: str, register: Register) -> str:
+        """A source read again comes with the secrets cut that the register has learned since. That is still
+        the text that was read, so what was cut from it stays cut and no model is asked again."""
+        known = (each for each in self._readings if marked(each, register.secrets_in(each)) == text)
+        return next(known, text)
 
-    def _ask(self, text: str) -> None:
-        """What an answer finds joins what was found before, so no later answer takes a cut back."""
+    def _ask(self, text: str, names: Collection[str], before: Collection[Span]) -> TextReading:
         # One text in each call: measured, an odd text in the same call moved what was cut in another.
         given = json.dumps([{"number": 1, "text": text}], ensure_ascii=False, indent=1)
         call = ModelCall(call_id="M9", role="reader.mid", prompt_version="v1", input=given)
         found = self._models.ask(call, Cuts).output.secrets
         quotes = {cut.quote.strip() for cut in found}
         placed = {quote for quote in quotes if _places(quote, text)}
-        self._quotes.setdefault(text, set()).update(placed)
-        if placed == quotes and all(cut.text == 1 for cut in found):
-            self._were_read.add(text)
+        was_read = placed == quotes and all(cut.text == 1 for cut in found)
+        return TextReading(_cuts(placed, text, names, before), was_read)
 
     def __repr__(self) -> str:
-        return f"<SecretReader: {len(self._were_read)} read>"
+        return f"<SecretReader: {sum(each.was_read for each in self._readings.values())} read>"
 
     def __reduce__(self) -> NoReturn:
         raise TypeError("what the secret reader holds is never saved")
 
 
-def _cuts(quotes: Collection[str], text: str, names: Collection[str]) -> tuple[Span, ...]:
-    if not quotes:
-        return ()
-    named = [span for quote in quotes if not _is_short_for(quote, names) for span in _places(quote, text)]
-    return _without(named, _kept(text, names), text)
+def _cuts(
+    quotes: Collection[str], text: str, names: Collection[str], before: Collection[Span]
+) -> tuple[Span, ...]:
+    """What the quotes cover and no kept value does. Marks alone beside a kept value are no secret.
+
+    What was cut `before` stays cut, whatever is quoted or known now."""
+    held = _at(before)
+    named = [span for quote in quotes for span in _places(quote, text)]
+    parts = [quote for quote in quotes if _is_short_for(quote, names)]
+    gone = _at(named) - _at(_kept(text, [*names, *parts])) | held
+    runs = re.finditer("x+", "".join("x" if at in gone else " " for at in range(len(text))))
+    trimmed = [run.span() for each in runs if (run := _NO_BLANK_ENDS.search(text, *each.span()))]
+    sure = [run for run in trimmed if run in named or not held.isdisjoint(range(*run))]
+    return tuple(run for run in trimmed if _has_a_word(text[slice(*run)]) or run in sure)
 
 
 def _places(quote: str, text: str) -> list[Span]:
@@ -198,22 +213,15 @@ def _places(quote: str, text: str) -> list[Span]:
 
 
 def _is_short_for(quote: str, names: Collection[str]) -> bool:
-    """Whether its words stand in a row inside one known name. Nobody shortens a name to a number."""
-    plain = _plain(quote)
-    said = {plain, plain.removesuffix("'s"), plain.removesuffix("-led")}
-    return any(map(str.isalpha, quote)) and any(
-        f" {each} " in f" {_plain(name)} " for name in names for each in said
-    )
-
-
-def _plain(words: str) -> str:
-    return " ".join(normalize("NFC", words).replace("\u2019", "'").casefold().split())
+    """Whether it stands as whole words in one known name. Nobody shortens a name to a number."""
+    short = _spelled(re.sub(rf"{_ENDINGS}$", "", quote))
+    return any(map(str.isalpha, quote)) and any(re.search(short, name) for name in names)
 
 
 def _spelled(name: str) -> str:
     """A pattern for the name in each way it is written. The text is not changed, so places in it hold."""
     words = r"\s+".join("".join(map(_letter, word)) for word in normalize("NFC", name).split())
-    return rf"(?<![\w-]){words}(?:-led|['\u2019]s)?(?![\w-])"
+    return f"(?i:{_whole(words)})"
 
 
 def _letter(letter: str) -> str:
@@ -224,16 +232,21 @@ def _letter(letter: str) -> str:
 
 
 def _kept(text: str, names: Collection[str]) -> list[Span]:
-    marks = re.finditer(re.escape(WITHHELD), text)
-    found = [re.finditer(_spelled(name), text, re.I) for name in names if name.strip()]
-    values = [value.span("kept") for value in _KEPT.finditer(text)]
-    return values + [each.span() for each in (*marks, *chain.from_iterable(found))]
+    """Each run between two spaces that work values and known names cover to the last letter and digit.
+
+    Where a value ends cannot be told from the mark behind it: with one letter over, the run is a password.
+    A space inside a value parts nothing, so a value is kept as a whole or not at all."""
+    patterns = (*_VALUES, _ENDINGS, _MARKER, *(_spelled(name) for name in names))
+    covered = _at(found.span() for each in patterns for found in re.finditer(each, text))
+    rest = "".join("." if at in covered else letter for at, letter in enumerate(text))
+    runs = [run.span() for run in re.finditer(r"\S+", rest) if not _has_a_word(run[0])]
+    markers = [marker.span() for marker in re.finditer(_MARKER, text)]
+    return markers + [run for run in runs if _has_a_word(text[slice(*run)])]
 
 
-def _without(spans: list[Span], kept: list[Span], text: str) -> tuple[Span, ...]:
-    """What the spans cover and `kept` does not, in order. Marks alone beside a kept value are no secret."""
-    gone = {at for start, end in spans for at in range(start, end)}
-    gone -= {at for start, end in kept for at in range(start, end)}
-    runs = re.finditer("x+", "".join("x" if at in gone else " " for at in range(len(text))))
-    trimmed = [run.span() for each in runs if (run := _NO_BLANK_ENDS.search(text, *each.span()))]
-    return tuple(run for run in trimmed if any(map(str.isalnum, text[slice(*run)])) or run in spans)
+def _at(spans: Iterable[Span]) -> set[int]:
+    return {at for span in spans for at in range(*span)}
+
+
+def _has_a_word(text: str) -> bool:
+    return any(map(str.isalnum, text))

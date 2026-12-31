@@ -71,6 +71,99 @@ def test_read_note_with_a_secret_no_pattern_knows_says_the_employees_secret_was_
     assert gateway.register.own_secret_was_cut
 
 
+@pytest.mark.parametrize("quote", ["-", "a", "a-"], ids=["a_mark", "a_letter", "a_letter_and_a_mark"])
+def test_read_note_with_a_quote_of_one_character_cuts_it_without_registering_it(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets, quote: str
+) -> None:
+    # In the register it would stop nearly every text that goes out.
+    text = f"Say {quote} at the desk."
+    models.secrets[text] = [quote]
+
+    given = _notes(service, gateway, text)
+
+    assert (given, gateway.register.found_in(f"Logged {quote} day.")) == (
+        ["Say [withheld] at the desk."],
+        False,
+    )
+
+
+def test_read_note_with_a_quote_of_two_characters_registers_it(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.secrets["The gate is 4k."] = ["4k"]
+
+    _notes(service, gateway, "The gate is 4k.")
+
+    assert gateway.register.found_in("It is 4k.")
+
+
+ADDRESS = "wren.moss@fernby.example"
+
+
+def test_read_note_that_is_only_a_mail_address_is_read_without_a_call(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = "timeout"
+
+    given = _notes(service, gateway, ADDRESS)
+
+    assert (given, models.read, gateway.register.is_unread(ADDRESS)) == ([ADDRESS], [], False)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [f"Ask {ADDRESS}", f"{ADDRESS} {ADDRESS}", "juniper@moss", "moss!@#fern.wren"],
+    ids=["in_a_text", "two", "no_domain", "other_marks"],
+)
+def test_read_note_that_is_more_or_less_than_a_mail_address_is_sent(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets, text: str
+) -> None:
+    _notes(service, gateway, text)
+
+    assert models.read == [text]
+
+
+TWO_DOORS = "The side door opens with juniper, the shed with moss."
+TWO_DOORS_CUT = "The side door opens with [withheld], the shed with [withheld]."
+LANTERN = "The lantern hangs by the gate, the word is moss."
+
+
+@pytest.mark.parametrize(
+    "quotes", [["juniper", "moss"], ["juniper", "moss", "jasmine"]], ids=["read", "not_read"]
+)
+def test_read_note_again_keeps_a_short_secret_cut_when_the_reader_now_fails(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets, quotes: list[str]
+) -> None:
+    # The register cuts the long secret first, so the text that is left is not the one that was read.
+    models.secrets[TWO_DOORS] = quotes
+    _notes(service, gateway, TWO_DOORS)
+    models.fails = "timeout"
+
+    assert _notes(service, gateway, TWO_DOORS) == [TWO_DOORS_CUT]
+
+
+def test_read_note_again_asks_about_it_once(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.secrets[TWO_DOORS] = ["juniper", "moss"]
+    _notes(service, gateway, TWO_DOORS)
+
+    _notes(service, gateway, TWO_DOORS)
+
+    assert models.read == [TWO_DOORS]
+
+
+def test_read_note_again_after_another_text_told_a_secret_in_it_keeps_its_own_cut(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.secrets |= {LANTERN: ["moss"], "Say lantern at the pier.": ["lantern"]}
+    _notes(service, gateway, LANTERN)
+    _notes(service, gateway, "Say lantern at the pier.")
+    models.fails = "timeout"
+
+    assert _notes(service, gateway, LANTERN) == ["The [withheld] hangs by the gate, the word is [withheld]."]
+
+
 def test_read_note_without_a_secret_does_not_say_that_one_was_cut(
     service: RecordingService, gateway: TaskGateway
 ) -> None:

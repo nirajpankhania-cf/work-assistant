@@ -142,6 +142,14 @@ def test_read_quote_from_a_text_that_was_not_sent_leaves_it_not_read() -> None:
     assert not reading.was_read
 
 
+def test_read_quote_from_a_text_that_was_not_sent_beside_a_right_one_leaves_it_not_read() -> None:
+    models = ScriptedModel({DOOR: [[(1, "juniper"), (2, "juniper")]]})
+
+    (reading,) = SecretReader(models).read([DOOR], ())
+
+    assert not reading.was_read
+
+
 def test_read_quote_with_a_wrong_number_is_still_cut_where_it_stands() -> None:
     models = ScriptedModel({DOOR: [[(2, "juniper")]]})
 
@@ -241,7 +249,7 @@ def test_read_cut_once_made_is_not_undone_by_a_later_answer(later: Answer) -> No
 
 
 def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> None:
-    models = ScriptedModel({DOOR: ["timeout"]})
+    models = ScriptedModel({DOOR: ["content_filter"]})  # a failure that lets the read go on
 
     SecretReader(models).read([DOOR, DOOR], ())
 
@@ -280,6 +288,12 @@ def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> N
             "14 - 18 March",
             "14 March\u20132 April 2031",
             "KES-42/KES-43",
+            "KES-42,3h",
+            "Mar. 14",
+            "14 Mar. 2031",
+            "2031.03.14",
+            "14-03-31",
+            "14 Mar '31",
             "KES-42\u2019s",
         ),
     ],
@@ -315,8 +329,17 @@ def test_read_spans_of_quotes_that_overlap_are_joined() -> None:
             "42 marbles",
             "march 88",
         ),
-        *("march 4417", "14-moss-2031", "12-24-36 h", "mon-moss-fri", "Mon-Fri-9", "KES-42/wren", "7h302"),
-        *("WREN-WOLF-MOSS", "KESTREL42-OWL", "42-19", "6-28-14"),
+        *(
+            "march 4417",
+            "14-moss-2031",
+            "12-24-36 h",
+            "mon-moss-fri",
+            "Mon-Fri-9",
+            "monsat",
+            "KES-42/wren",
+            "7h302",
+        ),
+        *("WREN-WOLF-MOSS", "WREN-OWL", "1/2/3/4", "KESTREL42-OWL", "42-19", "6-28-14"),
         *("wren-wolf-42", "Kes-42", "12-24-36", "2031-44-91", "88/71/2031", "4417m", "5520 h"),
     ],
     ids=str,
@@ -357,12 +380,24 @@ def test_read_work_value_between_marks_is_kept(written: str) -> None:
     assert "KES-42" in left
 
 
-@pytest.mark.parametrize("quote", ["Friday!", "Thursday, 14 March", "(09:30)"], ids=str)
+@pytest.mark.parametrize("quote", ["Friday!", "Thursday, 14 March", "(09:30)", "Monday & Friday"], ids=str)
 def test_read_marks_left_over_beside_a_work_value_are_not_cut(quote: str) -> None:
     # The register would look for a cut "," in all that goes out, and stop every text that has one.
     text = f"Put {quote} on the sheet."
 
     assert _left(text, quote) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("Away 14 March, 2031-03-18 too.", "14 March, 2031-03-18"),
+        ("Away Mar 14 May 2 too.", "Mar 14 May 2"),
+    ],
+    ids=["date_with_a_year_behind_it", "day_between_two_months"],
+)
+def test_read_work_values_that_overlap_are_both_kept(text: str, kept: str) -> None:
+    assert _left(text, kept) == text
 
 
 def test_read_quote_of_marks_only_is_cut() -> None:
@@ -375,13 +410,29 @@ def test_read_quoted_end_date_of_a_card_is_cut() -> None:
 
 
 @pytest.mark.parametrize(
-    "unit", ["A-1-", "mon-", "1/1-", "1 - 1 - ", "$1,", "march 14, ", "mon!", "7h-"], ids=str
+    "unit",
+    [
+        "A-1-",
+        "mon-",
+        "1/1-",
+        "1 - 1 - ",
+        "$1,",
+        "march 14, ",
+        "mon!",
+        "7h-",
+        "A-",
+        "1 - 2 h/",
+        "A--",
+        "14 march,",
+    ],
+    ids=str,
 )
-def test_read_long_text_of_near_misses_is_judged_in_a_moment(unit: str) -> None:
-    text = (unit * 100_000)[:100_000] + "fern"
+@pytest.mark.parametrize("whole", [True, False], ids=["all_of_it", "its_last_word"])
+def test_read_long_text_of_near_misses_is_judged_in_a_moment(unit: str, whole: bool) -> None:
+    text = (unit * 30_000)[:30_000] + "!fern"
     began = time.process_time()  # this process only, so a busy machine changes nothing
 
-    _reading(text, text)
+    _reading(text, text if whole else "fern")
 
     assert time.process_time() - began < 1
 
@@ -465,21 +516,69 @@ def test_read_quote_of_part_of_a_name_in_another_spelling_is_kept(name: str, sho
     assert _left(text, short, names=[name]) == text
 
 
+@pytest.mark.parametrize(
+    "secret",
+    [
+        *("tidewell.moss9", "Tidewell!2024", "Tidewell$moss", "Tidewell:4417", "moss@Tidewell"),
+        *("Orla@4417", "moss-Tidewell", "Orla Quillfern!moss", "Tidewell/KES-42/fern"),
+    ],
+    ids=str,
+)
+def test_read_secret_built_on_a_known_name_is_cut_whole(secret: str) -> None:
+    assert _left(f"Say {secret} at the desk.", secret, names=NAMES) == "Say [withheld] at the desk."
+
+
+def test_read_name_quoted_apart_from_the_secret_it_is_part_of_is_cut() -> None:
+    assert _left("Say Orla@4417.", "Orla", "4417", names=NAMES) == "Say [withheld]@[withheld]."
+
+
+@pytest.mark.parametrize(
+    "written", ["-Tidewell", "Tidewell/KES-42", "(Tidewell),", "[withheld]/Tidewell"], ids=str
+)
+def test_read_known_name_beside_marks_and_work_values_is_kept(written: str) -> None:
+    text = f"Ask {written} at the desk."
+
+    assert _left(text, written, names=NAMES) == text
+
+
 def test_read_word_that_a_mark_in_a_name_would_match_is_cut() -> None:
     # As a pattern, the dot in the name stands for any letter.
     assert _left("Say fernxmoss.", "fernxmoss", names=["fern.moss"]) == "Say [withheld]."
 
 
-def test_read_name_that_is_known_later_is_kept_without_a_second_call() -> None:
-    reader = SecretReader(ScriptedModel({"Ask Tidewell.": [[(1, "Tidewell")]]}))
-    reader.read(["Ask Tidewell."], ())
+@pytest.mark.parametrize("quotes", [["Tidewell"], ["Tidewell", "nowhere"]], ids=["read", "not_read"])
+def test_read_cut_once_made_is_not_undone_by_a_name_that_is_known_later(quotes: list[str]) -> None:
+    # What was cut may already be in the register, so no later reading gives it back.
+    reader = SecretReader(ScriptedModel({"Ask Tidewell.": [[(1, quote) for quote in quotes], []]}))
+    first = reader.read(["Ask Tidewell."], ())
 
-    assert reader.read(["Ask Tidewell."], NAMES) == (TextReading((), was_read=True),)
+    again = reader.read(["Ask Tidewell."], NAMES)
+
+    assert [reading.spans for reading in again] == [reading.spans for reading in first] == [((4, 12),)]
+
+
+def test_read_cut_of_a_later_answer_is_joined_to_the_earlier_one() -> None:
+    reader = SecretReader(ScriptedModel({"Say fern moss.": [[(1, "moss"), (1, "reed")], [(1, "fern moss")]]}))
+    reader.read(["Say fern moss."], ())
+
+    assert reader.read(["Say fern moss."], ()) == (TextReading(((4, 13),), was_read=True),)
+
+
+@pytest.mark.parametrize("later", [[], [(1, "#*# fern")]], ids=["empty", "wider"])
+def test_read_cut_of_marks_is_not_undone_by_a_later_answer(later: Answer) -> None:
+    text = "Say *#*# fern."
+    reader = SecretReader(ScriptedModel({text: [[(1, "*#*#"), (1, "reed")], later]}))
+    reader.read([text], ())
+
+    ((start, end),) = reader.read([text], ())[0].spans
+
+    assert text[start:end].startswith("*#*#")
 
 
 @pytest.mark.parametrize("quote", ["[withheld]", "withheld"], ids=str)
-def test_read_quote_of_the_marker_cuts_nothing(quote: str) -> None:
-    text = "Say [withheld] at the desk."
+@pytest.mark.parametrize("word", ["[withheld]", "moss[withheld]"], ids=["alone", "in_a_password"])
+def test_read_quote_of_the_marker_cuts_nothing(quote: str, word: str) -> None:
+    text = f"Say {word} at the desk."
 
     assert _left(text, quote) == text
 

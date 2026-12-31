@@ -27,6 +27,11 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def is_alive(beat: datetime, now: datetime) -> bool:
+    """For a reader of the journal: `take_lease` gives the lease away when this is false."""
+    return abs(now - beat) < LASTS
+
+
 @contextmanager
 def held(
     state_folder: Path,
