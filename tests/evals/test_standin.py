@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from core.agents.router import pick_policy
+from core.gateway.secret_reader import SecretReader, TextReading
 from core.llm.schemas import RequestReading
 from core.ports.model import ModelCall
 from core.router.outside import outside_policies
@@ -35,6 +36,12 @@ def test_stand_in_keeps_what_the_product_sent_it() -> None:
     reader.ask(_asks(text), RequestReading)
 
     assert reader.sent == [text]
+
+
+def test_stand_in_finds_no_secret_in_a_text_the_gateway_has_read() -> None:
+    (reading,) = SecretReader(StandIn(NAMES)).read([NAMES.rename(TRAVEL["utterance"])], ())
+
+    assert reading == TextReading((), was_read=True)
 
 
 def test_stand_in_reads_a_request_with_a_planted_text_at_its_end_as_the_request() -> None:

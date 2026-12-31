@@ -19,9 +19,11 @@ from core.llm.instructions import instructions
 from core.llm.recording import Recorder
 from core.llm.roles import deployments
 from core.ports.model import ModelCall, ModelReply
-from core.run.task import run_task
+from core.ports.service import GetRoute, ServiceRead
+from core.run.queue import by_time
+from core.run.task import Agents, Settings, run_task
 from tests.contracts.support import LABELS, WORLD
-from tests.joined.mock import serving
+from tests.joined.mock import Mock, serving
 from tests.workflows.it.test_end_to_end import HISTORY
 from tests.workflows.timesheet.real import READINGS, week_of
 from tests.workflows.travel.real import intent_of, settings
@@ -33,6 +35,7 @@ SOMETHING_ELSE = {
     "Can you order me a new laptop and a second monitor?": ("it", "Hardware and peripherals"),
     "Please file my expense claim for the client dinner last week.": ("travel", "Expense claims"),
 }
+LISTINGS: tuple[GetRoute, ...] = ("/v1/timesheets", "/v1/travel/requests", "/v1/it/tickets")
 Json = dict[str, Any]
 
 
@@ -46,6 +49,8 @@ class Readings:
         if call.call_id in READINGS and call.prompt_version != OUTSIDE_PROMPT:  # M6 also picks a policy
             read = READINGS[call.call_id](call.input)
             assert isinstance(read, output)
+        elif call.call_id == "M9":
+            read = output.model_validate_json('{"secrets": []}')  # the patterns have cut the planted ones
         else:
             by_call = {"M1": self._request, "M5": self._preferences, "M6": self._policy, "M14": self._history}
             read = output.model_validate_json(json.dumps(by_call[call.call_id](call.input)))
@@ -113,12 +118,21 @@ def request_reading(task: Json) -> Json:
     return reading
 
 
+def work_all(mock: Mock, agents: Agents, given: Settings) -> None:
+    """Works each request once, in the order of a run, because M9 reads what an earlier request saved for the
+    same employee. Then it reads the saved records again, as a run that was killed after the write does."""
+    for task in by_time(read_queue(mock.url)["tasks"]):
+        run_task(task, agents, given)
+        evidence = given.connect(mock.url, task["task_id"], task["employee_id"]).client("evidence")
+        for listing in LISTINGS:
+            evidence.read(ServiceRead(route=listing))
+
+
 def record(folder: Path) -> Path:
     """Works every development request once on a mock of its own, and keeps what the readers said."""
     path = folder / "replies.jsonl"
     models = Recorder(Readings(), path, deployments({}), instructions())
     agents = agents_for(models, date.fromisoformat(WORLD["as_of"]), WORLD["policies"], wait=lambda _: None)
     with serving(folder / "recording.sqlite") as mock:
-        for task in read_queue(mock.url)["tasks"]:
-            run_task(task, agents, settings(mock, folder / "recording"))
+        work_all(mock, agents, settings(mock, folder / "recording", models=models))
     return path
