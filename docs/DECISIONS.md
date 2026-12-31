@@ -105,6 +105,7 @@ Two facts drive most entries:
 | D-86 | 2026-12-30 | The trace says which checks ran and which fallbacks were used | Chosen by Niraj. Julian to confirm |
 | D-87 | 2026-12-30 | Questions to the employee say days, names and times, and fall back to IDs | Chosen by Niraj. Julian to confirm |
 | D-88 | 2026-12-30 | A request that cannot be told gets a question back, not a refusal | Chosen by Niraj. Julian to confirm |
+| D-89 | 2026-12-31 | The trace records when the evidence changes the route | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -1175,6 +1176,14 @@ Two facts drive most entries:
 - **Why:** a vague travel change ("The fare went up. Can you send the new one through?") is read as `unclear` about 1 time in 10. The assistant can help with it, so saying that it cannot is wrong.
 - **Cost:** the employee has to send a second message. The assistant does not link it to the first. The text is in English, also for a message that is not. A message that the pilot would never cover, but that the model reads as `unclear`, is now invited to try again. The `workflow_state` and `action` that the checker expects for such a request are not known. When an earlier run sent a request and its outcome was lost, and the second reading is unclear and gives another workflow, the employee gets the last-resort text and not the reference.
 - **Revisit if:** the assessors say what they expect for it, or the assistant gets a way to ask and then act on the answer in the same task.
+
+## D-89 The trace records when the evidence changes the route
+
+- **Chose:** the request alone suggests a first action: `amend` for a request to change a trip, and `submit` for every other request. When a finding leads to another action, the span of `route` gets the `route_changed` event, both actions and the finding's ID. An access request whose ticket became the report of a fault stays a `submit`, so it gets one `decision` line with both ticket types and the finding that the access is held. It gets none when the request reports the fault itself. Both are recorded only while nothing has stopped the request.
+- **Replaced:** the route step that never said what the first action was, so no change was ever recorded. The part of D-86 that writes no `decision` span.
+- **Why:** a change of plan caused by a record is the handoff the brief asks to see, and no trace showed one. The first action was tried offline on 444 saved runs with 6,275 decided requests. The action and the reason never differed with it. Passing it on every pass would have named `pending_trip_request` as the cause of 182 changes that the employee withheld, which is wrong: the employee's no was the cause. A confirmed change would also have been recorded twice, because `route` runs again after the write.
+- **Cost:** the incident rule rests on thin evidence. In the saved runs all 282 incidents came from requests that reported the fault themselves, so none tests it. One hand-made request does. The page of `assistant show` has a sentence for a changed action and none for a changed ticket type, which is only in its details. A request that a killed run started again can have the line once for each start. A trip change that ends as something else than `amend` is recorded only when a finding of a known kind led to it. The outcome that the checker reads does not change.
+- **Revisit if:** the assessors want the change named in the outcome or in the message, or a real run shows an incident that is marked wrongly.
 
 ## Open decisions
 
