@@ -27,7 +27,9 @@ _MONTH_NAME = (
 )
 _WEEKDAY = r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)"
 # What work depends on, so no model may have it cut. 12-24-36 opens a padlock, so it is no date here.
-_ID = r"[A-Z]{1,6}(?:-[A-Z]{1,6})*-[A-Z]{0,3}\d{1,8}"  # in capitals only: wren-wolf-42 is a password
+# Parts in capitals only, one of them with a number: wren-wolf-42 and WREN-WOLF-MOSS are passwords.
+_PART = r"(?:[A-Z]+|[A-Z]{0,3}\d{1,8})"
+_ID = rf"(?=[A-Z][A-Z-]*\d){_PART}(?:-{_PART})+"
 _WORK_VALUE = "|".join(
     (
         rf"\d{{4}}-{_MONTH}-{_DAY}",
@@ -46,7 +48,9 @@ _WORK_VALUE = "|".join(
 # A value ends at a space or a bracket. It ends at a mark only if the word does: "2 days!left" is a password.
 _GAP = r"\s()\[\]{}<>\u201c\u201d\u2018"
 _MARKS = r"[.,;:!?\u2026\"'\u2019\u2013\u2014-]*+"
-_KEPT = re.compile(rf"(?<![^{_GAP}]){_MARKS}(?P<kept>{_ID}|(?i:{_WORK_VALUE}))(?={_MARKS}(?:[{_GAP}]|$))")
+_KEPT = re.compile(
+    rf"(?<![^{_GAP}]){_MARKS}(?P<kept>(?:{_ID}|(?i:{_WORK_VALUE}))(?:['\u2019]s)?)(?={_MARKS}(?:[{_GAP}]|$))"
+)
 _NO_BLANK_ENDS = re.compile(r"\S(?:.*\S)?", re.S)
 
 

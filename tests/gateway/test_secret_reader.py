@@ -203,7 +203,7 @@ def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> N
 @pytest.mark.parametrize(
     "value",
     [
-        *("KES-42", "FR-KES-7", "KES-T1204"),
+        *("KES-42", "FR-KES-7", "KES-T1204", "QX-VOYAGES-3141", "RZK-2031-004", "VX-KE-T031-LOD", "KES-42's"),
         *("2031-03-14", "14/03/2031", "3/14/31", "14.3.31", "14-03-2031"),
         *("14 March", "14th Mar 2031", "March 14", "sept 3rd, 2031", "Thursday", "Mondays", "weds"),
         *("09:30", "9.30", "5 pm", "9:30 p.m."),
@@ -242,6 +242,7 @@ def test_read_spans_of_quotes_that_overlap_are_joined() -> None:
             "42 marbles",
             "march 88",
         ),
+        *("WREN-WOLF-MOSS", "KESTREL42-OWL", "42-19", "6-28-14"),
         *("wren-wolf-42", "Kes-42", "12-24-36", "2031-44-91", "88/71/2031", "4417m", "5520 h"),
     ],
     ids=str,

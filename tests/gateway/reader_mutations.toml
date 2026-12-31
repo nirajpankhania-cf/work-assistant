@@ -113,17 +113,49 @@ json.dumps([{"number": 1, "text": text}] * 2'''
 name = "a charge code is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(?P<kept>{_ID}|(?i:{_WORK_VALUE}))'''
+(?P<kept>(?:{_ID}|(?i:{_WORK_VALUE}))'''
 new = '''
-(?P<kept>(?i:{_WORK_VALUE}))'''
+(?P<kept>(?:(?i:{_WORK_VALUE}))'''
 
 [[mutation]]
 name = "a charge code in any capitals is kept"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(?P<kept>{_ID}|(?i:{_WORK_VALUE}))'''
+(?P<kept>(?:{_ID}|(?i:{_WORK_VALUE}))'''
 new = '''
-(?P<kept>(?i:{_ID}|{_WORK_VALUE}))'''
+(?P<kept>(?:(?i:{_ID}|{_WORK_VALUE}))'''
+
+[[mutation]]
+name = "words in capitals with no number are a charge code"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?=[A-Z][A-Z-]*\d)'''
+new = '''
+(?=[A-Z])'''
+
+[[mutation]]
+name = "numbers joined by dashes are a charge code"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?=[A-Z][A-Z-]*\d)'''
+new = '''
+(?=[A-Z-]*\d)'''
+
+[[mutation]]
+name = "a long word with a number behind it is part of a charge code"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+[A-Z]{0,3}\d{1,8})'''
+new = '''
+[A-Z]*\d{1,8})'''
+
+[[mutation]]
+name = "a charge code with words behind its number is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{_PART}(?:-{_PART})+'''
+new = '''
+(?:[A-Z]+-)+[A-Z]{0,3}\d{1,8}'''
 
 [[mutation]]
 name = "a word that starts like a month is a date"
