@@ -37,7 +37,7 @@ def test_watchdog_with_a_window_that_has_passed_ends_with_3_though_no_notificati
     exit_code = main(["watchdog", "--out", str(tmp_path / "out"), "--window-hours", "1.5"])
 
     said = capsys.readouterr().out.splitlines()
-    assert (exit_code, said[0]) == (3, "ALERT: no run finished in time")
+    assert (exit_code, said[0]) == (3, "ALERT: Work Assistant: no run finished in time")
     assert "alert notification: FAILED, this is not a Mac, or it has no osascript" in said
 
 
@@ -50,7 +50,10 @@ def test_watchdog_after_a_finish_within_the_day_ends_with_3_when_too_many_asks_w
     exit_code = main(["watchdog", "--out", str(tmp_path / "out")])
 
     assert exit_code == 3
-    assert "ALERT: too many model asks needed a fallback or failed" in capsys.readouterr().out.splitlines()
+    assert (
+        "ALERT: Work Assistant: too many model asks needed a fallback or failed"
+        in capsys.readouterr().out.splitlines()
+    )
 
 
 @pytest.mark.parametrize("hours", ["0", "-1", "nan", "inf", "soon", "8785"])

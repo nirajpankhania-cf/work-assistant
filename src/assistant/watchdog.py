@@ -29,6 +29,7 @@ class State(StrEnum):
 
 
 NORMAL = {State.FINISHED, State.LATE, State.RUNNING}
+PROGRAM = "Work Assistant"  # a Mac shows an alert as from "Script Editor", so its title must name us
 NAME, ASKS = "watchdog", "fallbacks"  # of the two alerts, and so of their files
 
 
@@ -90,7 +91,8 @@ def _watch_runs(
     facts = f"{facts}{_checked(window, now())}"
     if state in NORMAL:
         return 0, [f"ok: {state}", facts, *all_clear(NAME, out)]
-    return _raised(Alert(NAME, "no run finished in time", f"{state}\n{facts}"), out, state_folder, notify)
+    alert = Alert(NAME, f"{PROGRAM}: no run finished in time", f"{state}\n{facts}")
+    return _raised(alert, out, state_folder, notify)
 
 
 def _raised(alert: Alert, out: Path, state_folder: Path, notify: Notify) -> tuple[int, list[str]]:
@@ -143,7 +145,7 @@ def _watch_asks(
             f"{asks.counted()} that started in the window. More than {MOST_SHARE:.0%} and at least "
             f"{LEAST_AFFECTED} is too many\n{_checked(window, now)}"
         )
-        code, said = _raised(Alert(ASKS, TOO_MANY, facts), out, state_folder, notify)
+        code, said = _raised(Alert(ASKS, f"{PROGRAM}: {TOO_MANY}", facts), out, state_folder, notify)
         return code, [*said, *left_out]
     told = "ok: no model ask in the window"
     if asks.total:

@@ -160,7 +160,7 @@ def test_watch_after_a_finish_in_time_says_so_and_raises_nothing(
 def test_watch_where_nothing_ever_ran_raises_the_alert(out: Path, machine: Machine) -> None:
     code, said = machine.watch(out)
 
-    assert (code, said[0]) == (3, "ALERT: no run finished in time")
+    assert (code, said[0]) == (3, "ALERT: Work Assistant: no run finished in time")
     assert "no run has ever started" in machine.shown[0][1]
     assert "no run has ever started" in (out.parent / "pilot.watchdog.alert.txt").read_text(encoding="utf-8")
 
@@ -298,7 +298,7 @@ def test_watch_with_too_many_asks_affected_raises_an_alert_of_its_own(out: Path,
 
     code, _ = machine.watch(out)
 
-    title = "too many model asks needed a fallback or failed"
+    title = "Work Assistant: too many model asks needed a fallback or failed"
     text = (
         "3 of 8 (37.5%) that started in the window. More than 10% and at least 3 is too many\n"
         "window: 24 h, checked: 2031-03-07 09:00 UTC"
@@ -400,7 +400,7 @@ def test_watch_with_a_trace_folder_it_cannot_list_still_raises_the_alert_of_a_mi
 
     code, said = machine.watch(out)
 
-    assert (code, said[0], len(machine.shown)) == (3, "ALERT: no run finished in time", 1)
+    assert (code, said[0], len(machine.shown)) == (3, "ALERT: Work Assistant: no run finished in time", 1)
 
 
 # ---------- two alerts, each with its own end ----------
