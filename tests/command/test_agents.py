@@ -172,7 +172,7 @@ def test_start_with_a_call_that_was_not_recorded_stops_the_run(tmp_path: Path, r
         replay=recording,
     )
 
-    with pytest.raises(RunStopped, match="no reply recorded for M1"):
+    with pytest.raises(RunStopped, match="no reply recorded for M9"):
         start(setup)(TASK, 1)
 
 
@@ -212,7 +212,8 @@ def test_start_puts_a_fallback_of_the_models_in_the_trace(
     text = (tmp_path / "state" / "traces" / f"{QUEUED['task_id']}.jsonl").read_text("utf-8")
     lines = [json.loads(line) for line in text.splitlines()]
     assert [line["attributes"] for line in lines if line["kind"] == "fallback"] == [
-        {"assistant.fallback_id": "M1", "assistant.rung": 3}
+        {"assistant.fallback_id": "M9", "assistant.rung": 3},  # M9 reads the request before M1 does
+        {"assistant.fallback_id": "M1", "assistant.rung": 3},
     ]
 
 
