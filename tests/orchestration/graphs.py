@@ -11,6 +11,7 @@ from pathlib import Path
 
 from core.orchestration.graph import Bodies, Body, Update, run_to_end, task_graph
 from core.orchestration.state import TaskState
+from core.ports.telemetry import Telemetry
 
 START = TaskState(task_id="T-1", employee_id="E-1", run_attempt=1)
 Reply = Update | BaseException
@@ -63,8 +64,9 @@ def run(
     *,
     confirmed: bool = True,
     is_late: Callable[[], bool] = lambda: False,
+    telemetry: Telemetry | None = None,
 ) -> TaskState:
-    graph = task_graph(script.bodies(), is_confirmed=lambda: confirmed, is_late=is_late)
+    graph = task_graph(script.bodies(), is_confirmed=lambda: confirmed, is_late=is_late, telemetry=telemetry)
     return run_to_end(graph, checkpoints, START)
 
 

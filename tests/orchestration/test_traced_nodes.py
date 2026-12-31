@@ -1,14 +1,21 @@
 """Each step of a request leaves one span (§7.2, D-67)."""
 
 import json
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from core.gateway.airlock import Register
 from core.orchestration.graph import Bodies, run_to_end, task_graph
 from core.orchestration.state import TaskState
 from core.ports.service import ServiceFailure
+from core.ports.telemetry import Span, Telemetry, Value
+from core.telemetry.spans import EventName, SpanKind
 from core.telemetry.tracing import Tracing
+from tests.orchestration.graphs import Script, run
 
 TASK = "T-1"
 START = TaskState(task_id=TASK, employee_id="E-1", run_attempt=1)
@@ -73,3 +80,74 @@ def test_route_that_a_finding_changed_leaves_both_routes(tmp_path: Path) -> None
             "assistant.finding_id": "F-1",
         },
     )
+
+
+# ---------- a record for the trace never costs the request ----------
+CHANGED = {"action": "amend", "reason": "confirmed", "changed_from": "submit", "changed_by_finding": "F-1"}
+
+
+class _Broken(Exception):
+    """What the telemetry raises here. No node raises it."""
+
+
+class _BrokenSpan:
+    def __init__(self, broken: str) -> None:
+        self._broken = broken
+
+    def set(self, attributes: Mapping[str, Value]) -> None:
+        if self._broken == "set":
+            raise _Broken
+
+    def event(self, name: EventName, attributes: Mapping[str, Value]) -> None:
+        if self._broken == "event":
+            raise _Broken
+
+
+class _BrokenTelemetry:
+    """Raises at one step: `open` a span, `set` its attributes or add an `event`."""
+
+    def __init__(self, broken: str) -> None:
+        self._broken = broken
+
+    @contextmanager
+    def span(self, kind: SpanKind, name: str) -> Iterator[Span]:
+        if self._broken == "open":
+            raise _Broken
+        yield _BrokenSpan(self._broken)
+
+
+@pytest.mark.parametrize("broken", ["set", "event", "open"])
+def test_request_whose_trace_cannot_be_recorded_ends_as_with_one_that_can(
+    tmp_path: Path, broken: str
+) -> None:
+    replies = {"route": [CHANGED, {**CHANGED, "write_status": "written", "receipt_ref": "R-1"}]}
+    recorded = run(Script(**replies), tmp_path / "recorded.sqlite")
+
+    ended = run(Script(**replies), tmp_path / "broken.sqlite", telemetry=_BrokenTelemetry(broken))
+
+    assert (ended, ended.action) == (recorded, "amend")
+
+
+@pytest.mark.parametrize("broken", ["set", "event", "open"])
+def test_node_that_failed_ends_with_its_own_kind_when_the_trace_cannot_be_recorded(
+    tmp_path: Path, broken: str
+) -> None:
+    script = Script(gather=[ServiceFailure("unavailable")], route=[{"action": "clarify"}])
+
+    ended = run(script, tmp_path / "c.sqlite", confirmed=False, telemetry=_BrokenTelemetry(broken))
+
+    assert (ended.error_node, ended.error_kind, ended.action) == ("gather", "dependency_down", "clarify")
+
+
+class _Killed(BaseException):
+    """Ends a run as a killed process does: the wrapper around a node does not catch it."""
+
+
+@pytest.mark.parametrize(
+    "telemetry",
+    [Tracing(), _BrokenTelemetry("set"), _BrokenTelemetry("open")],
+    ids=["working", "set", "open"],
+)
+def test_exception_that_leaves_a_node_is_passed_on(tmp_path: Path, telemetry: Telemetry) -> None:
+    with pytest.raises(_Killed):
+        run(Script(gather=[_Killed()]), tmp_path / "c.sqlite", telemetry=telemetry)

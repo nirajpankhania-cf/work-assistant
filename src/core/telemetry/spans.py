@@ -2,8 +2,9 @@
 
 Names without the `assistant.` prefix are OpenInference names, which Phoenix understands.
 
-Two kinds are never written. A `decision` span would repeat the evidence graph. A `message` span belongs to
-the writing model, which is not built.
+A `decision` span is written in one case only: a finding turned a request for access into the report of a
+fault, which no other line shows (D-89). Any other would repeat the evidence graph. A `message` span is never
+written: it belongs to the writing model, which is not built.
 """
 
 from collections.abc import Mapping
@@ -66,7 +67,14 @@ ALLOWED: Mapping[SpanKind, frozenset[str]] = {
     },
     "guard": _COMMON | {"assistant.guard", "assistant.passed", "assistant.rule"},
     "fallback": _COMMON | {"assistant.fallback_id", "assistant.rung"},
-    "decision": _COMMON | {"assistant.rule", "assistant.source_ids"},
+    "decision": _COMMON
+    | {
+        "assistant.route_before",
+        "assistant.route_after",
+        "assistant.finding_id",
+        "assistant.rule",
+        "assistant.source_ids",
+    },
     "message": _COMMON
     | {
         "assistant.brief",  # clean by construction (§5.7)
