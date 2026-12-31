@@ -31,12 +31,12 @@
 <body>
 <header>
   <h1>My Work Assistant: architecture</h1>
-  <p>Alder Quay Consulting capstone, design review draft, revised 15 December 2026 to match <a href="docs/ARCHITECTURE.md" style="color:#22686D;font-weight:600">docs/ARCHITECTURE.md</a>. Nothing here is built yet. Python, a LangGraph graph of plain-function nodes, a SQLite property graph behind a store interface. Models read text and code decides. One model writes the employee message from a fact sheet. Only code writes to a system of record.
+  <p>Alder Quay Consulting capstone, design review draft, revised 15 December 2026 to match <a href="docs/ARCHITECTURE.md" style="color:#22686D;font-weight:600">docs/ARCHITECTURE.md</a>. Python, a LangGraph graph of plain-function nodes, a SQLite property graph behind a store interface. Models read text and code decides. The writer model, the checker and a second draft after a decline were tested and are not built, so code fills a template for the employee message (D-93, D-94). Only code writes to a system of record.
      <a href="flow.html" style="color:#22686D;font-weight:600">Step-by-step request flow</a></p>
 </header>
 
 <div class="wrap">
-<svg viewBox="0 0 1480 1460" role="img" aria-label="Architecture diagram: kernel agents and workflow plug-ins in one LangGraph graph, the knowledge graph behind the GraphStore port, the company service, the write boundary of journal and Submitter, the Messenger and its model ports, and telemetry">
+<svg viewBox="0 0 1480 1460" role="img" aria-label="Architecture diagram: kernel agents and workflow plug-ins in one LangGraph graph, the knowledge graph behind the GraphStore port, the company service, the write boundary of journal and Submitter, the Messenger, the reader models, and telemetry">
   <defs>
     <marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16253A"/></marker>
     <marker id="a-kg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#A87A1E"/></marker>
@@ -283,12 +283,11 @@
   <!-- Messenger -->
   <rect class="box" x="470" y="1138" width="540" height="128" rx="8"/>
   <text class="t h" x="488" y="1162">Messenger</text>
-  <text class="t s code" x="580" y="1162">Writes the employee message and nothing else.</text>
-  <text class="t s llm" x="488" y="1184">A writer model sees only the MessageBrief. No note, message or title.</text>
-  <text class="t s code" x="488" y="1202">It places slots and code fills in every value. Code checks C1 to C6:</text>
-  <text class="t s code" x="488" y="1218">scan, no typed values, required slots, forbidden words, shape, style.</text>
-  <text class="t s llm" x="488" y="1236">C7: a second model checks that each claim has a supporting fact.</text>
-  <text class="t s code" x="488" y="1254">On a failure: one retry, the next writer, then the template.</text>
+  <text class="t s code" x="580" y="1162">A template that code fills, inside the Reporter's step. No model.</text>
+  <text class="t s code" x="488" y="1184">Each slot takes a phrase that code wrote from the facts.</text>
+  <text class="t s code" x="488" y="1202">Checks: the egress scan (C1) and at least 120 characters (from C5).</text>
+  <text class="t s code" x="488" y="1220">If the text fails a check, a fixed text goes out in its place.</text>
+  <text class="t s" x="488" y="1246">The rest of C1 to C7 guards a writer model and is not built (D-93).</text>
 
   <!-- Checkpointer port -->
   <rect class="port" x="40" y="778" width="380" height="80" rx="10"/>
@@ -312,14 +311,12 @@
   <text class="t s" x="58" y="1080">A JSON-lines trace file per task</text>
   <text class="t s" x="58" y="1098">The static ops page from assistant report</text>
 
-  <!-- Writer model port -->
-  <rect class="port" x="40" y="1138" width="380" height="128" rx="10"/>
-  <text class="t h" x="58" y="1162">Writer model</text>
-  <text class="t lab" x="164" y="1162">port: ModelPort, writer role</text>
-  <text class="t s llm" x="58" y="1184">Receives the brief and the style rules, nothing else.</text>
-  <text class="t s" x="58" y="1202">Its own setting, chosen by the message bake-off.</text>
-  <text class="t s" x="58" y="1220">No tools. Its text leaves only after C1 to C7 pass.</text>
-  <text class="t s" x="58" y="1238">A second writer is configured as its fallback.</text>
+  <!-- Writer and claim check: tested, not built -->
+  <rect x="40" y="1138" width="380" height="128" rx="10" fill="none" stroke="#4E5D6C" stroke-width="1.2" stroke-dasharray="3 5"/>
+  <text class="t h" x="58" y="1162">Not built: writer model, claim check</text>
+  <text class="t s" x="58" y="1184">Both were tested, and both stopped (D-93).</text>
+  <text class="t s" x="58" y="1202">The writer did not clearly beat the templates.</text>
+  <text class="t s" x="58" y="1220">Nothing calls either of them.</text>
 
   <!-- Systems of record -->
   <rect x="1070" y="778" width="370" height="300" rx="10" fill="#D3DCE2" stroke="#5A6B79" stroke-width="1.4"/>
@@ -331,14 +328,13 @@
   <text class="t lab" x="1088" y="918">A write can time out (504) after saving.</text>
   <text class="t lab" x="1088" y="934">Approvers change state later.</text>
 
-  <!-- Reader and checker model port -->
+  <!-- Reader model port -->
   <rect class="port" x="1070" y="1138" width="370" height="128" rx="10"/>
-  <text class="t h" x="1088" y="1162">Reader and checker models</text>
-  <text class="t lab" x="1088" y="1180">port: ModelPort, reader and checker roles</text>
+  <text class="t h" x="1088" y="1162">Reader models</text>
+  <text class="t lab" x="1088" y="1180">port: ModelPort, reader roles</text>
   <text class="t s llm" x="1088" y="1200">Readers small, mid, large: text in, typed</text>
   <text class="t s llm" x="1088" y="1218">JSON out, no tools. Purple text above the wall calls them.</text>
-  <text class="t s llm" x="1088" y="1236">Checker: a different model from the writer.</text>
-  <text class="t s" x="1088" y="1254">Each role is a setting with a named fallback.</text>
+  <text class="t s" x="1088" y="1236">Each role is a setting with a named fallback.</text>
 
   <!-- ================= TELEMETRY + EVALS ================= -->
   <rect x="40" y="1290" width="930" height="150" rx="10" fill="#16253A"/>
@@ -353,7 +349,7 @@
   <rect x="990" y="1290" width="450" height="150" rx="10" fill="#fff" stroke="#16253A" stroke-width="1.4"/>
   <text class="t h" x="1010" y="1318">Eval harness</text>
   <text class="t s" x="1010" y="1342">The real checker scores worlds we generate: reworded,</text>
-  <text class="t s" x="1010" y="1360">renamed, policy-edge, adversarial, fault and message.</text>
+  <text class="t s" x="1010" y="1360">renamed, policy-edge, adversarial and fault.</text>
   <text class="t s" x="1010" y="1378">Plus rule tests, graph query and structure tests,</text>
   <text class="t s" x="1010" y="1396">reader goldens, message checks and conformance.</text>
   <text class="t s" x="1010" y="1424" style="font-weight:600">Release bar: reworded and policy-edge, not dev.</text>
@@ -423,13 +419,7 @@
   <line class="f" x1="600" y1="1110" x2="600" y2="1136" marker-end="url(#a-ink)"/>
   <text class="t lab" x="608" y="1128">MessageBrief</text>
   <line class="f" x1="880" y1="1138" x2="880" y2="1112" marker-end="url(#a-ink)"/>
-  <text class="t lab" x="888" y="1128">checked message, or the template</text>
-  <!-- messenger -> writer model -->
-  <line x1="470" y1="1190" x2="422" y2="1190" stroke="#6A4C9C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a-llm)"/>
-  <text class="t lab" x="425" y="1180" style="fill:#6A4C9C;font-weight:600">facts</text>
-  <!-- messenger -> checker model -->
-  <line x1="1010" y1="1236" x2="1068" y2="1236" stroke="#6A4C9C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a-llm)"/>
-  <text class="t lab" x="1016" y="1228" style="fill:#6A4C9C;font-weight:600">claims</text>
+  <text class="t lab" x="888" y="1128">filled template, checked</text>
   <!-- no-write exit: gate -> reporter, around the write boundary -->
   <line x1="446" y1="710" x2="446" y2="762" stroke="#E8EDEF" stroke-width="9"/>
   <path d="M470,686 L446,686 L446,1036 L468,1036" fill="none" stroke="#16253A" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a-ink)"/>
@@ -440,7 +430,7 @@
 <section class="notes">
   <div>
     <h2>How to read it</h2>
-    <p><span class="key" style="background:#6A4C9C"></span>Purple text is where a model works. A reader turns messy language into a typed record, always with an exact quote or a choice from a closed list. In the Messenger, one writer model turns a fact sheet into the employee message.
+    <p><span class="key" style="background:#6A4C9C"></span>Purple text is where a model works. A reader turns messy language into a typed record, always with an exact quote or a choice from a closed list. The writer model in the Messenger is not built (D-93).
        <span class="key" style="background:#22686D;margin-left:6px"></span>Teal text is plain code applying policy, so the same evidence always gives the same draft.
        The write boundary is the journal and the Submitter, under the red wall. The Submitter holds no model and is the only part that can write to a system of record. No model anywhere holds a tool.</p>
   </div>
@@ -449,7 +439,7 @@
     <ul>
       <li>The kernel owns every protection: the gateway, the airlock, the egress scan, the journal, the write boundary, and the Router, Evidence, Liaison, Messenger and Reporter. No plug-in can replace or bypass it.</li>
       <li>Timesheet, Travel and Access are plug-ins, inside the dashed frame. A new workflow is one more plug-in and inherits the protections. A plug-in may name GET routes only.</li>
-      <li>A port is an interface with one adapter today. The checkpointer and the two model boxes have dotted borders. The graph store and telemetry are ports too, named in their titles.</li>
+      <li>A port is an interface with one adapter today. The checkpointer and the reader models have dotted borders. The graph store and telemetry are ports too, named in their titles.</li>
     </ul>
   </div>
   <div>
@@ -484,7 +474,7 @@
     <ul>
       <li>Clarify: an entry or a charge code still needs the employee, a budget ran out, or a fallback ended without an answer. The draft is kept and nothing is submitted.</li>
       <li>No action: the employee already has the access, or declines new terms.</li>
-      <li>Both skip the Submitter, and so does a declined confirmation. The Reporter still writes the outcome and the Messenger still writes the message. Clarify keeps state <code>draft</code>. No action reports <code>no_request</code> or the existing request's current state.</li>
+      <li>Both skip the Submitter, and so does a declined confirmation. The Reporter still writes the outcome, and code still fills in a message. Clarify keeps state <code>draft</code>. No action reports <code>no_request</code> or the existing request's current state.</li>
     </ul>
   </div>
   <div>
@@ -501,14 +491,14 @@
     <ul>
       <li>The gateway strips private event titles and third-party message text on the way in. They are never written to the graph, the journal, a checkpoint, a span or a log.</li>
       <li>Drafts hold IDs, dates, enums and numbers only. Questions, ticket summaries, justifications and comments are templates.</li>
-      <li>The employee message is the one model-written text. The writer sees only a fact sheet built by code, so it has no private text to repeat. The writer types no ID, number, date or state. It places named slots and code fills each one with a phrase that carries its role. A second model checks its claims, and the template is the fallback.</li>
-      <li>Every POST body, the outcome, the employee message, the writer's prompt and every span are scanned on the way out. A hit drops the item or stops the task with no write.</li>
+      <li>The employee message is a template. Code fills it from a fact sheet, which holds no private text to repeat. A model that writes it was tested and is not built (D-93).</li>
+      <li>Every POST body, the outcome, the employee message and every span are scanned on the way out. A hit drops the item or stops the task with no write.</li>
     </ul>
   </div>
   <div>
     <h2>When something fails</h2>
     <ul>
-      <li>Each of the 14 model calls and 17 dependencies has a named fallback. A failed model call tries a repair, a retry, the next model, a code fallback such as compiled policy values or the template, then a safe end.</li>
+      <li>Each model call and each of the 17 dependencies has a named fallback. A failed model call tries a repair, a retry, the next model, a code fallback such as compiled policy values or the template, then a safe end.</li>
       <li>No fallback writes, resends or guesses a field. A failed reader is not evidence, so the task takes the safe branch.</li>
       <li>A scheduled run takes a lease in the journal and keeps a heartbeat. A run that dies is resumed by the next one, and a missed run loses nothing, because the next run picks up every task with no final outcome.</li>
       <li>A full outage of the company service gets a bounded retry and a clean stop, and no more.</li>

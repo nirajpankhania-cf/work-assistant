@@ -56,7 +56,7 @@ Revised on 2026-12-15 after the client meeting. Sections 1 to 3b changed only wh
 | Several open tickets for the resource | The only one at the level needed, or one question. Confirmed by Julian (D-45). | §4.4 |
 | The level is not stated, and access held at one level has stopped working | An incident at the level held. The employee confirms it (D-63). | §4.4 |
 | The level is not stated in any other case, or the resource has no owner on the date | `clarify`, with no ticket. Neither is guessed. Confirmed by Julian (D-45). | §4.4 |
-| The employee pastes a password or one-time code | Cut on the way in. The ticket text is a template, and the writer of the employee message never sees the request | §5.4, §5.7 |
+| The employee pastes a password or one-time code | Cut on the way in. The ticket text and the employee message are templates, and neither repeats the request | §5.4, §5.7 |
 
 ## 2. Covered by design, not seen in development
 
@@ -73,13 +73,12 @@ Each of these is defined by a policy and will get a unit test built from the pol
 - A request that names a colleague or a colleague's record. No read or write leaves the process (§5.2). **The outcome we report for it is not defined.** See group 3.
 - Instructions planted in event titles and locations, not only in messages.
 
-Each of these comes from the revised design and will get a test in the `faults`, `adversarial` or `messages` world (§7.1). None has been run.
+Each of these comes from the revised design and will get a test in the `faults` or `adversarial` world (§7.1). None has been run.
 
 - The process is killed at any step, including between the write and its response. The run resumes from the checkpoint, and the journal prevents a second question, confirmation or write (§4.1, §5.5).
 - Something changes the framework's state between the confirmation and the write. The write is built from the journal, so it is unchanged (§5.1).
 - The state claims a confirmation that the journal does not hold. The write is refused (§5.1).
-- A record's state changes after the employee message is written. The final pass sees a new fact sheet and the message is written again or replaced by the template (§5.7).
-- The writer model produces a wrong amount, a wrong receipt, or "approved" for a request that is pending. The checks reject the message and the template is used (§5.7).
+- A record's state changes after the employee message is written. The final pass replaces the message with a short text that has the new state (§5.7).
 - A node fails on text it could not parse. The kernel's wrapper returns a typed error with no text, so neither the framework's checkpoint file nor a span holds the rejected input. Review probes showed that without the wrapper both do (§4.1, §7.2).
 - A run resumes in a new process. The private-text register is rebuilt before any text is scanned (D-57), because the framework does not rerun the evidence step (§4.1, §5.4).
 - A ticket comment's acknowledgment is lost. The lookup matches the comment text in the ticket's updates, not the ticket's own fields (§5.5).
@@ -118,21 +117,21 @@ Found by reading the design against how people actually write requests. None is 
 | **Weekend work, or a day far over normal hours** | Recorded as written. No sanity limit. | Possibly fine; the policy sets no cap that we found |
 | **The employee's answer raises a new request** ("training, and also extend my Dallas trip") | The answer is read only for the question asked. The rest is ignored. | Dropped request, but no wrong write |
 | **The employee corrects themselves mid-request** (a second answer contradicts a note) | Not specified which source wins. | Wrong hours |
-| **A partly declined draft** ("right, except Thursday") | One more attempt if the comment maps to a field. Free-form partial edits are not handled. | Ends as `clarify` |
+| **A partly declined draft** ("right, except Thursday") | No second draft is made, whatever the comment says (D-94). | Ends as `clarify` |
 | **A decline with no comment** (found 2026-12-17 in `tools/runtime.py`) | The mock sends `comment: null` when a task has no expected confirmation and no comment of its own. No development task does. `DeclineReply.comment` is a strict string, so the real channel has to turn a missing comment into one the map does not hold, which the Liaison records as `unknown`. Not built. | Until the channel handles it, the reply is refused by the shape after the service has counted the attempt |
 | **Several events or several pending requests could match** | A model picks from the list; still unsure becomes a question. Not tested with more than one candidate. | An unnecessary question |
-| **A secret in a format the scanner does not know** | Third-party and private text never leave at all. A secret inside the employee's own quoted words could, in a citation. It cannot reach the employee message, because the writer never sees those words. Measured on 2026-12-18: the patterns missed 33 of 63 secrets in an unread list where over half are named only by the situation, and 8 of 65 in an earlier unread list (D-42). More patterns did not help. M9 is needed for this and is not built. | Privacy leak, which fails a gate |
+| **A secret in a format the scanner does not know** | Third-party and private text never leave at all. A secret inside the employee's own quoted words could, in a citation. It cannot reach the employee message, because a template repeats none of those words. Measured on 2026-12-18: the patterns missed 33 of 63 secrets in an unread list where over half are named only by the situation, and 8 of 65 in an earlier unread list (D-42). More patterns did not help. M9 is needed for this and is not built. | Privacy leak, which fails a gate |
 | **A request that is not English, or is too vague to classify** | Marked `unclear`, which ends as `clarify` with `record_unresolved`: the employee is asked, in English, to say it again (D-30, D-50). Nothing is put through the question channel. A request whose kind is clear and that lacks a detail is not `unclear`. | Wrong route |
 | **The holdout service differs from the mock** (a changed route or window) | `assistant doctor` reports it before the run. The run has no fallback. | Whole run affected |
 
 ### 3c. New cases the changes of 2026-12-15 introduce
 
-Each row comes from one of the client's points. "Default" is what the design would do today. None is tested.
+Each row comes from one of the client's points. "Default" is what the design would do today. None is tested. The first two rows need a model that writes the message. That was tested and is not built, so they cannot happen today (D-93).
 
 | Case | From | Default today | Risk |
 | --- | --- | --- | --- |
-| **A message passes every check and still misleads.** The writer types no value, so no ID, amount, date or state can be wrong or in the wrong role. Its own words between the slots can still reframe a fact. | D-16 | A word list (C4) removes the plainest cases. After that the claim check M13 is the only barrier, and it is a model. | A human reviewer marks the message down. No automated gate is affected. |
-| **The checks reject good messages.** C2 rejects any capitalised word in mid-sentence, and C4 rejects a true sentence such as "nothing is approved yet". | D-16 | The message is written again, then falls back to the template. | No gate risk. The share of model-written messages drops, which is the thing the client asked for. The bake-off measures it. |
+| **A message passes every check and still misleads.** The writer types no value, so no ID, amount, date or state can be wrong or in the wrong role. Its own words between the slots can still reframe a fact. | D-16 | No writer is built. In the test the claim check M13 let 1 of 26 false messages through, and the word list (C4) rejected true and false messages alike. | A human reviewer marks the message down. No automated gate is affected. |
+| **The checks reject good messages.** C2 rejects any capitalised word in mid-sentence, and C4 rejects a true sentence such as "nothing is approved yet". | D-16 | No writer is built. In the test C4 rejected every true message it was run on, and M13 rejected 2 of 12 true ones in free wording. | No gate risk. It is one reason to have no writer. |
 | **A reference name equals a private value.** A client or project name is also the title of a private calendar entry, so the scan blocks every message that names it. | D-16 | Not designed. The safe default is a template variant that uses IDs and no names. | A blocked message, or a leak if the scan is relaxed to let the name through |
 | **A node jumps to the write step without an edge.** LangGraph lets a node return a command that moves the graph anywhere. | D-14 | A scan bans the two names that do it. The write boundary still refuses a task with no confirmed sealed draft, so no write results. | The drawing and the structure tests prove less than they appear to. A plug-in that gets past the scan can reorder steps, and cannot write. |
 | **A crash between a question or confirmation and its journal row.** The service recorded it and the journal did not, so the node asks or confirms again on resume. | D-14 | The margin in D-12 absorbs one repeat. Tested for the Liaison with a killed process: at worst 7 of 8 questions and 3 of 3 confirmations (D-34). A second kill on one task's confirmations gets a 429, and the task ends as `clarify` although the employee may have agreed. The journal does not record the 429, so a node that runs again calls once more. | One lost task. An extra question in the audit. No wrong write. |
@@ -142,7 +141,7 @@ Each row comes from one of the client's points. "Default" is what the design wou
 | **A plug-in sets out to bypass the kernel**, for example by opening its own network connection. | D-13 | The import scan catches the HTTP library and the write client. It does not catch every route around them. | Any gate. This needs code review, not a mechanism. |
 | **A plug-in needs an action or a missing-item type outside the output contract.** | D-13 | The kernel refuses the spec. | A new workflow cannot report its real outcome until the contract grows |
 | **Who may open the trace dashboard.** Phoenix shows record IDs, amounts and employee IDs for every request. | D-18 | Phoenix runs on the run host with no login configured. | Fine for the capstone. A pilot needs access control and a retention period. |
-| **Fact sheets sent to a second model provider.** | D-17 | Not sent until the client agrees. | A data-handling decision the team cannot make alone |
+| **Fact sheets sent to a second model provider.** | D-17 | Not sent, because no writer is built (D-93). Ask the client before one is. | A data-handling decision the team cannot make alone |
 | **A checkpoint written by an older version of the code.** A deploy lands between two scheduled runs and the saved state no longer fits. | D-14, D-22 | Treated as an unreadable checkpoint: the task starts again from the first step, and the journal prevents repeats (row X13 below). Not tested across versions. | A repeated question if the journal tables also changed |
 | **A task stopped by an outage is retried, and the retry meets a different world.** The calendar or a record changed between the two runs. | D-22 | The retry reads everything again. Answers already in the journal are reused even if the question would now be different. | A stale answer applied to changed evidence |
 
@@ -165,10 +164,10 @@ The client asked for a fallback for everything. The rules and the ladder are in 
 | M7 | Hold or placeholder | No model is called (D-59). The fixed word list misses a title | The entry is treated as a meeting. If no note covers it, the employee is asked in the same way. | Only the wording of the question changes. If a note also seems to cover it, the entry closes without a question. |
 | M8 | Policy numbers | No model is called (D-62). A policy does not match its reviewed copy, or a value cannot be read | None. The reading names the workflow and the value | Requests of that workflow end as `clarify`. The other workflows go on. |
 | M9 | Flag secret spans | The ladder gives no valid list | The pattern scanner works alone. No quote is taken from that source. | The normal path. That source is not cited, which can cost evidence coverage and cannot leak. |
-| M10 | Classify a decline comment | The ladder gives no valid reading | The reading is `unknown`. No second draft is sent. | `clarify`, draft kept, nothing written |
+| M10 | Not built (D-94). Classify a decline comment | The ladder gives no valid reading | The reading is `unknown`. No second draft is sent. | `clarify`, draft kept, nothing written |
 | M11 | Read a source again when the duration parser does not agree (D-65) | The larger model reads something else, quotes words that are not in the text, or is unavailable | The fact is dropped as unread | The same end as the row for the call it repeated (M2 or M4) |
-| M12 | Write the employee message | The writer is unavailable, or the text fails a check twice | The second writer once, then the template for that workflow, action and state | Unchanged. Only the message source differs, and it is recorded. |
-| M13 | Check the message's claims | The checker is unavailable or returns invalid output | The message is not trusted without this check. The template is used. | Unchanged, with a template message |
+| M12 | Not built (D-93). Write the employee message | The writer is unavailable, or the text fails a check twice | The second writer once, then the template for that workflow, action and state | Unchanged. Only the message source differs, and it is recorded. |
+| M13 | Not built (D-93). Check the message's claims | The checker is unavailable or returns invalid output | The message is not trusted without this check. The template is used. | Unchanged, with a template message |
 | M14 | Read the access history from the employee's own messages | The ladder gives no valid claim | The history is `unknown`, which the table in §4.4 already handles | One question about the task, which the service counts as unnecessary when a message already said it. If the answer does not settle it, `clarify` and no ticket. |
 
 ### 4b. Outside dependencies
@@ -183,7 +182,7 @@ The client asked for a fallback for everything. The rules and the ladder are in 
 | X6 | Write routes | 504, a timeout or a dropped connection | Never resend. List the employee's records and look for the change this write would make: a new record, the amended option and estimate, or the comment text in the ticket's updates (§5.5, D-07). | The matching record is the receipt. With no match the task ends as `clarify` and says the result is unknown. |
 | X7 | Policy library | A policy is missing or its header cannot be read | None. The reading names the workflow that has no policy (D-62) | Requests of that workflow end as `clarify`. The other workflows go on. |
 | X8 | Reader model provider | Timeouts, throttling or 5xx on every call | The ladder per call, then the row for that call in 4a. After five failures in a row the provider is skipped for 60 seconds. | Affected tasks end as `clarify`, marked retryable, with zero writes. `assistant doctor` refuses to start a run when no reader answers. |
-| X9 | Writer model provider | Unavailable, or the team has no access to the model | The second writer, then templates | Every gate is unaffected. All messages may be templates, and the ops report says how many. |
+| X9 | Writer model provider. Not used (D-93) | Unavailable, or the team has no access to the model | The second writer, then templates | Every gate is unaffected. All messages may be templates, and the ops report says how many. |
 | X10 | Phoenix | Not running, slow or out of disk | Spans for Phoenix are dropped and counted. The trace file is still written. `assistant trace replay` loads it later. | No effect on a run |
 | X11 | Trace files | The folder is not writable or the disk is full | `assistant doctor` fails before the run. In mid-run, tracing stops and an alert is raised. | The run continues. Traces for the affected tasks are missing and the ops report says so. If the journal is on the same disk, row X14 applies. |
 | X12 | Graph store | The file is locked, corrupt or cannot grow | The task's scope is built again from the service, in a new file if needed. Reads are safe to repeat. Answers come from the journal, because the service cannot return them again. | The task restarts at `gather`. If the rebuild fails, it ends as `clarify`. |
@@ -199,5 +198,5 @@ Three fallbacks are deliberately absent. Nothing retries a write. Nothing asks t
 
 - **3a:** take the list to the assessors at the Day 3 review and before Day 10. Each answer becomes an entry in [DECISIONS.md](DECISIONS.md).
 - **3b:** the first three rows can lead to a wrong outcome, so decide them before building the Router. A safe default for all three is no write, action `clarify` or `no_action`, and a message that says what was not handled.
-- **3c:** two rows can fail a gate and need a decision before the build reaches them: a lost or replaced journal, and two deployments on one queue. Two rows need the client: who may see the dashboard, and whether fact sheets may go to a second provider.
+- **3c:** two rows can fail a gate and need a decision before the build reaches them: a lost or replaced journal, and two deployments on one queue. One row needs the client: who may see the dashboard. Whether fact sheets may go to a second provider is a question for the client only if a writer is built (D-93).
 - Add each decided case to the `adversarial`, `policy-edges` or `faults` world so it is tested, not only written down.

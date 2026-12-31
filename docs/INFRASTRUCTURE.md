@@ -38,7 +38,7 @@ Model deployments. All are Global Standard and all use the content filter `Micro
 | `gpt-6-luna`, `gpt-6.1-sol` | OpenAI | | not read | not read | on |
 | `grok-4.7` | xAI | 1 | not read | not read | on |
 
-The limits for the four deployments in use were read from the rate-limit headers of a live call.
+The limits for the first four deployments were read from the rate-limit headers of a live call.
 
 Access, read on 2026-12-16:
 
@@ -58,8 +58,8 @@ ARCHITECTURE.md §2.4 names five model roles and leaves the catalogue to be conf
 | `reader.small` | `claude-haiku-5-5` | The default in §2.4 |
 | `reader.mid` | `claude-sonnet-5-5` | The default in §2.4 |
 | `reader.large` | `claude-opus-5-5` | The default in §2.4 |
-| `writer` | chosen by the bake-off in §7.1. The candidates are not fixed and are tested during development (D-24). | Deployed today from other makers than the readers: `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol` and `grok-4.7`. `claude-sonnet-5-5` stays as the comparison. Gemini is not in this account, so "Neon" is not a candidate (D-24). |
-| `checker` | the other family from the writer | §2.4 requires a different model from the writer |
+| `writer` | none. No model writes the employee message (D-93). | Still deployed from other makers than the readers: `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol` and `grok-4.7`. Gemini is not in this account, so "Neon" is not a candidate (D-24). |
+| `checker` | none (D-93) | It would check the writer's claims |
 
 Rules for the model adapter:
 
@@ -70,7 +70,7 @@ Rules for the model adapter:
 - **The schema sent is looser than the shape.** The deployments refuse `oneOf` and number limits such as `minimum` with a 400 (measured 2026-12-18), so `schemas.py` leaves the limits out and the shape checks them when the reply comes back. An output shape with a tagged union or a fixed-length tuple is refused before any call. Every field is required, so a model cannot leave one out.
 - **Only `stop_reason: end_turn` counts as a reply.** A reply cut off at the token limit, and a refusal, both come back as a 200.
 - **No model key.** The adapter gets a token from Entra ID through `DefaultAzureCredential`: the developer's `az login` on a laptop, a managed identity in Azure. It keeps the token until a 401, then gets one new token and tries once more. `az` must be on the PATH of the process that runs the assistant.
-- **Versions are pinned.** Auto-upgrade is off on the three reader deployments and `gpt-6.2-sol`, because reader goldens and recorded responses assume a fixed model. It is still on for the other deployments, so turn it off on any that enters the writer bake-off or a reader comparison. A version change is a deliberate edit followed by an eval run.
+- **Versions are pinned.** Auto-upgrade is off on the three reader deployments and `gpt-6.2-sol`, because reader goldens and recorded responses assume a fixed model. It is still on for the other deployments, so turn it off on any that enters a reader comparison. A version change is a deliberate edit followed by an eval run.
 - **A content-filter refusal is its own error kind.** It is not a timeout and not a schema failure. It walks the ladder in §8.1 from rung 3, because a retry on the same deployment gets the same refusal.
 
 Settings. `ASSISTANT_SERVICE_URL` stays the only required one on the command line. The deployment names have defaults in a committed configuration file. The endpoint comes from a git-ignored `.env`, because the repository is public.
@@ -80,7 +80,7 @@ Settings. `ASSISTANT_SERVICE_URL` stays the only required one on the command lin
 | `ASSISTANT_PROFILE` | `local` (default) or `azure` |
 | `ASSISTANT_FOUNDRY_ENDPOINT` | The Foundry endpoint in section 2 |
 | `ASSISTANT_MODEL_READER_SMALL`, `ASSISTANT_MODEL_READER_MID`, `ASSISTANT_MODEL_READER_LARGE` | Deployment names for the reader roles |
-| `ASSISTANT_WRITER_MODEL`, `ASSISTANT_CHECKER_MODEL` | Deployment names for the writer and the checker |
+| `ASSISTANT_WRITER_MODEL`, `ASSISTANT_CHECKER_MODEL` | Read by no code. The writer and the checker are not built (D-93) |
 | `ASSISTANT_DATABASE_URL` | Postgres, `azure` profile only |
 | `ASSISTANT_BLOB_URL` | The storage container for traces and outputs, `azure` profile only |
 
@@ -118,7 +118,6 @@ This is the privacy gate (§5.4) drawn over the infrastructure. The canary world
 | Destination | What reaches it | What never does |
 | --- | --- | --- |
 | Foundry, reader deployments | The request, the employee's own notes, messages, answers and preferences after the secret cut, policy text, titles of non-private events (M7), and an organizer's message for the cancellation check (M3) | Private event titles. Any other third-party message. Secrets the airlock cut. |
-| Foundry, writer and checker deployments | The fact sheet and the message (§5.7) | Any employee text |
 | Postgres `graph` (scan) | Record dumps and the employee's own text | Private titles and third-party message text |
 | Postgres `journal` (scan) | Answers after the secret cut, sealed drafts, confirmations, write intents, outcomes | The same |
 | Postgres `checkpoints` (scan) | IDs, enums, dates and numbers | Any text |
@@ -142,7 +141,7 @@ This is the privacy gate (§5.4) drawn over the infrastructure. The canary world
 
 What follows from it:
 
-- **The filter does not touch the design as mapped.** The readers are Claude deployments, which were not blocked. `gpt-6.2-sol` is a writer or checker candidate, and those roles receive the fact sheet and never a message (§5.7).
+- **The filter does not touch the design as mapped.** The readers are Claude deployments, which were not blocked. `gpt-6.2-sol` has no role, because no writer or checker is built (D-93).
 - **It does limit the reader comparison in D-25.** An OpenAI-format deployment used as a reader would be blocked on exactly the messages M3 must read. It needs a custom filter policy first, or it is not a reader candidate.
 - **A filter block is its own error kind**, as section 3 says. The probe gives the shape to match: status 400, code `content_filter`.
 
@@ -270,6 +269,6 @@ No MCP server is needed. The Azure CLI covers every operation in this document.
 | Question | Default | Who decides |
 | --- | --- | --- |
 | Postgres, although the client named SQLite or MySQL | Postgres for the `azure` profile, because LangGraph and Phoenix both support it and neither ships MySQL support | The client |
-| May fact sheets go to a second model family inside the same Foundry account? | Assume the answer to the existing "second provider" question applies until the terms are read | The client |
+| May fact sheets go to a second model family inside the same Foundry account? | Not needed now. No writer is built, so no fact sheet goes to a model (D-93). Ask before one is built. | The client |
 | Which subscription and region host the pilot | Not chosen | The client and the team |
 | Does the holdout room allow outbound access to Foundry? | Answered 2026-12-16: yes | Closed |
