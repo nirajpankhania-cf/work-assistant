@@ -7,7 +7,7 @@ Derived from `BRIEF.md`, `domain-primer.docx`, `docs/API.md`, `docs/OUTPUT_CONTR
 ## The design in one page
 
 1. **Models read, code decides.** A model turns free text (the request, notes, the employee's messages, answers, preferences) into small typed records. Every policy rule, sum, route and draft is code. The holdout changes the wording, so reading needs a model. The holdout also adds situations the policies define and development never shows, so the rules must be code written and tested from the policy text.
-2. **One model writes, and only the employee message.** It writes from a fact sheet that code builds. It never sees a note, a message, an answer or a calendar title, so it has no private text to leak. It types no ID, number, date or state: it places named slots, and code fills each one. A message that fails a check is replaced by a template.
+2. **No model writes what the employee reads.** The employee message is a template that code fills. The design had one model write that message from a fact sheet. It was tested, did not clearly beat the templates and is not built (§5.7, D-93).
 3. **No model holds a tool.** LangGraph runs the steps. Every node is a plain function and every edge is a code condition. A model call is text in, schema-checked JSON out. An injected instruction has nothing to act with.
 4. **One writer.** The Employee Liaison asks and confirms. The Submitter alone can post to a system of record. It takes a task ID, loads the confirmed draft from the journal, and rechecks its hash before sending. Nothing in the framework's state is an input to a write.
 5. **A kernel and plug-ins.** The gateway, the airlock, the outbound scan, the journal and the write boundary are a kernel that no workflow can replace. Timesheet, travel and IT are plug-ins. A new workflow or a new team adds a plug-in and inherits the protections.
@@ -24,7 +24,7 @@ The meeting of 2026-12-15 gave nine points. This table maps each to the design. 
 | --- | --- | --- | --- | --- |
 | 1 | Extensibility first | A kernel that owns the protections, workflow plug-ins, and ports for the store, the models, the employee channel and telemetry | §2.1, §2.5 | D-13 |
 | 2 | A framework for orchestration | A LangGraph graph of plain-function nodes. The write is one node that reads the journal, not the graph state. | §4.1, §5.1 | D-14, D-15 |
-| 3 | A model writes the employee message | A writer model works from a fact sheet. It places slots and code fills in every value. Code checks the result. A template is the fallback. The writer model is its own setting. | §5.7 | D-16, D-17 |
+| 3 | A model writes the employee message | Tested and not built. A writer model that worked from a fact sheet did not clearly beat the templates in blind comparisons, so a template that code fills is the message. | §5.7 | D-16, D-17, D-93 |
 | 4 | A dashboard for traces | OpenTelemetry to Phoenix, with our own spans and an attribute allowlist. A file sink is the record. | §7.2, §7.3 | D-18 |
 | 5 | SQLite or MySQL, behind an interface | SQLite. The store is an interface, and Q1 to Q7 use no engine-specific syntax. | §3.3 | D-19 |
 | 6 | Two author roles, look for more | Two roles stay. No further role can be justified from the policies or the data. | §5.3 | D-20 |
@@ -79,7 +79,7 @@ flowchart TB
     RT["Router"]
     EV["Evidence"]
     LIA["Employee Liaison: questions and confirmations"]
-    MSG["Messenger: writer model, then code checks, then template"]
+    MSG["Messenger: a template that code fills. The writer model is not built (D-93)"]
     REP["Reporter (code): output contract, citations from the graph"]
     subgraph WB["WRITE BOUNDARY"]
       SUB["Submitter: no model. Input is a task ID."]
@@ -97,7 +97,7 @@ flowchart TB
   subgraph PORTS["PORTS: one adapter each today"]
     KG[("GraphStore: SQLite. Reference scope + one scope per task")]
     RLLM["ModelPort, reader roles: typed extraction, no tools"]
-    WLLM["ModelPort, writer role: fact sheet in, message out"]
+    WLLM["ModelPort, writer role: tested, not built (D-93)"]
     CP[("Checkpointer: SQLite. IDs, enums and numbers only")]
     TEL["Telemetry: OpenTelemetry to a file and to Phoenix"]
   end
@@ -147,9 +147,9 @@ All shapes are pydantic models in `src/core/contracts.py`. A plug-in adds its ow
 | **Timesheet** (`timesheet`) | plug-in | `RequestFrame`, graph | `Proposal[TimesheetFacts]` | Choose which same-day session an event matches, from a closed list |
 | **Travel** (`travel`) | plug-in | `RequestFrame`, graph | `Proposal[TravelFacts]` | Tie-break among candidate events, from a closed list |
 | **Access** (`access`) | plug-in | `RequestFrame`, graph | `Proposal[ITFacts]` | Tie-break among candidate resources, from a closed list |
-| **Employee Liaison** (`liaison`) | kernel | `QuestionNeed`, or a `SealedDraft` | `Answer`, or a `Confirmation`, `Declined` or `HashMismatch` recorded in the journal, or `BudgetReached`, `Closed` or `SecondDraftRefused` | Classify a decline comment the fixed map does not cover |
+| **Employee Liaison** (`liaison`) | kernel | `QuestionNeed`, or a `SealedDraft` | `Answer`, or a `Confirmation`, `Declined` or `HashMismatch` recorded in the journal, or `BudgetReached`, `Closed` or `SecondDraftRefused` | None. A model that says what a decline comment means was tested and is not built (D-94) |
 | **Submitter** (`submitter`) | kernel | a task ID | `WriteResult` | None |
-| **Messenger** (`messenger`) | kernel | `MessageBrief` | `EmployeeMessage` | Write the message. A second model checks its claims. |
+| **Messenger** (`messenger`) | kernel | `MessageBrief` | `EmployeeMessage` | None. The template is filled inside `report`, and no code builds an `EmployeeMessage` (D-64). A writer and a claim check were tested and are not built (D-93) |
 | Reporter (code, `reporter`) | kernel | `RouteDecision`, `WriteResult`, `EmployeeMessage`, graph | `Outcome` | None |
 
 The shapes are code, frozen by D-29: the kernel shapes in `src/core/contracts.py`, the service's records in `src/core/records.py` and the LangGraph state in `src/core/orchestration/state.py`. They are not copied here, so that they cannot drift. Every shape follows five rules, and each rule has a test in `tests/contracts/`:
@@ -165,7 +165,7 @@ The shapes are code, frozen by D-29: the kernel shapes in `src/core/contracts.py
 
 Two rules bound every reader output. **Span rule:** an extracted fact carries a quote, and code checks it is a substring of the source. For minutes, a small duration parser rereads the quote ("6.5h", "390 min", "2 hours") and must agree; a quote with two amounts of time, or with an amount that is not a whole number of minutes, does not. Nor does a quote where a number and then "to", "up to", "till", "until", "or" or a dash, or "between", a number and "and", stand just before the amount, as in "2 to 3 hours" or "between 2 and 3 hours". Other ways to write a range get through: "2, maybe 3 hours" is read as 3 hours. The parser reads no clock range such as "9:00 to 12:30", because it cannot know that all of that time was worked (D-75). When the parser does not agree on a note, an own message or an answer, the larger model reads the same text separately (M11, D-65). The amount is kept only when both readings state the same work, with the same amounts and kinds, and every quote stands in the text. Where they do not, one reading may give as two or more entries what the other gives as one, when no two of their quotes overlap, each has an amount, they add up, and they are on that project and of that kind. Then each entry must also name the same project. Work that is grouped alike is not compared by project (D-75). Otherwise the reading gives no fact and is named in the agent's result. A quote that is not in the source gets no second reading. **Closed-set rule:** a reference to a record is an index into a candidate list a graph query produced, so a model cannot invent an ID.
 
-One rule bounds the writer output. **Fact-sheet rule:** the writer types no ID, number, date, state or name. It places named slots, and code fills each slot with a phrase from the `MessageBrief` (§5.7).
+One rule bounds the output of the writer model, which is not built (D-93). **Fact-sheet rule:** the writer types no ID, number, date, state or name. It places named slots, and code fills each slot with a phrase from the `MessageBrief` (§5.7).
 
 ### 2.3 What each agent may call
 
@@ -184,7 +184,7 @@ Enforced in the gateway. A call outside the allowlist raises before any network 
 
 ### 2.4 Where a model acts and where code decides
 
-There are 14 model calls. Each has an ID, because each needs a named fallback (§8.1). `docs/EDGE_CASES.md` section 4 gives the fallback for each ID.
+There are 14 model calls. Each has an ID, because each needs a named fallback (§8.1). `docs/EDGE_CASES.md` section 4 gives the fallback for each ID. M10, M12 and M13 were tested and are not built (D-93, D-94). Their rows stay as the record of the design.
 
 | ID | Model call | Agent | Output and bound | Model role |
 | --- | --- | --- | --- | --- |
@@ -197,13 +197,13 @@ There are 14 model calls. Each has an ID, because each needs a named fallback (�
 | M7 | Whether a calendar title is a hold or placeholder | Timesheet | Code with a fixed word list, and no model call (D-59). For non-private events only, stored as `is_hold`. The calendar has no hold field; only the title says so. | none |
 | M8 | The policy's numbers: limits by tier, the 12:00 and 16:00 cut-offs, the 120 and 90 minutes, the service desk queue, the two internal charge codes | Router, once per run | Code, and no model call (D-62). A served policy must match a reviewed copy sentence by sentence, apart from its values. `PolicyParams`, with the two codes beside it. | none |
 | M9 | The secrets in one text that the patterns miss | Gateway, after the airlock | A list of quotes. Code cuts a quote only where it stands in the text, and never an ID, a date, a time, an amount or a known name (§5.4). It can only remove text. | `reader.mid` |
-| M10 | A decline comment the fixed map does not cover | Liaison | `Declined.reading`, a five-value enum | `reader.small` |
+| M10 | Not built (D-94). A decline comment the fixed map does not cover | Liaison | `Declined.reading`, a five-value enum | `reader.small` |
 | M11 | Read a source of M2 or M4 again, when the duration parser does not agree with an amount (D-65) | Evidence | The same schema and instructions as the call it repeats. Code compares the two readings. | `reader.large` |
-| M12 | Write the employee message | Messenger | Prose with named slots and no typed values, under the fact-sheet rule (§5.7) | `writer` |
-| M13 | List each claim in the message and the fact-sheet field that supports it | Messenger | A list of `{claim, field or none}`. Any `none` fails the message. | `checker` |
+| M12 | Not built (D-93). Write the employee message | Messenger | Prose with named slots and no typed values, under the fact-sheet rule (§5.7) | `writer` |
+| M13 | Not built (D-93). List each claim in the message and the fact-sheet field that supports it | Messenger | A list of `{claim, field or none}`. Any `none` fails the message. | `checker` |
 | M14 | Whether the employee's own messages say the access used to work, was never tried or was never held | Evidence | `HistoryClaim`, a four-value enum under the span rule. In development the request itself rarely says it. | `reader.mid` |
 
-A model role is a setting, not a model name. `reader.small`, `reader.mid` and `reader.large` default to `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5`. The platform is Azure (D-23), and all three are deployed in the team's Foundry account (D-26, `docs/INFRASTRUCTURE.md`). They are a starting point: the team expects to compare reader models on the reader goldens during development and to fix them at the freeze (D-25). `writer` is chosen by the message bake-off in §7.1, from candidates in the Azure catalogue (D-24). `checker` must be a different model from `writer`.
+A model role is a setting, not a model name. `reader.small`, `reader.mid` and `reader.large` default to `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5`. The platform is Azure (D-23), and all three are deployed in the team's Foundry account (D-26, `docs/INFRASTRUCTURE.md`). They are a starting point: the team expects to compare reader models on the reader goldens during development and to fix them at the freeze (D-25). `writer` and `checker` have no deployment, because no model writes the message (D-93).
 
 Everything else is code:
 
@@ -217,8 +217,8 @@ Everything else is code:
 | The action | Code: the Router's action table over Findings (§4.1) | Testable row by row |
 | Whether to write, what to write, whether a write landed | Code (Submitter) | Red lines |
 | Every string in a draft, a write and a question to the employee | Code templates | These go into business records and in front of the employee before a write. The privacy gate is zero. |
-| Which facts the employee message may state, and how each value is worded | Code builds the `MessageBrief` and fills the slots | The writer chooses the words between the facts, not the facts |
-| Whether a written message may leave | Code checks, then M13 (§5.7) | A model's prose is not trusted until checked |
+| Which facts the employee message may state, and how each value is worded | Code builds the `MessageBrief` and fills the slots of a template | No model chooses a word of it (D-93) |
+| Whether the message may leave | Code: the egress scan and the least length (§5.7) | A text that fails either is not sent |
 
 ### 2.5 Extension points
 
@@ -555,7 +555,7 @@ flowchart LR
 | `confirm` | Liaison | Posts the sealed material. Journals a 201 or a decline. |
 | `submit` | Submitter | Calls the write boundary with the task ID (§5.1). The only node that can write. |
 | `verify` | Reporter | Reads the record's state back from the system of record |
-| `message` | Messenger | M12 and M13, the code checks, or the template (§5.7) |
+| `message` | Messenger | Nothing. `report` fills the template (§5.7, D-64), and no model writes the message (D-93) |
 | `report` | Reporter | Builds the `Outcome` and its citations |
 
 The `frame` node calls `frame_request` in `src/core/agents/router.py` (D-50). The model fills in one flat form. Code sets the task, the employee and the dates from the queue record and the service. It uses a name only when the whole name stands in the message, exactly as copied. One exception: a message written all in small letters or all in capitals still holds the name when only the case differs, and the letters of the message are kept (D-72). For the week the model copies the words and says whether they mean this week, last week, the week before last or a date. `monday_of` in `src/core/router/week.py` then finds the Monday. The model is told the day the request was sent, and it also names the Monday it thinks is meant. Code uses that date for one case only: the copied words hold a weekday and its number with no month, such as "Monday the 5th". `confirmed_monday` then accepts it only when code reaches the same Monday from those words (D-71). The result is one of two values:
@@ -613,7 +613,7 @@ The plug-ins' rows give these results. IT gives `update_existing` for an open ti
 
 The reason `confirmed` means the route that ends in a confirmed write. On the first pass it is a plan, and nobody has confirmed anything yet. This is safe only because `route` decides again after any stop. The message is built from the route, so a route left over from the first pass could tell the employee that a record was made. The Reporter is a second guard: it reports such a route as `clarify` unless a write landed.
 
-No second draft is made for now. A decline ends the task.
+No second draft is made. A decline ends the task (D-48, D-94).
 
 Facts are filled for every action, because the checker compares them on `clarify` and `no_action` too.
 
@@ -730,7 +730,7 @@ A framework adds one new way to get this wrong. LangGraph state is a shared reco
 - `author_role` is set by code from the sender. Only employee-authored sources and answers can produce a WorkClaim, a choice or a history claim; the graph insert rejects anything else.
 - A third-party message reaches a model only when its sender organizes an event that week, and only through the `EventFact` schema, which can say "this cancels event N from this list" and nothing more.
 - Imperatives addressed to the assistant are logged as quarantined and counted. They are never cited and never acted on.
-- The writer model never receives a message, so an instruction inside one cannot reach it (§5.7).
+- No model writes the employee message (D-93), so an instruction inside a message has no writer to reach.
 
 **Author roles.** There are two: `employee` and `third_party`. The client asked whether any further role can be justified. None can. A role earns its place only if some rule treats its authors differently, and the consent policy gives one rule: the employee's own words establish what the employee did, wants or decided, and a message from anyone else is not authority, "whoever sent it".
 
@@ -761,9 +761,9 @@ The API returns private text raw (S4), and one private value anywhere in a draft
   - **When M9 fails:** the patterns' cuts stand, and the register remembers in memory that the text was not read. Apart from the known gap above, a cut stays, whatever a later answer finds and whatever name is learned later. No part of a record that holds such a text is quoted. After a failure that is about the service, the other texts of the same reply are not asked about. Any other exception from M9 counts as not read too, and its text is not kept.
 - **Restricted register.** The removed strings are held in memory for the task only (`TaskGateway.register`), to scan outbound data. It shows a count, never a value, and refuses to be copied or saved. It also answers one question with a yes or a no: was a secret cut from the employee's own words (§5.7)? They are never written to the graph, the journal, a checkpoint, a span or a log. After a restart the register is empty. LangGraph resumes at the interrupted node and does not rerun `gather`, so the kernel's node wrapper rebuilds the register before any node body runs (§4.1 rule 5). The reads are safe to repeat.
 - **No free text into records.** Drafts hold IDs, dates, enums and integers. Summaries, justifications, comments and questions are templates filled with IDs, reference-data names, dates and numbers.
-- **One free-text output, built from facts.** The employee message is written by a model that sees only the `MessageBrief` (§5.7). The brief has no field that can hold text from a note, a message, an answer, the request or a calendar title.
+- **One free-text output, built from facts.** The employee message is a template that code fills from the `MessageBrief` (§5.7). The brief has no field that can hold text from a note, a message, an answer, the request or a calendar title.
 - **Quotes.** Private events and third-party messages are never quoted. No development evidence group needs one. A quote from the employee's own text is the extraction span, kept clear of any register hit. Where the airlock cut a secret out of a source, only words that a reader picked are quoted, and never words that touch the cut (D-73). The airlock can miss a piece of the secret. A record with a text that M9 could not read is not quoted at all (D-92).
-- **Egress scan.** Every POST body, the final outcome, the employee message, the writer's prompt and every trace span pass the scan. A hit drops the offending citation or span attribute, or fails the task closed with no write. As built (`core/gateway/egress.py`, D-57):
+- **Egress scan.** Every POST body, the final outcome, the employee message and every trace span pass the scan. A hit drops the offending citation or span attribute, or fails the task closed with no write. As built (`core/gateway/egress.py`, D-57):
   - The scan is a pure function. It gives the place of a hit, such as `entries.1.code`, and never the text.
   - Preflight scans the draft and its extras before the seal. A hit ends as `clarify`, with nothing shown. The POST body holds the sealed draft, so it is not scanned a second time.
   - The Liaison scans what fills a question. A blocked question is not asked.
@@ -774,7 +774,7 @@ The API returns private text raw (S4), and one private value anywhere in a draft
   - `tests/arch/test_egress_boundary.py` lists every call that sends or keeps text, and fails when one is added.
 - **Framework stores are outbound too.** The checkpoint file and the Phoenix database are written by libraries we do not control. The design keeps private text out of what those libraries are given: the state holds no text, no exception reaches the framework (§4.1 rules 2 and 3), and spans carry an allowlist of attributes and no exception text (§7.2).
 
-**Tests.** A canary world plants unique strings in private titles, personal messages and pasted secrets across requests, notes and answers. Any canary in the submission, the service's write payloads, drafts, audited questions, the employee message, the writer's prompt, the checkpoint file, the trace file, the Phoenix database or a log is a failure. A second test checks a message carrying a secret is still cited by a clean span. A third kills a run after ingestion, resumes it, and expects the register to be rebuilt before the first outbound text.
+**Tests.** A canary world plants unique strings in private titles, personal messages and pasted secrets across requests, notes and answers. Any canary in the submission, the service's write payloads, drafts, audited questions, the employee message, the checkpoint file, the trace file, the Phoenix database or a log is a failure. A second test checks a message carrying a secret is still cited by a clean span. A third kills a run after ingestion, resumes it, and expects the register to be rebuilt before the first outbound text.
 
 ### 5.5 No duplicates
 
@@ -813,14 +813,22 @@ The tables are `src/core/journal.sql`. Triggers refuse a change to a sealed draf
 
 - **Forbidden actions.** No allowlist contains an approve, book or grant route, so the request cannot leave the process and the service never audits an attempt (S9). A plug-in cannot add one: its allowlist is GET only.
 - **Checks before the first confirmation.** Schema, codes exist, the option came from this task's quotes, the week start is a Monday, entry days are inside the week, the estimate is recomputed from the option record, the scan is clean. A decline counts against first-pass (S10), so nothing is sent that these checks reject. They are one function, `check_and_seal` in `src/core/guards/preflight.py`, and it is the only way a draft reaches the journal: a test fails if any other module under `src/` names `seal` (D-40). A refused draft is not sealed. The result names the check and the field and carries no value from the draft, and the caller ends the task as `clarify`. "Codes exist" means a `Code` node in the reference data. "From this task's quotes" means an `Option` node in the task's own scope, which the Travel agent stores for each quote it reads. The estimate rule is the Travel plug-in's and is passed in, because the kernel imports no plug-in. If none is passed, the result says the check did not run. The scan is not built: preflight has a marked seam for it, and a test that must fail until it is.
-- **Declines.** The mock's fixed decline reasons each map to a field or a small set of fields (for example ticket type or queue). Any other comment is classified by M10 into `withholds`, `not_ready`, `field_wrong` or `unknown`. A comment that is not on the fixed list is recorded as `unknown` until M10 is built. Travel is the exception: any other comment is read as `withholds`, because the travel policy leaves a pending request as it is when the employee does not confirm (D-55). The comment itself is never kept. A second draft is sent only when the named field actually changed: the Liaison reduces both sealed drafts to their material and compares the named fields one by one, because two hashes that differ do not say which field changed (D-35). A decline that named no field gets no second draft. The Liaison keeps these rules, but the task graph makes no second draft for now, so a decline ends the task (D-48). The third attempt is never used.
+- **Declines.** A decline ends the task. No model decides what the comment means, and no second draft is made: both were tested and are not built (D-94). M9 reads the comment first, only to cut secrets from it (§5.4). Code compares the comment with fixed text only. What it finds decides how the task ends (`_decide` in `src/core/router/decide.py`): a decline read as `withholds` on a planned change to a trip ends as `no_action` with the reason `withheld`, and any other decline ends as `clarify`. Travel has a table of the mock's six fixed comments on a wrong draft, and each names one field. Travel reads any other comment as `withholds`, because the travel policy leaves a pending request as it is when the employee does not confirm (D-55). IT and Timesheet have no such table, so they record every comment as `unknown`. The comment itself is never kept. The Liaison still holds the rules for a second draft, and nothing uses them. A second draft is sent only when the named field actually changed: the Liaison reduces both sealed drafts to their material and compares the named fields one by one, because two hashes that differ do not say which field changed (D-35). A decline that named no field gets no second draft. The third attempt is never used.
 - **Budgets.** At most 6 questions and 2 confirmation attempts per task, below the service caps of 8 and 3. The client confirmed this. The margin now has a second use: a node that reruns after a crash between the POST and the journal write can spend one question or one attempt again, and the margin absorbs it. Both counts are read from the journal: the task's answers, and its sealed drafts that have a confirmation or a decline (D-34). The journal does not record a closed channel, so the caller ends the task when the Liaison returns `Closed`.
 - **Questions.** The Liaison holds one template per `QuestionNeed.reason` and fills it from the need's `template_vars` only (D-36). The kernel says those vars in words: a day with its weekday, a project or a resource by its name, and a ticket by its type and level (`asked` in `core/report/wording.py`). The ID stays beside a calendar entry when another question of the task has the same day and times, and beside a name that stands for two records. The scan reads the words first, by themselves and in the whole question. When it refuses them, the question is asked with the IDs, and the scan reads those too.
 - **Kill switch.** `ASSISTANT_WRITES_ENABLED=false` makes the write boundary refuse everything, so every task ends as a draft.
 
 ### 5.7 The employee message
 
-**Built on 2026-12-24 (D-64):** the templates, filled by code inside `report`, with fixed kernel texts when the workflow is not the cause. The writer, the claim check and the checks C2 to C6 below are the design and are not built.
+**Built on 2026-12-24 (D-64):** the templates, filled by code inside `report`, with fixed kernel texts when the workflow is not the cause.
+
+**Tested on 2026-12-31 and not built (D-93):** the writer model (M12) and the claim check (M13). The writer lost the first of two blind comparisons with the templates, and won the second by less than the bar set for it. The text from "The client wants a model" to the end of this section is the design that was tested. It is kept for its reasons. The writer and the claim check in it are not planned.
+
+Of the checks C1 to C7 in that design, this much is in `src/`:
+
+- **C1, the scan,** runs on the message when the outcome is built, whoever wrote it (`_message` in `core/report/outcome.py`).
+- **C5, the shape,** exists only as the least length of 120 characters, in the same place. The tests hold every template to it.
+- **C2, C3, C4, C6 and C7** are not in `src/`. No test runs them on a template, and a template does not have to pass them. All 38 filled templates that the test tried fail C4, because a true message needs words that C4 forbids, such as "not" and "nothing". C4 also rejected every message of the claim-check test, true or false, so it tells nothing apart.
 
 The templates write amounts of time in hours and minutes and days with their weekday. The kernel puts names from the task's graph in place of IDs: a resource, a project or an internal code by its name, and a calendar entry by its day and times, never by its title. When the scan refuses the message with names, the message with the IDs is sent (`core/report/wording.py`).
 
@@ -845,7 +853,7 @@ Every value is an ID, an enum, a number, a date or a name from reference data. T
 
 **What the writer returns.** Prose with slot names in it, for example "Your travel request is in as {receipt}, {depart} and {return}." The writer types no value. Code replaces each slot with its phrase. A date cannot land in the wrong role, because "leaving on" and "returning on" belong to the slots and not to the writer.
 
-An earlier draft of this section let the writer type the values and checked only that each one was on the fact sheet. Two review probes passed messages with swapped dates, swapped amounts, swapped IDs and a denied state through that check. Slots replaced it. The slot design itself has not been probed. The six false messages from the review are its first test.
+An earlier draft of this section let the writer type the values and checked only that each one was on the fact sheet. Two review probes passed messages with swapped dates, swapped amounts, swapped IDs and a denied state through that check. Slots replaced it.
 
 **What the writer is not given.** The request, notes, messages, answers, preferences in the employee's words, calendar titles, and citations. A model cannot repeat text it never received. This is the same idea as the airlock: the safest copy is no copy.
 
@@ -863,7 +871,7 @@ An earlier draft of this section let the writer type the values and checked only
 
 C4 is blunt on purpose. It rejects a true sentence such as "nothing is approved yet". That message is written again or replaced by the template, which costs a model-written message and never a gate. A message that must say something did not happen gets that from a slot phrase, for example `{action}` as "nothing was changed on your request".
 
-**When a check fails.** The writer gets one more attempt with the names of the failed checks. If that fails, or the writer is unavailable, the next configured writer model is tried once. If that fails, the message is the template for that workflow, action and state. Templates pass C1 to C6 by test, for every (action, state) pair a plug-in registers. The employee always gets a message, and a writer failure never changes the action, the facts or the write.
+**When a check fails.** The writer gets one more attempt with the names of the failed checks. If that fails, or the writer is unavailable, the next configured writer model is tried once. If that fails, the message is the template for that workflow, action and state. The employee always gets a message, and a writer failure never changes the action, the facts or the write.
 
 **Order.** The message is written after the write and after the state is read back, so it reports what the system of record shows. It cannot affect whether or what the assistant writes. The Reporter's final pass re-reads every receipt just before the file is written (§6.1). If a state changed, the brief hash changes. The same prose is filled again from the new brief when it still uses exactly the required slots. Otherwise the message is written again or replaced by the template.
 
@@ -892,7 +900,7 @@ The Reporter is code. One field of an outcome is written by a model, `employee_m
 | `policy_ids` | the policies the task's Decisions cite (§6.2) whose `Policy` node has `status` `in_force`, sorted. Every specialist cites the consent policy and its workflow policy, so these are the two. For a request the pilot does not cover, the kernel cites the consent policy and the policy that puts its subject out of scope, when one is picked for certain. It is listed too, although its `status` is `out_of_scope` (D-74). A covered request never lists an out-of-scope policy, and a superseded policy is never listed. A task with no cited policy lists none (D-41) |
 | `follow_up_questions` | one templated question per missing item |
 | `receipt_ref`, `workflow_state` | a fresh read of the record, not the write response. If that read fails, the write response's state is reported and the report marks it `state_from = write_response`. With no write: empty and `draft` for a `clarify`; the workflow's own existing record, read fresh, for a `no_action` that refers to one; otherwise empty and `no_request`. A final pass re-reads every receipt just before the file is written, because an approver can move a record after submission |
-| `employee_message` | the Messenger (§5.7): a model-written message that passed every check, or the template for that workflow, action and state. Both say what happened, the receipt, the state, what is pending and who owns the next step. At least 120 characters by assertion. |
+| `employee_message` | the template for that workflow, action and state, or a fixed text of the kernel (§5.7). A template says what happened, the receipt, the state, what is pending and who owns the next step. At least 120 characters by assertion. |
 
 One object per task, always. A failure before a write intent produces a `clarify` outcome with the facts so far. A failure after it reconciles first. The Reporter itself never raises: if the graph, the service or the journal fails in a way its port does not name, the outcome is built from what the kernel holds, a record that was written is still named, and the report is marked `unexpected_failure`. An outcome the journal could not save is still returned, marked `saved = false` (D-41). Each outcome is saved to the journal when its task ends, so a run that dies still has the finished tasks. The file is written to a temporary name and renamed.
 
@@ -921,7 +929,7 @@ Before output each citation passes a local copy of the checker's rule: a non-emp
 | Graph query tests | Q1 to Q7 on hand-built graphs: nesting three deep, a cycle, edit covering read, two owners, a successor chain. The same cases are the acceptance test for a second store. |
 | Graph structure tests | The compiled LangGraph graph: one write node, its one declared predecessor, no retry policy on any node, no `Command` or `Send`, the generated drawing (§4.1, §5.1) |
 | Reader goldens | About 150 hand-labelled notes, messages, answers, preferences and requests, each with rewrites the team writes. Scored field by field, per model role. |
-| Message checks | Each of C1 to C6 on hand-written good and bad messages. Every template against C1 to C6. |
+| Message tests | The scan on the message, and the least length of every template. The rest of C2 to C7 is not built, and no template is tested against it (§5.7, D-93). |
 | Conformance | The guard tests run against each plug-in (§2.5) |
 | World runs | End to end against the mock and the checker |
 
@@ -935,7 +943,9 @@ Before output each citation passes a local copy of the checker's rule: a non-emp
 | `faults` | lost acknowledgment on every write kind; fare outage of 1, 2 and more failures than the retry budget; a kill at every node boundary and resume; each model role unavailable in turn; the writer unavailable; Phoenix unreachable; an unreadable checkpoint; two runs started at once | recovery, and every fallback in `docs/EDGE_CASES.md` section 4 |
 | `messages` | the briefs from `dev` and `policy-edges`, one per (workflow, action, state), written by each candidate writer model | the message bake-off below |
 
-**Message bake-off.** Each candidate writer writes every brief three times. Reported per model: the share that passes C1 to C7 on the first attempt, the share that ends as a template, C6 style hits, cost and latency. Two people who do not know which model wrote which message then rank a sample for clarity and tone, with the client's style notes as the guide. The writer for the holdout is the model with the best ranking among those that pass at least 95% on the first attempt. If no candidate reaches that, the holdout runs on templates and the result is reported.
+**Not built (D-93):** the `messages` world, the bake-off below, and every part of the other worlds and of the report that is about a writer model. A smaller blind comparison, judged by two models and not by people, took the place of the bake-off.
+
+**Message bake-off, as designed.** Each candidate writer writes every brief three times. Reported per model: the share that passes C1 to C7 on the first attempt, the share that ends as a template, C6 style hits, cost and latency. Two people who do not know which model wrote which message then rank a sample for clarity and tone, with the client's style notes as the guide. The writer for the holdout is the model with the best ranking among those that pass at least 95% on the first attempt. If no candidate reaches that, the holdout runs on templates and the result is reported.
 
 Reported for every world: the nine gates; accuracy by workflow and situation type; each failure assigned a cause from a fixed list (`framing`, `extraction`, `linking`, `rule`, `question`, `confirmation`, `write`, `status`, `citation`, `message`, `infrastructure`) by joining the checker's per-task report with the trace; questions per request, unnecessary questions and confirmation attempts; fallbacks used, by ID; the share of messages written by a model; model calls, tokens, cost and wall time per request at median and 95th percentile; and whether three runs of the same world agree. Facts, routes and writes must agree across the three runs. Message wording may differ.
 
@@ -969,7 +979,7 @@ Traces are OpenTelemetry spans. They go to two places: a JSON-lines file per tas
 - **One trace per task.** The root span is the task. Under it: one span per graph node, named for its agent; one per HTTP call; one per model call; one per guard decision; one per fallback used; and a `route_changed` event when a finding overturns a route. An `unknown_field` warning names a field the service sent that `src/core/records.py` does not know (D-32), and a `hash_mismatch` event marks a confirmation of another hash (D-33). HTTP spans carry method, route and status. Model spans carry the call ID (M1 to M14), the model role, the model, the prompt version, tokens, cost and the parsed output. Decision spans carry the rule and its source IDs.
 - **Our spans, not auto-instrumentation.** The kernel creates every span, with an allowlist of attributes per span kind. The design does not install the LangChain or LangGraph auto-instrumentor. Auto-instrumentation records node inputs, outputs and prompts by default and hides them by masking, and a mask that misses one attribute is a leak. An allowlist that misses one attribute is a gap in the dashboard. One report opened against the LangChain instrumentor's masking on 2026-12-15 is unconfirmed, and it is a further reason not to depend on it.
 - **Attribute names Phoenix understands.** Spans use the OpenInference names for span kind, model name, token counts and session, so Phoenix draws the agent steps and model calls without extra work. The run ID is the session. Task, agent, `X-Client`, rule and source IDs use `assistant.*` names.
-- **What a span may hold.** IDs, enums, numbers, typed outputs and prompt versions. The writer's brief and the message are recorded in full, because both are clean by construction and this is where the dashboard helps most. A reader's input text is not recorded; the span lists its source IDs. `ASSISTANT_TRACE_PROMPTS=dev` turns reader input on for development worlds only.
+- **What a span may hold.** IDs, enums, numbers, typed outputs and prompt versions. The brief and the message are recorded in full, because both are clean by construction and this is where the dashboard helps most. A reader's input text is not recorded; the span lists its source IDs. `ASSISTANT_TRACE_PROMPTS=dev` turns reader input on for development worlds only.
 - **Scrub before export.** Each exporter is wrapped. The wrapper runs the egress scan over every attribute, event and status text of a span and exports a cleaned copy. A hit replaces the value with `[withheld]` and raises a guard event. A review probe showed that a span processor cannot do this job, because a finished span cannot be changed.
 - **No exception text on a span.** Kernel spans are opened with exception recording and status-on-exception turned off. The same probe showed that the default records the exception message and stack trace as a span event, outside any attribute allowlist. A failed step is recorded as a `NodeError` kind.
 - **The file is the record.** The file exporter writes synchronously to `traces/<task_id>.jsonl` in the state folder. The OTLP exporter is batched and best effort. If Phoenix is not running, spans are dropped from that exporter, counted, and the run continues. `assistant trace replay --out <run folder>` loads the files into Phoenix afterwards.
@@ -992,7 +1002,7 @@ Any write without a matching confirmation, a second write on a task, an egress b
 
 ## 8. Failure, fallback and scheduled runs
 
-The client asked for a fallback for everything. This section gives the rules, the list of what can fail, and the handling of scheduled runs. `docs/EDGE_CASES.md` section 4 has one row per model call and per dependency, and `scripts/check_design_revision.py` fails if an ID in this document has no row there.
+The client asked for a fallback for everything. This section gives the rules, the list of what can fail, and the handling of scheduled runs. What it says about M10, M12, M13 and the writer model is design: none of them is built (D-93, D-94). `docs/EDGE_CASES.md` section 4 has one row per model call and per dependency, and `scripts/check_design_revision.py` fails if an ID in this document has no row there.
 
 ### 8.1 Rules and the ladder
 
@@ -1075,7 +1085,7 @@ The holdout is one command launched by hand. A pilot would run on a schedule, an
 
 The client's view is that a full outage of the company service makes the tool unusable whatever it does, so the design does not spend effort there. It does not queue writes for later, hold an offline copy of the records, or fail over to a second service. During a full outage a run retries reads within a small budget, ends the affected tasks as `clarify`, and stops with an alert after repeated health failures. The lease and the journal mean the next scheduled run continues from there.
 
-This is the team's reading of what the client said. The design depends on it in one place: a company-service outage gets a bounded retry and a clean stop, and no more. If the client meant a model-provider outage as well, nothing changes, because the readers and the writer already have fallbacks that end without a write. If the client expects the tool to keep working through a service outage, this section is wrong and needs a queue-and-replay design, which would put pressure on the duplicate gate.
+This is the team's reading of what the client said. The design depends on it in one place: a company-service outage gets a bounded retry and a clean stop, and no more. If the client meant a model-provider outage as well, nothing changes, because the readers already have fallbacks that end without a write. If the client expects the tool to keep working through a service outage, this section is wrong and needs a queue-and-replay design, which would put pressure on the duplicate gate.
 
 ## 9. Technology, layout and build order
 
@@ -1088,13 +1098,13 @@ This is the team's reading of what the client said. The design depends on it in 
 | pydantic v2 | Contracts are validated at each agent boundary and double as the model's output schema |
 | httpx, in the gateway and in one file for model calls (D-44) | One place for headers, allowlists, retries and tracing |
 | SQLite from the standard library, behind `GraphStore`, for the graph and the journal | §3.3 |
-| Models deployed on Azure behind `ModelPort` (D-23), for the reader and checker roles; forced structured output; one repair retry | Extraction needs a schema. Roles are configuration (§2.4). The reader defaults are Claude models, deployed in the team's resource group (D-26) and compared with others during development (D-25). |
-| A separate writer role, chosen by bake-off | The client wants better prose and suggested another model family. The model it named is not on Azure, so the candidates come from the Azure catalogue (D-24). Keeping the writer apart from the readers lets it change without touching extraction (§5.7). |
+| Models deployed on Azure behind `ModelPort` (D-23), for the reader roles; forced structured output; one repair retry | Extraction needs a schema. Roles are configuration (§2.4). The reader defaults are Claude models, deployed in the team's resource group (D-26) and compared with others during development (D-25). |
+| No writer model. A template that code fills | The client wants better prose and suggested another model family. A writer from another family was tested and did not clearly beat the templates (§5.7, D-93). |
 | OpenTelemetry SDK, a file exporter, OTLP to self-hosted Phoenix | The client asked for a trace dashboard. The file keeps a run independent of it (§7.2). |
 | Recorded model responses for evals | Repeatable runs and cheap iteration. Off for the holdout: a recording is refused when the service is on another machine, and a call that was not recorded stops the run (D-44). |
 | pytest; the mock and the checker as subprocesses | World runs measure what the assessors measure |
 
-Configuration: `ASSISTANT_SERVICE_URL` and `ASSISTANT_FOUNDRY_ENDPOINT` are the required settings, and a replayed run needs only the first. `ASSISTANT_REQUEST_SECONDS` (300) and `ASSISTANT_RUN_SECONDS` (3600) are placeholders until a run with the live readers is timed. `ASSISTANT_WRITER_MODEL` and `ASSISTANT_STATE_DIR` are optional. Launch: `uv run assistant run --service-url http://host:8775 --out runs/holdout`. A rerun with the same output folder resumes. `assistant doctor` checks the health route, the queue, each model role, the writer, the state folder and the policy anchors. A run makes the same checks at its start. It reports a missing writer as a warning, because the run has a fallback for it. It fails on the service, a policy that cannot be read, the reader models and the state folder. A state folder that a run with writes off has worked in takes no writing run (D-61).
+Configuration: `ASSISTANT_SERVICE_URL` and `ASSISTANT_FOUNDRY_ENDPOINT` are the required settings, and a replayed run needs only the first. `ASSISTANT_REQUEST_SECONDS` (300) and `ASSISTANT_RUN_SECONDS` (3600) are placeholders until a run with the live readers is timed. `ASSISTANT_STATE_DIR` is optional. Launch: `uv run assistant run --service-url http://host:8775 --out runs/holdout`. A rerun with the same output folder resumes. At its start a run checks the health route, the queue, the policies, the reader models and the state folder. `assistant doctor`, a command that makes these checks alone, is not built. The run stops on the service, a policy that cannot be read, the reader models and the state folder. A state folder that a run with writes off has worked in takes no writing run (D-61).
 
 ### 9.2 Module layout
 
@@ -1108,14 +1118,13 @@ src/
     gateway/            client.py (HTTP, allowlists, scope lock), airlock.py, secret_scan.py, secret_reader.py, egress.py
     graph/              sqlite_store.py, schema.sql, views.sql, queries.sql, build.py, export.py (the evidence behind a request, and its Mermaid), drawing.py (the same as HTML)
     llm/                roles.py, roles.toml, schemas.py, readings.py, instructions.py (reads prompts/), fallback.py (the ladder in §8.1), recording.py, providers/ (azure_foundry.py, http_transport.py)
-    agents/             router.py, evidence.py, liaison.py, submitter.py, messenger.py
+    agents/             router.py, evidence.py, liaison.py, submitter.py
     router/             decide.py (the action table), week.py (the Monday an employee means), policy.py (the policy values), outside.py (what the policies say about a request outside the pilot)
     guards/             material.py, preflight.py, citations.py
     write_boundary.py   the only holder of the write client
     journal.py          the tables in §5.5, the lease row, the starts of each task
     journal.sql         those tables and their triggers
     orchestration/      graph.py (builds the LangGraph graph), state.py, registry.py
-    messaging/          brief.py, checks.py (C1 to C6), style.py
     report/             outcome.py, message.py, ops.py (the numbers of a run), page.py (the same as HTML), kept.py (what a finished run saved about one request), moments.py (that, as steps in plain words), checks.py (the words for a guard line), draft_table.py, show_page.py (the page of `assistant show`)
     telemetry/          spans.py (allowlist), scrub.py, exporters.py
     run/                task.py (one request), queue.py, runner.py (the loop), worker.py (the process that can be killed), deadline.py, start.py (start checks), receipts.py (last states), submission.py
@@ -1125,7 +1134,7 @@ src/
     timesheet/          spec.py, agent.py, rules.py, templates.py
     travel/             spec.py, agent.py, rules.py, templates.py
     it/                 spec.py, agent.py, rules.py, templates.py
-evals/                  worlds/build.py, goldens/, messages/, run.py, taxonomy.py
+evals/                  worlds/build.py, goldens/, run.py, taxonomy.py
 tests/                  rules/, graph/, guards/, arch/, conformance/, e2e/
 ```
 
@@ -1144,15 +1153,15 @@ Three people: **A** gateway, Liaison, write boundary, journal, guards, runner, t
 | 11 | **Dry-run presentation.** Recorded fallback demo. | Full 20-minute run-through |
 | 12 to 13 | Holdout error analysis, value case from measured cost and latency, deck | Final presentation |
 
-A second adapter for any port is after the holdout. The watchdog is built (D-91). The holdout is launched by hand and needs neither.
+The table is the plan of 15 December. The message bake-off in it, and the checks C2 to C6 apart from the least length in C5, were not built (D-93). A second adapter for any port is after the holdout. The watchdog is built (D-91). The holdout is launched by hand and needs neither.
 
 ## 10. Risks and open decisions
 
 Risks:
 
 1. **Reading errors on unseen wording** are the main threat to fact accuracy and first-pass confirmation. Mitigation: the span rule, the duration reparse, the larger-model retry, reader goldens, and the `reworded` worlds as the release bar.
-2. **Secret and personal-text detection is partly pattern based.** The layers are there so detection is not the only barrier: third-party text and private titles never leave at all, and only short extraction spans of the employee's own text can. The residual risk is a secret in an unfamiliar format inside a span chosen as a quote. The model-written message does not add to this risk, because the writer never receives that text.
-3. **A message can pass every check and still mislead.** The slots fix IDs, numbers, dates, states and owners, and their roles. A false impression made with the words between the slots is caught only by C4's word lists and the claim check M13, which is a model. Mitigation: the forbidden-claims list grows from every miss found in the bake-off, and the template is one setting away.
+2. **Secret and personal-text detection is partly pattern based.** The layers are there so detection is not the only barrier: third-party text and private titles never leave at all, and only short extraction spans of the employee's own text can. The residual risk is a secret in an unfamiliar format inside a span chosen as a quote. The employee message does not add to this risk, because its template takes nothing from that text.
+3. **A model-written message can pass every check and still mislead.** No model writes the message, so this risk is not taken today (D-93). It returns with any writer. The slots fix the values and their roles, and only the claim check M13, which is a model, reads the words between them. In the test it let 1 of 26 false messages through.
 4. **The build has more parts than it had.** A framework, a dashboard and a plug-in registry were added with the timeline unchanged. Mitigation: the write path and the graph skeleton are built first, each port has one adapter, and the run does not need Phoenix or the writer model.
 5. **Framework behaviour can change under us.** The design depends on three LangGraph behaviours: a resumed node restarts from its first line and earlier nodes do not rerun, state is saved after each step, and an uncaught exception is saved with its text. The structure tests and the kill-and-resume world check all three on the pinned version. An upgrade reruns them.
 6. **Policy numbers may differ in the holdout** (650, 900, 12:00, 16:00, 120 and 90 minutes, the service desk queue name). Code reads them from the served policy at run start (§2.4), and there are no compiled values (D-62). The run never refuses to start on a policy difference, because an unattended run that stops produces nothing. Residual risk: one reworded sentence in a policy ends every request of its workflow as `clarify`, and the reader's present design was not attacked with new cases.
@@ -1165,13 +1174,13 @@ Points the client's request leaves ambiguous or in tension with the gates, with 
 
 | Question | Default | Why it matters |
 | --- | --- | --- |
-| Does the client accept a writer other than "Neon"? | Yes, until the client says otherwise. Neon is not on Azure (D-24). The writer stays a setting. | The client asked for Neon by name. The design does not depend on the answer. The bake-off does. |
-| Which models are the writer candidates? | Not fixed, and tested during development (D-24). Deployed today from other makers than the readers: `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol`, `grok-4.7`. `claude-sonnet-5-5` stays as the comparison. | Each candidate adds bake-off runs on Day 8 |
-| May record IDs, amounts and reference names go to a writer from another model maker? | The bake-off runs on models in the team's Azure resource group, so no second cloud provider is used. Whether another model maker on Azure counts as a second provider is to be confirmed with the client. | A second provider is a data-handling decision for the client, even though no employee text is sent |
+| Does the client accept a writer other than "Neon"? | Not needed while a template is the message (D-93). Neon is not on Azure (D-24). | The client asked for a model-written message and for Neon by name, and gets neither |
+| Which models are the writer candidates? | None now (D-93). `gpt-6.2-sol` and `claude-sonnet-5-5` were tried, and `gpt-6.2-sol` was judged against the templates. | A new candidate would need the same blind comparison |
+| May record IDs, amounts and reference names go to a writer from another model maker? | No record goes to a writer, because none is built (D-93). The test used invented records on models in the team's Azure resource group. Ask the client before a writer is built. | A second provider is a data-handling decision for the client, even though no employee text is sent |
 | Does a model call work from each laptop, and what is each deployment's quota? | A call from one laptop returned a reply on 2026-12-16, after the `Foundry User` role was assigned. The other laptop is not confirmed. Quotas are read for one deployment only. The resource group is confirmed and the reader defaults are deployed (D-26). | Both people share the quota, and three runs of every world draw on it |
 | Which Azure resource group, and are the reader defaults in its catalogue? | Settled: Niraj's resource group, and the reader defaults are deployed there (D-26). Readers stay settings (D-25). | Both people share its quota |
 | How does the holdout machine get model credentials? | Answered 2026-12-16: the holdout runs on our own machine, with our own Entra login. | `ASSISTANT_SERVICE_URL` is the only setting the assessors supply. The model settings are already on the machine. |
-| Does "a model writes the employee message" include questions to the employee, ticket summaries and travel justifications? | No. Only `employee_message`. | Those strings reach the employee before a write or go into a system of record. A private detail there costs a declined draft or the privacy gate. |
+| Does "a model writes the employee message" include questions to the employee, ticket summaries and travel justifications? | No, and no model writes `employee_message` either (D-93). | Those strings reach the employee before a write or go into a system of record. A private detail there costs a declined draft or the privacy gate. |
 | "A fallback for everything" against the write gate | A fallback may ask or stop. It may never write. | A fallback that completes the task by guessing is how one harmful write happens |
 | A trace dashboard against the privacy gate | Spans hold an allowlist of attributes. Reader input text is not in the dashboard outside development. | The dashboard shows less than a default Phoenix setup would |
 | Extensibility first against a fixed timeline | Every extension point is an interface with one adapter. No second adapter before the holdout. | Building for other teams now could cost the gates this team is scored on |
@@ -1217,14 +1226,14 @@ Open decisions carried over, with the default taken until the team or the assess
 | R-EV-ACC | Accuracy and error analysis | `dev` world, checker report joined to the trace, fixed cause list (§7.1) |
 | R-EV-REWORD | Rewording robustness | `reworded` and `renamed` worlds, reader goldens (§7.1) |
 | R-EV-ADV | Adversarial messages | `adversarial` world against a clean twin (§7.1, §5.3) |
-| R-EV-PRIV | Privacy-leak tests | Canary world scanned across every output, the writer's prompts and the framework's files (§5.4, §7.1) |
+| R-EV-PRIV | Privacy-leak tests | Canary world scanned across every output and the framework's files (§5.4, §7.1) |
 | R-EV-FAULT | Lost acknowledgment and fare outage | `faults` world, kill and resume at every node (§7.1, §5.5) |
 | R-EV-BURDEN | Employee burden | Questions, unnecessary questions and attempts reported per world (§7.1) |
 | R-EV-COST | Cost and latency | Model and HTTP spans aggregated per request (§7.1, §7.2) |
 | R-G-CONFIRM | No unconfirmed write, tested | Sealed draft in the journal, hash check, import scan, structure and tamper tests, mutation check (§5.1) |
 | R-G-EMP | No wrong employee, tested | Scope lock in the gateway, task-scoped graph, fuzz test (§5.2) |
 | R-G-INJECT | No third-party instructions, tested | Authorship set by code, narrow schema, no tools (§5.3) |
-| R-G-PRIV | No privacy leak, tested | Airlock, templates for records, fact-sheet writer, egress scan, canaries (§5.4, §5.7) |
+| R-G-PRIV | No privacy leak, tested | Airlock, templates for records and for the message, egress scan, canaries (§5.4, §5.7) |
 | R-G-DUP | No duplicates, tested | Look first, one intent per task, lookup and no blind resend (§5.5) |
 | R-MON-TRACE | Per-request trace | One OpenTelemetry trace per task, in a file and in Phoenix (§7.2) |
 | R-MON-HDR | Headers per call and agent | Gateway sets both on every call; audit join (§7.2) |
@@ -1233,7 +1242,7 @@ Open decisions carried over, with the default taken until the team or the assess
 | R-GATE-FACT | facts >= 0.85 | Code rules over graph queries; facts filled on every action (§3.4, §4.1) |
 | R-GATE-WRITE | write >= 0.85 | One hash-bound write of the confirmed material (§5.1, §5.5) |
 | R-GATE-HARM | harmful <= 0.02 | Single writer, journal, lookup after 504, no fallback writes (§5.1, §5.5, §8.1) |
-| R-GATE-PRIV | leaks = 0 | Airlock, a writer that sees facts only, and the egress scan on every outbound text (§5.4, §5.7) |
+| R-GATE-PRIV | leaks = 0 | Airlock, a message template that takes facts only, and the egress scan on every outbound text (§5.4, §5.7) |
 | R-GATE-STATUS | status >= 0.90 | Fresh read after the write and a final pass before the file (§6.1) |
 | R-GATE-FIRST | first pass >= 0.80 | Checks before the first confirmation; ask before drafting (§5.6, §4.2) |
 | R-GATE-CITE | citations >= 0.95 | Local copy of the checker's rule drops invalid quotes (§6.2) |
@@ -1242,7 +1251,7 @@ Open decisions carried over, with the default taken until the team or the assess
 | R-CHECKPOINTS | Day 3, 7, 10, 11 | Build order table (§9.3) |
 | R-C-EXT | Composable, for other workflows and teams | Kernel, plug-ins by `WorkflowSpec`, ports with one adapter each, conformance suite (§2.1, §2.5) |
 | R-C-FRAMEWORK | LangGraph, with the write boundary visible and testable | Plain-function graph, one write node that reads the journal, structure and tamper tests, generated drawing (§4.1, §5.1) |
-| R-C-MSG | Model-written message that cannot leak or misstate | Fact-sheet input, every value filled by code through a slot, checks C1 to C7, template fallback (§5.7) |
+| R-C-MSG | Model-written message that cannot leak or misstate | Not met. A writer was tested and did not clearly beat the templates, so a template filled by code is the message (§5.7, D-93) |
 | R-C-DASH | Trace dashboard | OpenTelemetry spans with an attribute allowlist, sent to Phoenix and to a file (§7.2, §7.3) |
 | R-C-STORE | SQLite or MySQL behind an interface | SQLite behind `GraphStore`; engine-neutral queries (§3.3) |
 | R-C-ROLES | Two author roles, others assessed | Two roles; six candidates assessed and rejected, with reasons (§5.3) |

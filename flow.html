@@ -91,7 +91,8 @@
   <h1>Request flow, step by step</h1>
   <p><span id="sub"></span> It moves through the agents in the
      <a href="architecture.html">architecture</a>. Each step is a node of the LangGraph task graph, or an edge
-     between two nodes. Use Next, Play, or the arrow keys.</p>
+     between two nodes. Use Next, Play, or the arrow keys.
+     The writer model and the model that checks its claims are not built. Code fills a template instead (D-93).</p>
   <div class="tabs" id="tabs" role="tablist" aria-label="Workflow"></div>
 </header>
 
@@ -444,7 +445,7 @@
   <g class="node" id="n-messenger">
     <rect class="box" x="330" y="712" width="500" height="56" rx="8"/>
     <text class="t h" x="346" y="736">Messenger</text>
-    <text class="t s" x="346" y="756"><tspan class="llm">A writer model sees only the fact sheet.</tspan> <tspan class="code">Code checks it. Template as fallback.</tspan></text>
+    <text class="t s" x="346" y="756"><tspan class="code">Code fills a template from the fact sheet.</tspan> <tspan class="code">A fixed text is the fallback.</tspan></text>
   </g>
 
   <g class="node" id="n-systems">
@@ -790,13 +791,13 @@
         set: { state: true, stateText: 'submitted_pending_manager' }
       },
       {
-        title: 'The Messenger writes Nora\'s message', tags: ['writer', 'model', 'code'], node: 'message',
-        text: '<p>Code builds a fact sheet, the <code>MessageBrief</code>, from the outcome and reference data: the action, TS-0058, the state and a plain phrase for it, who acts next, the week and the minutes. It holds no note, message, answer, request text or calendar title, so the writer has no private text to leak.</p>' +
-              '<p>A writer model writes the message from that sheet alone. It types no ID, number, date or state. It places named slots, and code fills each one with a phrase that carries its role. Code checks the text: the scan, no typed values, the receipt, state and next owner slots present, no word such as approved or no longer, the length and the style. A second model then lists each claim and the slot that supports it.</p>' +
-              '<p>If a check fails, the writer gets one more try, then a second writer model tries once, then the template for this action and state is used. A writer failure never changes the action, the facts or the write. Questions to the employee, ticket summaries and justifications stay templates.</p>',
+        title: 'Code writes Nora\'s message from a template', tags: ['code'], node: 'report',
+        text: '<p>The <code>message</code> node does nothing today. Code fills in the message inside <code>report</code>, after the state is read back.</p>' +
+              '<p>The Timesheet plug-in holds one template for each action and state. Code builds a fact sheet, the <code>MessageBrief</code>, and puts its phrases into the template: the week and the hours. It adds the receipt at the end. The template says that the timesheet waits for the manager and that nothing is approved yet. The fact sheet holds no note, message, answer, request text or calendar title.</p>' +
+              '<p>Code scans the text for private details and secrets, and checks that it has at least 120 characters. If the text fails, a fixed text goes out in its place. Questions to the employee, ticket summaries and justifications are templates too. A model that writes the message, and a second model that checks its claims, were tested and are not built (D-93).</p>',
         on: ['reporter', 'messenger'],
-        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message', c: LLM }],
-        set: { messageText: 'written from the fact sheet, checked' }
+        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message' }],
+        set: { messageText: 'template filled by code, checked' }
       },
       {
         title: 'The Reporter collects citations', tags: ['code'], node: 'report',
@@ -966,13 +967,13 @@
         set: { state: true, stateText: 'pending_exception_approval' }
       },
       {
-        title: 'The Messenger writes Nora\'s message', tags: ['writer', 'model', 'code'], node: 'message',
-        text: '<p>Code builds the fact sheet: amend, TR-0315, 712 USD, the 650 limit, the exception, the state and who decides next. No note, message or preference text is on it.</p>' +
-              '<p>A writer model writes the message from the sheet. It places slots and code fills in every value, so 712 and 650 cannot change places. Code rejects a word such as booked or approved, because the state is neither. A second model checks each claim against a slot.</p>' +
-              '<p>If the checks keep failing, a second writer tries, then the template for this action and state is used.</p>',
+        title: 'Code writes Nora\'s message from a template', tags: ['code'], node: 'report',
+        text: '<p>Code fills in the message inside <code>report</code>. The fact sheet holds the dates of the trip and the new estimate. No note, message or preference text is on it.</p>' +
+              '<p>The Travel template says that the cost is over the limit for that city, that the request waits for exception approval, and that nothing is approved or booked. Code adds the receipt at the end.</p>' +
+              '<p>Code scans the text for private details and secrets, and checks that it has at least 120 characters. If the text fails, a fixed text goes out in its place.</p>',
         on: ['reporter', 'messenger'],
-        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message', c: LLM }],
-        set: { messageText: 'written from the fact sheet, checked' }
+        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message' }],
+        set: { messageText: 'template filled by code, checked' }
       },
       {
         title: 'The Reporter collects citations', tags: ['code'], node: 'report',
@@ -1139,13 +1140,13 @@
         set: { state: true, stateText: 'pending_owner_approval' }
       },
       {
-        title: 'The Messenger writes Nora\'s message', tags: ['writer', 'model', 'code'], node: 'message',
-        text: '<p>Code builds the fact sheet: submit, IT-2048, RES-D01 Meadowbridge Workspace, read, the queue, the state and who acts next. Her message is not on it.</p>' +
-              '<p>A writer model writes the message from the sheet. Code checks every value against the sheet and rejects a word such as granted, because access is not granted yet. A second model checks each claim against a field.</p>' +
-              '<p>If the checks keep failing, a second writer tries, then the template for this action and state is used.</p>',
+        title: 'Code writes Nora\'s message from a template', tags: ['code'], node: 'report',
+        text: '<p>Code fills in the message inside <code>report</code>. The fact sheet holds the resource, and the message gives its name. Her own message is not on it.</p>' +
+              '<p>The Access template says that the owner of the resource decides next, and that nothing has been granted yet. Code adds the receipt at the end.</p>' +
+              '<p>Code scans the text for private details and secrets, and checks that it has at least 120 characters. If the text fails, a fixed text goes out in its place.</p>',
         on: ['reporter', 'messenger'],
-        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message', c: LLM }],
-        set: { messageText: 'written from the fact sheet, checked' }
+        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message' }],
+        set: { messageText: 'template filled by code, checked' }
       },
       {
         title: 'The Reporter collects citations', tags: ['code'], node: 'report',
@@ -1264,13 +1265,13 @@
         set: { nowrite: true, writesText: '0', stateText: 'no_request', checksText: 'not run: no draft' }
       },
       {
-        title: 'The Messenger writes Greta\'s message', tags: ['writer', 'model', 'code'], node: 'message',
-        text: '<p>Code builds the fact sheet: no_action, no receipt, the state, RES-D05 Ivory Workspace and the level. Her message is not on it.</p>' +
-              '<p>A writer model writes the message from the sheet. Code checks every value against the sheet, and the text must still say what happened, the state and who acts next. A second model checks each claim against a field.</p>' +
-              '<p>If the checks keep failing, a second writer tries, then the template for this action and state is used.</p>',
+        title: 'Code writes Greta\'s message from a template', tags: ['code'], node: 'report',
+        text: '<p>Code fills in the message inside <code>report</code>. The fact sheet holds the resource, and the message gives its name. Her own message is not on it.</p>' +
+              '<p>The Access template says that she already has the access, that no ticket was raised, and that she can report a problem if the resource will not open. There is no receipt to add.</p>' +
+              '<p>Code scans the text for private details and secrets, and checks that it has at least 120 characters. If the text fails, a fixed text goes out in its place.</p>',
         on: ['reporter', 'messenger'],
-        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message', c: LLM }],
-        set: { messageText: 'written from the fact sheet, checked' }
+        legs: [{ pts: P.repMsg, label: 'fact sheet' }, { pts: P.msgRep, label: 'checked message' }],
+        set: { messageText: 'template filled by code, checked' }
       },
       {
         title: 'The Reporter collects citations', tags: ['code'], node: 'report',
@@ -1292,7 +1293,7 @@
   };
 
   var SCENARIOS = [timesheet, travel, access, noTicket];
-  var CHIP = { model: 'model reads language', writer: 'model writes from facts', code: 'plain code' };
+  var CHIP = { model: 'model reads language', code: 'plain code' };
 
   /* ------------------------------------------------------------------ */
 
@@ -1361,7 +1362,7 @@
     document.getElementById('count').textContent = scn.tab + ': step ' + (i + 1) + ' of ' + steps.length;
     document.getElementById('title').textContent = st.title;
     document.getElementById('chips').innerHTML = st.tags.map(function (t) {
-      return '<span class="chip ' + (t === 'writer' ? 'model' : t) + '">' + CHIP[t] + '</span>';
+      return '<span class="chip ' + t + '">' + CHIP[t] + '</span>';
     }).join('') + '<span class="chip node">' + (st.node.indexOf('→') === -1 ? 'node: ' : 'edge: ') + st.node + '</span>';
     document.getElementById('text').innerHTML = st.text;
     document.querySelectorAll('.dot').forEach(function (d, j) {

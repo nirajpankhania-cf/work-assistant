@@ -32,15 +32,15 @@ Two facts drive most entries:
 | D-13 | 2026-12-15 | A kernel that owns the protections, workflow plug-ins, and ports | Accepted |
 | D-14 | 2026-12-15 | LangGraph runs the steps, as a graph of plain functions | Accepted |
 | D-15 | 2026-12-15 | The write reads the journal, not the graph state | Accepted |
-| D-16 | 2026-12-15 | A model writes the employee message from a fact sheet; code checks it; a template is the fallback | Accepted, residual risk |
-| D-17 | 2026-12-15 | The writer model is its own setting, chosen by a bake-off | Accepted, open on which model. Candidates narrowed by D-24 |
+| D-16 | 2026-12-15 | A model writes the employee message from a fact sheet; code checks it; a template is the fallback | Superseded by D-93 |
+| D-17 | 2026-12-15 | The writer model is its own setting, chosen by a bake-off | Superseded by D-93 |
 | D-18 | 2026-12-15 | OpenTelemetry to Phoenix and to a file, with our own spans | Accepted |
 | D-19 | 2026-12-15 | SQLite stays, behind a store interface, with engine-neutral queries | Accepted |
 | D-20 | 2026-12-15 | Two author roles stay; no further role is justified | Accepted |
 | D-21 | 2026-12-15 | Every model call and dependency has a named fallback, and no fallback writes | Accepted |
 | D-22 | 2026-12-15 | Scheduled runs get a lease, a heartbeat and resume; a full service outage gets a clean stop | Accepted, depends on our reading of the client |
 | D-23 | 2026-12-16 | Azure is the platform, and every model is reached through it | Accepted. Resource group and catalogue settled by D-26 |
-| D-24 | 2026-12-16 | Neon is not on Azure; writer candidates come from the Azure catalogue and are tested | Accepted, open on which models and on the client's agreement |
+| D-24 | 2026-12-16 | Neon is not on Azure; writer candidates come from the Azure catalogue and are tested | Superseded in part by D-93 |
 | D-25 | 2026-12-16 | Reader models are compared during development and fixed at the freeze | Provisional |
 | D-26 | 2026-12-16 | The Azure catalogue is confirmed; a local profile for the holdout and an Azure profile for the pilot | Accepted, open on Postgres |
 | D-27 | 2026-12-16 | A task's graph rows are kept apart twice, in the SQL and in the reader; Q5 is three statements | Accepted by Niraj. The change to the frozen views needs Julian's agreement |
@@ -80,7 +80,7 @@ Two facts drive most entries:
 | D-61 | 2026-12-23 | `assistant run` is a package with one worker process that can be killed, and each request is run once | Built for Julian, confirmed by Niraj on 2026-12-24 |
 | D-62 | 2026-12-23 | Code reads the policy values, and only from a policy that matches a reviewed copy | Chosen by Niraj, Julian agreed on 2026-12-23 |
 | D-63 | 2026-12-23 | Code reads three more wordings, and the level of access that broke comes from the record | Chosen by Julian, confirmed by Niraj on 2026-12-24 |
-| D-64 | 2026-12-24 | The employee message is a template that the Reporter fills last, and the kernel speaks when the workflow is not the cause | Built for Julian, Niraj to confirm |
+| D-64 | 2026-12-24 | The employee message is a template that the Reporter fills last, and the kernel speaks when the workflow is not the cause | Built for Julian, Niraj to confirm. Confirmed by D-93 |
 | D-65 | 2026-12-24 | A larger reader gives a second opinion on an amount that code cannot find | Proposed by Julian, Niraj agreed on 2026-12-24 |
 | D-66 | 2026-12-24 | A ticket is written as labels and values, so that a colleague's message does not block it | Chosen by Julian, Niraj to confirm |
 | D-67 | 2026-12-24 | One trace file for each request, and no Phoenix | Chosen by Julian, Niraj to confirm |
@@ -109,6 +109,8 @@ Two facts drive most entries:
 | D-90 | 2026-12-31 | A finished run can be opened in Phoenix, on this machine only | Chosen by Niraj. Julian to confirm |
 | D-91 | 2026-12-31 | The operator is told when no run finished in time, and when too many model asks needed a fallback | Chosen by Niraj. Julian to confirm |
 | D-92 | 2026-12-31 | A model reads the employee's texts for the secrets that the patterns miss | Chosen by Niraj. Julian to confirm |
+| D-93 | 2026-12-31 | No model writes the employee message. The writer and its claim check were tested and stopped | Chosen by Niraj. Julian to confirm |
+| D-94 | 2026-12-31 | No model decides what a decline comment means, and no second draft is made. Both were tested and stopped | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -250,6 +252,7 @@ Two facts drive most entries:
 - **Changed in review, the same day:** the first version let the writer type values and checked that each was on the fact sheet. Two reviewers' probes passed messages with swapped dates, amounts and IDs through that check. Slots replaced it.
 - **Cost:** two more model calls per request. The writer has less freedom than free prose, and the checks reject some good messages. A message can still mislead with the words between the slots, because the last check for that is a model. Message wording now differs between runs.
 - **Revisit if:** the bake-off shows no model passes the checks on the first attempt at least 95% of the time. The holdout then runs on templates.
+- **Superseded by:** D-93 (2026-12-31). The writer was tested and is not built. The employee message is a template (D-64).
 
 ## D-17 The writer model is its own setting, chosen by a bake-off
 
@@ -258,6 +261,7 @@ Two facts drive most entries:
 - **Why:** the client dislikes the house style of Claude prose and suggested "Neon". Our reading is Gemini 4 Neon, the Google model released on 2026-11-18. The client has not confirmed that reading, and the team's access is not confirmed. A setting and a measurement let the choice be made on evidence and changed later without touching extraction.
 - **Cost:** possibly a second provider to contract, configure and monitor. Only fact sheets would be sent to it.
 - **Revisit if:** the client names a different model, or the team cannot get access.
+- **Superseded by:** D-93 (2026-12-31). There is no writer model to choose. A blind comparison by two models took the place of the bake-off.
 
 ## D-18 OpenTelemetry to Phoenix and to a file, with our own spans
 
@@ -317,6 +321,7 @@ Two facts drive most entries:
 - **Considered:** reaching Neon through a second provider. Rejected for now, because it adds a contract, credentials and monitoring for one call, and the open question of whether fact sheets may go to a second provider is not answered. Naming one OpenAI model now. Rejected, because nothing has been measured.
 - **Cost:** the client asked for Neon by name and has not agreed to a substitute. Structured output is forced differently by different model makers, so the `ModelPort` adapter must hide the difference. Each extra candidate adds bake-off runs and ranking time on Day 8. Whether a model from another maker on Azure counts as a second model provider for the fact sheets is the client's call.
 - **Revisit if:** the client insists on Neon, or no candidate passes the checks of D-16 on the first attempt at least 95% of the time. In the second case the holdout runs on templates.
+- **Superseded in part by:** D-93 (2026-12-31), for the writer candidates. One was judged against the templates, and no writer is built. The finding that Neon is not on Azure stands.
 
 ## D-25 Reader models are compared during development and fixed at the freeze
 
@@ -407,6 +412,7 @@ Two facts drive most entries:
 - **Why:** two hashes that differ say that some field changed, not which. A decline that names the charge code, followed by a draft that changed only the estimate, has two hashes and the same charge code. The employee would decline again and the last attempt would be spent. The reduced material is what the employee is shown, so two drafts that differ only in the order of their entries are the same draft.
 - **Cost:** a decline read as `private_detail` ends the task's confirmations, even if a draft without the detail would be sound. The checks before the first confirmation are meant to keep such a draft from being shown at all (§5.6). "Any one named field" can let through a draft that fixed the wrong one of two fields. That costs the second attempt and no write.
 - **Revisit if:** M10 starts to name fields for comments off the fixed list, or a run shows second drafts refused that the employee would have accepted.
+- **Confirmed in part by:** D-94 (2026-12-31). The rule stays in the Liaison. No second draft is made, so nothing uses it.
 
 ## D-36 Question wording lives in the Liaison, one template per reason
 
@@ -524,6 +530,7 @@ Two facts drive most entries:
 - **Why:** measured on 2026-12-18. The Reporter reported a planned write as `clarify` when nothing was written. With a new reason and the Reporter unchanged, it reported the planned write as done. In every combination tried, an event that stopped the task never gave a planned write. The specialist is not told what was declined, so it would build the same draft again, and the Liaison refuses that.
 - **Cost:** a decline that names one wrong field ends as `clarify`, although a corrected draft might have been accepted. The safety of `confirmed` rests on the edges of the task graph, so the graph needs a test that every stop reaches `route`.
 - **Revisit if:** the Day 7 review (22 December) finds declines that a second draft would have settled.
+- **Confirmed in part by:** D-94 (2026-12-31), for the third point. A second draft was tested and is not built.
 
 ## D-49 An open ticket is left alone when the access is held and was never used
 
@@ -590,6 +597,7 @@ Two facts drive most entries:
   - `still_quoted` compares the option's ID and not its price. If the fare changes after the confirmation and the ID stays, the old estimate is written.
   - A flight limit that code cannot check, such as "no red-eye", is not applied, and the employee is not told. `Finding` has no kind for it.
 - **Revisit if:** Niraj disagrees, M4 gets a reading for a choice between records, or M10 is built.
+- **Confirmed in part by:** D-94 (2026-12-31), for the comments. M10 is not built, so any other comment is still read as `withholds`.
 
 ## D-56 M5 and M14 give flat readings with a quote, and M14 is told which resource the request is about
 
@@ -781,6 +789,7 @@ Two facts drive most entries:
   - The checks C1 to C6 are not built. The scan runs on every message, and tests check the length.
 - **Revisit if:** the writer is built after the holdout, or a reviewer finds a text that is not true of its outcome.
 - **Changed by:** D-80 (2026-12-30). The texts name records by name, and give days and hours. An ID is used where there is no name.
+- **Confirmed by:** D-93 (2026-12-31). The writer and the claim check were tested, and the templates stay.
 
 ## D-65 A larger reader gives a second opinion on an amount that code cannot find
 
@@ -1238,6 +1247,37 @@ Two facts drive most entries:
   - **No recording is made of M9:** nothing in the product records live calls. The stand-in readers in the tests and evals ask M9 and find nothing. A replay whose recording has no reply for M9 works the task to `clarify` before the run stops and names the missing reply. That is a fault to fix later: the reader's `except Exception` also catches the signal that stops the run.
 - **Revisit if:** a real text shows a secret that M9 missed, a cut word stops a request, a known name is cut from a request, or the wait is too long.
 
+## D-93 No model writes the employee message
+
+- **Chose:** the employee message stays a template that code fills (D-64). The writer (M12) and the claim check (M13) are not built. Of the checks C1 to C6 in the design, the code has the scan (C1) and the least length of 120 characters from C5. The rest is not built, because it only guards a writer.
+- **Replaced:** the plan of D-16, D-17 and D-24 to build a writer, choose its model in a bake-off and keep the template as the fallback.
+- **Why:** the writer did not reach the bar that was set before each round. Both messages carried the same facts, and the judges did not know which was which. The judges were two models, not people.
+
+  | Round | What the writer did | Sheets won by the writer | Won by the template | Level | Bar |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 | Joined phrases that code wrote | 2 | 16 | 1 | 14 of 19 |
+  | 2 | Worded the facts itself. Code filled in the values. | 7 | 3 | 0 | 9 of 10 |
+
+  In round 2 the texts were nearly the template word for word, and the two judges did not agree: one preferred the writer and the other was split. A result of 7 to 3 can be chance.
+- **The claim check:** M13 rejected 25 of 26 false messages, 6 of 6 named ones and 19 of 20 subtle ones. It also rejected 2 of 12 true messages in free wording, over the bar of 10%. By our reading, it wrongly rejected none of the writer's own drafts. The word list C4 rejected all 38 filled templates and every message that M13 was tested on, true or false, so it tells nothing apart.
+- **Cost:** the client asked for a model-written message and does not get one. The wording is the same for every request of one kind. The test was small, one writer was judged, and no person judged the pairs.
+- **Revisit if:** people prefer the model's text to the template in a blind comparison with the same facts, or a message must carry facts that a template cannot. M13 then needs a lower share of wrong rejections, and C4 is left out.
+
+## D-94 No model decides what a decline comment means, and no second draft is made
+
+- **Chose:** a decline ends the task, as in D-48. The model that would say what a decline comment means (M10) and the corrected second draft are not built. M9 does read each comment, but only to cut secrets from it (D-92). Travel still reads the service's six fixed comments by code (D-55).
+- **Replaced:** the plan in §5.6 to let M10 name the wrong field and then show one corrected draft.
+- **Why:** nothing in our runs needs it. A decline is fixable here when the employee still wants the request and one draft field is wrong. The bar was at least 1 fixable decline in 100 requests, counted in saved runs on worlds that no tester edited.
+  - The count for the bar is 5,763 saved requests of the day 9 runs. They hold 0 fixable declines. 1,120 are from plain runs on the development data. In 1,867 the texts were reworded and the expected answers stayed the same. The other 2,776 are from the generated worlds of ARCHITECTURE.md §7.1: 1,440 from `adversarial`, 654 from `faults`, 528 from `renamed` and 154 from `policy-edges`. So the wording and the data vary, but all of them are built from the same 44 development requests, run many times. They are not independent, and they are not real use.
+  - Two sets of day 9 runs, the hard-seed runs and the trap runs, are not in that count. A tester planted or edited their cases, so they are outside the scope of the bar.
+  - The hard-seed runs, 204 requests with harder cases planted, hold 8. They come from two requests. All 8 name `option_id` and use one fixed comment that `src/workflows/travel/declines.py` reads without a model.
+  - The trap runs, 268 requests, hold 17 declines in all, and 11 of them are not a stop or a wait. All 11 were recorded as `unknown` with no field: 7 IT tickets for requests that a tester had swapped in, and 4 timesheets with a reading error. IT and Timesheet have no table of fixed comments.
+  - In the development data each requote of a changed trip holds one option, so there a second draft could help a new request only. That is a fact about the data. The code sets no such limit.
+- **What worked:** in a prototype the mock confirmed the second draft. 20 of 20 runs that were killed and started again on the corrected path ended right, and so did 4 of 4 with no alternative left. A first batch of these runs was void, because an old mock process held the port. M10 read 56 of 56 unseen comments correctly.
+- **What did not:** on a harder set, written by the author of the test, the small reader took 4 of 19 comments that should be held as "try again", and 2 of 19 in a second run. The bar was none. Such a mistake shows a new draft to an employee who did not ask for one.
+- **Cost:** a decline that names one wrong field ends as `clarify`, although a corrected draft might have been accepted. The employee has to ask again.
+- **Revisit if:** real use shows at least 1 fixable decline in 100 requests. The six fixed comments need no model, so a second draft for those comes first. A build must also stop citing the declined option beside the confirmed one, which the prototype did.
+
 ## Open decisions
 
 Defaults we have taken until the team or the assessors say otherwise. The full list with reasons is in ARCHITECTURE.md section 10. Move a row into the log above when it is settled.
@@ -1250,7 +1290,7 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | What happens to an IT request the policy does not settle? (added 2026-12-18) | Answered 2026-12-18 by Julian: the five defaults in D-45. None raises a second ticket or guesses a level or an owner. Niraj's expected answers changed one related rule (D-49). | closed |
 | What is reported when the employee withholds consent on a new request? (added 2026-12-18) | Answered 2026-12-18 by Julian: `clarify`, reason `declined`. Only a change to an existing trip gives `no_action` (D-47). | closed |
 | Does a route before the confirmation need its own reason? (added 2026-12-18) | Answered 2026-12-18 by Niraj and Julian: no. `confirmed` means the route that ends in a confirmed write (D-48). | closed |
-| Which edges does the task graph add for a stopped task and for a second draft? (added 2026-12-18) | Answered 2026-12-18 by Niraj and Julian: every stop from `preflight` on goes back to `route`. No second draft for now, looked at again on Day 7 (D-48). | closed |
+| Which edges does the task graph add for a stopped task and for a second draft? (added 2026-12-18) | Answered 2026-12-18 by Niraj and Julian: every stop from `preflight` on goes back to `route`. No second draft (D-48, D-94). | closed |
 | Where do a stop in `ask` and a request the pilot does not cover go? (added 2026-12-18) | Both go to `route` as its first pass, which ends the task. The table already has rows for them, and the drawing has no edge yet. | Niraj, before the task graph on Day 6 |
 | Which reason does an IT request with no known level or owner get? (added 2026-12-18) | Answered 2026-12-18 by Julian: `record_unresolved`, from a `resource_unresolved` finding. The message tells the two apart by the facts (D-47). | closed |
 | Is a code's end date inclusive? | Yes | covered by a policy-edge world |
@@ -1267,10 +1307,10 @@ Defaults we have taken until the team or the assessors say otherwise. The full l
 | Travel time when the trip is not approved | Ask the employee | |
 | Is a word blocked when it is private in one record and honest in another? (added 2026-12-23) | Yes. The citation is lost and the write is not (D-57). | Julian |
 | Sequential or parallel requests | Sequential | |
-| Does the client accept a writer other than Neon? (added 2026-12-16, replaces "Which model is Neon?") | Yes, until the client says otherwise (D-24) | Day 3 review |
-| Which models are the writer candidates? (added 2026-12-16) | Not fixed, and tested during development (D-24). Deployed today from other makers than the readers: `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol`, `grok-4.7`. `claude-sonnet-5-5` stays as the comparison. The list is closed before the bake-off. | before the bake-off on Day 8 |
-| May fact sheets go to a second model provider? (added 2026-12-15) | No, until the client agrees | before the bake-off on Day 8 |
-| Does the model also write questions and ticket text? (added 2026-12-15) | No. Only the employee message (D-16). | next client meeting |
+| Does the client accept a writer other than Neon? (added 2026-12-16, replaces "Which model is Neon?") | Closed 2026-12-31: there is no writer (D-93). | closed |
+| Which models are the writer candidates? (added 2026-12-16) | Closed 2026-12-31: there is no writer (D-93). `gpt-6.2-sol` was judged against the templates. | closed |
+| May fact sheets go to a second model provider? (added 2026-12-15) | No. No writer is built, so none is sent (D-93). Ask the client before one is. | closed |
+| Does the model also write questions and ticket text? (added 2026-12-15) | No. No model writes the employee message either (D-93). | closed |
 | Does "do not over-invest in outages" cover the model provider? (added 2026-12-15) | No. Only the company service (D-22). | next client meeting |
 | Does a model call work from each laptop, and what is each deployment's quota? (added 2026-12-16) | A call from one laptop returned a reply on 2026-12-16, after the `Foundry User` role was assigned to both people. The other laptop is not confirmed. Rate limits were read for `claude-haiku-5-5` only (INFRASTRUCTURE.md §2). | before the first model call on Day 4 |
 | Does the sandbox subscription expire or get cleaned up before the final presentation? (added 2026-12-16) | Not checked (INFRASTRUCTURE.md §2) | Day 3 review |

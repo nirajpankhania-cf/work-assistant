@@ -162,7 +162,7 @@ def self_test(t):
         "rewrite an old entry": ("dec", "- **Replaced:** LangGraph.", "- **Replaced:** nothing."),
         "drop a superseded line": ("dec", "- **Superseded by:** ", "- **Was superseded by:** "),
         "drop an index row": ("dec", "| D-07 |", "| D-7 |"),
-        "cite a missing decision": ("arch", "D-14", "D-94"),
+        "cite a missing decision": ("arch", "D-14", "D-99"),
         "point at a missing section": ("edge", "§5.7", "§5.77"),
         "drop a fallback row": ("edge", "| M12 |", "| N12 |"),
         "empty a fallback": ("edge", re.search(r"^\| X6 \|.*$", t["edge"], flags=re.M).group(0), "| X6 | Write routes | - | - | - |"),
