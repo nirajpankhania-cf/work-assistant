@@ -13,6 +13,7 @@ dependencies = [
     "opentelemetry-exporter-otlp-proto-http>=1.46.1,<2",
     "opentelemetry-sdk>=1.46.1,<2",
     "pydantic>=2.14,<3",
+    "requests>=2.34.2,<3",
 ]
 
 [dependency-groups]
