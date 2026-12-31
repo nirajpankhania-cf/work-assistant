@@ -123,11 +123,12 @@ def parser() -> argparse.ArgumentParser:
     )
     watchdog = named.add_parser(
         "watchdog",
-        help="raise an alert when no run finished in time",
+        help="raise an alert when no run finished in time, or when too many model asks needed a fallback",
         description="Says what became of the last run, and raises an alert when no run finished in the"
         " window. A run that dies after another run finished in the window raises no alert until the window"
         " has passed since that finish. So set the window to a little more than the time between two runs,"
-        " and run this check more often than runs are due.",
+        " and run this check more often than runs are due. It also raises an alert when too many"
+        " of the model asks that started in the window needed a fallback or failed.",
     )
     watchdog.add_argument("--out", type=Path, required=True, help="the output folder of the runs")
     watchdog.add_argument(

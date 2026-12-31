@@ -12,7 +12,9 @@ import pytest
 from assistant.lease import LASTS
 from assistant.watchdog import Seen, State, state_of, watch
 from core.journal import JOURNAL_FILE, RunJournal, open_journal
+from core.telemetry.tracing import FOLDER, trace_file
 from tests.journal.rows import OUTCOME
+from tests.report.asked import CLEAN, FAILED, ONE_FALLBACK, leave_asks
 
 NOW = datetime(2031, 3, 7, 9, 0, tzinfo=UTC)
 DAY = timedelta(hours=24)
@@ -232,7 +234,7 @@ def test_watch_gives_the_times_and_the_window(out: Path, run: RunJournal, machin
 
     _, said = machine.watch(out)
 
-    assert said[1:] == [
+    assert said[1:3] == [
         "last start: 2031-03-07 08:00 UTC, last finish: 2031-03-07 08:30 UTC, runs: 1",
         "window: 24 h, checked: 2031-03-07 09:00 UTC",
     ]
@@ -281,3 +283,199 @@ def test_watch_of_a_run_killed_in_the_middle_of_a_write_raises_the_alert(
     code, said = machine.watch(tmp_path / "killed")
 
     assert (code, said[1]) == (3, "the journal cannot be read")
+
+
+# ---------- the model asks ----------
+@pytest.fixture
+def finished(run: RunJournal) -> None:
+    """The missed-run check has nothing to tell."""
+    run.release(_ago(0.5), finished=True)
+
+
+@pytest.mark.usefixtures("finished")
+def test_watch_with_too_many_asks_affected_raises_an_alert_of_its_own(out: Path, machine: Machine) -> None:
+    leave_asks(out / "state", *[ONE_FALLBACK] * 3, *[CLEAN] * 5, started=_ago(1))
+
+    code, _ = machine.watch(out)
+
+    title = "too many model asks needed a fallback or failed"
+    text = (
+        "3 of 8 (37.5%) that started in the window. More than 10% and at least 3 is too many\n"
+        "window: 24 h, checked: 2031-03-07 09:00 UTC"
+    )
+    assert (code, machine.shown) == (3, [(title, text)])
+    assert (out.parent / "pilot.fallbacks.alert.txt").read_text("utf-8") == f"ALERT: {title}\n{text}\n"
+
+
+@pytest.mark.usefixtures("finished")
+@pytest.mark.parametrize(
+    ("hours", "code"), [(24, 3), (24.01, 0), (-24, 3), (-24.01, 0)], ids=["edge", "before", "ahead", "after"]
+)
+def test_watch_counts_only_the_asks_that_started_in_the_window(
+    out: Path, machine: Machine, hours: float, code: int
+) -> None:
+    leave_asks(out / "state", *[FAILED] * 3, started=_ago(hours))
+
+    assert machine.watch(out)[0] == code
+
+
+@pytest.mark.usefixtures("finished")
+def test_watch_with_many_clean_asks_before_the_window_still_sees_the_outage_in_it(
+    out: Path, machine: Machine
+) -> None:
+    leave_asks(out / "state", *[CLEAN] * 60, task_id="T-1", started=_ago(30))
+    leave_asks(out / "state", *[FAILED] * 3, *[CLEAN] * 5, task_id="T-2", started=_ago(1))
+
+    assert machine.watch(out)[0] == 3
+
+
+@pytest.mark.usefixtures("finished")
+def test_watch_with_a_few_asks_affected_says_how_many(out: Path, machine: Machine) -> None:
+    leave_asks(out / "state", ONE_FALLBACK, *[CLEAN] * 7, started=_ago(1))
+
+    code, said = machine.watch(out)
+
+    told = "ok: of the model asks in the window, 1 of 8 (12.5%) needed a fallback or failed"
+    assert (code, said[-1], machine.shown) == (0, told, [])
+
+
+@pytest.mark.usefixtures("finished")
+def test_watch_with_no_ask_in_the_window_says_so(out: Path, machine: Machine) -> None:
+    leave_asks(out / "state", CLEAN, started=_ago(30))
+
+    code, said = machine.watch(out)
+
+    assert (code, said[-1]) == (0, "ok: no model ask in the window")
+
+
+# ---------- trace files that cannot be read ----------
+def _damage_an_ask(state: Path, old: str, new: str) -> None:
+    file = trace_file(state, "T-1")
+    first, ask, *rest = file.read_text("utf-8").splitlines(keepends=True)
+    file.write_text("".join([first, ask.replace(old, new), *rest]), "utf-8")
+
+
+@pytest.mark.usefixtures("finished")
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [('"failed": true', '"fail'), ("2031-", "a planted secret"), ("+00:00", "")],
+    ids=["half a line", "no time", "no zone"],
+)
+def test_watch_with_a_line_it_cannot_read_counts_the_rest(
+    out: Path, machine: Machine, old: str, new: str
+) -> None:
+    leave_asks(out / "state", *[FAILED] * 3, task_id="T-1", started=_ago(1))
+    leave_asks(out / "state", *[FAILED] * 3, task_id="T-2", started=_ago(1))
+    _damage_an_ask(out / "state", old, new)
+
+    code, said = machine.watch(out)
+
+    assert (code, "warning: not counted, because they cannot be read: 1 trace line" in said) == (3, True)
+
+
+@pytest.mark.usefixtures("finished")
+def test_watch_with_a_trace_file_it_cannot_read_counts_the_rest(out: Path, machine: Machine) -> None:
+    leave_asks(out / "state", *[FAILED] * 3, started=_ago(1))
+    (out / "state" / FOLDER / "T-9.jsonl").mkdir()  # nobody can read a folder as a file
+
+    code, said = machine.watch(out)
+
+    assert (code, "warning: not counted, because they cannot be read: 1 trace file" in said) == (3, True)
+
+
+@pytest.mark.usefixtures("finished")
+def test_watch_with_a_trace_folder_it_cannot_list_says_so(out: Path, machine: Machine) -> None:
+    (out / "state" / FOLDER).write_text("a planted secret", encoding="utf-8")
+
+    code, said = machine.watch(out)
+
+    told = "warning: the trace files cannot be read, so no model ask is counted"
+    assert (code, said[0], said[-1]) == (0, "ok: a run finished in the window", told)
+
+
+def test_watch_with_a_trace_folder_it_cannot_list_still_raises_the_alert_of_a_missed_run(
+    out: Path, run: RunJournal, machine: Machine
+) -> None:
+    (out / "state" / FOLDER).write_text("a planted secret", encoding="utf-8")
+
+    code, said = machine.watch(out)
+
+    assert (code, said[0], len(machine.shown)) == (3, "ALERT: no run finished in time", 1)
+
+
+# ---------- two alerts, each with its own end ----------
+def _alert_files(out: Path) -> list[str]:
+    return sorted(path.name for path in out.parent.iterdir() if path.is_file())
+
+
+def test_watch_with_both_alerts_shows_both_and_keeps_a_file_for_each(
+    out: Path, run: RunJournal, machine: Machine
+) -> None:
+    leave_asks(out / "state", *[FAILED] * 3, started=_ago(1))
+
+    code, _ = machine.watch(out)
+
+    assert (code, len(machine.shown)) == (3, 2)
+    assert _alert_files(out) == ["pilot.fallbacks.alert.txt", "pilot.watchdog.alert.txt"]
+
+
+def test_watch_after_the_missed_run_is_over_keeps_the_alert_on_the_asks(
+    out: Path, run: RunJournal, machine: Machine
+) -> None:
+    leave_asks(out / "state", *[FAILED] * 3, started=_ago(1))
+    machine.watch(out)
+    run.release(_ago(), finished=True)
+
+    code, _ = machine.watch(out)
+
+    assert (code, _alert_files(out)) == (3, ["pilot.fallbacks.alert.txt"])
+
+
+def test_watch_after_the_asks_leave_the_window_keeps_the_alert_of_a_missed_run(
+    out: Path, run: RunJournal, machine: Machine
+) -> None:
+    leave_asks(out / "state", *[FAILED] * 3, started=_ago(23))
+    machine.watch(out)
+    machine.now += timedelta(hours=2)
+
+    code, said = machine.watch(out)
+
+    assert (code, _alert_files(out)) == (3, ["pilot.watchdog.alert.txt"])
+    assert "the earlier alert is over, so its file is removed" in said
+
+
+def _no_file_is_readable(traces: Path) -> None:
+    file = traces / "T-1.jsonl"
+    file.unlink()
+    file.mkdir()
+
+
+def _no_folder_is_readable(traces: Path) -> None:
+    shutil.rmtree(traces)
+    traces.write_text("", encoding="utf-8")
+
+
+@pytest.mark.usefixtures("finished")
+@pytest.mark.parametrize("damage", [_no_file_is_readable, _no_folder_is_readable], ids=["file", "folder"])
+def test_watch_that_cannot_read_the_traces_does_not_call_an_earlier_alert_over(
+    out: Path, machine: Machine, damage: Callable[[Path], None]
+) -> None:
+    leave_asks(out / "state", *[FAILED] * 3, task_id="T-1", started=_ago(1))
+    machine.watch(out)
+    damage(out / "state" / FOLDER)
+
+    code, said = machine.watch(out)
+
+    assert (code, _alert_files(out)) == (3, ["pilot.fallbacks.alert.txt"])
+    assert said[-1] == "ALERT: the earlier one on the model asks stands until every trace file can be read"
+
+
+def test_watch_with_too_many_asks_affected_names_no_request(
+    out: Path, run: RunJournal, machine: Machine
+) -> None:
+    leave_asks(out / "state", *[FAILED] * 3, task_id="T-77", started=_ago(1))
+
+    _, said = machine.watch(out)
+
+    kept = [(out.parent / name).read_text("utf-8") for name in _alert_files(out)]
+    assert [text for text in ("T-77", "M1", "timeout") if text in f"{said}{kept}{machine.shown}"] == []

@@ -5,7 +5,7 @@ a request, a draft, an answer or a message.
 """
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from datetime import datetime
 from math import ceil
 from pathlib import Path
@@ -16,7 +16,7 @@ from pydantic import Field, JsonValue
 
 from core.contracts import ContractError, Shape
 from core.journal import JournalReader, only_reading
-from core.telemetry.tracing import trace_file
+from core.telemetry.tracing import FOLDER, trace_file
 
 A_MILLION = 1_000_000
 # Too many model asks needed a fallback or failed when both of these are passed (D-91).
@@ -146,8 +146,19 @@ class Trace(Shape):
 
 
 def trace_of(state_folder: Path, task_id: str) -> Trace:
+    return _read(trace_file(state_folder, task_id))
+
+
+def traces_in(state_folder: Path) -> Iterator[Trace]:
+    """Each trace file in the folder, whatever the journal says. Raises OSError when it cannot list them."""
+    for file in (state_folder / FOLDER).iterdir():
+        if file.suffix == ".jsonl":
+            yield _read(file)
+
+
+def _read(file: Path) -> Trace:
     try:
-        written = trace_file(state_folder, task_id).read_bytes().splitlines()
+        written = file.read_bytes().splitlines()
     except OSError:
         return Trace(lines=(), unread=0, found=False)
     lines, unread = [], 0
