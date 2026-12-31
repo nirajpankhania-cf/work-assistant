@@ -3,7 +3,7 @@
 from datetime import datetime
 from pathlib import Path
 
-from assistant.lease import LASTS
+from assistant.lease import is_alive
 from core.journal import JournalUnread, only_reading
 from core.report.kept import count
 from core.run.worker import RunStopped
@@ -27,8 +27,7 @@ def _send_all(state_folder: Path, phoenix: str, send: Sender, now: datetime) -> 
     except JournalUnread:
         raise RunStopped("there is no journal of a run to read there") from None
     session = runs[0][0].isoformat() if runs else ""  # the run, by when it first started
-    # A heartbeat that is old belongs to a run that was killed, as in `take_lease`.
-    at_work = beat is not None and abs(now - beat) < LASTS
+    at_work = beat is not None and is_alive(beat, now)  # an old heartbeat belongs to a run that was killed
     sent: list[int] = []  # the spans of each request
     every: list[Found] = []
     for task_id in tasks:
