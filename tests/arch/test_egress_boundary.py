@@ -42,7 +42,10 @@ def test_a_caller_that_forgets_the_register_is_seen(call: str) -> None:
 
 
 # ---------- every way out ----------
-SENDS = {"ask", "confirm", "post", "_post", "send", "export", "record_outcome", "record_sealed_draft"}
+SENDS = {
+    *("ask", "confirm", "post", "_post", "send", "export", "record_outcome", "record_sealed_draft"),
+    *("raise_alert", "notify"),
+}
 # Every call in src/ that sends or keeps text. Before you add one, decide what scans it.
 WAYS_OUT = {
     # Scanned: the question by the Liaison, the draft and its extras by preflight before the seal.
@@ -84,6 +87,10 @@ WAYS_OUT = {
     # trace file holds, which was scanned as it was written, and pass the allowlist again.
     "core/telemetry/phoenix.py": {"session.post"},
     "assistant/trace_replay.py": {"send"},
+    # An alert, to a file beside the run folder and to the screen of this Mac (D-91): fixed words, times and
+    # counts, so there is nothing to scan. tests/assistant/ holds each caller of `raise_alert` to that.
+    "assistant/alert.py": {"notify"},
+    "assistant/watchdog.py": {"raise_alert"},
 }
 
 
