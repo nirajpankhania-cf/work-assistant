@@ -526,10 +526,10 @@ def test_read_cut_of_a_later_answer_is_joined_to_the_earlier_one() -> None:
     assert reader.read(["Say fern moss."], ()) == (TextReading(((4, 13),), was_read=True),)
 
 
-@pytest.mark.parametrize("later", ["*#*#", "#*# fern"], ids=["marks", "marks_and_a_word"])
-def test_read_cut_of_marks_is_not_undone_by_a_later_answer(later: str) -> None:
+@pytest.mark.parametrize("later", [[], [(1, "#*# fern")]], ids=["empty", "wider"])
+def test_read_cut_of_marks_is_not_undone_by_a_later_answer(later: Answer) -> None:
     text = "Say *#*# fern."
-    reader = SecretReader(ScriptedModel({text: [[(1, "*#*#"), (1, "reed")], [(1, later)]]}))
+    reader = SecretReader(ScriptedModel({text: [[(1, "*#*#"), (1, "reed")], later]}))
     reader.read([text], ())
 
     ((start, end),) = reader.read([text], ())[0].spans
