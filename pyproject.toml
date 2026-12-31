@@ -10,9 +10,10 @@ dependencies = [
     # An upgrade must pass the structure tests and the kill-and-resume world first.
     "langgraph==1.3.3",
     "langgraph-checkpoint-sqlite>=3.2,<4",
-    "opentelemetry-exporter-otlp-proto-http>=1.46.1,<2",
+    "opentelemetry-exporter-otlp-proto-common>=1.46.1,<2",
     "opentelemetry-sdk>=1.46.1,<2",
     "pydantic>=2.14,<3",
+    "requests>=2.34.2,<3",
 ]
 
 [dependency-groups]
