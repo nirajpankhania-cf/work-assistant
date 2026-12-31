@@ -109,9 +109,9 @@ return tuple(self._read(text, names) for text in texts)'''
 name = "a text with nothing left in it is sent"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
- or not any(map(str.isalnum, text.replace(WITHHELD, "")))'''
+not _has_a_word(text.replace(WITHHELD, ""))'''
 new = '''
-'''
+False'''
 
 [[mutation]]
 name = "all texts are sent as one"
@@ -125,17 +125,17 @@ json.dumps([{"number": 1, "text": text}] * 2'''
 name = "a charge code is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(?:{_ID}|(?i:{_WORK_VALUE}))'''
+(_whole(_ID), *('''
 new = '''
-(?i:{_WORK_VALUE})'''
+(*('''
 
 [[mutation]]
 name = "a charge code in any capitals is kept"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(?:{_ID}|(?i:{_WORK_VALUE}))'''
+(_whole(_ID), *('''
 new = '''
-(?i:{_ID}|{_WORK_VALUE})'''
+(f"(?i:{_whole(_ID)})", *('''
 
 [[mutation]]
 name = "an ISO date is cut"
@@ -261,7 +261,7 @@ rf"{_MONTH_NAME}\s+\d+"'''
 name = "a weekday is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-        _WEEKDAY,
+    _WEEKDAY,
 '''
 new = '''
 '''
@@ -366,89 +366,41 @@ new = '''
 name = "two values joined are cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(?:{_JOINER}{_VALUE})*'''
+(?:{_RANGE_TO}(?:{kind}))?'''
 new = '''
 '''
-
-[[mutation]]
-name = "a long row of near misses is read again and again"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-(?>(?:{_ID}'''
-new = '''
-(?:(?:{_ID}'''
 
 [[mutation]]
 name = "a value joined to a secret is kept"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-{_JOINER}{_VALUE})*{_END})'''
+ if not _has_a_word(run[0])]'''
 new = '''
-{_JOINER}{_VALUE})*)'''
+]'''
 
 [[mutation]]
 name = "a value with 's behind it is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(?:['\u2019]s)?(?='''
+(?i:['\u2019]s|-led)'''
 new = '''
-(?='''
-
-[[mutation]]
-name = "a value that a secret goes on after, past a mark, is kept"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-(?={_MARKS}(?:[{_GAP}]|$))'''
-new = '''
-(?=[{_GAP}]|$|{_MARKS})'''
-
-[[mutation]]
-name = "a value that a secret comes before, up to a mark, is kept"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-rf"(?<![^{_GAP}]){_MARKS}(?P<kept>'''
-new = '''
-rf"(?<!\w)(?P<kept>'''
-
-[[mutation]]
-name = "a value before a mark is cut"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-(?={_MARKS}(?:[{_GAP}]|$))'''
-new = '''
-(?=[{_GAP}]|$)'''
-
-[[mutation]]
-name = "a value before a bracket is cut"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-(?={_MARKS}(?:[{_GAP}]|$))'''
-new = '''
-(?={_MARKS}(?:\s|$))'''
-
-[[mutation]]
-name = "a value after a bracket is cut"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-(?<![^{_GAP}]){_MARKS}'''
-new = '''
-(?<!\S){_MARKS}'''
+(?i:-led)'''
 
 [[mutation]]
 name = "words in capitals with no number are a charge code"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(?=[A-Z][A-Z-]*\d)'''
+[A-Z]{{0,3}}\d{{1,8}}(?:-{_PART})*'''
 new = '''
-(?=[A-Z])'''
+[A-Z]{{0,3}}\d{{0,8}}(?:-{_PART})*'''
 
 [[mutation]]
 name = "numbers joined by dashes are a charge code"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(?=[A-Z][A-Z-]*\d)'''
+(?=[A-Z]+\d*-)'''
 new = '''
-(?=[A-Z-]*\d)'''
+(?=\w+-)'''
 
 [[mutation]]
 name = "a long word with a number behind it is part of a charge code"
@@ -462,9 +414,9 @@ new = '''
 name = "a charge code with words behind its number is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-{_PART}(?:-{_PART})+'''
+\d{{1,8}}(?:-{_PART})*'''
 new = '''
-(?:[A-Z]+-)+[A-Z]{0,3}\d{1,8}'''
+\d{{1,8}}'''
 
 [[mutation]]
 name = "a word that starts like a month is a date"
@@ -486,7 +438,7 @@ new = '''
 name = "a mark left over beside a value is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
- if any(map(str.isalnum, text[slice(*run)])) or run in spans)'''
+ if _has_a_word(text[slice(*run)]) or run in named)'''
 new = '''
 )'''
 
@@ -494,7 +446,7 @@ new = '''
 name = "a secret of marks only is not cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
- or run in spans)'''
+ or run in named)'''
 new = '''
 )'''
 
@@ -502,8 +454,7 @@ new = '''
 name = "a value that must stay is cut with the words around it"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-    gone -= {at for start, end in kept for at in range(start, end)}
-'''
+ - _at(_kept(text, [*names, *parts]))'''
 new = '''
 '''
 
@@ -511,57 +462,33 @@ new = '''
 name = "the marker is cut again"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(*marks, *chain'''
+return markers + ['''
 new = '''
-(*chain'''
+return ['''
 
 [[mutation]]
 name = "a known name inside a quote is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-*chain.from_iterable(found))'''
+, *(_spelled(name) for name in names)'''
 new = '''
-*chain.from_iterable(found[:0]))'''
+'''
 
 [[mutation]]
 name = "a known name is kept in its own capitals only"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(_spelled(name), text, re.I)'''
+f"(?i:{_whole(words)})"'''
 new = '''
-(_spelled(name), text)'''
-
-[[mutation]]
-name = "a known name inside a longer word is kept"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-(?<![\w-]){words}'''
-new = '''
-{words}'''
-
-[[mutation]]
-name = "a known name at the start of a longer word is kept"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-(?:-led|['\u2019]s)?(?![\w-])'''
-new = '''
-(?:-led|['\u2019]s)?'''
+_whole(words)'''
 
 [[mutation]]
 name = "a known name with -led behind it is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-(?:-led|['\u2019]s)?'''
+(?i:['\u2019]s|-led)'''
 new = '''
-(?:['\u2019]s)?'''
-
-[[mutation]]
-name = "a known name with 's behind it leaves the 's cut"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-(?:-led|['\u2019]s)?'''
-new = '''
-(?:-led)?'''
+(?i:['\u2019]s)'''
 
 [[mutation]]
 name = "a mark in a known name stands for any letter"
@@ -599,57 +526,17 @@ for word in name.split()'''
 name = "part of a known name is cut"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
- if not _is_short_for(quote, names)'''
+[*names, *parts]'''
 new = '''
-'''
-
-[[mutation]]
-name = "words in another order are part of a known name"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-f" {each} " in f" {_plain(name)} " for name'''
-new = '''
-set(each.split()) <= set(_plain(name).split()) for name'''
+names'''
 
 [[mutation]]
 name = "half a word is part of a known name"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-f" {each} " in f" {_plain(name)} "'''
+re.search(short, name)'''
 new = '''
-each in _plain(name)'''
-
-[[mutation]]
-name = "part of a known name with 's behind it is cut"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-, plain.removesuffix("'s")'''
-new = '''
-'''
-
-[[mutation]]
-name = "part of a known name with -led behind it is cut"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-, plain.removesuffix("-led")'''
-new = '''
-'''
-
-[[mutation]]
-name = "part of a known name with the other apostrophe is cut"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-.replace("\u2019", "'")'''
-new = '''
-'''
-
-[[mutation]]
-name = "part of a known name with its accents apart is cut"
-file = "../../src/core/gateway/secret_reader.py"
-old = '''
-normalize("NFC", words)'''
-new = '''
-words'''
+quote.casefold() in name.casefold()'''
 
 [[mutation]]
 name = "a number is part of a known name"
@@ -692,3 +579,75 @@ old = '''
 '''
 new = '''
 '''
+
+[[mutation]]
+name = "a value ends inside a longer row of digits"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?!\w|(?<=\d)[-\u2013\u2014:./]\d)'''
+new = '''
+(?!\w)'''
+
+[[mutation]]
+name = "a value ends inside a word"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?!\w|(?<=\d)['''
+new = '''
+(?!(?<=\d)['''
+
+[[mutation]]
+name = "a long row of near misses is read again and again"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?<![A-Z\d]-)'''
+new = '''
+'''
+
+[[mutation]]
+name = "a range of dates with a slash is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+|/(?=\d{{4}}-))'''
+new = '''
+)'''
+
+[[mutation]]
+name = "any two values with a slash between them are one row"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+/(?=\d{{4}}-)'''
+new = '''
+/'''
+
+[[mutation]]
+name = "a value of two words is kept in half"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+"." if at in covered else'''
+new = '''
+"." if at in covered and not letter.isspace() else'''
+
+[[mutation]]
+name = "a run with a marker in it is not covered"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+_ENDINGS, _MARKER, *'''
+new = '''
+_ENDINGS, *'''
+
+[[mutation]]
+name = "marks that stand alone are kept in a secret"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ if _has_a_word(text[slice(*run)])]'''
+new = '''
+]'''
+
+[[mutation]]
+name = "part of a known name with 's or -led behind it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+re.sub(rf"{_ENDINGS}$", "", quote)'''
+new = '''
+quote'''
