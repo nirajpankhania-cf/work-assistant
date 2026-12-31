@@ -1,13 +1,13 @@
 """The numbers of a run as one HTML file. It needs no server and loads nothing (ARCHITECTURE.md §7.3)."""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from html import escape
 
-from core.report.ops import Metrics, Request
+from core.report.ops import TOO_MANY, Metrics, Request
 
 NOT_MEASURED = (
     "Unnecessary questions and forbidden attempts: only the service's own audit knows them.",
-    "Guard trips and fallbacks: the trace records them, but this report does not count them.",
+    "Guard trips, and which fallback was used: the trace records them, but this report does not count them.",
     "Tokens of a model call that was tried again: only the reply that was used is counted, so the real cost "
     "can be higher.",
     "The time of a start that was killed: its trace has no end.",
@@ -73,7 +73,7 @@ def page(found: Metrics, traces: str) -> str:
         f"<style>{_STYLE}</style></head><body><main>",
         *_top(found),
         *_tiles(found),
-        *(_alerts(found.alerts) if found.alerts else ()),
+        *_alerts(found),
         "<section><h2>By workflow</h2>",
         _table(
             ("Workflow", "#Requests", "Outcomes", "Median time", "#95% within", "Median cost", "#95% within"),
@@ -114,10 +114,11 @@ def page(found: Metrics, traces: str) -> str:
 def _top(found: Metrics) -> Iterable[str]:
     flagged = sum(bool(request.alerts) for request in found.requests)
     look = "1 request needs a look" if flagged == 1 else f"{flagged} requests need a look"
-    status = (
-        f'<span class="status bad">{look}</span>' if flagged else '<span class="status good">No alerts</span>'
-    )
-    yield f"<header><h1>Run report</h1>{status}"
+    bad = [*([look] if flagged else []), *(["The run needs a look"] if found.asks.too_many else [])]
+    yield "<header><h1>Run report</h1>"
+    yield from (f'<span class="status bad">{each}</span>' for each in bad)
+    if not bad:
+        yield '<span class="status good">No alerts</span>'
     for run in found.runs:
         ended = f"to {run.finished:%H:%M:%S} UTC" if run.finished else "UTC, not finished"
         yield f'<span class="quiet">{run.started:%d %B %Y, %H:%M:%S} {ended}</span>'
@@ -133,6 +134,11 @@ def _tiles(found: Metrics) -> Iterable[str]:
         ("Requests finished", f"{found.finished} of {found.started}", ""),
         ("Writes", landed, ", ".join(f"{n} {kind}" for kind, n in found.writes.items())),
         ("Questions to employees", found.questions, ""),
+        (
+            "Model asks",
+            found.asks.total,
+            f"{found.asks.counted()} needed a fallback or failed" if found.asks.total else "",
+        ),
         ("First draft confirmed", first, f"declined: {declines}" if declines else "of requests with a draft"),
         ("Median time", _time(time.median) if time else "unknown", "for one request"),
         (
@@ -150,10 +156,15 @@ def _tiles(found: Metrics) -> Iterable[str]:
     yield "</div>"
 
 
-def _alerts(alerts: Mapping[str, int]) -> Iterable[str]:
-    yield "<section><h2>Alerts</h2><ul>"
-    yield from (f'<li class="alert">{escape(name)}: {number}</li>' for name, number in alerts.items())
-    yield "</ul></section>"
+def _alerts(found: Metrics) -> Iterable[str]:
+    """Those of requests with how many have each, and that of the whole run by itself."""
+    alerts = [f"{name}: {number}" for name, number in found.alerts.items()]
+    if found.asks.too_many:
+        alerts.append(f"Of the whole run: {TOO_MANY}, {found.asks.counted()}")
+    if alerts:
+        yield "<section><h2>Alerts</h2><ul>"
+        yield from (f'<li class="alert">{escape(alert)}</li>' for alert in alerts)
+        yield "</ul></section>"
 
 
 def _workflows(found: Metrics) -> Iterable[Sequence[object]]:

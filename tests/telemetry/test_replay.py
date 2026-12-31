@@ -92,6 +92,18 @@ def test_span_has_the_time_of_its_line(tmp_path: Path) -> None:
     )
 
 
+def test_span_says_where_it_comes_from_with_nothing_from_the_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OTEL_RESOURCE_ATTRIBUTES", "team=Heron42lake")
+    monkeypatch.setenv("OTEL_SERVICE_NAME", "Heron42lake")
+
+    [span] = _found(tmp_path, _begun(), _ended()).spans
+
+    named = {"service.name": "assistant", "openinference.project.name": "assistant"}
+    assert dict(span.resource.attributes) == named
+
+
 def test_span_of_a_model_call_has_the_names_that_phoenix_reads(tmp_path: Path) -> None:
     said = {"llm.model_name": "m-1", "llm.token_count.prompt": 7, "llm.token_count.completion": 2}
 

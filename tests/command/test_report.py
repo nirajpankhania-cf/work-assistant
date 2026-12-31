@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from assistant.cli import main
+from tests.report.asked import FAILED, leave_asks
 from tests.report.test_ops import WRITTEN, _journal, _post, _reader, _trace
 
 
@@ -84,3 +85,17 @@ def test_report_needs_no_service_url(worked: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.delenv("ASSISTANT_SERVICE_URL", raising=False)
 
     assert main(["report", "--out", str(worked)]) == 0
+
+
+def test_report_of_a_run_with_too_many_asks_affected_says_so_apart_from_the_alerts_of_requests(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _journal(tmp_path / "state", "ended")
+    leave_asks(tmp_path / "state", FAILED, FAILED, FAILED)
+
+    exit_code = main(["report", "--out", str(tmp_path)])
+
+    said = (
+        "1 of 1 requests, 0 alerts. Of the whole run: too many model asks needed a fallback or failed, 3 of 3"
+    )
+    assert (exit_code, said in capsys.readouterr().out) == (0, True)

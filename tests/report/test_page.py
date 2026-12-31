@@ -5,6 +5,7 @@ from pathlib import Path
 
 from core.report.ops import Metrics, metrics_of
 from core.report.page import page
+from tests.report.asked import CLEAN, FAILED, FOUR_FALLBACKS, leave_asks
 from tests.report.test_ops import PRICES, WRITTEN, _journal, _post, _reader, _trace
 
 
@@ -81,3 +82,34 @@ def test_page_does_not_count_a_write_with_no_receipt_as_written(tmp_path: Path) 
     shown = page(_found(tmp_path, "sealed", "confirmed", "sent", "ended"), "traces")
 
     assert '<span class="quiet">Writes</span><b>0</b><span class="quiet">1 no receipt</span>' in shown
+
+
+# ---------- the model asks ----------
+def _asked(folder: Path, *asks: tuple[int, bool]) -> str:
+    _journal(folder, "ended")
+    leave_asks(folder, *asks)
+    return page(metrics_of(folder, PRICES), "traces")
+
+
+def test_page_shows_the_asks_and_how_many_needed_a_fallback_or_failed(tmp_path: Path) -> None:
+    shown = _asked(tmp_path, CLEAN, FOUR_FALLBACKS)
+
+    tile = '<b>2</b><span class="quiet">1 of 2 (50.0%) needed a fallback or failed</span>'
+    assert f'<span class="quiet">Model asks</span>{tile}' in shown
+
+
+def test_page_with_too_many_asks_affected_says_that_the_alert_is_of_the_run(tmp_path: Path) -> None:
+    shown = _asked(tmp_path, FAILED, FAILED, FAILED)
+
+    alert = "Of the whole run: too many model asks needed a fallback or failed, 3 of 3 (100.0%)"
+    assert f'<li class="alert">{alert}</li>' in shown
+    assert ("No alerts" in shown, "The run needs a look" in shown) == (False, True)
+
+
+def test_page_with_a_few_asks_affected_has_no_alert(tmp_path: Path) -> None:
+    assert "No alerts" in _asked(tmp_path, FAILED, FAILED)
+
+
+def test_page_of_a_run_with_no_ask_gives_no_share(tmp_path: Path) -> None:
+    tile = '<span class="quiet">Model asks</span><b>0</b><span class="quiet"></span>'
+    assert tile in _asked(tmp_path)

@@ -45,6 +45,10 @@ def all_clear(name: str, out: Path) -> tuple[str, ...]:
     return ("the earlier alert is over, so its file is removed",)
 
 
+def stands(name: str, out: Path) -> bool:
+    return os.path.exists(_file(name, out))
+
+
 def _write(alert: Alert, file: Path, state_folder: Path) -> str:
     try:
         # A new file there would make the next run take its journal for a lost one, and send nothing (§5.5).
