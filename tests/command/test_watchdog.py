@@ -48,3 +48,21 @@ def test_watchdog_with_a_window_that_is_no_time_is_refused(
         main(["watchdog", "--out", str(tmp_path), "--window-hours", hours])
 
     assert "argument --window-hours: not a number of hours up to a year" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "told",
+    [
+        "dies after another run finished in the window raises no alert until the window has passed",
+        "set the window to a little more than the time between two runs",
+        "run this check more often than runs are due",
+    ],
+    ids=["what it does not tell", "the window to set", "how often to check"],
+)
+def test_watchdog_help_names_the_dead_run_it_does_not_tell_of(
+    capsys: pytest.CaptureFixture[str], told: str
+) -> None:
+    with pytest.raises(SystemExit):
+        main(["watchdog", "--help"])
+
+    assert told in " ".join(capsys.readouterr().out.split())  # the help breaks its lines to fit the terminal

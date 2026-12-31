@@ -151,7 +151,9 @@ For runs on a schedule. This says what became of the last run in that folder:
 uv run assistant watchdog --out runs/dev
 ```
 
-It raises an alert when no run finished in the last 26 hours and none that started in that time is still at work. Give another window with `--window-hours`: a little more than the time between two runs. It never starts a run and changes nothing in the run folder. If `ASSISTANT_STATE_DIR` is set for the run, set it here too.
+It raises an alert when no run finished in the last 26 hours and none that started in that time is still at work. It never starts a run and changes nothing in the run folder. If `ASSISTANT_STATE_DIR` is set for the run, set it here too.
+
+**What it does not tell you at once:** a run that dies after another run finished in the window raises no alert until the window has passed since that finish. So set the window with `--window-hours` to a little more than the time between two runs, and run the check more often than runs are due.
 
 | Exit code | Meaning |
 | --- | --- |

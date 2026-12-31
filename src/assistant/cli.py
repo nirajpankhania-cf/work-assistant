@@ -121,7 +121,14 @@ def parser() -> argparse.ArgumentParser:
         default="http://127.0.0.1:6006",
         help="where scripts/phoenix.sh says it is. This machine only. Default: %(default)s",
     )
-    watchdog = named.add_parser("watchdog", help="raise an alert when no run finished in time")
+    watchdog = named.add_parser(
+        "watchdog",
+        help="raise an alert when no run finished in time",
+        description="Says what became of the last run, and raises an alert when no run finished in the"
+        " window. A run that dies after another run finished in the window raises no alert until the window"
+        " has passed since that finish. So set the window to a little more than the time between two runs,"
+        " and run this check more often than runs are due.",
+    )
     watchdog.add_argument("--out", type=Path, required=True, help="the output folder of the runs")
     watchdog.add_argument(
         "--window-hours",
