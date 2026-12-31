@@ -208,6 +208,8 @@ def _work_the_queue(
         raise RunStopped("the start checks did not end in time") from None
     if prepared is None:
         write_submission(options.out, ())
+        with suppress(Exception):  # the file is complete, and a lease nobody lets go runs out by itself
+            journal.release(datetime.now(UTC), finished=True)
         return 0
     tasks, setup = prepared
 
