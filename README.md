@@ -143,6 +143,8 @@ uv run assistant trace replay --out runs/dev
 
 Each start of a request is one trace in the project `assistant`, so a request that was started again has more than one. The same command again adds nothing twice.
 
+Phoenix opens on the last 7 days, so choose a longer time range on the page to see an older run.
+
 ## Know when no run finished
 
 For runs on a schedule. This says what became of the last run in that folder:
