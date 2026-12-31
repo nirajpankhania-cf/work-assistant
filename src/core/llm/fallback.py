@@ -26,6 +26,20 @@ class Provider(Protocol):
     def send(self, prompt: Prompt, deadline: float) -> Answer | Failed: ...
 
 
+class _Breaker:
+    """Skips the provider for a while after too many calls in a row with no service."""
+
+    def __init__(self) -> None:
+        self._silent_in_a_row, self.skip_until = 0, float("-inf")
+
+    def count(self, sent: Answer | Failed, now: float) -> None:
+        """Any answer, even a refusal or a 429, shows the provider is alive."""
+        silent = isinstance(sent, Failed) and sent.then == "retry" and sent.kind != "throttled"
+        self._silent_in_a_row = self._silent_in_a_row + 1 if silent else 0
+        if self._silent_in_a_row >= _DEAD_AFTER:
+            self.skip_until = now + _SKIPPED_FOR
+
+
 class Ladder:
     def __init__(
         self,
@@ -38,7 +52,8 @@ class Ladder:
     ) -> None:
         self._provider, self._roles, self._prompts = provider, roles, prompts
         self._clock, self._sleep, self._fell_back = clock, sleep, fell_back
-        self._silent_in_a_row, self._skip_until = 0, float("-inf")
+        # M9 reads before every other call, so its failures stop only M9. The first breaker stops M9 too.
+        self._breaker, self._breaker_of_m9 = _Breaker(), _Breaker()
 
     def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
         """One valid reading, or one ModelFailure. Never an empty reading in place of a failure."""
@@ -49,17 +64,18 @@ class Ladder:
         failure: FailureKind = "skipped"
         called = False  # a model that was skipped was not moved away from
         models = chain(call.role, self._roles)
+        breaker = self._breaker_of_m9 if call.call_id == "M9" else self._breaker
         for deployment in models:
             turns: tuple[Turn, ...] = (Turn("user", call.input),)
             repaired, timed_out, waits = False, False, iter(_WAITS)
             rung = 3 if called else None  # of §8.1, when the next call is a fallback
-            while self._may_call(deadline):
+            while self._may_call(deadline, breaker):
                 if rung is not None:
                     with suppress(Exception):  # a report of a rung is never worth the request
                         self._fell_back(call.call_id, rung)
                 called = True
                 sent = self._provider.send(Prompt(deployment, instructions, turns, schema), deadline)
-                self._count(sent)
+                breaker.count(sent, self._clock())
                 if isinstance(sent, Answer):
                     read = _validated(output, sent.text)
                     if not isinstance(read, str):
@@ -85,20 +101,14 @@ class Ladder:
                     timed_out = True
                 if wait is None or self._clock() + max(wait, sent.wait) >= deadline:
                     break
-                if self._may_call(deadline):
+                if self._may_call(deadline, breaker):
                     self._sleep(max(wait, sent.wait))
                     rung = 2
         raise ModelFailure(call.call_id, failure)
 
-    def _may_call(self, deadline: float) -> bool:
-        return self._clock() < deadline and self._clock() >= self._skip_until
-
-    def _count(self, sent: Answer | Failed) -> None:
-        """Any answer, even a refusal or a 429, shows the provider is alive."""
-        silent = isinstance(sent, Failed) and sent.then == "retry" and sent.kind != "throttled"
-        self._silent_in_a_row = self._silent_in_a_row + 1 if silent else 0
-        if self._silent_in_a_row >= _DEAD_AFTER:
-            self._skip_until = self._clock() + _SKIPPED_FOR
+    def _may_call(self, deadline: float, breaker: _Breaker) -> bool:
+        skip_until = max(breaker.skip_until, self._breaker.skip_until)
+        return self._clock() < deadline and self._clock() >= skip_until
 
 
 def _validated[OutputT: Shape](output: type[OutputT], text: str) -> OutputT | str:

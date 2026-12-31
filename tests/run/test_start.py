@@ -6,11 +6,13 @@ from typing import Any
 
 import pytest
 
-from core.gateway.client import ScopeRefused
+from core.gateway.client import ScopeRefused, TaskGateway
 from core.ports.service import ServiceFailure, ServiceRead
 from core.run import start
 from core.run.queue import Received
 from core.run.worker import RunStopped
+from tests.llm.fakes import OnlySmallAnswers
+from tests.run.test_not_covered import TWO_ITEMS
 from tests.workflows.reader_model import Model
 
 HEALTHY = {"status": "ok", "as_of": "2031-03-07"}
@@ -135,6 +137,16 @@ def test_check_readers_first_request_with_ids_the_gateway_refuses_tries_the_next
 
     with pytest.raises(RunStopped, match="no reader model answers"):
         start.check_readers([{**TASK, "task_id": "T/0"}, TASK], date(2031, 3, 7), Model(None), checked)
+
+
+def test_check_readers_goes_on_when_only_the_models_of_m9_are_down() -> None:
+    provider = OnlySmallAnswers(TWO_ITEMS)
+    models = provider.ladder()
+    gateway = TaskGateway("http://service.test", "T-1", "E-1", models=models)
+
+    start.check_readers([TASK], date(2031, 3, 7), models, gateway.checked_request)
+
+    assert provider.asked == ["mid"] * 3 + ["large"] * 2 + ["small"]
 
 
 # ---------- the state folder ----------

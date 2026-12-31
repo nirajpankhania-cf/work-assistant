@@ -102,6 +102,46 @@ def test_throttled_provider_is_alive_and_is_not_skipped() -> None:
     assert setup.ask().model == "small"
 
 
+# ---------- M9, which reads before every other call, stops only itself (§8.1) ----------
+def _asks_m9(setup: Setup) -> str:
+    """How M9 fails, or the model that answered it."""
+    try:
+        return str(setup.ask(call_id="M9", role="reader.mid").model)
+    except ModelFailure as failure:
+        return failure.kind
+
+
+def test_m9_that_fails_five_times_does_not_stop_the_other_calls() -> None:
+    setup = Setup(*[DROPPED] * 5, ok())
+    _asks_m9(setup)
+
+    assert setup.ask().model == "small"
+
+
+def test_m9_that_fails_five_times_is_not_called_again_for_60_seconds() -> None:
+    setup = Setup(*[DROPPED] * 6, ok())
+    _asks_m9(setup)
+    setup.clock.now += 50.0
+
+    assert (_asks_m9(setup), setup.wire.deployments) == ("skipped", ["mid"] * 3 + ["large"] * 2)
+
+
+def test_m9_is_skipped_while_the_other_calls_are() -> None:
+    setup = Setup(*[DROPPED] * 5, ok())
+    _fails(setup)
+
+    assert (_asks_m9(setup), len(setup.wire.sent)) == ("skipped", 5)
+
+
+def test_m9_that_answers_does_not_start_the_count_of_the_other_calls_again() -> None:
+    setup = Setup(*[TIMEOUT] * 3, ok(), *[TIMEOUT] * 2)
+    _fails(setup)
+    _asks_m9(setup)
+    _fails(setup)
+
+    assert (_fails(setup), len(setup.wire.sent)) == ("skipped", 6)
+
+
 # ---------- a failure is never read as a value ----------
 def test_number_outside_its_limit_is_never_sent_back_to_be_changed() -> None:
     setup = Setup(*[reply('{"minutes": 0}')] * 3)

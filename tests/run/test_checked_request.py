@@ -13,16 +13,19 @@ from typing import Any
 import httpx
 import pytest
 
+from assistant.agents import agents_for
 from core.contracts import Outcome, RequestFrame
 from core.gateway.client import TaskGateway
+from core.ports.model import ModelPort
 from core.report.outcome import CUT_SECRET_NOTICE
 from core.run.queue import Received
 from core.run.task import Settings, run_task
 from core.telemetry.tracing import TracedModels, Tracing
 from tests.gateway.finds import FindsSecrets
+from tests.llm.fakes import OnlySmallAnswers
 from tests.run import standins
 from tests.run.conftest import NOW
-from tests.run.test_not_covered import POLICIES, Picks
+from tests.run.test_not_covered import POLICIES, TWO_ITEMS, Picks
 from tests.run.test_restart import QUEUED, Service
 
 SECRET = "juniper"
@@ -41,11 +44,14 @@ def work(tmp_path: Path, reader: FindsSecrets) -> Work:
     """Works the one request in a process of its own, on the same state folder each time."""
 
     def work_it(
-        framer: Callable[[Received], RequestFrame] = standins.frame, attempt: int = 1, **changed: Any
+        framer: Callable[[Received], RequestFrame] = standins.frame,
+        attempt: int = 1,
+        m9: ModelPort = reader,
+        **changed: Any,
     ) -> Outcome:
         tracing = Tracing()
         connect = partial(
-            TaskGateway, transport=httpx.MockTransport(Service()), models=TracedModels(reader, tracing)
+            TaskGateway, transport=httpx.MockTransport(Service()), models=TracedModels(m9, tracing)
         )
         settings = Settings(
             "http://service.test",
@@ -113,6 +119,16 @@ def test_run_task_when_the_reader_fails_frames_the_request_as_the_patterns_left_
     work(framer)
 
     assert [task["utterance"] for task in framed] == [TOLD]
+
+
+def test_run_task_with_only_the_models_of_m9_down_has_m1_read_the_request(work: Work) -> None:
+    provider = OnlySmallAnswers(TWO_ITEMS)
+    models = provider.ladder()
+
+    outcome = work(agents_for(models, standins.ON, {}, lambda _: None).frame, m9=models)
+
+    assert provider.asked == ["mid"] * 3 + ["large"] * 2 + ["small"]
+    assert outcome.action == "no_action"  # as M1 read it. A request that nobody read ends as `clarify`.
 
 
 def test_run_task_again_with_the_reader_down_does_not_save_the_secret(

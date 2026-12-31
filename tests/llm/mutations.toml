@@ -81,17 +81,17 @@ new = '''if False:'''
 [[mutation]]
 name = "a model that is skipped is reported as a fallback"
 file = "../../src/core/llm/fallback.py"
-old = '''            while self._may_call(deadline):
+old = '''            while self._may_call(deadline, breaker):
 '''
-new = '''            if not self._may_call(deadline):
+new = '''            if not self._may_call(deadline, breaker):
                 self._fell_back(call.call_id, 3)
-            while self._may_call(deadline):
+            while self._may_call(deadline, breaker):
 '''
 
 [[mutation]]
 name = "a dead provider is skipped for good"
 file = "../../src/core/llm/fallback.py"
-old = '''self._clock() + _SKIPPED_FOR'''
+old = '''now + _SKIPPED_FOR'''
 new = '''float("inf")'''
 
 [[mutation]]
@@ -105,6 +105,24 @@ name = "throttling counts as a dead provider"
 file = "../../src/core/llm/fallback.py"
 old = ''' and sent.kind != "throttled"'''
 new = ''''''
+
+[[mutation]]
+name = "a failing M9 stops the other calls"
+file = "../../src/core/llm/fallback.py"
+old = '''self._breaker_of_m9 if call.call_id == "M9" else self._breaker'''
+new = '''self._breaker'''
+
+[[mutation]]
+name = "an M9 that is down is called again and again"
+file = "../../src/core/llm/fallback.py"
+old = '''self._breaker_of_m9 if call.call_id == "M9" else self._breaker'''
+new = '''_Breaker() if call.call_id == "M9" else self._breaker'''
+
+[[mutation]]
+name = "M9 is called while the provider is dead for the others"
+file = "../../src/core/llm/fallback.py"
+old = '''max(breaker.skip_until, self._breaker.skip_until)'''
+new = '''breaker.skip_until'''
 
 [[mutation]]
 name = "a content-filter block is retried on the same deployment"
