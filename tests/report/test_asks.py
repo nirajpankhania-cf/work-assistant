@@ -42,6 +42,14 @@ def test_asks_in_two_files_with_the_same_ids_keeps_their_fallbacks_apart(tmp_pat
     assert (found.total, found.affected) == (2, 1)
 
 
+def test_asks_in_an_ask_whose_line_is_there_twice_is_one_ask(tmp_path: Path) -> None:
+    lines = leave_asks(tmp_path, FAILED).lines
+
+    found = asks_in([(*lines, *lines)])
+
+    assert (found.total, found.affected) == (1, 1)
+
+
 def test_asks_in_no_file_is_no_ask() -> None:
     found = asks_in([])
 

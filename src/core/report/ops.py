@@ -177,7 +177,8 @@ def asks_in(files: Iterable[Iterable[Line]], wanted: Callable[[Line], bool] = la
     for file in files:
         lines = list(file)  # an ID names one line in its own file only
         fell_back = {line.parent for line in lines if line.kind == "fallback"}
-        asks = [line for line in lines if line.kind == "model" and wanted(line)]
+        asked = {(line.id, line.started): line for line in lines if line.kind == "model"}  # a copy adds none
+        asks = [line for line in asked.values() if wanted(line)]
         total += len(asks)
         affected += sum(ask.failed or ask.id in fell_back for ask in asks)
     share = affected / total if total else 0.0
