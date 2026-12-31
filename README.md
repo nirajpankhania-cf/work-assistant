@@ -161,7 +161,7 @@ It raises one alert when no run finished in the last 26 hours and none that star
 | 3 | At least one alert. A file for each says why: `runs/dev.watchdog.alert.txt` for a missed run, `runs/dev.fallbacks.alert.txt` for the model asks. A Mac shows a notification for each |
 | 1, 2 or 130 | The watchdog itself did not work: an error, a wrong option or Ctrl-C |
 
-Each file is there only while its alert stands. The next check that finds that part well removes it. The alert on the model asks goes away when enough later asks go well, or when the bad ones are older than the window. If the file or the notification fails, the output says so and the exit code is still 3.
+Each file is there only while its alert stands. Until then every check raises the alert again and shows its notification again. The next check that finds that part well removes it. The alert on the model asks goes away when enough later asks go well, or when the bad ones are older than the window. If the file or the notification fails, the output says so and the exit code is still 3.
 
 | The alert says | Do this |
 | --- | --- |
