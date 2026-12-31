@@ -110,7 +110,7 @@ Two facts drive most entries:
 | D-91 | 2026-12-31 | The operator is told when no run finished in time, and when too many model asks needed a fallback | Chosen by Niraj. Julian to confirm |
 | D-92 | 2026-12-31 | A model reads the employee's texts for the secrets that the patterns miss | Chosen by Niraj. Julian to confirm |
 | D-93 | 2026-12-31 | No model writes the employee message. The writer and its claim check were tested and stopped | Chosen by Niraj. Julian to confirm |
-| D-94 | 2026-12-31 | No model reads decline comments, and no second draft is made. Both were tested and stopped | Chosen by Niraj. Julian to confirm |
+| D-94 | 2026-12-31 | No model decides what a decline comment means, and no second draft is made. Both were tested and stopped | Chosen by Niraj. Julian to confirm |
 
 ---
 
@@ -1263,12 +1263,12 @@ Two facts drive most entries:
 - **Cost:** the client asked for a model-written message and does not get one. The wording is the same for every request of one kind. The test was small, one writer was judged, and no person judged the pairs.
 - **Revisit if:** people prefer the model's text to the template in a blind comparison with the same facts, or a message must carry facts that a template cannot. M13 then needs a lower share of wrong rejections, and C4 is left out.
 
-## D-94 No model reads decline comments, and no second draft is made
+## D-94 No model decides what a decline comment means, and no second draft is made
 
-- **Chose:** a decline ends the task, as in D-48. The model that reads decline comments (M10) and the corrected second draft are not built. Travel still reads the service's six fixed comments by code (D-55).
+- **Chose:** a decline ends the task, as in D-48. The model that would say what a decline comment means (M10) and the corrected second draft are not built. M9 does read each comment, but only to cut secrets from it (D-92). Travel still reads the service's six fixed comments by code (D-55).
 - **Replaced:** the plan in §5.6 to let M10 name the wrong field and then show one corrected draft.
 - **Why:** nothing in our runs needs it. A decline is fixable here when the employee still wants the request and one draft field is wrong. The bar was at least 1 fixable decline in 100 requests, counted in saved runs on worlds that no tester edited.
-  - The count for the bar is 5,763 saved requests of the day 9 runs. They hold 0 fixable declines. They are the same development requests run many times, some reworded or renamed, so they are not independent.
+  - The count for the bar is 5,763 saved requests of the day 9 runs. They hold 0 fixable declines. 1,120 are from plain runs on the development data. In 1,867 the texts were reworded and the expected answers stayed the same. The other 2,776 are from the generated worlds of ARCHITECTURE.md §7.1: 1,440 from `adversarial`, 654 from `faults`, 528 from `renamed` and 154 from `policy-edges`. So the wording and the data vary, but all of them are built from the same 44 development requests, run many times. They are not independent, and they are not real use.
   - Two sets of day 9 runs, the hard-seed runs and the trap runs, are not in that count. A tester planted or edited their cases, so they are outside the scope of the bar.
   - The hard-seed runs, 204 requests with harder cases planted, hold 8. They come from two requests. All 8 name `option_id` and use one fixed comment that `src/workflows/travel/declines.py` reads without a model.
   - The trap runs, 268 requests, hold 17 declines in all, and 11 of them are not a stop or a wait. All 11 were recorded as `unknown` with no field: 7 IT tickets for requests that a tester had swapped in, and 4 timesheets with a reading error. IT and Timesheet have no table of fixed comments.
