@@ -13,6 +13,7 @@ from core.orchestration.graph import Bodies, run_to_end, task_graph
 from core.orchestration.state import TaskState
 from core.ports.service import ServiceFailure
 from core.ports.telemetry import Span, Telemetry, Value
+from core.run.alarm import TimeUp
 from core.telemetry.spans import EventName, SpanKind
 from core.telemetry.tracing import Tracing
 from tests.orchestration.graphs import Script, run
@@ -33,6 +34,10 @@ def _steps(folder: Path, **changed: Any) -> list[dict[str, Any]]:
     graph = task_graph(Bodies(**given), is_confirmed=lambda: False, telemetry=tracing)
     with tracing.task(folder, TASK, 1, Register()):
         run_to_end(graph, folder / "checkpoints.sqlite", START)
+    return _left(folder)
+
+
+def _left(folder: Path) -> list[dict[str, Any]]:
     lines = (folder / "traces" / f"{TASK}.jsonl").read_text("utf-8").splitlines()
     return [line for line in map(json.loads, lines) if line["kind"] == "node"]
 
@@ -132,7 +137,8 @@ def test_request_whose_trace_cannot_be_recorded_ends_as_with_one_that_can(
 def test_node_that_failed_ends_with_its_own_kind_when_the_trace_cannot_be_recorded(
     tmp_path: Path, broken: str
 ) -> None:
-    script = Script(gather=[ServiceFailure("unavailable")], route=[{"action": "clarify"}])
+    # The route is changed too, because only that step adds an event.
+    script = Script(gather=[ServiceFailure("unavailable")], route=[{**CHANGED, "action": "clarify"}])
 
     ended = run(script, tmp_path / "c.sqlite", confirmed=False, telemetry=_BrokenTelemetry(broken))
 
@@ -151,3 +157,16 @@ class _Killed(BaseException):
 def test_exception_that_leaves_a_node_is_passed_on(tmp_path: Path, telemetry: Telemetry) -> None:
     with pytest.raises(_Killed):
         run(Script(gather=[_Killed()]), tmp_path / "c.sqlite", telemetry=telemetry)
+
+
+def test_node_that_ran_out_of_time_leaves_a_line_that_says_it_failed(tmp_path: Path) -> None:
+    def out_of_time(_state: TaskState) -> dict[str, object]:
+        raise TimeUp
+
+    with pytest.raises(TimeUp):
+        _steps(tmp_path, gather=out_of_time)
+
+    assert [(step["name"], step["failed"]) for step in _left(tmp_path)] == [
+        ("frame", False),
+        ("gather", True),
+    ]
