@@ -18,7 +18,10 @@ from core.gateway.airlock import WITHHELD
 from core.gateway.secret_scan import Span
 from core.ports.model import ModelCall, ModelFailure, ModelPort
 
-_DAY, _MONTH = r"(?:0?[1-9]|[12]\d|3[01])", r"(?:0?[1-9]|1[0-2])"
+# ---------- what work depends on, so no model may have it cut ----------
+_DASH = r"[-\u2013\u2014]"
+_TO = rf"\s?{_DASH}\s?"
+_DAY, _MONTH, _YEAR = r"(?:0?[1-9]|[12]\d|3[01])", r"(?:0?[1-9]|1[0-2])", r"(?:19|20)\d{2}"
 _NTH = rf"{_DAY}(?:st|nd|rd|th)?"
 # Whole names and their usual short forms, so that "sunflower" and "marble 42" are no date.
 _MONTH_NAME = (
@@ -26,31 +29,39 @@ _MONTH_NAME = (
     r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
 )
 _WEEKDAY = r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)"
-# What work depends on, so no model may have it cut. 12-24-36 opens a padlock, so it is no date here.
+_CLOCK_OF_DATE = r"[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?"
+_FEW, _MANY = r"\d{1,3}(?:[.,]\d+)?", r"\d(?:[\d.,]{0,12}\d)?[km]?"
+_PER = r"(?:/(?:hour|day|night|week|month))?"
 # Parts in capitals only, one of them with a number: wren-wolf-42 and WREN-WOLF-MOSS are passwords.
 _PART = r"(?:[A-Z]+|[A-Z]{0,3}\d{1,8})"
 _ID = rf"(?=[A-Z][A-Z-]*\d){_PART}(?:-{_PART})+"
+# 12-24-36 opens a padlock, so it is no date here.
 _WORK_VALUE = "|".join(
     (
-        rf"\d{{4}}-{_MONTH}-{_DAY}",
-        rf"{_DAY}[/.]{_DAY}[/.](?:\d{{4}}|\d{{2}})",
-        rf"{_DAY}-{_DAY}-\d{{4}}",
-        rf"{_NTH}\s+{_MONTH_NAME}(?:\s+\d{{4}})?",
-        rf"{_MONTH_NAME}\s+{_NTH}(?:,?\s+\d{{4}})?",
+        rf"{_YEAR}[-/]{_MONTH}[-/]{_DAY}(?:{_CLOCK_OF_DATE})?",
+        rf"{_DAY}[/.]{_DAY}[/.](?:{_YEAR}|\d{{2}})",
+        rf"{_DAY}/{_MONTH}",  # not 3/14: a card that ends in 04/29 looks the same
+        rf"{_DAY}-{_DAY}-{_YEAR}",
+        rf"{_NTH}(?:{_TO}{_NTH})?(?:\s+(?:of\s+)?|-){_MONTH_NAME}(?:(?:,?\s+|-){_YEAR})?",
+        rf"{_MONTH_NAME}\s+{_NTH}(?:{_DASH}{_NTH})?(?:,?\s+{_YEAR})?",
+        rf"{_MONTH_NAME}\s+{_YEAR}",
         _WEEKDAY,
         r"\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?",
-        r"\d{1,2}\s?[ap]\.?m\.?",
-        r"\d{1,3}(?:\.\d+)?\s?(?:h|hrs?|hours?|m|mins?|minutes?|days?|%)",
-        r"[$\u20ac\u00a3]\s?\d[\d,]{0,11}(?:\.\d+)?",
-        r"\d[\d,]{0,11}(?:\.\d+)?\s?(?:USD|EUR|GBP)",
+        rf"\d{{1,2}}(?:{_TO}\d{{1,2}})?\s?[ap]\.?m\.?",
+        r"\d{1,2}h\d{2}m?",
+        rf"{_FEW}(?:{_TO}{_FEW})?[\s-]?(?:h|hrs?|hours?|m|mins?|minutes?|days?|weeks?|months?|%){_PER}",
+        rf"(?:(?:US)?[$\u20ac\u00a3]|USD|EUR|GBP)\s?{_MANY}(?:{_DASH}{_MANY})?{_PER}",
+        rf"{_MANY}(?:{_TO}{_MANY})?\s?(?:[$\u20ac\u00a3]|USD|EUR|GBP|dollars?|euros?|pounds?){_PER}",
     )
 )
-# A value ends at a space or a bracket. It ends at a mark only if the word does: "2 days!left" is a password.
+# It ends at a space or a bracket. It ends at a mark only if the word does: "2 days!left" is a password.
 _GAP = r"\s()\[\]{}<>\u201c\u201d\u2018"
 _MARKS = r"[.,;:!?\u2026\"'\u2019\u2013\u2014-]*+"
-_KEPT = re.compile(
-    rf"(?<![^{_GAP}]){_MARKS}(?P<kept>(?:{_ID}|(?i:{_WORK_VALUE}))(?:['\u2019]s)?)(?={_MARKS}(?:[{_GAP}]|$))"
-)
+_END = rf"(?:['\u2019]s)?(?={_MARKS}(?:[{_GAP}]|$))"
+_JOINER = rf"(?:{_TO}|[/,])"
+# (?>...) takes each value once, so a long row of near misses is read once.
+_VALUE = rf"(?>(?:{_ID}|(?i:{_WORK_VALUE}))(?={_END}|{_JOINER}\S))"
+_KEPT = re.compile(rf"(?<![^{_GAP}]){_MARKS}(?P<kept>{_VALUE}(?:{_JOINER}{_VALUE})*{_END})")
 _NO_BLANK_ENDS = re.compile(r"\S(?:.*\S)?", re.S)
 
 

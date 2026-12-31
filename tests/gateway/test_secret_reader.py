@@ -3,6 +3,7 @@
 import copy
 import json
 import pickle
+import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 
 import pytest
@@ -209,6 +210,28 @@ def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> N
         *("09:30", "9.30", "5 pm", "9:30 p.m."),
         *("7.5h", "3 hours", "45 mins", "2 days", "80%"),
         *("$400", "\N{EURO SIGN}1,250.50", "300 GBP"),
+        *("2031-03-14T09:30", "2031-03-14 09:30", "2031-03-14T09:30:15.250Z", "2031-03-14T09:30+01:00"),
+        *("14/03", "2031/03/14", "14th of March", "14-Mar-2031", "14-mar", "March 2031", "Friday's"),
+        *("17h00", "7h30m", "2 weeks", "7,5 hours", "3h/day", "2-day", "3 months"),
+        *("USD 1,200", "EUR1,200", "1,200 dollars", "1250\u20ac", "$5k", "\u00a32.5m", "US$400", "$50/day"),
+        *("\u20ac1.250,50", "20 pounds"),
+        *("09:00-17:00", "9am-5pm", "9-5pm", "9:30 a.m. - 5 p.m.", "Mon-Fri", "Mon/Wed/Fri", "7.5h-8h"),
+        *(
+            "2-3 hours",
+            "$400-$500",
+            "\u00a3400\u2013500",
+            "10-15 USD",
+            "14/03-18/03",
+            "2031-03-14/2031-03-18",
+        ),
+        *(
+            "14\u201318 March",
+            "March 14-18",
+            "14 - 18 March",
+            "14 March\u20132 April 2031",
+            "KES-42/KES-43",
+            "KES-42\u2019s",
+        ),
     ],
     ids=str,
 )
@@ -242,6 +265,7 @@ def test_read_spans_of_quotes_that_overlap_are_joined() -> None:
             "42 marbles",
             "march 88",
         ),
+        *("march 4417", "14-moss-2031", "12-24-36 h", "mon-moss-fri", "Mon-Fri-9", "KES-42/wren", "7h302"),
         *("WREN-WOLF-MOSS", "KESTREL42-OWL", "42-19", "6-28-14"),
         *("wren-wolf-42", "Kes-42", "12-24-36", "2031-44-91", "88/71/2031", "4417m", "5520 h"),
     ],
@@ -293,6 +317,23 @@ def test_read_marks_left_over_beside_a_work_value_are_not_cut(quote: str) -> Non
 
 def test_read_quote_of_marks_only_is_cut() -> None:
     assert _left("Say *#*# at the desk.", "*#*#") == "Say [withheld] at the desk."
+
+
+def test_read_quoted_end_date_of_a_card_is_cut() -> None:
+    # Month and year. With the day first, no year after 2012 can pass for a month.
+    assert _left("The card runs to 04/29, thanks.", "04/29") == "The card runs to [withheld], thanks."
+
+
+@pytest.mark.parametrize(
+    "unit", ["A-1-", "mon-", "1/1-", "1 - 1 - ", "$1,", "march 14, ", "mon!", "7h-"], ids=str
+)
+def test_read_long_text_of_near_misses_is_judged_in_a_moment(unit: str) -> None:
+    text = (unit * 100_000)[:100_000] + "fern"
+    began = time.process_time()  # this process only, so a busy machine changes nothing
+
+    _reading(text, text)
+
+    assert time.process_time() - began < 1
 
 
 NAMES = ("Orla Quillfern", "Tidewell", "Marsh Lane 7731", "")
