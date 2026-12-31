@@ -143,25 +143,25 @@ uv run assistant trace replay --out runs/dev
 
 Each request is one trace in the project `assistant`. The same command again adds nothing twice.
 
-## Know when no run finished
+## Know when no run finished, or when the models did badly
 
-For runs on a schedule. This says what became of the last run in that folder:
+For runs on a schedule. This says what became of the last run in that folder, and how many model asks needed a fallback:
 
 ```sh
 uv run assistant watchdog --out runs/dev
 ```
 
-It raises an alert when no run finished in the last 26 hours and none that started in that time is still at work. It never starts a run and changes nothing in the run folder. If `ASSISTANT_STATE_DIR` is set for the run, set it here too.
+It raises one alert when no run finished in the last 26 hours and none that started in that time is still at work. It raises another when more than 10% of the model asks that started in those hours, and at least 3 of them, needed a fallback or failed. Each stands by itself. It never starts a run and changes nothing in the run folder. If `ASSISTANT_STATE_DIR` is set for the run, set it here too.
 
 **What it does not tell you at once:** a run that dies after another run finished in the window raises no alert until the window has passed since that finish. So set the window with `--window-hours` to a little more than the time between two runs, and run the check more often than runs are due.
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | A run finished in the window, also when it was late, or a run is at work |
-| 3 | An alert. The file `runs/dev.watchdog.alert.txt` says why, and a Mac shows a notification |
+| 0 | A run finished in the window, also when it was late, or a run is at work. Few model asks needed a fallback |
+| 3 | At least one alert. A file for each says why: `runs/dev.watchdog.alert.txt` for a missed run, `runs/dev.fallbacks.alert.txt` for the model asks. A Mac shows a notification for each |
 | 1, 2 or 130 | The watchdog itself did not work: an error, a wrong option or Ctrl-C |
 
-The file is there only while the alert stands. The next check that finds all well removes it. If the file or the notification fails, the output says so and the exit code is still 3.
+Each file is there only while its alert stands. The next check that finds that part well removes it. The alert on the model asks goes away when enough later asks go well, or when the bad ones are older than the window. If the file or the notification fails, the output says so and the exit code is still 3.
 
 | The alert says | Do this |
 | --- | --- |
@@ -169,6 +169,9 @@ The file is there only while the alert stands. The next check that finds all wel
 | `a run died midway` or `a run stopped before the end of the queue` | Give the same run command again. It goes on where it stopped |
 | `a run has been at work for longer than the window` | Look at that run. If it hangs, stop it and give the same command again |
 | `the journal cannot be read` | Give the same run command again. A run that was killed while it wrote leaves this, and the next one repairs it. If the alert stays, the file is damaged |
+| `too many model asks needed a fallback or failed` | Run `uv run assistant report --out runs/dev` and look at the failed calls of each model. Then look at the model service: its quota, your sign-in and any outage. A request that ended as `clarify` because the models were down is tried once more by the next run |
+
+The output also says when trace files or lines cannot be read. Their asks are not counted.
 
 Nothing is put on a schedule for you. To check every hour on a Mac, save this as `~/Library/LaunchAgents/assistant.watchdog.plist`, with your own path in place of `/path/to/work-assistant`:
 
