@@ -2,7 +2,7 @@
 # Run: PYTHONDONTWRITEBYTECODE=1 uv run python scripts/mutation_check.py tests/gateway/reader_mutations.toml
 test_command = [
     "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
-    "test_secret_reader.py",
+    "test_secret_reader.py", "test_model_cuts.py",
 ]
 timeout_seconds = 120
 
@@ -359,3 +359,186 @@ old = '''
 '''
 new = '''
 '''
+
+# ---------- where the gateway uses it ----------
+[[mutation]]
+name = "a secret of the employee's is not carried into their other texts"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+register.add_secret(secret) if by_employee else register.add(secret)'''
+new = '''
+register.add(secret)'''
+
+[[mutation]]
+name = "another person's secret is cut from the employee's texts"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+register.add_secret(secret) if by_employee else register.add(secret)'''
+new = '''
+register.add_secret(secret)'''
+
+[[mutation]]
+name = "another person's secret is not registered"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+register.add_secret(secret) if by_employee else register.add(secret)'''
+new = '''
+register.add_secret(secret) if by_employee else None'''
+
+[[mutation]]
+name = "the employee is not told of a secret of theirs"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+        if found and by_employee:'''
+new = '''
+        if False:'''
+
+[[mutation]]
+name = "the employee is told of another person's secret"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+        if found and by_employee:'''
+new = '''
+        if found:'''
+
+[[mutation]]
+name = "the employee is told of a secret when none was found"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+        if found and by_employee:'''
+new = '''
+        if by_employee:'''
+
+[[mutation]]
+name = "a secret stays in the text before the one that told it"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+marked(text, [*readings[text].spans, *register.secrets_in(text)])'''
+new = '''
+marked(text, readings[text].spans)'''
+
+[[mutation]]
+name = "a text that was not read is not marked"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+            register.mark_reading(after, was_read=readings[text].was_read)
+'''
+new = '''
+            pass
+'''
+
+[[mutation]]
+name = "the mark is on the text before its cuts"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+register.mark_reading(after,'''
+new = '''
+register.mark_reading(text,'''
+
+[[mutation]]
+name = "a mark is never taken away"
+file = "../../src/core/gateway/airlock.py"
+old = '''
+            self._unread.discard(text)'''
+new = '''
+            pass'''
+
+[[mutation]]
+name = "no list gives a name"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+pending = [body] if route in _NAMING else []'''
+new = '''
+pending = []'''
+
+[[mutation]]
+name = "any record gives a name"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+pending = [body] if route in _NAMING else []'''
+new = '''
+pending = [body]'''
+
+[[mutation]]
+name = "any field of a company list gives a name"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+                if field in _NAMES:'''
+new = '''
+                if True:'''
+
+[[mutation]]
+name = "another name of a thing is not known"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+"name", "aliases", "city"'''
+new = '''
+"name", "city"'''
+
+[[mutation]]
+name = "a name that is no text is taken"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+for each in _listed(given) if isinstance(each, str)'''
+new = '''
+for each in _listed(given)'''
+
+[[mutation]]
+name = "a model reads for the write path"
+file = "../../src/core/gateway/client.py"
+old = '''
+        if agent == "evidence":
+            self._organizers'''
+new = '''
+        if True:
+            self._organizers'''
+
+[[mutation]]
+name = "a model reads the company's records"
+file = "../../src/core/gateway/client.py"
+old = '''
+            if route not in UNSCANNED:'''
+new = '''
+            if True:'''
+
+[[mutation]]
+name = "no model reads the employee's records"
+file = "../../src/core/gateway/client.py"
+old = '''
+            if route not in UNSCANNED:'''
+new = '''
+            if False:'''
+
+[[mutation]]
+name = "no model reads what the employee says back"
+file = "../../src/core/gateway/client.py"
+old = '''
+return self._read_for_secrets(cut_text(text, self.register, by_employee=True), by_employee=True)'''
+new = '''
+return cut_text(text, self.register, by_employee=True)'''
+
+[[mutation]]
+name = "a title counts as the employee's own words"
+file = "../../src/core/gateway/client.py"
+old = '''
+by_employee=route in OWN_WORDS)'''
+new = '''
+by_employee=True)'''
+
+[[mutation]]
+name = "the names of the lists are forgotten"
+file = "../../src/core/gateway/client.py"
+old = '''
+            self._names |= names_in(route, body)
+'''
+new = '''
+            pass
+'''
+
+[[mutation]]
+name = "models that were given are not used"
+file = "../../src/core/gateway/client.py"
+old = '''
+SecretReader(models) if models is not None else None'''
+new = '''
+None'''

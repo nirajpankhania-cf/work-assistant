@@ -1,0 +1,310 @@
+"""M9 where the gateway uses it (ARCHITECTURE.md §5.4): what the patterns leave of the employee's texts is
+read by a model before the Evidence agent gets it. Every string is invented."""
+
+import pytest
+
+from core.agents.submitter import list_records
+from core.contracts import About, Agent
+from core.gateway.airlock import UNSCANNED
+from core.gateway.client import GET_ALLOWLIST, TaskGateway
+from core.ports.employee_channel import DeclineReply
+from core.ports.service import AcknowledgmentLost, GetRoute, ServiceRead
+from core.records import Answer
+from tests.gateway.conftest import EMPLOYEE_ID, SERVICE_URL, TASK_ID, RecordingService
+from tests.gateway.finds import FindsSecrets
+from tests.gateway.test_airlock_wiring import DRAFT, OWN_ADDRESS, OWN_PATH, WEEK
+
+CALENDAR: GetRoute = "/v1/employees/{id}/calendar"
+NOTES: GetRoute = "/v1/employees/{id}/notes"
+SECRET = "juniper"
+TOLD = "The side door opens with juniper after six."
+CUT = "The side door opens with [withheld] after six."
+
+
+@pytest.fixture
+def models() -> FindsSecrets:
+    return FindsSecrets({TOLD: SECRET})
+
+
+@pytest.fixture
+def gateway(service: RecordingService, models: FindsSecrets) -> TaskGateway:
+    service.reply(OWN_PATH, body={"employee_id": EMPLOYEE_ID, "email": OWN_ADDRESS})
+    return TaskGateway(SERVICE_URL, TASK_ID, EMPLOYEE_ID, transport=service.transport, models=models)
+
+
+def _notes(service: RecordingService, gateway: TaskGateway, *texts: str) -> list[object]:
+    rows = [{"note_id": f"N-{n}", "text": text} for n, text in enumerate(texts)]
+    service.reply(f"{OWN_PATH}/notes", body={"notes": rows})
+    body = gateway.client("evidence").read(ServiceRead(route=NOTES, query=WEEK))
+    return [row["text"] for row in body["notes"]]  # type: ignore[index, call-overload, union-attr]
+
+
+# ---------- the employee's own words ----------
+def test_read_note_with_a_secret_no_pattern_knows_gives_the_evidence_agent_a_marker(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    assert _notes(service, gateway, TOLD) == [CUT]
+
+
+def test_read_note_with_a_secret_no_pattern_knows_registers_it(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    _notes(service, gateway, TOLD)
+
+    assert gateway.register.found_in("It is Juniper.")  # in any capitals, as for a secret of the patterns
+
+
+def test_read_note_with_a_secret_no_pattern_knows_cuts_it_from_every_text_of_the_reply(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    other = "Planted a juniper by the pier."
+
+    assert _notes(service, gateway, other, TOLD) == ["Planted a [withheld] by the pier.", CUT]
+
+
+def test_read_note_with_a_secret_no_pattern_knows_says_the_employees_secret_was_cut(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    _notes(service, gateway, TOLD)
+
+    assert gateway.register.own_secret_was_cut
+
+
+def test_read_note_without_a_secret_does_not_say_that_one_was_cut(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    _notes(service, gateway, "Lunch at noon.")
+
+    assert not gateway.register.own_secret_was_cut
+
+
+def _answer(service: RecordingService, gateway: TaskGateway, text: str) -> Answer:
+    service.reply(f"{OWN_PATH}/questions", body={"answer_id": "ANS-1", "text": text})
+    return gateway.channel().ask(About(type="task", id=TASK_ID), "Was it project work?")
+
+
+def test_ask_returns_the_answer_without_a_secret_no_pattern_knows(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    assert _answer(service, gateway, TOLD) == Answer(answer_id="ANS-1", text=CUT)
+
+
+def test_confirm_returns_a_decline_without_a_secret_no_pattern_knows(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    service.reply("/v1/confirmations", status=409, body={"status": "declined", "comment": TOLD})
+
+    assert gateway.channel().confirm(DRAFT) == DeclineReply(comment=CUT)
+
+
+# ---------- what another person may have written ----------
+def _title(service: RecordingService, gateway: TaskGateway, title: str) -> object:
+    event = {"event_id": "EV-1", "employee_id": EMPLOYEE_ID, "private": False, "title": title}
+    service.reply(f"{OWN_PATH}/calendar", body={"events": [event]})
+    body = gateway.client("evidence").read(ServiceRead(route=CALENDAR, query=WEEK))
+    return body["events"][0]["title"]  # type: ignore[index, call-overload]
+
+
+def test_read_event_title_with_a_secret_no_pattern_knows_cuts_it_there(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    assert _title(service, gateway, TOLD) == CUT
+
+
+def test_read_event_title_with_a_secret_no_pattern_knows_registers_it(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    _title(service, gateway, TOLD)
+
+    assert gateway.register.found_in("It is juniper.")
+
+
+def test_read_event_title_with_a_secret_cuts_nothing_out_of_the_employees_notes(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    # Anybody can send an invitation, so its title must not take a word out of the employee's own evidence.
+    _title(service, gateway, TOLD)
+
+    assert _notes(service, gateway, "Planted a juniper by the pier.") == ["Planted a juniper by the pier."]
+
+
+def test_read_event_title_with_a_secret_does_not_say_the_employees_secret_was_cut(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    _title(service, gateway, TOLD)
+
+    assert not gateway.register.own_secret_was_cut
+
+
+# ---------- which texts are read, and for whom ----------
+def test_read_company_records_asks_no_model(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    service.reply("/v1/projects", body={"projects": [{"project_id": "P-1", "name": "Harbour Survey"}]})
+
+    gateway.client("evidence").read(ServiceRead(route="/v1/projects"))
+
+    assert models.read == []
+
+
+# Every handle but the Evidence agent's, on each route whose texts the patterns scan.
+OTHER_READS = [
+    ("router", "/v1/tasks/{task_id}", {"task_id": TASK_ID, "utterance": TOLD}),
+    ("submitter", "/v1/timesheets", {"timesheets": [{"timesheet_id": "TS-1", "comment": TOLD}]}),
+    ("submitter", "/v1/travel/requests", {"requests": [{"request_id": "TR-1", "justification": TOLD}]}),
+    ("submitter", "/v1/it/tickets", {"tickets": [{"ticket_id": "IT-1", "summary": TOLD}]}),
+    ("reporter", "/v1/timesheets/{id}", {"timesheet_id": "TS-1", "comment": TOLD}),
+    ("reporter", "/v1/travel/requests/{id}", {"request_id": "TR-1", "justification": TOLD}),
+    ("reporter", "/v1/it/tickets/{id}", {"ticket_id": "IT-1", "summary": TOLD}),
+]
+
+
+@pytest.mark.parametrize(("agent", "route", "body"), OTHER_READS, ids=[f"{a}:{r}" for a, r, _ in OTHER_READS])
+def test_read_for_another_agent_gives_the_record_as_the_service_holds_it(
+    service: RecordingService,
+    gateway: TaskGateway,
+    models: FindsSecrets,
+    agent: Agent,
+    route: GetRoute,
+    body: dict[str, object],
+) -> None:
+    gateway._listed.update(("TS-1", "TR-1", "IT-1"))
+    path = route.replace("{task_id}", TASK_ID).replace("{id}", str(next(iter(body.values()))))
+    service.reply(path, body=body)
+    record_id = path.split("/")[-1] if "{id}" in route else None
+
+    given = gateway.client(agent).read(ServiceRead(route=route, id=record_id))
+
+    assert (given, models.read) == (body, [])
+
+
+def test_other_reads_hold_every_route_that_is_scanned_and_not_for_the_evidence_agent() -> None:
+    scanned = {
+        (agent, route)
+        for agent, routes in GET_ALLOWLIST.items()
+        for route in routes - UNSCANNED - {"/v1/tasks"}
+    }
+
+    assert {(agent, route) for agent, route, _ in OTHER_READS} == {
+        (agent, route) for agent, route in scanned if agent != "evidence"
+    }
+
+
+def test_look_up_after_a_lost_reply_compares_the_records_as_the_service_holds_them(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    saved = {"timesheet_id": "TS-1", "employee_id": EMPLOYEE_ID, "state": "pending", "comment": TOLD}
+    service.reply("/v1/timesheets", status=504, body={"error": "timed out"})
+    with pytest.raises(AcknowledgmentLost):
+        gateway.record_writer().post("timesheet_create", None, {"employee_id": EMPLOYEE_ID})
+    service.reply("/v1/timesheets", body={"timesheets": [saved]})
+
+    found = list_records(gateway.client("submitter"), DRAFT)
+
+    assert (found, models.read) == ({"TS-1": saved}, [])
+
+
+# ---------- known names ----------
+OWN_RECORD = {
+    "employee_id": EMPLOYEE_ID,
+    "name": "Juniper Quill",
+    "email": OWN_ADDRESS,
+    "title": "Principal",
+    "home_office": "Marrow",
+}
+COMPANY = [
+    ("/v1/clients", {"clients": [{"client_id": "CL-1", "name": "Juniper", "site": {"city": "Marrow"}}]}),
+    ("/v1/projects", {"projects": [{"project_id": "P-1", "name": "Pier", "aliases": ["Juniper Works"]}]}),
+    ("/v1/codes", {"codes": [{"code": "juniper", "name": "Pier"}]}),
+    ("/v1/cities", {"cities": [{"city_id": "CT-1", "city": "Juniper", "airport": "JUN"}]}),
+    ("/v1/resources", {"resources": [{"resource_id": "R-1", "name": "Pier", "aliases": ["Juniper"]}]}),
+    ("/v1/employees/{id}", OWN_RECORD),
+]
+
+
+@pytest.mark.parametrize(("route", "body"), COMPANY, ids=[route for route, _ in COMPANY])
+def test_read_note_keeps_a_name_the_company_lists_gave(
+    service: RecordingService, gateway: TaskGateway, route: GetRoute, body: dict[str, object]
+) -> None:
+    service.reply(route.replace("{id}", EMPLOYEE_ID), body=body)
+    gateway.client("evidence").read(ServiceRead(route=route))
+
+    assert _notes(service, gateway, TOLD) == [TOLD]
+
+
+def test_read_note_loses_a_word_that_a_company_record_holds_and_that_is_no_name(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    service.reply(OWN_PATH, body={**OWN_RECORD, "name": "Ada Quill", "title": "juniper"})
+    gateway.client("evidence").read(ServiceRead(route="/v1/employees/{id}"))
+
+    assert _notes(service, gateway, TOLD) == [CUT]
+
+
+@pytest.mark.parametrize("name", [None, 7, ["Juniper"], {"name": 7}], ids=repr)
+def test_read_company_list_with_a_name_that_is_no_text_still_gives_the_list(
+    service: RecordingService, gateway: TaskGateway, name: object
+) -> None:
+    listed = {"clients": [{"client_id": "CL-1", "name": name}]}
+    service.reply("/v1/clients", body=listed)
+
+    assert gateway.client("evidence").read(ServiceRead(route="/v1/clients")) == listed
+
+
+def test_read_title_that_calls_itself_a_name_does_not_make_one(
+    service: RecordingService, gateway: TaskGateway
+) -> None:
+    event = {"event_id": "EV-1", "employee_id": EMPLOYEE_ID, "private": False, "title": "", "name": SECRET}
+    service.reply(f"{OWN_PATH}/calendar", body={"events": [event]})
+    gateway.client("evidence").read(ServiceRead(route=CALENDAR, query=WEEK))
+
+    assert _notes(service, gateway, TOLD) == [CUT]
+
+
+# ---------- a text that was not read ----------
+def test_read_note_when_the_reader_fails_gives_it_as_the_patterns_left_it(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = "timeout"
+
+    given = _notes(service, gateway, f"{TOLD} My password is Heron42lake.")
+
+    assert given == [f"{TOLD} My password is [withheld]."]
+
+
+def test_read_note_when_the_reader_fails_marks_the_text_as_not_read(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = "timeout"
+
+    [given] = _notes(service, gateway, "My password is Heron42lake.")
+
+    assert gateway.register.is_unread(str(given))
+
+
+def test_read_note_that_was_read_is_not_marked(service: RecordingService, gateway: TaskGateway) -> None:
+    [given] = _notes(service, gateway, TOLD)
+
+    assert not gateway.register.is_unread(str(given))
+
+
+def test_read_note_again_when_the_reader_answers_takes_the_mark_away(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = "timeout"
+    _notes(service, gateway, "Lunch at noon.")
+    models.fails = None
+
+    _notes(service, gateway, "Lunch at noon.")
+
+    assert not gateway.register.is_unread("Lunch at noon.")
+
+
+def test_ask_when_the_reader_fails_marks_the_answer_as_not_read(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = "server_error"
+
+    answer = _answer(service, gateway, TOLD)
+
+    assert gateway.register.is_unread(answer.text)

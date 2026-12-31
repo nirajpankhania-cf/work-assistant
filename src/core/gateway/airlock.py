@@ -4,7 +4,7 @@ Pure functions over one response body. No HTTP, clock, model or file. The only t
 register they are given. A row of an unexpected shape is withheld, never passed through. `OrganizerTexts` is
 the one narrow way through for a third party's text (§5.3).
 
-Not built here: the spans that M9 flags would join `secret_spans` in `cut_text`.
+What a model finds beyond the patterns is cut after `admit`, by the gateway (`secret_reader.py`, M9).
 """
 
 import re
@@ -36,13 +36,14 @@ class Register:
     It shows a count, never a value, and it cannot be copied or saved.
     """
 
-    __slots__ = ("_cut", "_is_lost", "_own_secret_was_cut", "_secrets")
+    __slots__ = ("_cut", "_is_lost", "_own_secret_was_cut", "_secrets", "_unread")
 
     def __init__(self) -> None:
         self._cut: set[str] = set()
         self._is_lost = False
         self._own_secret_was_cut = False
         self._secrets: set[str] = set()
+        self._unread: set[str] = set()
 
     def add(self, text: str) -> None:
         if text.strip() and not _is_moment(text):  # a blank or a day is in every output
@@ -65,6 +66,18 @@ class Register:
         """Whether something that looks like a secret was cut from the employee's own words. A yes or a no, so
         that the message can tell them to change it. A lost register does not know, and says no."""
         return self._own_secret_was_cut
+
+    def mark_reading(self, text: str, *, was_read: bool) -> None:
+        """Whether M9 read this text, given as it leaves the airlock. A later reading takes the place of an
+        earlier one."""
+        if was_read:
+            self._unread.discard(text)
+        else:
+            self._unread.add(text)
+
+    def is_unread(self, text: str) -> bool:
+        """Whether M9 was to read this text and could not. It may hold a secret still, so it is not quoted."""
+        return text in self._unread
 
     def secrets_in(self, text: str) -> list[Span]:
         """Where a secret already cut from one source stands in another."""
@@ -209,6 +222,18 @@ def each_text(
             for name, item in value.items()
         }
     return value
+
+
+def texts_in(value: object) -> list[str]:
+    """Every text that `each_text` would change, in order."""
+    found: list[str] = []
+
+    def note(text: str) -> str:
+        found.append(text)
+        return text
+
+    each_text(value, note)
+    return found
 
 
 def _register_all(register: Register, value: object) -> None:

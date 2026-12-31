@@ -1,7 +1,7 @@
 """M9: a model names the secrets the patterns miss, and code decides what is cut (ARCHITECTURE.md §5.4).
 
-The model gives quotes. Only what stands in the text is cut, and never a value that work depends on. Nothing
-calls this yet.
+The model gives quotes. Only what stands in the text is cut, and never a value that work depends on. The
+gateway asks it for the Evidence agent and for what the employee says back, after the patterns.
 """
 
 import json
@@ -9,14 +9,15 @@ import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from itertools import chain
-from typing import NoReturn
+from typing import Any, NoReturn
 
 from pydantic import Field
 
 from core.contracts import ContractError, Count, Shape, Text
-from core.gateway.airlock import WITHHELD
+from core.gateway.airlock import WITHHELD, Register, each_text, marked, texts_in
 from core.gateway.secret_scan import Span
 from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelPort
+from core.ports.service import GetRoute
 
 _DAY, _MONTH = r"(?:0?[1-9]|[12]\d|3[01])", r"(?:0?[1-9]|1[0-2])"
 _NTH = rf"{_DAY}(?:st|nd|rd|th)?"
@@ -46,6 +47,35 @@ _WORK_VALUE = "|".join(
 _KEPT = re.compile(rf"(?<![^\s(,;:\"'])(?:{_ID}|(?i:{_WORK_VALUE}))(?=[\s.,;:!?)\"']|$)")
 _OF_ONE_TEXT: frozenset[FailureKind] = frozenset({"content_filter", "bad_schema"})
 _NO_BLANK_ENDS = re.compile(r"\S(?:.*\S)?", re.S)
+
+
+# Where the company and the employee's own record say what things are called, and the fields that say it.
+_NAMING: frozenset[GetRoute] = frozenset(
+    {"/v1/clients", "/v1/projects", "/v1/codes", "/v1/cities", "/v1/resources", "/v1/employees/{id}"}
+)
+_NAMES = frozenset({"name", "aliases", "city", "home_office", "code"}) | {
+    f"{each}_id" for each in ("client", "project", "city", "resource", "employee")
+}
+
+
+def names_in(route: GetRoute, body: object) -> set[str]:
+    """The names and IDs in a reply that says what things are called. M9 may never have one cut."""
+    names: set[str] = set()
+    pending = [body] if route in _NAMING else []
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            for field, given in value.items():
+                if field in _NAMES:
+                    names.update(each for each in _listed(given) if isinstance(each, str))
+                pending.append(given)
+        elif isinstance(value, list):
+            pending.extend(value)
+    return names
+
+
+def _listed(value: object) -> list[object]:
+    return value if isinstance(value, list) else [value]
 
 
 # The shape M9 answers in. A docstring would be sent to the model as part of the schema.
@@ -88,6 +118,24 @@ class SecretReader:
                     break  # the readers are down, and each text would wait for them again
         readings = {text: self._judge(text, answer, names) for text, answer in found.items()}
         return tuple(readings[text] for text in texts)
+
+    def cut(self, value: Any, register: Register, names: Collection[str], *, by_employee: bool) -> Any:
+        """The value with a marker in place of each secret that M9 finds in its texts. `by_employee`: the
+        employee wrote them. A secret of another person's text is not carried into the employee's."""
+        texts = texts_in(value)
+        readings = dict(zip(texts, self.read(texts, names), strict=True))
+        found = [text[slice(*span)] for text, reading in readings.items() for span in reading.spans]
+        for secret in found:
+            register.add_secret(secret) if by_employee else register.add(secret)
+        if found and by_employee:
+            register.mark_own_secret()
+
+        def cleaned(text: str) -> str:
+            after = marked(text, [*readings[text].spans, *register.secrets_in(text)])
+            register.mark_reading(after, was_read=readings[text].was_read)
+            return after
+
+        return each_text(value, cleaned)
 
     def _known(self, text: str) -> tuple[Cut, ...] | None:
         return self._answers.get(text) if any(map(str.isalnum, text.replace(WITHHELD, ""))) else ()
