@@ -7,7 +7,7 @@ import time
 import uuid
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
@@ -35,6 +35,7 @@ from core.run.worker import RunStopped, Worker
 from core.telemetry.tracing import trace_file
 
 A_DAY = 86_400
+A_YEAR = 8784  # in hours
 # A new folder knows nothing of a write sent from the old one, so it would report that nothing was sent.
 NEW_FOLDER = (
     "With --task, use a new folder only if nothing was sent. "
@@ -50,6 +51,16 @@ def _seconds(given: str) -> float:
     if not 0 < seconds <= A_DAY:  # also true of "nan". The system's own timers refuse very long times.
         raise argparse.ArgumentTypeError("not a number of seconds up to a day")
     return seconds
+
+
+def _hours(given: str) -> float:
+    try:
+        hours = float(given)
+    except ValueError:
+        hours = 0
+    if not 0 < hours <= A_YEAR:
+        raise argparse.ArgumentTypeError("not a number of hours up to a year")
+    return hours
 
 
 class _Once(argparse.Action):
@@ -110,11 +121,20 @@ def parser() -> argparse.ArgumentParser:
         default="http://127.0.0.1:6006",
         help="where scripts/phoenix.sh says it is. This machine only. Default: %(default)s",
     )
+    watchdog = named.add_parser("watchdog", help="raise an alert when no run finished in time")
+    watchdog.add_argument("--out", type=Path, required=True, help="the output folder of the runs")
+    watchdog.add_argument(
+        "--window-hours",
+        type=_hours,
+        default="26",  # for one run a day
+        help="the longest time between two finished runs. Default: %(default)s",
+    )
     return commands
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Exit 0: the file is complete. 1: it is not. 2: the run did not start or cannot go on. 130: Ctrl-C."""
+    """Exit 0: the file is complete. 1: it is not. 2: the run did not start or cannot go on. 130: Ctrl-C.
+    3: `watchdog` raised an alert."""
     options = parser().parse_args(argv)
     try:
         if options.command == "report":
@@ -125,6 +145,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _show(options, os.environ)
         if options.command == "trace":
             return _trace_replay(options, os.environ)
+        if options.command == "watchdog":
+            return _watchdog(options, os.environ)
         return run(options, os.environ)
     except RunStopped as stopped:
         return _failed(2, str(stopped))
@@ -165,6 +187,17 @@ def _trace_replay(options: argparse.Namespace, settings: Mapping[str, str]) -> i
 
     _say(replay(_state_folder(options, settings), options.phoenix_url, datetime.now(UTC)))
     return 0
+
+
+def _watchdog(options: argparse.Namespace, settings: Mapping[str, str]) -> int:
+    from assistant import alert
+    from assistant.watchdog import watch
+
+    show = partial(alert.notify, alert.OSASCRIPT)
+    window = timedelta(hours=options.window_hours)
+    exit_code, said = watch(options.out, _state_folder(options, settings), window, show)
+    _say(said)
+    return exit_code
 
 
 def _state_folder(options: argparse.Namespace, settings: Mapping[str, str]) -> Path:

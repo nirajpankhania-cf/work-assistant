@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
+ALERT = 3  # the exit code. 0, 1, 2 and 130 have a meaning already, and argparse gives 2
 OSASCRIPT = Path("/usr/bin/osascript")  # on every Mac
 # The title and the text are arguments of the script and no part of it, so nothing in them can be run.
 _SCRIPT = ("on run argv", "display notification (item 2 of argv) with title (item 1 of argv)", "end run")

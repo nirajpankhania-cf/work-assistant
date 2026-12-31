@@ -69,3 +69,46 @@ name = "the first attempt that ended in an outage counts as a crash"
 file = "../../src/core/journal.py"
 old = "crashes=starts - (attempt - 1)"
 new = "crashes=starts"
+
+# The watchdog and the alert (§8.3, D-91).
+[[mutation]]
+name = "a run that died is reported as at work"
+file = "../../src/assistant/watchdog.py"
+old = "if not is_alive(seen.beat, now):"
+new = "if False:"
+
+[[mutation]]
+name = "a finish far ahead of this clock silences the watchdog"
+file = "../../src/assistant/watchdog.py"
+old = "if any(abs(now - finish) <= window for finish in finishes):"
+new = "if any(now - finish <= window for finish in finishes):"
+
+[[mutation]]
+name = "a machine that just woke raises a false alert"
+file = "../../src/assistant/watchdog.py"
+old = "        wait(2 * BEAT.total_seconds())\n        state, facts = _look(state_folder, window, now)\n"
+new = "        wait(2 * BEAT.total_seconds())\n"
+
+[[mutation]]
+name = "a journal that cannot be read passes for no journal"
+file = "../../src/assistant/watchdog.py"
+old = "return State.UNREAD, \"\""
+new = "return State.NEVER, \"\""
+
+[[mutation]]
+name = "the text of an alert can be read as an option of osascript"
+file = "../../src/assistant/alert.py"
+old = '''*script, "--", title, text]'''
+new = '''*script, title, text]'''
+
+[[mutation]]
+name = "an alert puts a new file in the state folder"
+file = "../../src/assistant/alert.py"
+old = "if file.resolve().is_relative_to(state_folder.resolve()):"
+new = "if False:"
+
+[[mutation]]
+name = "the file of an alert that is over stays"
+file = "../../src/assistant/watchdog.py"
+old = "*all_clear(NAME, out)"
+new = ""

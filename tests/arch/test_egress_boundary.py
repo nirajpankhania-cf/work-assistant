@@ -90,6 +90,7 @@ WAYS_OUT = {
     # An alert, to a file beside the run folder and to the screen of this Mac (D-91): fixed words, times and
     # counts, so there is nothing to scan. tests/assistant/ holds each caller of `raise_alert` to that.
     "assistant/alert.py": {"notify"},
+    "assistant/watchdog.py": {"raise_alert"},
 }
 
 
