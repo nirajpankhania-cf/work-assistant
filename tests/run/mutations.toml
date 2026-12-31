@@ -140,6 +140,30 @@ file = "../../src/core/run/task.py"
 old = 'if stopped is None and proposal is not None:'
 new = 'if proposal is not None:'
 
+[[mutation]]
+name = "an incident that the employee's answer caused is recorded as one that a finding made"
+file = "../../src/core/run/task.py"
+old = 'return self._journal.reader().answer_for(self._task_id, about) is not None'
+new = 'return False'
+
+[[mutation]]
+name = "an answer hides that the access held is why nothing is sent"
+file = "../../src/core/run/task.py"
+old = 'first = first_action(frame)'
+new = 'first = None if self._is_answered() else first_action(frame)'
+
+[[mutation]]
+name = "a finding whose ID the state refuses fails the request"
+file = "../../src/core/run/task.py"
+old = 'kept = _fits_the_state(decision.changed_by_finding)'
+new = 'kept = True'
+
+[[mutation]]
+name = "a line for the trace that cannot be written fails the request"
+file = "../../src/core/run/task.py"
+old = 'with suppress(Exception):  # what is kept for the trace never costs the request'
+new = 'if True:'
+
 # ---------- the one place a write boundary is built ----------
 [[mutation]]
 name = "a boundary is built with writes on, whatever the setting says"

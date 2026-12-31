@@ -127,9 +127,9 @@ def need(reason: Any, field: Any = None) -> c.QuestionNeed:
     return c.QuestionNeed(about=c.About(type="task", id="T-1"), reason=reason, field=field)
 
 
-def framed(intent: Any) -> c.RequestFrame:
+def framed(intent: Any, task_id: str = "T-1") -> c.RequestFrame:
     """The Router's reading of a request that asks for `intent`."""
     received = datetime(2026, 7, 6, 9)
     return c.RequestFrame(
-        task_id="T-1", employee_id="E-1", received_at=received, as_of=received.date(), intent=intent
+        task_id=task_id, employee_id="E-1", received_at=received, as_of=received.date(), intent=intent
     )
