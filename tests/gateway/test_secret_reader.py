@@ -141,6 +141,14 @@ def test_read_quote_from_a_text_that_was_not_sent_leaves_it_not_read() -> None:
     assert not reading.was_read
 
 
+def test_read_quote_from_a_text_that_was_not_sent_beside_a_right_one_leaves_it_not_read() -> None:
+    models = ScriptedModel({DOOR: [[(1, "juniper"), (2, "juniper")]]})
+
+    (reading,) = SecretReader(models).read([DOOR], ())
+
+    assert not reading.was_read
+
+
 def test_read_quote_with_a_wrong_number_is_still_cut_where_it_stands() -> None:
     models = ScriptedModel({DOOR: [[(2, "juniper")]]})
 
@@ -500,11 +508,33 @@ def test_read_word_that_a_mark_in_a_name_would_match_is_cut() -> None:
     assert _left("Say fernxmoss.", "fernxmoss", names=["fern.moss"]) == "Say [withheld]."
 
 
-def test_read_name_that_is_known_later_is_kept_without_a_second_call() -> None:
-    reader = SecretReader(ScriptedModel({"Ask Tidewell.": [[(1, "Tidewell")]]}))
-    reader.read(["Ask Tidewell."], ())
+@pytest.mark.parametrize("quotes", [["Tidewell"], ["Tidewell", "nowhere"]], ids=["read", "not_read"])
+def test_read_cut_once_made_is_not_undone_by_a_name_that_is_known_later(quotes: list[str]) -> None:
+    # What was cut may already be in the register, so no later reading gives it back.
+    reader = SecretReader(ScriptedModel({"Ask Tidewell.": [[(1, quote) for quote in quotes], []]}))
+    first = reader.read(["Ask Tidewell."], ())
 
-    assert reader.read(["Ask Tidewell."], NAMES) == (TextReading((), was_read=True),)
+    again = reader.read(["Ask Tidewell."], NAMES)
+
+    assert [reading.spans for reading in again] == [reading.spans for reading in first] == [((4, 12),)]
+
+
+def test_read_cut_of_a_later_answer_is_joined_to_the_earlier_one() -> None:
+    reader = SecretReader(ScriptedModel({"Say fern moss.": [[(1, "moss"), (1, "reed")], [(1, "fern moss")]]}))
+    reader.read(["Say fern moss."], ())
+
+    assert reader.read(["Say fern moss."], ()) == (TextReading(((4, 13),), was_read=True),)
+
+
+@pytest.mark.parametrize("later", ["*#*#", "#*# fern"], ids=["marks", "marks_and_a_word"])
+def test_read_cut_of_marks_is_not_undone_by_a_later_answer(later: str) -> None:
+    text = "Say *#*# fern."
+    reader = SecretReader(ScriptedModel({text: [[(1, "*#*#"), (1, "reed")], [(1, later)]]}))
+    reader.read([text], ())
+
+    ((start, end),) = reader.read([text], ())[0].spans
+
+    assert text[start:end].startswith("*#*#")
 
 
 @pytest.mark.parametrize("quote", ["[withheld]", "withheld"], ids=str)

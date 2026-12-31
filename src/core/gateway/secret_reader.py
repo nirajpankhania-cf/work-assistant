@@ -88,12 +88,11 @@ class TextReading:
 class SecretReader:
     """M9 for one task, in memory only. It holds the task's texts, so two tasks never share one."""
 
-    __slots__ = ("_models", "_quotes", "_were_read")
+    __slots__ = ("_models", "_readings")
 
     def __init__(self, models: ModelPort) -> None:
         self._models = models
-        self._quotes: dict[str, set[str]] = {}  # what was found in each text, by any answer
-        self._were_read: set[str] = set()  # the texts with a valid answer
+        self._readings: dict[str, TextReading] = {}  # each text that an answer came back for
 
     def read(self, texts: Sequence[str], names: Collection[str]) -> tuple[TextReading, ...]:
         """One reading for each text, in order. `names`: known names, which are kept in any capitals."""
@@ -101,43 +100,44 @@ class SecretReader:
         return tuple(readings[text] for text in texts)
 
     def _read(self, text: str, names: Collection[str]) -> TextReading:
-        if not self._is_known(text):
+        has_no_word = not _has_a_word(text.replace(WITHHELD, ""))
+        before = self._readings.get(text, TextReading((), was_read=has_no_word))
+        if not before.was_read:
             with suppress(ModelFailure, ContractError):
-                self._ask(text)
-        return TextReading(_cuts(self._quotes.get(text, set()), text, names), self._is_known(text))
+                self._readings[text] = self._ask(text, names, before.spans)
+        return self._readings.get(text, before)
 
-    def _is_known(self, text: str) -> bool:
-        return text in self._were_read or not _has_a_word(text.replace(WITHHELD, ""))
-
-    def _ask(self, text: str) -> None:
-        """What an answer finds joins what was found before, so no later answer takes a cut back."""
+    def _ask(self, text: str, names: Collection[str], before: Collection[Span]) -> TextReading:
         # One text in each call: measured, an odd text in the same call moved what was cut in another.
         given = json.dumps([{"number": 1, "text": text}], ensure_ascii=False, indent=1)
         call = ModelCall(call_id="M9", role="reader.mid", prompt_version="v1", input=given)
         found = self._models.ask(call, Cuts).output.secrets
         quotes = {cut.quote.strip() for cut in found}
         placed = {quote for quote in quotes if _places(quote, text)}
-        self._quotes.setdefault(text, set()).update(placed)
-        if placed == quotes and all(cut.text == 1 for cut in found):
-            self._were_read.add(text)
+        was_read = placed == quotes and all(cut.text == 1 for cut in found)
+        return TextReading(_cuts(placed, text, names, before), was_read)
 
     def __repr__(self) -> str:
-        return f"<SecretReader: {len(self._were_read)} read>"
+        return f"<SecretReader: {sum(each.was_read for each in self._readings.values())} read>"
 
     def __reduce__(self) -> NoReturn:
         raise TypeError("what the secret reader holds is never saved")
 
 
-def _cuts(quotes: Collection[str], text: str, names: Collection[str]) -> tuple[Span, ...]:
-    """What the quotes cover and no kept value does. Marks alone beside a kept value are no secret."""
-    if not quotes:
-        return ()
+def _cuts(
+    quotes: Collection[str], text: str, names: Collection[str], before: Collection[Span]
+) -> tuple[Span, ...]:
+    """What the quotes cover and no kept value does. Marks alone beside a kept value are no secret.
+
+    What was cut `before` stays cut, whatever is quoted or known now."""
+    held = _at(before)
     named = [span for quote in quotes for span in _places(quote, text)]
     parts = [quote for quote in quotes if _is_short_for(quote, names)]
-    gone = _at(named) - _at(_kept(text, [*names, *parts]))
+    gone = _at(named) - _at(_kept(text, [*names, *parts])) | held
     runs = re.finditer("x+", "".join("x" if at in gone else " " for at in range(len(text))))
     trimmed = [run.span() for each in runs if (run := _NO_BLANK_ENDS.search(text, *each.span()))]
-    return tuple(run for run in trimmed if _has_a_word(text[slice(*run)]) or run in named)
+    sure = [run for run in trimmed if run in named or not held.isdisjoint(range(*run))]
+    return tuple(run for run in trimmed if _has_a_word(text[slice(*run)]) or run in sure)
 
 
 def _places(quote: str, text: str) -> list[Span]:
