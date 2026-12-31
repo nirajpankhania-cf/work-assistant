@@ -130,3 +130,9 @@ name = "a fault the employee reported is recorded as one that a finding showed"
 file = "../../src/core/router/decide.py"
 old = ''' or intent.history == "worked_before"'''
 new = ""
+
+[[mutation]]
+name = "a fault that the employee's answer showed is recorded as one that a finding showed"
+file = "../../src/core/router/decide.py"
+old = '''    if answered:'''
+new = '''    if False:'''

@@ -383,7 +383,7 @@ class TaskRun:
         if stopped is None and proposal is not None:
             frame = self._frame_of(state)
             first = first_action(frame)
-            if finding_id := became_incident(frame, proposal):
+            if finding_id := became_incident(frame, proposal, answered=self._is_answered()):
                 guard_spans.became_incident(self._tracing, finding_id)
         return routed(decide(rows, proposal, stopped, first), stopped)
 
@@ -459,6 +459,11 @@ class TaskRun:
         except NotConfirmed:
             return False
         return True
+
+    def _is_answered(self) -> bool:
+        """The employee answered a question about the request itself, in this process or an earlier one."""
+        about = About(type="task", id=self._task_id)
+        return self._journal.reader().answer_for(self._task_id, about) is not None
 
     def _answered_draft(self) -> SealedDraft | None:
         """The last draft sealed, if the employee said yes or no to it."""
