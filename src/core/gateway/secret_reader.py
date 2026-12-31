@@ -43,7 +43,10 @@ _WORK_VALUE = "|".join(
         r"\d[\d,]{0,11}(?:\.\d+)?\s?(?:USD|EUR|GBP)",
     )
 )
-_KEPT = re.compile(rf"(?<![^\s(,;:\"'])(?:{_ID}|(?i:{_WORK_VALUE}))(?=[\s.,;:!?)\"']|$)")
+# A value ends at a space or a bracket. It ends at a mark only if the word does: "2 days!left" is a password.
+_GAP = r"\s()\[\]{}<>\u201c\u201d\u2018"
+_MARKS = r"[.,;:!?\u2026\"'\u2019\u2013\u2014-]*+"
+_KEPT = re.compile(rf"(?<![^{_GAP}]){_MARKS}(?P<kept>{_ID}|(?i:{_WORK_VALUE}))(?={_MARKS}(?:[{_GAP}]|$))")
 _NO_BLANK_ENDS = re.compile(r"\S(?:.*\S)?", re.S)
 
 
@@ -134,13 +137,14 @@ def _kept(text: str, names: Collection[str]) -> list[Span]:
     marks = re.finditer(re.escape(WITHHELD), text)
     whole = [r"\s+".join(map(re.escape, name.split())) for name in names]
     found = [re.finditer(rf"(?<![\w-]){name}(?![\w-])", text, re.I) for name in whole if name]
-    return [each.span() for each in (*marks, *_KEPT.finditer(text), *chain.from_iterable(found))]
+    values = [value.span("kept") for value in _KEPT.finditer(text)]
+    return values + [each.span() for each in (*marks, *chain.from_iterable(found))]
 
 
 def _without(spans: list[Span], kept: list[Span], text: str) -> tuple[Span, ...]:
-    """What the spans cover and `kept` does not, in order, with no blank at an end."""
+    """What the spans cover and `kept` does not, in order. Marks alone beside a kept value are no secret."""
     gone = {at for start, end in spans for at in range(start, end)}
     gone -= {at for start, end in kept for at in range(start, end)}
     runs = re.finditer("x+", "".join("x" if at in gone else " " for at in range(len(text))))
-    trimmed = [_NO_BLANK_ENDS.search(text, *run.span()) for run in runs]
-    return tuple(run.span() for run in trimmed if run)
+    trimmed = [run.span() for each in runs if (run := _NO_BLANK_ENDS.search(text, *each.span()))]
+    return tuple(run for run in trimmed if any(map(str.isalnum, text[slice(*run)])) or run in spans)

@@ -67,7 +67,9 @@ def test_read_quote_that_stands_in_the_text_is_cut_everywhere() -> None:
 
 
 def test_read_quote_inside_a_longer_word_is_not_cut_there() -> None:
-    assert _left("Say fern at the desk, not fernery.", "fern") == "Say [withheld] at the desk, not fernery."
+    text = "Say fern at the desk, not fernery or tree-malfern."
+
+    assert _left(text, "fern") == "Say [withheld] at the desk, not fernery or tree-malfern."
 
 
 def test_read_quote_with_a_space_at_its_end_is_cut_without_it() -> None:
@@ -246,6 +248,50 @@ def test_read_spans_of_quotes_that_overlap_are_joined() -> None:
 )
 def test_read_quoted_secret_that_only_looks_like_a_work_value_is_cut(secret: str) -> None:
     assert _left(f"Say {secret} at the desk.", secret) == "Say [withheld] at the desk."
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        *("Sunday.Best9", "sat;nav88", "$400!moon", "2 days!left", "12:34:56:78", "owl,monday"),
+        *("Friday!2024", "KES-42!wren", "14.03.31!moss", "5pm?owl", 'fri"day9', "mon'key22", "owl.5pm"),
+    ],
+    ids=str,
+)
+def test_read_quoted_secret_that_goes_on_after_punctuation_is_cut_whole(secret: str) -> None:
+    assert _left(f"Say {secret} at the desk.", secret) == "Say [withheld] at the desk."
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "(KES-42)",
+        "[KES-42]",
+        "\u201cKES-42\u201d",
+        "'KES-42'",
+        '"KES-42".',
+        "(KES-42),",
+        "KES-42?!",
+        "KES-42...",
+    ],
+    ids=str,
+)
+def test_read_work_value_between_marks_is_kept(written: str) -> None:
+    left = _left(f"fern {written} moss", f"fern {written} moss")
+
+    assert "KES-42" in left
+
+
+@pytest.mark.parametrize("quote", ["Friday!", "Thursday, 14 March", "(09:30)"], ids=str)
+def test_read_marks_left_over_beside_a_work_value_are_not_cut(quote: str) -> None:
+    # The register would look for a cut "," in all that goes out, and stop every text that has one.
+    text = f"Put {quote} on the sheet."
+
+    assert _left(text, quote) == text
+
+
+def test_read_quote_of_marks_only_is_cut() -> None:
+    assert _left("Say *#*# at the desk.", "*#*#") == "Say [withheld] at the desk."
 
 
 NAMES = ("Orla Quillfern", "Tidewell", "Marsh Lane 7731", "")
