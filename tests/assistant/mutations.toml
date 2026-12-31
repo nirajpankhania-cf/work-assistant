@@ -3,7 +3,7 @@
 #   uv run python scripts/mutation_check.py tests/assistant/mutations.toml
 test_command = [
     "uv", "run", "pytest", "-x", "-q", "-p", "no:cacheprovider", "-m", "not slow and not live",
-    "../../tests/journal", "../../tests/assistant",
+    "../../tests/journal", "../../tests/assistant", "../../tests/report/test_asks.py",
     "--deselect", "tests/assistant/test_mutations_file.py",
 ]
 timeout_seconds = 300
@@ -41,6 +41,12 @@ old = '"DELETE FROM lease WHERE run_id = ?", (self._run_id,)'
 new = '"DELETE FROM lease"'
 
 [[mutation]]
+name = "the last heartbeat is the time when the run started"
+file = "../../src/core/journal.py"
+old = '"SELECT heartbeat FROM lease").fetchall()]'
+new = '"SELECT started FROM runs JOIN lease USING (run_id)").fetchall()]'
+
+[[mutation]]
 name = "a run waits for a live one and never says that it is busy"
 file = "../../src/assistant/lease.py"
 old = "if beat != first:"
@@ -69,3 +75,117 @@ name = "the first attempt that ended in an outage counts as a crash"
 file = "../../src/core/journal.py"
 old = "crashes=starts - (attempt - 1)"
 new = "crashes=starts"
+
+# The watchdog and the alert (§8.3, D-91).
+[[mutation]]
+name = "a run that died is reported as at work"
+file = "../../src/assistant/watchdog.py"
+old = "if not is_alive(seen.beat, now):"
+new = "if False:"
+
+[[mutation]]
+name = "a finish far ahead of this clock silences the watchdog"
+file = "../../src/assistant/watchdog.py"
+old = "if any(abs(now - finish) <= window for finish in finishes):"
+new = "if any(now - finish <= window for finish in finishes):"
+
+[[mutation]]
+name = "a machine that just woke raises a false alert"
+file = "../../src/assistant/watchdog.py"
+old = "        wait(2 * BEAT.total_seconds())\n        state, facts = _look(state_folder, window, now)\n"
+new = "        wait(2 * BEAT.total_seconds())\n"
+
+[[mutation]]
+name = "a journal that cannot be read passes for no journal"
+file = "../../src/assistant/watchdog.py"
+old = "return State.UNREAD, \"\""
+new = "return State.NEVER, \"\""
+
+[[mutation]]
+name = "the text of an alert can be read as an option of osascript"
+file = "../../src/assistant/alert.py"
+old = '''*script, "--", title, text]'''
+new = '''*script, title, text]'''
+
+[[mutation]]
+name = "an alert puts a new file in the state folder"
+file = "../../src/assistant/alert.py"
+old = "if file.resolve().is_relative_to(state_folder.resolve()):"
+new = "if False:"
+
+[[mutation]]
+name = "the file of an alert that is over stays"
+file = "../../src/assistant/watchdog.py"
+old = "*all_clear(NAME, out)"
+new = ""
+
+# The alert on the model asks (§8.3, D-91).
+[[mutation]]
+name = "one ask with four fallback lines counts as four"
+file = "../../src/core/report/ops.py"
+old = "affected += sum(ask.failed or ask.id in fell_back for ask in asks)"
+new = "affected += sum(line.kind == 'fallback' for line in lines) + sum(ask.failed for ask in asks)"
+
+[[mutation]]
+name = "an ask that failed with no fallback is not counted"
+file = "../../src/core/report/ops.py"
+old = "sum(ask.failed or ask.id in fell_back for ask in asks)"
+new = "sum(ask.id in fell_back for ask in asks)"
+
+[[mutation]]
+name = "exactly a tenth of the asks raises the alert"
+file = "../../src/core/report/ops.py"
+old = "share > MOST_SHARE"
+new = "share >= MOST_SHARE"
+
+[[mutation]]
+name = "a share just above a tenth raises no alert"
+file = "../../src/core/report/ops.py"
+old = "MOST_SHARE = 0.10"
+new = "MOST_SHARE = 0.105"
+
+[[mutation]]
+name = "two asks affected in a small run raise the alert"
+file = "../../src/core/report/ops.py"
+old = "LEAST_AFFECTED = 3"
+new = "LEAST_AFFECTED = 2"
+
+[[mutation]]
+name = "three asks affected in a small run raise no alert"
+file = "../../src/core/report/ops.py"
+old = "affected >= LEAST_AFFECTED"
+new = "affected > LEAST_AFFECTED"
+
+[[mutation]]
+name = "an old outage in the folder raises the alert for ever"
+file = "../../src/assistant/watchdog.py"
+old = "asks_in(files(), in_window)"
+new = "asks_in(files())"
+
+[[mutation]]
+name = "an alert on the asks is called over when the traces cannot be read"
+file = "../../src/assistant/watchdog.py"
+old = "if not stands(ASKS, out):"
+new = "if True:"
+
+[[mutation]]
+name = "the file of an alert on the asks that is over stays"
+file = "../../src/assistant/watchdog.py"
+old = "[told, *left_out, *all_clear(ASKS, out)]"
+new = "[told, *left_out]"
+
+[[mutation]]
+name = "a missed run is lost when another alert does not stand"
+file = "../../src/assistant/watchdog.py"
+old = "return max(missed, affected)"
+new = "return affected"
+
+[[mutation]]
+name = "the text of an exception from the journal is in the alert"
+file = "../../src/assistant/watchdog.py"
+old = '''    except Exception:  # whatever is wrong with it, the operator must hear of it
+        return State.UNREAD, ""
+'''
+new = '''    except Exception as raised:
+        return State.UNREAD, f"{raised}\n"
+'''

@@ -1,5 +1,6 @@
 """A live mock on a fresh state file for every test, and one task run through the real wiring."""
 
+import json
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import closing
@@ -94,3 +95,10 @@ def outcomes(state_folder: Path) -> int:
     with closing(sqlite3.connect(state_folder / "journal.sqlite")) as db:
         [(count,)] = db.execute("SELECT count(*) FROM outcomes")
     return int(count)
+
+
+def recorded_changes(state_folder: Path, task_id: str) -> list[dict[str, Any]]:
+    """The lines of a request's trace which say that a finding changed its route."""
+    text = (state_folder / "traces" / f"{task_id}.jsonl").read_text("utf-8")
+    lines = [json.loads(line) for line in text.splitlines()]
+    return [line for line in lines if any(event["name"] == "route_changed" for event in line["events"])]

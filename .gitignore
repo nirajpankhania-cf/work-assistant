@@ -17,6 +17,8 @@ report.html
 graph-*.html
 graph-*.mmd
 show.html
+# An alert that stands, beside its run folder
+*.alert.txt
 
 # Python
 __pycache__/

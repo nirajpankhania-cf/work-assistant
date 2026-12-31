@@ -1,4 +1,4 @@
-# The trace file (§7.2, D-67). Each entry breaks one guard on purpose, and a trace test must fail for every one.
+# The trace file (§7.2, D-67) and its way to Phoenix (D-90). Each entry breaks one guard on purpose, and a trace test must fail for every one.
 # Run: PYTHONDONTWRITEBYTECODE=1 uv run python scripts/mutation_check.py tests/telemetry/mutations.toml
 test_command = [
     "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider", ".",
@@ -29,3 +29,87 @@ name = "the trace is scanned before the step has read what is private"
 file = "../../src/core/telemetry/tracing.py"
 old = """_Request(path, _starts(path) + 1, attempt, register)"""
 new = """_Request(path, _starts(path) + 1, attempt, __import__("copy").deepcopy(register))"""
+
+[[mutation]]
+name = "traces may go to another machine"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'or not host.is_loopback:'
+new = ':'
+
+[[mutation]]
+name = "an address may hide its machine behind a user name"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'parts.username is not None or parts.path'
+new = 'parts.path'
+
+[[mutation]]
+name = "traces go through a proxy"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'session.trust_env = False'
+new = 'session.trust_env = True'
+
+[[mutation]]
+name = "a redirect counts as sent"
+file = "../../src/core/telemetry/phoenix.py"
+old = '200 <= answer.status_code < 300'
+new = '200 <= answer.status_code < 400'
+
+[[mutation]]
+name = "a header from the settings goes with the traces"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'headers=HEADERS,'
+new = 'headers={**HEADERS, "User-Agent": __import__("os").environ.get("OTEL_EXPORTER_OTLP_HEADERS", "x")},'
+
+[[mutation]]
+name = "the traces follow a redirect"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'allow_redirects=False'
+new = 'allow_redirects=True'
+
+[[mutation]]
+name = "a Phoenix that never answers is waited for without an end"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'timeout=patience, '
+new = ''
+
+[[mutation]]
+name = "a Phoenix that is down ends the command with an error of the program"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'except (requests.RequestException, ValueError):'
+new = 'except ValueError:'
+
+[[mutation]]
+name = "a redirect to what is no address ends the command with an error of the program"
+file = "../../src/core/telemetry/phoenix.py"
+old = 'except (requests.RequestException, ValueError):'
+new = 'except requests.RequestException:'
+
+[[mutation]]
+name = "a replayed span keeps an attribute that its kind does not allow"
+file = "../../src/core/telemetry/replay.py"
+old = 'for name, value in attributes.items() if name in ALLOWED[line.kind]}'
+new = 'for name, value in attributes.items()}'
+
+[[mutation]]
+name = "a request that is being worked is sent as killed"
+file = "../../src/core/telemetry/replay.py"
+old = 'running = at_work and'
+new = 'running = False and'
+
+[[mutation]]
+name = "a line that is there twice gives a second span"
+file = "../../src/core/telemetry/replay.py"
+old = 'in seen:'
+new = 'in ():'
+
+[[mutation]]
+name = "a line that comes after the next start gives a request of its own"
+file = "../../src/core/telemetry/replay.py"
+old = 'in reversed(starts) if'
+new = 'in starts[-1:] if'
+
+[[mutation]]
+name = "two requests that started together share their IDs"
+file = "../../src/core/telemetry/replay.py"
+old = 'f"{self.task_id} {self.request.id} '
+new = 'f"{self.request.id} '

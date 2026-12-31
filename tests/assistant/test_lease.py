@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from assistant.lease import BEAT, LASTS, Busy, held
+from assistant.lease import BEAT, LASTS, Busy, held, is_alive
 from core.journal import open_journal
 from tests.contracts.support import ROOT
 
@@ -38,6 +38,13 @@ class Clock:
 def _left_by_a_dead_run(folder: Path) -> None:
     with closing(open_journal(folder)) as journal:
         journal.for_run("dead").take_lease(START, LASTS)
+
+
+@pytest.mark.parametrize(
+    ("seconds", "alive"), [(0, True), (9.9, True), (-9.9, True), (10, False), (-10, False)], ids=str
+)
+def test_is_alive_follows_the_rule_that_gives_the_lease_away(seconds: float, alive: bool) -> None:
+    assert is_alive(START, START + timedelta(seconds=seconds)) is alive
 
 
 def test_held_on_a_free_lease_does_not_wait(tmp_path: Path) -> None:

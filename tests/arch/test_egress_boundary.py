@@ -42,7 +42,10 @@ def test_a_caller_that_forgets_the_register_is_seen(call: str) -> None:
 
 
 # ---------- every way out ----------
-SENDS = {"ask", "confirm", "post", "_post", "send", "record_outcome", "record_sealed_draft"}
+SENDS = {
+    *("ask", "confirm", "post", "_post", "send", "export", "record_outcome", "record_sealed_draft"),
+    *("raise_alert", "notify"),
+}
 # Every call in src/ that sends or keeps text. Before you add one, decide what scans it.
 WAYS_OUT = {
     # Scanned: the question by the Liaison, the draft and its extras by preflight before the seal.
@@ -82,6 +85,14 @@ WAYS_OUT = {
     "core/run/deadline.py": {"self._models.ask"},
     # Passes on the call of a reader above. Its span holds IDs and token counts, scanned as it is written.
     "core/telemetry/tracing.py": {"self._models.ask"},
+    # The spans of a finished run, to a Phoenix on this machine and nowhere else (D-90). They hold what the
+    # trace file holds, which was scanned as it was written, and pass the allowlist again.
+    "core/telemetry/phoenix.py": {"session.post"},
+    "assistant/trace_replay.py": {"send"},
+    # An alert, to a file beside the run folder and to the screen of this Mac (D-91): fixed words, times and
+    # counts, so there is nothing to scan. tests/assistant/ holds each caller of `raise_alert` to that.
+    "assistant/alert.py": {"notify"},
+    "assistant/watchdog.py": {"raise_alert"},
 }
 
 
@@ -92,6 +103,43 @@ def _ways_out(source: str) -> set[str]:
 
 def test_no_way_out_of_src_is_missing_from_the_list() -> None:
     assert {file: found for file, text in _files().items() if (found := _ways_out(text))} == WAYS_OUT
+
+
+@pytest.mark.parametrize("way", ["exporter.export", "self._exporter.export", "export"])
+def test_a_planted_call_of_an_exporter_is_seen(way: str) -> None:
+    assert _ways_out(f"def close(spans):\n    return {way}(spans)") == {way}
+
+
+# What sends in `requests`, `urllib` and `socket`, and the sessions and adapters that can.
+WIRE = {
+    *("request", "get", "post", "put", "patch", "delete", "head", "options"),
+    *("Session", "session", "HTTPAdapter", "get_adapter"),
+    *("urlopen", "urlretrieve", "socket", "create_connection", "HTTPConnection", "HTTPSConnection"),
+}
+
+
+def _on_the_wire(source: str) -> list[str]:
+    """Each place that names one of them, as often as it does. A name that is handed on counts like a call."""
+    named = (node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Attribute | ast.Name))
+    return sorted(name for node in named if (name := ast.unparse(node)).split(".")[-1] in WIRE)
+
+
+# WAYS_OUT holds each way once and does not know every verb, so a second post there would go unseen. Only this
+# file imports `requests` (test_replay_boundary.py).
+def test_the_way_to_phoenix_sends_in_one_place() -> None:
+    names = _on_the_wire(_files()["core/telemetry/phoenix.py"])
+
+    assert [name for name in names if name != "session"] == ["requests.Session", "session.post"]
+
+
+@pytest.mark.parametrize(
+    "way",
+    ["requests.request", "session.put", "session.post", "partial(session.patch)", "requests.Session().get"],
+)
+def test_a_planted_second_way_to_send_is_seen(way: str) -> None:
+    sends_already = _files()["core/telemetry/phoenix.py"]
+
+    assert len(_on_the_wire(f"{sends_already}\n{way}(url, body)")) > len(_on_the_wire(sends_already))
 
 
 def test_only_the_command_prints_and_nothing_logs_text() -> None:

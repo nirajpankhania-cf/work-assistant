@@ -5,9 +5,9 @@ from typing import Any
 import pytest
 
 from core.agents.liaison import BudgetReached
-from core.contracts import RouteDecision, WriteResult
+from core.contracts import ITIntent, RequestFrame, RouteDecision, TimesheetIntent, TravelIntent, WriteResult
 from core.orchestration.registry import ActionRow
-from core.router.decide import WRITES, NotCovered, WriteEnded, decide
+from core.router.decide import WRITES, NotCovered, WriteEnded, became_incident, decide, first_action
 from tests.router.events import EVENTS, LANDED, MISMATCH, NOT_LANDED, WITHHOLDS
 from tests.router.rows import (
     IT_ROWS,
@@ -15,6 +15,7 @@ from tests.router.rows import (
     TRAVEL_ROWS,
     AnyProposal,
     finding,
+    framed,
     need,
     nothing_drafted,
     ticket,
@@ -239,6 +240,20 @@ def test_decide_on_an_it_request_with_no_known_level_or_owner_is_an_unresolved_r
 
 # ---------- what changed the Router's first reading ----------
 @pytest.mark.parametrize(
+    ("intent", "expected"),
+    [
+        (TravelIntent(kind="change"), "amend"),
+        (TravelIntent(kind="new"), "submit"),
+        (ITIntent(resource_mention=None, level="read", history="worked_before"), "submit"),
+        (TimesheetIntent(week_start=None), "submit"),
+    ],
+    ids=["change_of_a_trip", "new_trip", "it", "timesheet"],
+)
+def test_first_action_is_what_the_request_alone_suggests(intent: Any, expected: Any) -> None:
+    assert first_action(framed(intent)) == expected
+
+
+@pytest.mark.parametrize(
     ("rows", "proposal", "event", "action"),
     [
         (IT_ROWS, ticket("K-1", findings=(finding("open_ticket", "F-2"),)), None, "update_existing"),
@@ -278,3 +293,51 @@ def test_decide_that_changes_the_first_reading_names_the_finding_that_did(
 )
 def test_decide_that_no_finding_changed_names_none(proposal: AnyProposal, event: Any) -> None:
     assert decide(IT_ROWS, proposal, event, first="submit").changed_by_finding is None
+
+
+# ---------- a request for access that became the report of a fault ----------
+HELD = (finding("holds_access", "F-2"),)
+
+
+def _asks_for_access(history: Any = "unknown") -> RequestFrame:
+    return framed(ITIntent(resource_mention=None, level="read", history=history))
+
+
+@pytest.mark.parametrize("history", ["unknown", "never_had", "never_tried"])
+def test_became_incident_names_the_finding_that_the_access_is_held(history: Any) -> None:
+    proposal = ticket(ticket_type="incident", findings=(finding("open_ticket"), *HELD))
+
+    assert became_incident(_asks_for_access(history), proposal, answered=False) == "F-2"
+
+
+@pytest.mark.parametrize(
+    ("frame", "proposal"),
+    [
+        (_asks_for_access("worked_before"), ticket(ticket_type="incident", findings=HELD)),
+        (_asks_for_access(), ticket(ticket_type="incident")),
+        (_asks_for_access(), ticket("K-1", ticket_type="incident", findings=(finding("open_ticket"),))),
+        (_asks_for_access(), nothing_drafted(findings=HELD)),
+        (_asks_for_access(), nothing_drafted(findings=HELD, needs=(need("history_unknown"),))),
+        (_asks_for_access(), ticket(findings=HELD)),
+        (framed(TravelIntent(kind="new")), trip(findings=HELD)),
+    ],
+    ids=[
+        "the_request_says_it_broke",
+        "nothing_says_the_access_is_held",
+        "comment_on_an_open_incident",
+        "no_draft",
+        "question_not_settled",
+        "ordinary_access_request",
+        "not_it",
+    ],
+)
+def test_became_incident_when_no_evidence_made_it_one_names_nothing(
+    frame: RequestFrame, proposal: AnyProposal
+) -> None:
+    assert became_incident(frame, proposal, answered=False) is None
+
+
+def test_became_incident_after_the_employee_answered_names_nothing() -> None:
+    proposal = ticket(ticket_type="incident", findings=HELD)
+
+    assert became_incident(_asks_for_access(), proposal, answered=True) is None

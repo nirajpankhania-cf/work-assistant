@@ -7,7 +7,7 @@ from pathlib import Path
 
 from core.contracts import ContractError
 from core.journal import JournalUnread
-from core.report.ops import Price, metrics_of
+from core.report.ops import TOO_MANY, Price, metrics_of
 from core.report.page import page
 from core.run.worker import RunStopped
 from core.telemetry.tracing import FOLDER
@@ -26,7 +26,10 @@ def report(out: Path, state_folder: Path, prices: Path | None) -> str:
     traces = Path(os.path.relpath(state_folder / FOLDER, out)).as_posix()
     (out / PAGE).write_text(page(found, traces), encoding="utf-8")
     alerts = sum(found.alerts.values())
-    return f"{found.finished} of {found.started} requests, {alerts} alerts. The page is {out / PAGE}"
+    of_the_run = f"Of the whole run: {TOO_MANY}, {found.asks.counted()}. " if found.asks.too_many else ""
+    return (
+        f"{found.finished} of {found.started} requests, {alerts} alerts. {of_the_run}The page is {out / PAGE}"
+    )
 
 
 def _prices(path: Path) -> Mapping[str, Price]:

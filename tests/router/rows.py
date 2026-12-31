@@ -3,7 +3,7 @@
 They show that the table can hold each workflow. The real rows belong to the plug-ins.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from core import contracts as c
@@ -76,11 +76,11 @@ def finding(kind: Any, finding_id: str = "F-1", subject: str = "X-1") -> c.Findi
     return c.Finding(finding_id=finding_id, agent="access", kind=kind, subject_id=subject, support=())
 
 
-def ticket(existing: str = "", **fields: Any) -> AnyProposal:
+def ticket(existing: str = "", ticket_type: Any = "access_request", **fields: Any) -> AnyProposal:
     """An IT proposal with a draft: a new ticket, or a comment on an existing one."""
     draft = c.ITDraft(
         employee_id="E-1",
-        ticket_type="access_request",
+        ticket_type=ticket_type,
         resource_id="R-1",
         access_level="edit",
         queue="Q-1",
@@ -125,3 +125,11 @@ def nothing_drafted(**fields: Any) -> AnyProposal:
 
 def need(reason: Any, field: Any = None) -> c.QuestionNeed:
     return c.QuestionNeed(about=c.About(type="task", id="T-1"), reason=reason, field=field)
+
+
+def framed(intent: Any, task_id: str = "T-1") -> c.RequestFrame:
+    """The Router's reading of a request that asks for `intent`."""
+    received = datetime(2026, 7, 6, 9)
+    return c.RequestFrame(
+        task_id=task_id, employee_id="E-1", received_at=received, as_of=received.date(), intent=intent
+    )
