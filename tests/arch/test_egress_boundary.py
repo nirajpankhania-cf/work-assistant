@@ -75,6 +75,8 @@ WAYS_OUT = {
     "core/agents/router.py": {"models.ask"},
     "workflows/it/history.py": {"models.ask"},
     "workflows/travel/preferences.py": {"models.ask"},
+    # M9 is sent one text at a time, after the patterns have cut it. Code checks each quote against that text.
+    "core/gateway/secret_reader.py": {"self._models.ask"},
     "assistant/agents.py": {"self._models.ask"},  # hands the readers' calls on as they are
     "core/llm/fallback.py": {"self._provider.send"},
     "core/llm/providers/azure_foundry.py": {"self._post"},
