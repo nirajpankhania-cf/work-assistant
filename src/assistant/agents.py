@@ -119,7 +119,7 @@ class Watched:
         try:
             return self._models.ask(call, output)
         except ReplayError as miss:
-            self.missed = str(miss)
+            self.missed = self.missed or str(miss)  # the first, because M9 goes on without its reply
             raise RunStopped(self.missed) from None
 
 

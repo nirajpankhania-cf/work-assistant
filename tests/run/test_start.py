@@ -6,9 +6,13 @@ from typing import Any
 
 import pytest
 
+from core.gateway.client import ScopeRefused, TaskGateway
 from core.ports.service import ServiceFailure, ServiceRead
 from core.run import start
+from core.run.queue import Received
 from core.run.worker import RunStopped
+from tests.llm.fakes import OnlySmallAnswers
+from tests.run.test_not_covered import TWO_ITEMS
 from tests.workflows.reader_model import Model
 
 HEALTHY = {"status": "ok", "as_of": "2031-03-07"}
@@ -93,20 +97,56 @@ def test_served_policies_that_cannot_all_be_read_stop_the_run(bodies: dict[str, 
 TASK = {"task_id": "T-1", "employee_id": "E-1", "received_at": "2031-03-07T09:00:00Z", "utterance": "Hello"}
 
 
+def _as_it_is(task: Received) -> Received:
+    return task
+
+
 def test_check_readers_with_none_answering_stops_the_run() -> None:
     with pytest.raises(RunStopped, match="no reader model answers"):
-        start.check_readers([TASK], date(2031, 3, 7), Model(None))
+        start.check_readers([TASK], date(2031, 3, 7), Model(None), _as_it_is)
 
 
 def test_check_readers_first_request_unreadable_tries_the_next() -> None:
     with pytest.raises(RunStopped, match="no reader model answers"):
-        start.check_readers([{"task_id": "T-0"}, TASK], date(2031, 3, 7), Model(None))
+        start.check_readers([{"task_id": "T-0"}, TASK], date(2031, 3, 7), Model(None), _as_it_is)
 
 
 def test_check_readers_first_request_with_no_words_tries_the_next() -> None:
     # The Router asks no model about a message with no words, so it proves nothing.
     with pytest.raises(RunStopped, match="no reader model answers"):
-        start.check_readers([{**TASK, "utterance": "..."}, TASK], date(2031, 3, 7), Model(None))
+        start.check_readers([{**TASK, "utterance": "..."}, TASK], date(2031, 3, 7), Model(None), _as_it_is)
+
+
+def test_check_readers_gives_the_reader_the_request_as_it_was_checked() -> None:
+    models = Model(None)
+
+    with pytest.raises(RunStopped):
+        start.check_readers(
+            [TASK], date(2031, 3, 7), models, lambda task: {**task, "utterance": "Open [withheld]"}
+        )
+
+    [call] = models.asked
+    assert "<request>\nOpen [withheld]\n</request>" in call.input
+
+
+def test_check_readers_first_request_with_ids_the_gateway_refuses_tries_the_next() -> None:
+    def checked(task: Received) -> Received:
+        if "/" in task["task_id"]:
+            raise ScopeRefused
+        return task
+
+    with pytest.raises(RunStopped, match="no reader model answers"):
+        start.check_readers([{**TASK, "task_id": "T/0"}, TASK], date(2031, 3, 7), Model(None), checked)
+
+
+def test_check_readers_goes_on_when_only_the_models_of_m9_are_down() -> None:
+    provider = OnlySmallAnswers(TWO_ITEMS)
+    models = provider.ladder()
+    gateway = TaskGateway("http://service.test", "T-1", "E-1", models=models)
+
+    start.check_readers([TASK], date(2031, 3, 7), models, gateway.checked_request)
+
+    assert provider.asked == ["mid"] * 3 + ["large"] * 2 + ["small"]
 
 
 # ---------- the state folder ----------

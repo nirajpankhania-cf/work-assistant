@@ -52,6 +52,7 @@ from core.ports.employee_channel import Confirmed, DeclineReply, EmployeeChannel
 from core.ports.graph_store import Edge, Node, TaskGraph, UnknownNode
 from core.ports.model import ModelPort
 from core.ports.service import GetRoute, ServiceFailure
+from core.ports.telemetry import Span
 from core.records import Answer
 from core.report import wording
 from core.report.message import told
@@ -117,35 +118,40 @@ class Settings:
 def run_task(task: Received, agents: Agents, settings: Settings) -> Report:
     """Runs one task to its one outcome. `task` is the request as the queue gave it."""
     with task_run(task, agents, settings) as running:
-        register, attempt = running.register, settings.run_attempt
-        with settings.tracing.task(settings.state_folder, str(task["task_id"]), attempt, register) as span:
-            report = running.run(running.graph())
-            outcome = report.outcome
-            span.set(
-                {
-                    "assistant.workflow": outcome.workflow,
-                    "assistant.action": outcome.action,
-                    "assistant.workflow_state": outcome.workflow_state,
-                    "assistant.receipt_ref": outcome.receipt_ref,
-                    "assistant.run_attempt": attempt,
-                }
-            )
-            if running.reason is not None:  # a task whose graph broke has no route, and so no reason
-                span.set({"assistant.reason": running.reason})
+        report = running.run(running.graph())
+        outcome = report.outcome
+        running.span.set(
+            {
+                "assistant.workflow": outcome.workflow,
+                "assistant.action": outcome.action,
+                "assistant.workflow_state": outcome.workflow_state,
+                "assistant.receipt_ref": outcome.receipt_ref,
+                "assistant.run_attempt": settings.run_attempt,
+            }
+        )
+        if running.reason is not None:  # a task whose graph broke has no route, and so no reason
+            running.span.set({"assistant.reason": running.reason})
         return report
 
 
 @contextmanager
 def task_run(task: Received, agents: Agents, settings: Settings) -> Iterator["TaskRun"]:
-    """The parts of one task, held open for one run of its graph."""
+    """The parts of one task, held open for one run of its graph, inside the span of the task."""
     task_id, employee_id = str(task["task_id"]), str(task["employee_id"])
     gateway = settings.connect(settings.service_url, task_id, employee_id)
     gateway.telemetry = settings.tracing
     # The journal first: one made in a folder that already holds a file takes no write intent.
     journal = open_journal(settings.state_folder)
     store = SqliteGraphStore(settings.state_folder / GRAPH_FILE)
+    traced = settings.tracing.task(settings.state_folder, task_id, settings.run_attempt, gateway.register)
     try:
-        yield TaskRun(task, agents, settings, gateway, journal, store)
+        with traced as span:
+            saved: object = None
+            with suppress(Exception):  # none was saved, or the file cannot be read, which ends in the graph
+                saved = store.task(task_id, employee_id).node(task_id).props.get("utterance")
+            # Before M1. From here on, nothing reads the text as the queue gave it.
+            checked = gateway.checked_request(task, saved)
+            yield TaskRun(checked, agents, settings, gateway, journal, store, span)
     finally:
         store.close()
         journal.close()
@@ -162,7 +168,9 @@ class TaskRun:
         gateway: TaskGateway,
         journal: Journal,
         store: SqliteGraphStore,
+        span: Span,
     ) -> None:
+        self.span = span  # of the whole task
         self._record, self._agents, self._on = task, agents, settings.on
         self._start = TaskState(
             task_id=str(task["task_id"]),
