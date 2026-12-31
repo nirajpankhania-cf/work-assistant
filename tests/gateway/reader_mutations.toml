@@ -774,15 +774,15 @@ new = '''
 name = "a secret stays in the text before the one that told it"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-marked(text, [*readings[text].spans, *register.secrets_in(text)])'''
+marked(text, [*reading.spans, *register.secrets_in(text)])'''
 new = '''
-marked(text, readings[text].spans)'''
+marked(text, reading.spans)'''
 
 [[mutation]]
 name = "a text that was not read is not marked"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-            register.mark_reading(after, was_read=readings[text].was_read)
+            register.mark_reading(after, was_read=reading.was_read)
 '''
 new = '''
             pass
@@ -908,17 +908,58 @@ None'''
 name = "a source read again is a new text"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-return next(known, text)'''
+        self._join_readings(texts, register)
+'''
 new = '''
-return text'''
+'''
 
 [[mutation]]
-name = "a source read again is known only while the register is the same"
+name = "the cuts of a text that reads alike take the place of its own"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-marked(each, register.secrets_in(each)) == text'''
+{*known.spans, *_moved(reading, before, cut)}'''
 new = '''
-each == text'''
+{*_moved(reading, before, cut)}'''
+
+[[mutation]]
+name = "a text loses the cuts of an earlier one that reads alike"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+{*known.spans, *_moved(reading, before, cut)}'''
+new = '''
+{*known.spans}'''
+
+[[mutation]]
+name = "a text that reads alike and was read counts for nothing"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+known.was_read or reading.was_read'''
+new = '''
+known.was_read'''
+
+[[mutation]]
+name = "a carried cut stands where it stood before the register grew"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+*_moved(reading, before, cut)}'''
+new = '''
+*reading.spans}'''
+
+[[mutation]]
+name = "a carried cut leaves out the marker beside it"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+rf"(?:{_MARKER})*x(?:x|{_MARKER})*"'''
+new = '''
+"x+"'''
+
+[[mutation]]
+name = "a cut with a marker in it goes into the register"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ and WITHHELD not in secret'''
+new = '''
+'''
 
 [[mutation]]
 name = "a text that is only a mail address is sent"
@@ -956,14 +997,14 @@ new = '''
 name = "one letter goes into the register"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
- if sum(map(str.isalnum, each)) > 1)'''
+if sum(map(str.isalnum, secret)) > 1 and '''
 new = '''
-)'''
+if '''
 
 [[mutation]]
 name = "two letters do not go into the register"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-isalnum, each)) > 1)'''
+isalnum, secret)) > 1 and '''
 new = '''
-isalnum, each)) > 2)'''
+isalnum, secret)) > 2 and '''
