@@ -1046,12 +1046,13 @@ Two of these have no way forward, and the fallback is to stop safely. If the jou
 
 ### 8.3 Scheduled runs
 
-**Built on 2026-12-23 (D-60, D-61, D-62):** `assistant run` with the three plug-ins, the lease, the time limits, the start checks, the values read from the served policies (§2.4), the output file, the continuation of a killed run, and the second try of a request that an outage ended. **Not built yet:** the watchdog and the ops report.
+**Built on 2026-12-23 (D-60, D-61, D-62):** `assistant run` with the three plug-ins, the lease, the time limits, the start checks, the values read from the served policies (§2.4), the output file, the continuation of a killed run, and the second try of a request that an outage ended. The ops report followed in D-69 and the watchdog in D-91. The schedule itself is not installed anywhere.
 
 The holdout is one command launched by hand. A pilot would run on a schedule, and the client named two failures to cover: a run that does not fire and a run that dies midway.
 
 - **The queue and the journal are the record of work, not the schedule.** A run handles every task in the queue that has no final outcome in the journal. A fire that is missed loses nothing: the next run picks the same tasks up. A missed fire costs time only.
-- **A run that does not fire is noticed.** Each run writes a heartbeat to the journal lease and a `last_finished` time to the `runs` table (§5.5). `assistant watchdog`, on its own schedule entry, raises an alert when no run has finished inside the expected window, and starts one. The watchdog shares nothing with the run except the journal, so one broken launch does not stop both.
+- **A run that does not fire is noticed.** Each run writes a heartbeat to the journal lease and a `last_finished` time to the `runs` table (§5.5). `assistant watchdog`, on its own schedule entry, raises an alert when no run has finished inside the expected window. It never starts a run: the next one does the work, and starting it is the operator's choice. It only reads the journal, through the reader of §5.5, and changes nothing there. It says what became of the last run: finished, finished late, at work, at work for longer than the window, died midway, stopped before the end, not started, never ran, or a journal that cannot be read. A run that found an empty queue has finished too. It shares only the journal and the installation with the run. So a run that hangs, dies or does not fire does not stop it, but a broken installation stops both. The code is in `src/assistant/watchdog.py`.
+- **An alert has one way out.** It is exit code 3, a file beside the run folder and a Mac notification (D-91), in `src/assistant/alert.py`. The file is `<run folder>.watchdog.alert.txt`. It is outside the run folder, because that may not exist, and a new file in the state folder could stop the next run from writing (§5.5). It goes away when the alert is over. When the file or the notification fails, the output says so and the exit code stays 3. The text is fixed words, times and counts.
 - **Two runs never work at once.** A run takes the lease in the journal before it reads the queue. A second run that finds a live lease exits and says so. A lease whose heartbeat is older than its time limit belongs to a dead run, and the next run takes it over. The heartbeat is renewed every 2 seconds and the lease lasts 10 (D-60). The lease is in `src/assistant/lease.py`. The run also looks at it before each write of `submissions.json`, and stops when another run has taken it.
 - **A run that dies midway resumes.** The next run takes the lease and continues each unfinished task from its checkpoint. A task with a write intent and no receipt reconciles by lookup first (§5.5). Finished tasks keep their journaled outcome and are not run again.
 - **A task stopped by an outage is tried again.** A task that ended as `clarify` because a dependency was down, before any confirmation was given, is marked retryable in the journal. It is reported as `clarify` in that run's file, and the next run handles it once more, as a new attempt on a new thread (§4.1 rule 9). A task that ended for any other reason is final. The journal gives the new attempt its number and lets its outcome take the place of the first (D-60). A second try that ends as `clarify` counts as an outage when the run counts five in a row, because the journal no longer says why it ended. The run says at its end how many requests are still open.
@@ -1109,8 +1110,8 @@ src/
     messaging/          brief.py, checks.py (C1 to C6), style.py
     report/             outcome.py, message.py, ops.py (the numbers of a run), page.py (the same as HTML), kept.py (what a finished run saved about one request), moments.py (that, as steps in plain words), checks.py (the words for a guard line), draft_table.py, show_page.py (the page of `assistant show`)
     telemetry/          spans.py (allowlist), scrub.py, exporters.py
-    run/                task.py (one request), queue.py, runner.py (the loop), worker.py (the process that can be killed), deadline.py, start.py (start checks), receipts.py (last states), submission.py, watchdog.py
-  assistant/            cli.py (`assistant run`, `assistant report`, `assistant graph` and `assistant show`), ops_report.py, evidence_graph.py, show_request.py, agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works)
+    run/                task.py (one request), queue.py, runner.py (the loop), worker.py (the process that can be killed), deadline.py, start.py (start checks), receipts.py (last states), submission.py
+  assistant/            cli.py (`assistant run`, `report`, `graph`, `show`, `trace replay` and `watchdog`), ops_report.py, evidence_graph.py, show_request.py, agents.py (the list of plug-ins and the models), lease.py (holds the lease while a run works), trace_replay.py, watchdog.py (did a run finish in time), alert.py (the file and the notification of an alert)
                         reviewed.py and reviewed_policies/ (the policies as a person last read them, with no values)
   workflows/            the plug-ins
     timesheet/          spec.py, agent.py, rules.py, templates.py
@@ -1135,7 +1136,7 @@ Three people: **A** gateway, Liaison, write boundary, journal, guards, runner, t
 | 11 | **Dry-run presentation.** Recorded fallback demo. | Full 20-minute run-through |
 | 12 to 13 | Holdout error analysis, value case from measured cost and latency, deck | Final presentation |
 
-The watchdog and a second adapter for any port are after the holdout. The holdout is launched by hand and needs neither.
+A second adapter for any port is after the holdout. The watchdog is built (D-91). The holdout is launched by hand and needs neither.
 
 ## 10. Risks and open decisions
 
@@ -1167,7 +1168,7 @@ Points the client's request leaves ambiguous or in tension with the gates, with 
 | A trace dashboard against the privacy gate | Spans hold an allowlist of attributes. Reader input text is not in the dashboard outside development. | The dashboard shows less than a default Phoenix setup would |
 | Extensibility first against a fixed timeline | Every extension point is an interface with one adapter. No second adapter before the holdout. | Building for other teams now could cost the gates this team is scored on |
 | Does "do not over-invest in outages" cover the model provider? | No. Only the company service. Model failures have fallbacks (§8.1). | §8.4 depends on this reading |
-| Is a scheduled run in scope for the assessment? | Designed in §8.3. The lease and resume are built, because resume needs them. The watchdog waits until after the holdout. | The brief's holdout is launched by hand |
+| Is a scheduled run in scope for the assessment? | Designed in §8.3. The lease and resume are built, because resume needs them. The watchdog is built (D-91). No schedule is installed. | The brief's holdout is launched by hand |
 | MySQL later, or Postgres? | SQLite now. If a server is needed, raise Postgres with the client, because LangGraph and Phoenix both support it and neither ships MySQL support. | The client named MySQL. A MySQL store would serve the graph only. |
 
 Open decisions carried over, with the default taken until the team or the assessors say otherwise:

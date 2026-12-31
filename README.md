@@ -143,6 +143,56 @@ uv run assistant trace replay --out runs/dev
 
 Each request is one trace in the project `assistant`. The same command again adds nothing twice.
 
+## Know when no run finished
+
+For runs on a schedule. This says what became of the last run in that folder:
+
+```sh
+uv run assistant watchdog --out runs/dev
+```
+
+It raises an alert when no run finished in the last 26 hours and none that started in that time is still at work. Give another window with `--window-hours`: a little more than the time between two runs. It never starts a run and changes nothing in the run folder. If `ASSISTANT_STATE_DIR` is set for the run, set it here too.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | A run finished in the window, also when it was late, or a run is at work |
+| 3 | An alert. The file `runs/dev.watchdog.alert.txt` says why, and a Mac shows a notification |
+| 1, 2 or 130 | The watchdog itself did not work: an error, a wrong option or Ctrl-C |
+
+The file is there only while the alert stands. The next check that finds all well removes it. If the file or the notification fails, the output says so and the exit code is still 3.
+
+| The alert says | Do this |
+| --- | --- |
+| `no run has ever started` or `no run started in the window` | Look at the schedule of the run, then give the run command by hand |
+| `a run died midway` or `a run stopped before the end of the queue` | Give the same run command again. It goes on where it stopped |
+| `a run has been at work for longer than the window` | Look at that run. If it hangs, stop it and give the same command again |
+| `the journal cannot be read` | Give the same run command again. A run that was killed while it wrote leaves this, and the next one repairs it. If the alert stays, the file is damaged |
+
+Nothing is put on a schedule for you. To check every hour on a Mac, save this as `~/Library/LaunchAgents/assistant.watchdog.plist`, with your own path in place of `/path/to/work-assistant`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>assistant.watchdog</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/path/to/work-assistant/.venv/bin/assistant</string>
+    <string>watchdog</string>
+    <string>--out</string><string>runs/dev</string>
+    <string>--window-hours</string><string>26</string>
+  </array>
+  <key>WorkingDirectory</key><string>/path/to/work-assistant</string>
+  <key>StartInterval</key><integer>3600</integer>
+  <key>StandardOutPath</key><string>/tmp/assistant-watchdog.log</string>
+  <key>StandardErrorPath</key><string>/tmp/assistant-watchdog.log</string>
+</dict>
+</plist>
+```
+
+Then start it with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/assistant.watchdog.plist`, and stop it with `launchctl bootout gui/$(id -u)/assistant.watchdog`. Give it a schedule entry of its own, apart from the run. If no notification appears, look at System Settings, Notifications, Script Editor.
+
 ## When it does not start
 
 | It says | Do this |
