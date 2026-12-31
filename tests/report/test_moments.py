@@ -479,6 +479,7 @@ SENTENCES: dict[str, Case] = {
         for reason, sentence in {
             "unreachable": "Left out a quote: its source is not one of the records of this request.",
             "never_quoted": "Left out a quote that may not be repeated, such as the words of somebody else.",
+            "not_read": "Left out a quote: its source was not checked for secrets.",
             "empty_claim": "Left out a quote: nothing said what it was for.",
             "short_quote": "Left out a quote: it was too short.",
             "not_in_source": (

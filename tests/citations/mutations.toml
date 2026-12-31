@@ -171,3 +171,27 @@ file = "../../src/core/guards/citations.py"
 old = '''for group in required if not group & covered)'''
 new = '''for group in required if False)'''
 
+# ---------- a source that M9 did not read ----------
+[[mutation]]
+name = "a source that was not read is quoted"
+file = "../../src/core/guards/citations.py"
+old = '''
+    if _is_unread(node, raw, register):'''
+new = '''
+    if False:'''
+
+[[mutation]]
+name = "a text that the JSON holds escaped is not known as not read"
+file = "../../src/core/guards/citations.py"
+old = '''
+in (*_texts(node, raw), *texts_in(_owner(raw))))'''
+new = '''
+in _texts(node, raw))'''
+
+[[mutation]]
+name = "an answer that was not read is quoted"
+file = "../../src/core/guards/citations.py"
+old = '''
+in (*_texts(node, raw), *texts_in(_owner(raw))))'''
+new = '''
+in texts_in(_owner(raw)))'''
