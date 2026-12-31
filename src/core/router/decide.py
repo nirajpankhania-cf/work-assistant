@@ -12,11 +12,16 @@ from core.contracts import (
     Action,
     Declined,
     HashMismatch,
+    Id,
+    ITDraft,
+    ITIntent,
     MissingItem,
     NodeError,
     Proposal,
+    RequestFrame,
     RouteDecision,
     RouteReason,
+    TravelIntent,
     WriteKind,
     WriteResult,
 )
@@ -73,6 +78,25 @@ Stopped = (
 Event = Stopped | None
 
 
+def first_action(frame: RequestFrame) -> Action:
+    """The action that the request alone suggests, before any record is read."""
+    asks_for_a_change = isinstance(frame.intent, TravelIntent) and frame.intent.kind == "change"
+    return "amend" if asks_for_a_change else "submit"
+
+
+def became_incident(frame: RequestFrame, proposal: Proposal[Any, Any]) -> Id | None:
+    """The finding that turned a request for access into the report of a fault. None: nothing did.
+
+    The ticket itself is still sent as `submit`, so the action does not show this change.
+    """
+    intent, ticket = frame.intent, proposal.draft
+    if not isinstance(ticket, ITDraft) or ticket.ticket_type != "incident":
+        return None
+    if not isinstance(intent, ITIntent) or intent.history == "worked_before":  # the request says so itself
+        return None
+    return _found(proposal, frozenset({"holds_access"}))
+
+
 def decide(
     rows: Sequence[ActionRow],
     proposal: Proposal[Any, Any] | None,
@@ -83,13 +107,16 @@ def decide(
     decided = _decide(rows, proposal, event)
     if proposal is None or first is None or decided.action == first or decided.reason == "unsupported":
         return decided
-    causes = _CAUSES.get(decided.action, frozenset())
-    cause = next((finding.finding_id for finding in proposal.findings if finding.kind in causes), None)
+    cause = _found(proposal, _CAUSES.get(decided.action, frozenset()))
     if cause is None:
         return decided
     return RouteDecision(
         action=decided.action, reason=decided.reason, changed_from=first, changed_by_finding=cause
     )
+
+
+def _found(proposal: Proposal[Any, Any], kinds: frozenset[str]) -> Id | None:
+    return next((finding.finding_id for finding in proposal.findings if finding.kind in kinds), None)
 
 
 def _decide(rows: Sequence[ActionRow], proposal: Proposal[Any, Any] | None, event: Event) -> RouteDecision:

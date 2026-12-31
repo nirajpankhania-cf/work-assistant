@@ -56,7 +56,7 @@ from core.records import Answer
 from core.report import wording
 from core.report.message import told
 from core.report.outcome import Ended, Report, Reporter
-from core.router.decide import Event, NotCovered, WriteEnded, decide
+from core.router.decide import Event, NotCovered, WriteEnded, became_incident, decide, first_action
 from core.router.outside import outside_policies
 from core.run import guard_spans
 from core.run.deadline import Deadline, ModelsUntil
@@ -378,7 +378,14 @@ class TaskRun:
             stopped = _said_by_frame(state)
         if stopped is None and self._is_late():  # what is proposed may rest on a reading that was cut short
             stopped = NodeError(node="route", kind="timeout")
-        return routed(decide(rows, proposal, stopped), stopped)
+        first = None
+        # Only on the pass before any stop: after one, the end is not a finding's doing.
+        if stopped is None and proposal is not None:
+            frame = self._frame_of(state)
+            first = first_action(frame)
+            if finding_id := became_incident(frame, proposal):
+                guard_spans.became_incident(self._tracing, finding_id)
+        return routed(decide(rows, proposal, stopped, first), stopped)
 
     def _preflight(self, state: TaskState) -> Update:
         proposal = self._proposal_of(state)

@@ -18,6 +18,7 @@ from core.report.outcome import Report
 from core.run.task import Agents, Settings, run_task
 from tests.contracts.support import CHECKER, LABELS, WORLD
 from tests.joined.mock import Mock, serving
+from tests.run.conftest import recorded_changes
 from tests.run.standins import NoModel
 from workflows.it.evidence import HistoryReader, Said, evidence
 from workflows.it.spec import it_spec
@@ -180,6 +181,18 @@ def test_real_request_with_no_history_writes_only_what_the_policy_supports(
 
     # With no reading there are no words to cite, and nothing else is lost.
     assert set(ran.failed) <= {"required_evidence"}
+
+
+@pytest.mark.parametrize("kind", ["it_broken_direct", "it_broken_group"])
+def test_real_request_for_access_that_a_message_says_broke_is_recorded_as_changed_once(
+    tmp_path: Path, kind: str
+) -> None:
+    [task_id] = [tid for tid, each in KIND.items() if each == kind]
+
+    Ran(tmp_path, task_id, WORLD, LABELS)
+
+    [line] = recorded_changes(tmp_path / "state", task_id)
+    assert (line["kind"], line["attributes"]["assistant.route_after"]) == ("decision", "incident")
 
 
 def test_real_lost_acknowledgment_leaves_exactly_one_ticket(tmp_path: Path) -> None:

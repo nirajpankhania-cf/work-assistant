@@ -134,6 +134,12 @@ file = "../../src/core/run/guard_spans.py"
 old = 'if not (report.outcome.citations or report.dropped or gaps):'
 new = 'if False:'
 
+[[mutation]]
+name = "a changed route is recorded again after the write, or for the employee's own no"
+file = "../../src/core/run/task.py"
+old = 'if stopped is None and proposal is not None:'
+new = 'if proposal is not None:'
+
 # ---------- the one place a write boundary is built ----------
 [[mutation]]
 name = "a boundary is built with writes on, whatever the setting says"
