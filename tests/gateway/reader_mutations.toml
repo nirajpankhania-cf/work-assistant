@@ -4,7 +4,7 @@ test_command = [
     "uv", "run", "pytest", "-m", "not live and not slow", "-x", "-q", "-p", "no:cacheprovider",
     "test_secret_reader.py",
 ]
-timeout_seconds = 120
+timeout_seconds = 30  # one mutation never ends
 
 [[mutation]]
 name = "a quote at the start of a longer word is cut there"
@@ -359,6 +359,14 @@ new = '''
 '''
 
 [[mutation]]
+name = "a long row of near misses is read again and again"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?>(?:{_ID}'''
+new = '''
+(?:(?:{_ID}'''
+
+[[mutation]]
 name = "a value joined to a secret is kept"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
@@ -507,17 +515,73 @@ new = '''
 name = "a known name is kept in its own capitals only"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-, text, re.I) for name in whole'''
+(_spelled(name), text, re.I)'''
 new = '''
-, text) for name in whole'''
+(_spelled(name), text)'''
 
 [[mutation]]
 name = "a known name inside a longer word is kept"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-rf"(?<![\w-]){name}(?![\w-])"'''
+(?<![\w-]){words}'''
 new = '''
-rf"{name}"'''
+{words}'''
+
+[[mutation]]
+name = "a known name at the start of a longer word is kept"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:-led|['\u2019]s)?(?![\w-])'''
+new = '''
+(?:-led|['\u2019]s)?'''
+
+[[mutation]]
+name = "a known name with -led behind it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:-led|['\u2019]s)?'''
+new = '''
+(?:['\u2019]s)?'''
+
+[[mutation]]
+name = "a known name with 's behind it leaves the 's cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+(?:-led|['\u2019]s)?'''
+new = '''
+(?:-led)?'''
+
+[[mutation]]
+name = "a mark in a known name stands for any letter"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+whole, apart = re.escape(letter), re.escape(normalize("NFD", letter))'''
+new = '''
+whole, apart = letter, normalize("NFD", letter)'''
+
+[[mutation]]
+name = "a known name with the other apostrophe is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+return r"['\u2019]"'''
+new = '''
+return re.escape(letter)'''
+
+[[mutation]]
+name = "a known name with its accents apart is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+f"(?:{whole}|{apart})"'''
+new = '''
+whole'''
+
+[[mutation]]
+name = "a known name given with its accents apart is kept in that form only"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+for word in normalize("NFC", name).split()'''
+new = '''
+for word in name.split()'''
 
 [[mutation]]
 name = "part of a known name is cut"
@@ -531,17 +595,49 @@ new = '''
 name = "words in another order are part of a known name"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-        said in f" {' '.join(name.casefold().split())} " for name in names'''
+f" {each} " in f" {_plain(name)} " for name'''
 new = '''
-        set(said.split()) <= set(name.casefold().split()) for name in names'''
+set(each.split()) <= set(_plain(name).split()) for name'''
 
 [[mutation]]
 name = "half a word is part of a known name"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-said = f" {' '.join(quote.casefold().split())} "'''
+f" {each} " in f" {_plain(name)} "'''
 new = '''
-said = ' '.join(quote.casefold().split())'''
+each in _plain(name)'''
+
+[[mutation]]
+name = "part of a known name with 's behind it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+, plain.removesuffix("'s")'''
+new = '''
+'''
+
+[[mutation]]
+name = "part of a known name with -led behind it is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+, plain.removesuffix("-led")'''
+new = '''
+'''
+
+[[mutation]]
+name = "part of a known name with the other apostrophe is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+.replace("\u2019", "'")'''
+new = '''
+'''
+
+[[mutation]]
+name = "part of a known name with its accents apart is cut"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+normalize("NFC", words)'''
+new = '''
+words'''
 
 [[mutation]]
 name = "a number is part of a known name"

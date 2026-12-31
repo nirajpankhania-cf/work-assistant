@@ -355,11 +355,69 @@ def test_read_quote_that_is_part_of_a_known_name_is_kept(short: str) -> None:
 
 @pytest.mark.parametrize(
     "secret",
-    ["quill", "orla-quillfern", "Lane Marsh", "Tidewell-moss-9", "Orla fern", "7731"],
-    ids=["part_of_a_word", "joined", "other_order", "in_a_longer_word", "with_another_word", "only_a_number"],
+    [
+        "quill",
+        "orla-quillfern",
+        "Lane Marsh",
+        "Tidewell-moss-9",
+        "Orla fern",
+        "7731",
+        "Tidewell-ledger",
+        "oldtidewell",
+    ],
+    ids=[
+        "part_of_a_word",
+        "joined",
+        "other_order",
+        "in_a_longer_word",
+        "with_another_word",
+        "only_a_number",
+        "led_by_more",
+        "at_the_end_of_a_word",
+    ],
 )
 def test_read_quote_that_only_resembles_a_known_name_is_cut(secret: str) -> None:
     assert _left(f"Say {secret} at the desk.", secret, names=NAMES) == "Say [withheld] at the desk."
+
+
+@pytest.mark.parametrize(
+    ("name", "written"),
+    [
+        ("Dana O'Fern", "Dana O\u2019Fern"),
+        ("Dana O\u2019Fern", "Dana O'Fern"),
+        ("Jos\u00e9 Moss", "Jose\u0301 Moss"),
+        ("Jose\u0301 Moss", "Jos\u00e9 Moss"),
+        ("Tidewell", "Tidewell-led"),
+        ("Tidewell", "Tidewell\u2019s"),
+        ("Fernby (UK) & Co.", "Fernby (UK) & Co."),
+    ],
+    ids=["curly", "straight", "decomposed", "composed", "led", "possessive", "marks"],
+)
+def test_read_known_name_in_another_spelling_is_kept(name: str, written: str) -> None:
+    text = f"Say fern {written} moss."
+
+    assert _left(text, text.removesuffix("."), names=[name]) == f"[withheld] {written} [withheld]."
+
+
+@pytest.mark.parametrize(
+    ("name", "short"),
+    [
+        ("Dana O'Fern", "O\u2019Fern"),
+        ("Jos\u00e9 Moss", "Jose\u0301"),
+        ("Orla Quill", "Orla's"),
+        ("Orla Quill", "Quill-led"),
+    ],
+    ids=["curly", "decomposed", "possessive", "led"],
+)
+def test_read_quote_of_part_of_a_name_in_another_spelling_is_kept(name: str, short: str) -> None:
+    text = f"Ask {short} at the desk."
+
+    assert _left(text, short, names=[name]) == text
+
+
+def test_read_word_that_a_mark_in_a_name_would_match_is_cut() -> None:
+    # As a pattern, the dot in the name stands for any letter.
+    assert _left("Say fernxmoss.", "fernxmoss", names=["fern.moss"]) == "Say [withheld]."
 
 
 def test_read_name_that_is_known_later_is_kept_without_a_second_call() -> None:

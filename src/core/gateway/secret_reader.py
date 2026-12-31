@@ -10,6 +10,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from itertools import chain
 from typing import NoReturn
+from unicodedata import normalize
 
 from pydantic import Field
 
@@ -142,16 +143,33 @@ def _places(quote: str, text: str) -> list[Span]:
 
 def _is_short_for(quote: str, names: Collection[str]) -> bool:
     """Whether its words stand in a row inside one known name. Nobody shortens a name to a number."""
-    said = f" {' '.join(quote.casefold().split())} "
+    plain = _plain(quote)
+    said = {plain, plain.removesuffix("'s"), plain.removesuffix("-led")}
     return any(map(str.isalpha, quote)) and any(
-        said in f" {' '.join(name.casefold().split())} " for name in names
+        f" {each} " in f" {_plain(name)} " for name in names for each in said
     )
+
+
+def _plain(words: str) -> str:
+    return " ".join(normalize("NFC", words).replace("\u2019", "'").casefold().split())
+
+
+def _spelled(name: str) -> str:
+    """A pattern for the name in each way it is written. The text is not changed, so places in it hold."""
+    words = r"\s+".join("".join(map(_letter, word)) for word in normalize("NFC", name).split())
+    return rf"(?<![\w-]){words}(?:-led|['\u2019]s)?(?![\w-])"
+
+
+def _letter(letter: str) -> str:
+    if letter in "'\u2019":
+        return r"['\u2019]"
+    whole, apart = re.escape(letter), re.escape(normalize("NFD", letter))
+    return whole if whole == apart else f"(?:{whole}|{apart})"
 
 
 def _kept(text: str, names: Collection[str]) -> list[Span]:
     marks = re.finditer(re.escape(WITHHELD), text)
-    whole = [r"\s+".join(map(re.escape, name.split())) for name in names]
-    found = [re.finditer(rf"(?<![\w-]){name}(?![\w-])", text, re.I) for name in whole if name]
+    found = [re.finditer(_spelled(name), text, re.I) for name in names if name.strip()]
     values = [value.span("kept") for value in _KEPT.finditer(text)]
     return values + [each.span() for each in (*marks, *chain.from_iterable(found))]
 
