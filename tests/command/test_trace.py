@@ -97,12 +97,13 @@ def test_replay_changes_nothing_that_the_run_left(out: Path, phoenix: Collector)
 def test_replay_counts_the_lines_that_it_skipped(
     out: Path, phoenix: Collector, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with trace_file(out / "state", "T-1").open("a", encoding="utf-8") as file:
-        file.write('{"half')
+    path = trace_file(out / "state", "T-1")
+    twice = path.read_text(encoding="utf-8").splitlines()[0]
+    path.write_text(f'{twice}\n{path.read_text(encoding="utf-8")}{{"half', encoding="utf-8")
 
     exit_code = _replay(out, phoenix.url)
 
-    assert (exit_code, "skipped: 1 line that cannot be read" in capsys.readouterr().out) == (0, True)
+    assert (exit_code, "skipped: 2 lines, damaged or there twice\n" in capsys.readouterr().out) == (0, True)
 
 
 def test_replay_names_a_start_whose_own_lines_are_lost(

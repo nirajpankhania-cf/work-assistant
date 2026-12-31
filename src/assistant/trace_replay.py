@@ -61,7 +61,7 @@ def _left_out(every: list[Found], tasks: int) -> list[str]:
     return [
         text
         for number, text in (
-            (skipped, f"skipped: {count(skipped, 'line')} that cannot be read"),
+            (skipped, f"skipped: {count(skipped, 'line')}, damaged or there twice"),
             (running, f"not sent: {count(running, 'request')} with no end yet, because the run is at work"),
             (ownerless, f"not sent: {count(ownerless, 'start')} of a request whose own lines are lost"),
             (untraced, f"not sent: {count(untraced, 'request')} with no trace that can be read"),

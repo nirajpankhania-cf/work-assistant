@@ -95,3 +95,15 @@ name = "a request that is being worked is sent as killed"
 file = "../../src/core/telemetry/replay.py"
 old = 'running = at_work and'
 new = 'running = False and'
+
+[[mutation]]
+name = "a line that is there twice gives a second span"
+file = "../../src/core/telemetry/replay.py"
+old = 'in seen:'
+new = 'in ():'
+
+[[mutation]]
+name = "a line that comes after the next start gives a request of its own"
+file = "../../src/core/telemetry/replay.py"
+old = 'in reversed(starts) if'
+new = 'in starts[-1:] if'
