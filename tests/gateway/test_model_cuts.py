@@ -71,6 +71,32 @@ def test_read_note_with_a_secret_no_pattern_knows_says_the_employees_secret_was_
     assert gateway.register.own_secret_was_cut
 
 
+@pytest.mark.parametrize("quote", ["-", "a", "a-"], ids=["a_mark", "a_letter", "a_letter_and_a_mark"])
+def test_read_note_with_a_quote_of_one_character_cuts_it_without_registering_it(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets, quote: str
+) -> None:
+    # In the register it would stop nearly every text that goes out.
+    text = f"Say {quote} at the desk."
+    models.secrets[text] = [quote]
+
+    given = _notes(service, gateway, text)
+
+    assert (given, gateway.register.found_in(f"Logged {quote} day.")) == (
+        ["Say [withheld] at the desk."],
+        False,
+    )
+
+
+def test_read_note_with_a_quote_of_two_characters_registers_it(
+    service: RecordingService, gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.secrets["The gate is 4k."] = ["4k"]
+
+    _notes(service, gateway, "The gate is 4k.")
+
+    assert gateway.register.found_in("It is 4k.")
+
+
 TWO_DOORS = "The side door opens with juniper, the shed with moss."
 TWO_DOORS_CUT = "The side door opens with [withheld], the shed with [withheld]."
 LANTERN = "The lantern hangs by the gate, the word is moss."

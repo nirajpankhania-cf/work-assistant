@@ -148,7 +148,8 @@ class SecretReader:
         first = {text: self._as_first_given(text, register) for text in texts_in(value)}
         readings = dict(zip(first.values(), self.read(tuple(first.values()), names), strict=True))
         found = [text[slice(*span)] for text, reading in readings.items() for span in reading.spans]
-        for secret in found:
+        for secret in (each for each in found if sum(map(str.isalnum, each)) > 1):
+            # A lone letter or mark is in nearly every text that goes out, and would stop them all.
             register.add_secret(secret) if by_employee else register.add(secret)
         if found and by_employee:
             register.mark_own_secret()

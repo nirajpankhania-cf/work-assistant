@@ -52,9 +52,9 @@ new = '''
 name = "a failed call reads as nothing found"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-return self._readings.get(text, TextReading((), was_read=has_no_word))'''
+was_read=has_no_word'''
 new = '''
-return self._readings.get(text, TextReading((), was_read=True))'''
+was_read=True'''
 
 [[mutation]]
 name = "a text that cannot be sent stops the task"
@@ -108,9 +108,9 @@ for text in texts:'''
 name = "a text with nothing left in it is sent"
 file = "../../src/core/gateway/secret_reader.py"
 old = '''
-was_read=has_no_word'''
+not _has_a_word(text.replace(WITHHELD, ""))'''
 new = '''
-was_read=False'''
+False'''
 
 [[mutation]]
 name = "all texts are sent as one"
@@ -919,3 +919,19 @@ old = '''
 marked(each, register.secrets_in(each)) == text'''
 new = '''
 each == text'''
+
+[[mutation]]
+name = "one letter goes into the register"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+ if sum(map(str.isalnum, each)) > 1)'''
+new = '''
+)'''
+
+[[mutation]]
+name = "two letters do not go into the register"
+file = "../../src/core/gateway/secret_reader.py"
+old = '''
+isalnum, each)) > 1)'''
+new = '''
+isalnum, each)) > 2)'''
