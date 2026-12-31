@@ -1,0 +1,346 @@
+"""M9: a model names the secrets the patterns miss, and code decides what is cut. Every string is invented."""
+
+import copy
+import json
+import pickle
+from collections.abc import Callable, Collection, Mapping, Sequence
+
+import pytest
+
+from core.contracts import ContractError, Shape
+from core.gateway.airlock import WITHHELD
+from core.gateway.secret_reader import Cuts, SecretReader, TextReading
+from core.llm.instructions import instructions
+from core.llm.schemas import output_schema
+from core.ports.model import FailureKind, ModelCall, ModelFailure, ModelReply
+
+Finding = tuple[int, str]  # the number of a text and a quote from it, as the model gives them
+Answer = Sequence[Finding] | FailureKind
+
+DOOR = "The side door opens with juniper after six."
+
+
+class ScriptedModel:
+    """Answers each text from its script, in order, held to the shape as a live reply is."""
+
+    def __init__(self, script: Mapping[str, Sequence[Answer]]) -> None:
+        self._script = {text: list(answers) for text, answers in script.items()}
+        self.calls: list[ModelCall] = []
+
+    def ask[OutputT: Shape](self, call: ModelCall, output: type[OutputT]) -> ModelReply[OutputT]:
+        self.calls.append(call)
+        (sent,) = json.loads(call.input)
+        answers = self._script.get(sent["text"])
+        if not answers:
+            raise AssertionError("one call more than the test scripted")
+        answer = answers.pop(0)
+        if isinstance(answer, str):
+            raise ModelFailure(call.call_id, answer)
+        found = {"secrets": [{"text": number, "quote": quote} for number, quote in answer]}
+        try:
+            read = output.model_validate_json(json.dumps(found))
+        except ContractError:
+            raise ModelFailure(call.call_id, "bad_schema") from None
+        return ModelReply[OutputT](output=read, model="scripted", input_tokens=0, output_tokens=0)
+
+
+def _reading(text: str, *quotes: str, names: Collection[str] = ()) -> TextReading:
+    models = ScriptedModel({text: [[(1, quote) for quote in quotes]]})
+    (reading,) = SecretReader(models).read([text], names)
+    return reading
+
+
+def _left(text: str, *quotes: str, names: Collection[str] = ()) -> str:
+    """The text once the spans of the reading are cut."""
+    for start, end in reversed(_reading(text, *quotes, names=names).spans):
+        text = text[:start] + WITHHELD + text[end:]
+    return text
+
+
+# ---------- what is cut ----------
+
+
+def test_read_quote_that_stands_in_the_text_is_cut_everywhere() -> None:
+    text = "It opens with juniper. Yes, juniper."
+
+    assert _left(text, "juniper") == "It opens with [withheld]. Yes, [withheld]."
+
+
+def test_read_quote_inside_a_longer_word_is_not_cut_there() -> None:
+    assert _left("Say fern at the desk, not fernery.", "fern") == "Say [withheld] at the desk, not fernery."
+
+
+def test_read_quote_with_a_space_at_its_end_is_cut_without_it() -> None:
+    assert _left("Say fern.", " fern ") == "Say [withheld]."
+
+
+# ---------- what is sent ----------
+
+
+def test_read_sends_each_text_in_a_call_of_its_own() -> None:
+    # Measured: an odd text in one call with others moved what was cut in one of them.
+    models = ScriptedModel({DOOR: [[]], "Café at nine": [[]]})
+
+    SecretReader(models).read([DOOR, "Café at nine"], ())
+
+    assert [call.input for call in models.calls] == [
+        '[\n {\n  "number": 1,\n  "text": "The side door opens with juniper after six."\n }\n]',
+        '[\n {\n  "number": 1,\n  "text": "Café at nine"\n }\n]',
+    ]
+
+
+def test_read_asks_the_reader_the_prompt_was_measured_on() -> None:
+    models = ScriptedModel({DOOR: [[]]})
+
+    SecretReader(models).read([DOOR], ())
+
+    (call,) = models.calls
+    assert (call.call_id, call.role, call.prompt_version) == ("M9", "reader.mid", "v1")
+
+
+def test_instructions_hold_the_prompt_the_reader_asks_for() -> None:
+    models = ScriptedModel({DOOR: [[]]})
+
+    SecretReader(models).read([DOOR], ())
+
+    (call,) = models.calls
+    assert (call.call_id, call.prompt_version) in instructions()
+
+
+@pytest.mark.parametrize("text", ["", " \n", "[withheld]", "[withheld]: [withheld]!"], ids=repr)
+def test_read_text_with_no_word_left_is_read_without_a_call(text: str) -> None:
+    models = ScriptedModel({})
+
+    readings = SecretReader(models).read([text], ())
+
+    assert (readings, models.calls) == ((TextReading((), was_read=True),), [])
+
+
+# ---------- not read ----------
+
+
+def test_read_valid_answer_says_the_text_was_read() -> None:
+    assert _reading(DOOR).was_read
+
+
+@pytest.mark.parametrize(
+    "quote", ["Juniper", "junip", "jasmine", " "], ids=["other_case", "part_of_a_word", "absent", "blank"]
+)
+def test_read_quote_that_is_not_in_the_text_leaves_it_not_read(quote: str) -> None:
+    assert not _reading(DOOR, quote).was_read
+
+
+def test_read_quote_from_a_text_that_was_not_sent_leaves_it_not_read() -> None:
+    models = ScriptedModel({DOOR: [[(2, "juniper")]]})
+
+    (reading,) = SecretReader(models).read([DOOR], ())
+
+    assert not reading.was_read
+
+
+def test_read_quote_with_a_wrong_number_is_still_cut_where_it_stands() -> None:
+    models = ScriptedModel({DOOR: [[(2, "juniper")]]})
+
+    (reading,) = SecretReader(models).read([DOOR], ())
+
+    assert [DOOR[start:end] for start, end in reading.spans] == ["juniper"]
+
+
+def test_read_answer_that_is_partly_wrong_is_still_cut_where_it_is_right() -> None:
+    assert _left(DOOR, "jasmine", "juniper") == "The side door opens with [withheld] after six."
+
+
+def test_read_failed_call_leaves_only_its_own_text_not_read() -> None:
+    models = ScriptedModel({DOOR: ["timeout"], "Lunch at noon.": [[]]})
+
+    readings = SecretReader(models).read([DOOR, "Lunch at noon."], ())
+
+    assert readings == (TextReading((), was_read=False), TextReading((), was_read=True))
+
+
+def test_read_text_no_model_call_can_hold_is_not_read() -> None:
+    # The service can send half of a surrogate pair, which no request can carry.
+    broken = "The door \ud800 opens."
+
+    (reading,) = SecretReader(ScriptedModel({})).read([broken], ())
+
+    assert not reading.was_read
+
+
+# ---------- what is remembered ----------
+
+
+def test_read_valid_answer_is_asked_for_once() -> None:
+    reader = SecretReader(ScriptedModel({DOOR: [[(1, "juniper")]]}))
+    first = reader.read([DOOR, DOOR], ())
+
+    assert reader.read([DOOR], ()) == first[:1]
+
+
+@pytest.mark.parametrize("first", ["timeout", [(1, "jasmine")]], ids=["failure", "not_in_the_text"])
+def test_read_text_that_was_not_read_is_asked_for_again(first: Answer) -> None:
+    reader = SecretReader(ScriptedModel({DOOR: [first, []]}))
+    reader.read([DOOR], ())
+
+    (again,) = reader.read([DOOR], ())
+
+    assert again.was_read
+
+
+def test_read_same_text_twice_in_one_read_is_asked_for_once_when_it_fails() -> None:
+    models = ScriptedModel({DOOR: ["timeout"]})
+
+    SecretReader(models).read([DOOR, DOOR], ())
+
+    assert len(models.calls) == 1
+
+
+# ---------- what is never cut ----------
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        *("KES-42", "FR-KES-7", "KES-T1204"),
+        *("2031-03-14", "14/03/2031", "3/14/31", "14.3.31", "14-03-2031"),
+        *("14 March", "14th Mar 2031", "March 14", "sept 3rd, 2031", "Thursday", "Mondays", "weds"),
+        *("09:30", "9.30", "5 pm", "9:30 p.m."),
+        *("7.5h", "3 hours", "45 mins", "2 days", "80%"),
+        *("$400", "\N{EURO SIGN}1,250.50", "300 GBP"),
+    ],
+    ids=str,
+)
+def test_read_quoted_work_value_is_kept(value: str) -> None:
+    text = f"Put {value} on the sheet."
+
+    assert _left(text, value) == text
+
+
+def test_read_quote_around_a_work_value_is_cut_on_both_sides_of_it() -> None:
+    assert _left("Say fern 14 March moss, thanks.", "fern 14 March moss") == (
+        "Say [withheld] 14 March [withheld], thanks."
+    )
+
+
+def test_read_spans_of_quotes_that_overlap_are_joined() -> None:
+    assert _left("Say fern moss reed.", "moss reed", "fern moss") == "Say [withheld]."
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        *(
+            "sunflower",
+            "monkey",
+            "money",
+            "Frieda",
+            "marble 42",
+            "decoy 7",
+            "marble 12",
+            "42 marbles",
+            "march 88",
+        ),
+        *("wren-wolf-42", "Kes-42", "12-24-36", "2031-44-91", "88/71/2031", "4417m", "5520 h"),
+    ],
+    ids=str,
+)
+def test_read_quoted_secret_that_only_looks_like_a_work_value_is_cut(secret: str) -> None:
+    assert _left(f"Say {secret} at the desk.", secret) == "Say [withheld] at the desk."
+
+
+NAMES = ("Orla Quillfern", "Tidewell", "Marsh Lane 7731", "")
+
+
+@pytest.mark.parametrize("written", ["Orla Quillfern", "ORLA  quillfern", "tidewell"], ids=str)
+def test_read_known_name_inside_a_quote_is_kept_in_any_capitals(written: str) -> None:
+    assert _left(f"Say fern {written} moss.", f"fern {written} moss", names=NAMES) == (
+        f"Say [withheld] {written} [withheld]."
+    )
+
+
+@pytest.mark.parametrize("short", ["Orla", "quillfern", "Marsh Lane"], ids=str)
+def test_read_quote_that_is_part_of_a_known_name_is_kept(short: str) -> None:
+    text = f"Ask {short} at the desk."
+
+    assert _left(text, short, names=NAMES) == text
+
+
+@pytest.mark.parametrize(
+    "secret",
+    ["quill", "orla-quillfern", "Lane Marsh", "Tidewell-moss-9", "Orla fern", "7731"],
+    ids=["part_of_a_word", "joined", "other_order", "in_a_longer_word", "with_another_word", "only_a_number"],
+)
+def test_read_quote_that_only_resembles_a_known_name_is_cut(secret: str) -> None:
+    assert _left(f"Say {secret} at the desk.", secret, names=NAMES) == "Say [withheld] at the desk."
+
+
+def test_read_name_that_is_known_later_is_kept_without_a_second_call() -> None:
+    reader = SecretReader(ScriptedModel({"Ask Tidewell.": [[(1, "Tidewell")]]}))
+    reader.read(["Ask Tidewell."], ())
+
+    assert reader.read(["Ask Tidewell."], NAMES) == (TextReading((), was_read=True),)
+
+
+@pytest.mark.parametrize("quote", ["[withheld]", "withheld"], ids=str)
+def test_read_quote_of_the_marker_cuts_nothing(quote: str) -> None:
+    text = "Say [withheld] at the desk."
+
+    assert _left(text, quote) == text
+
+
+def test_read_quote_around_the_marker_is_cut_on_both_sides_of_it() -> None:
+    assert _left("Say fern [withheld] moss.", "fern [withheld] moss") == (
+        "Say [withheld] [withheld] [withheld]."
+    )
+
+
+# ---------- nothing about a secret gets out ----------
+
+
+@pytest.mark.parametrize(
+    "save", [pickle.dumps, copy.copy, copy.deepcopy, json.dumps, vars], ids=lambda f: f.__name__
+)
+def test_reader_that_is_saved_or_copied_is_refused(save: Callable[[object], object]) -> None:
+    reader = SecretReader(ScriptedModel({}))
+
+    with pytest.raises(TypeError):
+        save(reader)
+
+
+def test_reader_shows_a_count_and_no_text() -> None:
+    reader = SecretReader(ScriptedModel({DOOR: [[(1, "juniper")]]}))
+
+    reader.read([DOOR], ())
+
+    assert repr(reader) == "<SecretReader: 1 read>"
+
+
+def test_reading_shows_places_and_no_text() -> None:
+    assert repr(_reading(DOOR, "juniper")) == "TextReading(spans=((25, 32),), was_read=True)"
+
+
+def test_quote_of_the_model_is_not_shown() -> None:
+    answer = Cuts.model_validate_json('{"secrets": [{"text": 1, "quote": "juniper"}]}')
+
+    assert "juniper" not in f"{answer!r} {answer}"
+
+
+# ---------- the shape of the answer ----------
+
+
+def test_schema_sent_to_the_model_is_the_one_that_was_measured() -> None:
+    # A docstring on a shape would join it as a description.
+    cut = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"text": {"type": "integer"}, "quote": {"type": "string", "minLength": 1}},
+        "required": ["text", "quote"],
+    }
+
+    assert output_schema(Cuts) == {
+        "$defs": {"Cut": cut},
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"secrets": {"type": "array", "items": {"$ref": "#/$defs/Cut"}}},
+        "required": ["secrets"],
+    }
