@@ -898,3 +898,43 @@ old = '''
 SecretReader(models) if models is not None else None'''
 new = '''
 None'''
+
+[[mutation]]
+name = "no model reads the request"
+file = "../../src/core/gateway/client.py"
+old = '''
+task = {**task, "utterance": self._read_for_secrets(text, by_employee=True)}'''
+new = '''
+task = {**task, "utterance": text}'''
+
+[[mutation]]
+name = "a secret in the request is not the employee's own"
+file = "../../src/core/gateway/client.py"
+old = '''
+task = {**task, "utterance": self._read_for_secrets(text, by_employee=True)}'''
+new = '''
+task = {**task, "utterance": self._read_for_secrets(text, by_employee=False)}'''
+
+[[mutation]]
+name = "a request that names no employee is read"
+file = "../../src/core/gateway/client.py"
+old = '''
+        if not self._is_bound_employee(task.get("employee_id")):'''
+new = '''
+        if False:'''
+
+[[mutation]]
+name = "the cuts of the saved request are lost"
+file = "../../src/core/gateway/client.py"
+old = '''
+for each in (task.get("utterance"), saved) if'''
+new = '''
+for each in (task.get("utterance"),) if'''
+
+[[mutation]]
+name = "the request of the queue is not read when one is saved"
+file = "../../src/core/gateway/client.py"
+old = '''
+for each in (task.get("utterance"), saved) if'''
+new = '''
+for each in (saved or task.get("utterance"),) if'''
