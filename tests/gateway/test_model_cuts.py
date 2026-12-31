@@ -98,6 +98,51 @@ def test_confirm_returns_a_decline_without_a_secret_no_pattern_knows(
     assert gateway.channel().confirm(DRAFT) == DeclineReply(comment=CUT)
 
 
+# ---------- the request ----------
+OWNER = {"task_id": TASK_ID, "employee_id": EMPLOYEE_ID}
+QUEUED = {**OWNER, "utterance": TOLD}
+
+
+def test_checked_request_with_a_secret_no_pattern_knows_holds_a_marker(gateway: TaskGateway) -> None:
+    assert gateway.checked_request(QUEUED) == {**QUEUED, "utterance": CUT}
+
+
+@pytest.mark.parametrize("text", [{}, {"utterance": None}, {"utterance": ["juniper"]}], ids=repr)
+def test_checked_request_whose_text_is_no_text_is_left_alone(
+    gateway: TaskGateway, text: dict[str, object]
+) -> None:
+    assert gateway.checked_request({**OWNER, **text}) == {**OWNER, **text}
+
+
+def test_checked_request_that_names_no_employee_asks_no_model(
+    gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    gateway.checked_request({**QUEUED, "employee_id": None})  # it ends as `clarify` before any model is asked
+
+    assert models.read == []
+
+
+# An earlier process kept the text with its cuts, and the reader is down when this one starts.
+def test_checked_request_keeps_the_cuts_of_the_saved_text_when_the_reader_fails(
+    gateway: TaskGateway, models: FindsSecrets
+) -> None:
+    models.fails = "timeout"
+
+    assert gateway.checked_request(QUEUED, saved=CUT)["utterance"] == CUT
+
+
+def test_checked_request_registers_the_secret_that_the_saved_text_no_longer_holds(
+    gateway: TaskGateway,
+) -> None:
+    gateway.checked_request(QUEUED, saved=CUT)
+
+    assert gateway.register.found_in("It is juniper.")
+
+
+def test_checked_request_cuts_a_secret_that_the_saved_text_still_holds(gateway: TaskGateway) -> None:
+    assert gateway.checked_request(QUEUED, saved=TOLD)["utterance"] == CUT
+
+
 # ---------- what another person may have written ----------
 def _title(service: RecordingService, gateway: TaskGateway, title: str) -> object:
     event = {"event_id": "EV-1", "employee_id": EMPLOYEE_ID, "private": False, "title": title}

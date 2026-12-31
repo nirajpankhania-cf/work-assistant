@@ -359,6 +359,19 @@ class TaskGateway:
             EvidenceClient(read, self._organizer_text) if agent == "evidence" else GatewayClient(agent, read)
         )
 
+    def checked_request(self, task: Mapping[str, Any], saved: object = None) -> Mapping[str, Any]:
+        """The queue's record of this task, with its text as any model may read it. The patterns have read it
+        in `read_queue`, which has no register, and M9 reads it here.
+
+        `saved`: the text as an earlier process kept it. It takes the place of the queue's, so no cut is lost
+        when M9 is down now. The queue's is read first all the same, for what it adds to the register.
+        """
+        if not self._is_bound_employee(task.get("employee_id")):
+            return task  # it names no employee, so it is never framed and no model gets it
+        for text in dict.fromkeys(each for each in (task.get("utterance"), saved) if isinstance(each, str)):
+            task = {**task, "utterance": self._read_for_secrets(text, by_employee=True)}
+        return task
+
     def _organizer_text(self, msg_id: str) -> str | None:
         text = self._organizers.text(msg_id)
         return cut_text(text, self.register) if text is not None else None
