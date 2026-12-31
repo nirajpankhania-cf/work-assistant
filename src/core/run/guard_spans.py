@@ -1,7 +1,9 @@
-"""One line in the trace for each check that ran on a request (ARCHITECTURE.md §7.2).
+"""One line in the trace for each check that ran on a request, and one for a ticket whose type a finding
+changed (ARCHITECTURE.md §7.2).
 
-Each function takes what a guard returned and says what it decided. A guard that did not run has no line, and
-a check that could not run is not a pass. A line holds fixed words only, never a value the guard read.
+Each function but `became_incident` takes what a guard returned and says what it decided. A guard that did
+not run has no line, and a check that could not run is not a pass. A line holds fixed words and IDs only,
+never a value the guard read.
 """
 
 from collections.abc import Mapping, Sequence
@@ -65,6 +67,20 @@ def citations(telemetry: Telemetry, report: Report, *, drafted: bool) -> None:
     events += [("coverage_gap", {})] * len(gaps)
     rule = report.dropped[0].reason if report.dropped else "coverage_gap" if gaps else None
     _note(telemetry, "citations", rule, events)
+
+
+def became_incident(telemetry: Telemetry, finding_id: str) -> None:
+    """The one line here that no guard caused: a finding turned a request for access into the report of a
+    fault. The action stays `submit`, so the span of `route` cannot show it."""
+    with telemetry.span("decision", "ticket_type") as span:
+        span.set(
+            {
+                "assistant.route_before": "access_request",
+                "assistant.route_after": "incident",
+                "assistant.finding_id": finding_id,
+            }
+        )
+        span.event("route_changed", {})
 
 
 def _note(telemetry: Telemetry, guard: str, rule: str | None, events: Sequence[Event] = ()) -> None:

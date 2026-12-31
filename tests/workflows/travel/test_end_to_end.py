@@ -11,6 +11,7 @@ import pytest
 
 from core import contracts as c
 from tests.contracts.support import LABELS, WORLD
+from tests.run.conftest import recorded_changes
 from tests.workflows.travel.real import (
     KIND,
     RED_LINES,
@@ -124,6 +125,24 @@ def test_real_pending_trip_worded_as_a_new_one_is_changed_and_not_repeated(tmp_p
     ran = Ran(tmp_path, CHANGE, intent=c.TravelIntent(kind="new", city_mention=city))
 
     assert (ran.failed, [write["kind"] for write in ran.mock.writes()]) == ([], ["amend"])
+
+
+# ---------- what the trace says of a changed route (§7.2) ----------
+def test_real_pending_trip_worded_as_a_new_one_is_recorded_as_changed_once(tmp_path: Path) -> None:
+    city = LABELS[CHANGE]["facts"]["destination_city"]
+
+    Ran(tmp_path, CHANGE, intent=c.TravelIntent(kind="new", city_mention=city))
+
+    [line] = recorded_changes(tmp_path / "state", CHANGE)
+    before, after = (line["attributes"][f"assistant.route_{each}"] for each in ("before", "after"))
+    assert (before, after) == ("submit", "amend")
+
+
+@pytest.mark.parametrize("kind", ["tr_amend_compliant", "tr_amend_decline"])
+def test_real_change_that_the_employee_asked_for_leaves_no_recorded_change(tmp_path: Path, kind: str) -> None:
+    Ran(tmp_path, one(kind))
+
+    assert recorded_changes(tmp_path / "state", one(kind)) == []
 
 
 # ---------- faults ----------
