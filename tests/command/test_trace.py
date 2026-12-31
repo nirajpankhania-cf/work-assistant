@@ -52,6 +52,18 @@ def test_replay_sends_every_request_and_says_how_much(
     assert capsys.readouterr().out == f"sent 4 spans of 2 requests to {phoenix.url}\n"
 
 
+def test_replay_names_the_run_by_when_it_first_started(out: Path, phoenix: Collector) -> None:
+    _replay(out, phoenix.url)
+
+    sessions = {
+        attribute.value.string_value
+        for span in phoenix.spans()
+        for attribute in span.attributes
+        if attribute.key == "session.id"
+    }
+    assert sessions == {NOON.isoformat()}
+
+
 # ---------- what is not sent ----------
 def test_replay_to_another_machine_is_refused_and_sends_nothing(
     out: Path, capsys: pytest.CaptureFixture[str]
@@ -97,12 +109,13 @@ def test_replay_changes_nothing_that_the_run_left(out: Path, phoenix: Collector)
 def test_replay_counts_the_lines_that_it_skipped(
     out: Path, phoenix: Collector, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with trace_file(out / "state", "T-1").open("a", encoding="utf-8") as file:
-        file.write('{"half')
+    path = trace_file(out / "state", "T-1")
+    twice = path.read_text(encoding="utf-8").splitlines()[0]
+    path.write_text(f'{twice}\n{path.read_text(encoding="utf-8")}{{"half', encoding="utf-8")
 
     exit_code = _replay(out, phoenix.url)
 
-    assert (exit_code, "skipped: 1 line that cannot be read" in capsys.readouterr().out) == (0, True)
+    assert (exit_code, "skipped: 2 lines, damaged or there twice\n" in capsys.readouterr().out) == (0, True)
 
 
 def test_replay_names_a_start_whose_own_lines_are_lost(
@@ -125,6 +138,19 @@ def test_replay_counts_a_request_that_left_no_trace(
     _replay(out, phoenix.url)
 
     assert "not sent: 1 request with no trace that can be read" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("left", ["", '{"half\n'], ids=["nothing", "no line that can be read"])
+def test_replay_counts_a_request_whose_trace_gives_nothing(
+    left: str, out: Path, phoenix: Collector, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trace_file(out / "state", "T-1").write_text(left, encoding="utf-8")
+
+    _replay(out, phoenix.url)
+
+    said = capsys.readouterr().out
+    assert "sent 2 spans of 1 request" in said
+    assert "not sent: 1 request with no trace that can be read" in said
 
 
 def _left_open(out: Path, *, beat: datetime) -> None:
